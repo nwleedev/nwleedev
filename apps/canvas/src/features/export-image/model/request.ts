@@ -35,6 +35,10 @@ export function exportImages(document: ProjectDocument, options = { includeMemos
 
 export function requestBounds(images: readonly ExportImage[], margin: number, region?: Region) {
   if (!region) return exportBounds(images.flatMap(({ rect, memo }) => memo ? [rect, memo.rect] : [rect]), margin)
+  const [first] = region.points
+  if (!first || !region.points.some(({ x }) => x !== first.x) || !region.points.some(({ y }) => y !== first.y)) {
+    return undefined
+  }
   return exportBounds(region.points.map(({ x, y }) => ({ x, y, width: 0, height: 0 })), 0)
 }
 

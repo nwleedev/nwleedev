@@ -43,3 +43,12 @@ test("the archive manifest retains hidden memo data and reads older visible memo
   const restoredDocument = { ...document, memos: older.memos }
   assert.equal(exportImages(restoredDocument)[0].memo.body, body)
 })
+
+test("a tap at fractional canvas coordinates does not select an export area", () => {
+  const point = { x: 15.5, y: 26.25 }
+  assert.equal(requestBounds([], 0, { kind: "rectangle", points: [point, point] }), undefined)
+  assert.deepEqual(requestBounds([], 0, {
+    kind: "rectangle",
+    points: [point, { x: 16, y: 27 }],
+  }), { x: 15, y: 26, width: 1, height: 1 })
+})
