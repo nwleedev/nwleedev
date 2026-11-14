@@ -1,5 +1,6 @@
 export type Asset = {
   id: string
+  name?: string
   projectId: string
   mimeType: string
   originalWidth: number

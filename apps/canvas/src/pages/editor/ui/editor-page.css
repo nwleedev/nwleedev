@@ -135,6 +135,23 @@
   background: var(--placeholder);
 }
 
+.editor-selection > div {
+  min-inline-size: 0;
+}
+
+.image-name,
+.image-name .react-aria-TextField {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.image-name-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .editor-memo-field,
 .editor-image-width {
   margin-block-start: 0.75rem;

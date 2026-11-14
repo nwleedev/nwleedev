@@ -103,6 +103,19 @@ export function documentStorage(
       })
     },
 
+    async renameImage(projectId: string, assetId: string, name: string) {
+      const nextName = name.trim()
+      if (!nextName) throw new Error("Invalid image name")
+      await commitEdit(projectId, async (tx) => {
+        const assets = tx.objectStore("assets")
+        const asset = await assets.get([projectId, assetId])
+        if (!asset) throw new Error("Image no longer exists")
+        if (asset.name === nextName) return false
+        await assets.put({ ...asset, name: nextName })
+        return true
+      })
+    },
+
     async updateQuality(projectId: string, placementId: string, quality: number) {
       validateQuality(quality)
       await commitEdit(projectId, async (tx) => {

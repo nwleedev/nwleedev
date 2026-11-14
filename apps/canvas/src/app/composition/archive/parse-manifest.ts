@@ -35,6 +35,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
 
   const assets = records(root.assets).map((asset) => ({
     id: string(asset.id),
+    name: asset.name === undefined ? undefined : string(asset.name),
     mimeType: string(asset.mimeType),
     originalWidth: number(asset.originalWidth),
     originalHeight: number(asset.originalHeight),

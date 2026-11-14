@@ -6,6 +6,7 @@ export async function readImage(file: File) {
     await image.decode()
     return {
       id: crypto.randomUUID(),
+      name: file.name || undefined,
       original: file,
       mimeType: file.type,
       originalWidth: image.naturalWidth,

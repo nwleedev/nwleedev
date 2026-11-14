@@ -1,4 +1,4 @@
-import { readMemoBodies, type Memo, type Placement, type ProjectDocument } from "@/entities/project"
+import { readMemoBodies, type Asset, type Memo, type Placement, type ProjectDocument } from "@/entities/project"
 
 export const manifestName = "manifest.json"
 export const format = "nwlee.canvas"
@@ -8,7 +8,7 @@ export type Manifest = {
   format: typeof format
   version: typeof version
   title: string
-  assets: readonly { id: string; mimeType: string; originalWidth: number; originalHeight: number }[]
+  assets: readonly Omit<Asset, "projectId" | "original">[]
   placements: readonly Omit<Placement, "projectId">[]
   memos: readonly (Memo & { body: string })[]
 }
@@ -24,8 +24,9 @@ export function buildManifest(document: ProjectDocument): Manifest {
     format,
     version,
     title: document.project.title,
-    assets: document.assets.map(({ id, mimeType, originalWidth, originalHeight }) => ({
+    assets: document.assets.map(({ id, mimeType, originalWidth, originalHeight, name, original }) => ({
       id, mimeType, originalWidth, originalHeight,
+      name: name ?? (original instanceof File ? original.name || undefined : undefined),
     })),
     placements: document.placements.map(({ id, assetId, x, y, width, height, zIndex, quality }) => ({
       id, assetId, x, y, width, height, zIndex, quality,

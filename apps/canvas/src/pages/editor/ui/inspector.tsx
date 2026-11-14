@@ -8,6 +8,7 @@ import { imageSizeAtWidth, type Asset, type Memo, type Placement, type Placement
 import { BlobImage } from "@/shared/ui"
 
 import { ImageQuality } from "./image-quality"
+import { ImageName } from "./image-name"
 import { MemoAttachment } from "./memo-attachment"
 
 type Props = {
@@ -28,7 +29,10 @@ export function Inspector({ children, original, placement, memo, open, imageSele
       {original && (
         <div className="editor-selection">
           <BlobImage original={original.original} alt="선택한 이미지" />
-          <span>{original.originalWidth} × {original.originalHeight}px</span>
+          <div>
+            <ImageName key={original.id} asset={original} />
+            <span>{original.originalWidth} × {original.originalHeight}px</span>
+          </div>
         </div>
       )}
       {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
