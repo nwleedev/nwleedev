@@ -617,6 +617,18 @@
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block-start: calc(var(--panel-heading-offset, 0px) + var(--control-touch));
+  }
+
+  .editor-inspector {
+    --panel-heading-offset: var(--editor-header-size);
+  }
+
+  :is(.editor-inspector, .image-export-content) .editor-panel-heading {
+    position: sticky;
+    inset-block-start: var(--panel-heading-offset, 0px);
+    z-index: 1;
+    background: var(--surface);
   }
 
   .editor-workspace:has(.image-export) {
