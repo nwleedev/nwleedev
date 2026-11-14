@@ -66,8 +66,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
     try {
       await updatePlacement(id, change)
       setPlacementFailed(false)
+      return true
     } catch {
       setPlacementFailed(true)
+      return false
     }
   }
 

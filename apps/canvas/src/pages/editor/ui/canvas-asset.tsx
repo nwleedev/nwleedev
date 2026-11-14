@@ -16,7 +16,7 @@ type Props = {
   selected?: "image" | "memo"
   movable: boolean
   dragCancelled: () => boolean
-  onEdit: (id: string, change: PlacementGeometry) => Promise<void>
+  onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
   onResizeMemo: (id: string, size: Size) => Promise<void>
 }
 

@@ -21,7 +21,7 @@ type Props = {
   onRegion: (region: Region) => void
   selected?: Selection
   onSelect: (target: Selection | undefined) => void
-  onEdit: (id: string, change: PlacementGeometry) => Promise<void>
+  onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
   onResizeMemo: (id: string, size: Size) => Promise<void>
 }
 

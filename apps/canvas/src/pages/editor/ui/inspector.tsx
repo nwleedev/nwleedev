@@ -19,7 +19,7 @@ type Props = {
   imageSelected: boolean
   placementFailed: boolean
   memoResizeFailed: boolean
-  editPlacement: (id: string, change: PlacementGeometry) => Promise<void>
+  editPlacement: (id: string, change: PlacementGeometry) => Promise<boolean>
 }
 
 export function Inspector({ children, original, placement, memo, open, close, closeRef, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {

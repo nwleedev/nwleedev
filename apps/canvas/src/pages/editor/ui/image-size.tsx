@@ -15,8 +15,9 @@ const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
 export function ImageSize({ original, placement, save }: {
   original: Asset
   placement: Placement
-  save: (id: string, change: PlacementGeometry) => Promise<void>
+  save: (id: string, change: PlacementGeometry) => Promise<boolean>
 }) {
+  const [inputReset, setInputReset] = useState(0)
   const [draft, setDraft] = useState<number>()
   const minimumRatio = (minimumWidth / original.originalWidth) * fullScale
   const minimum = Math.floor(minimumRatio / ratioStep) * ratioStep
@@ -29,8 +30,8 @@ export function ImageSize({ original, placement, save }: {
   const size = draft === undefined ? placement : imageSizeAtWidth(original, widthAtRatio(draft))
 
   async function saveWidth(width: number) {
-    if (width === placement.width) return
-    await save(placement.id, { kind: "size", ...imageSizeAtWidth(original, width) })
+    if (width === placement.width) return true
+    return save(placement.id, { kind: "size", ...imageSizeAtWidth(original, width) })
   }
 
   return <section className="editor-image-width" aria-label="이미지 크기">
@@ -43,7 +44,7 @@ export function ImageSize({ original, placement, save }: {
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
-    <TextField key={placement.width} defaultValue={String(placement.width)}>
+    <TextField key={`${placement.width}:${inputReset}`} defaultValue={String(placement.width)}>
       <Label>이미지 너비 (px)</Label>
       <Input className="control-field" type="number" min={minimumWidth} max={original.originalWidth} step="any"
         onBlur={({ currentTarget }) => {
@@ -52,7 +53,13 @@ export function ImageSize({ original, placement, save }: {
             currentTarget.value = String(placement.width)
             return
           }
-          void saveWidth(width)
+          const input = currentTarget
+          const submittedValue = input.value
+          void saveWidth(width).then((saved) => {
+            if (!saved && input.value === submittedValue && input.ownerDocument.activeElement !== input) {
+              setInputReset((previous) => previous + 1)
+            }
+          })
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur()
