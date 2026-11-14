@@ -321,6 +321,7 @@
   .editor-tools .image-export-trigger {
     grid-area: export;
     min-inline-size: var(--control-touch);
+    background: var(--editor-glass);
     color: var(--accent-ink);
   }
 
