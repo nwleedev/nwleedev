@@ -1,19 +1,17 @@
-import type { IDBPDatabase, IDBPTransaction } from "idb"
+import type { IDBPDatabase } from "idb"
 
 import { applyPlacementGeometry, resizeMemo, validatePlacementGeometry } from "@/entities/project"
 import type { Asset, Memo, MemoUpdate, PlacementGeometry, Project, ProjectChange, ProjectDocument, Size } from "@/entities/project"
 
 import { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "@/entities/project"
 
+import { commitWrite, createCommitEdit, stores, type WriteTransaction } from "./commit-edit"
 import type { Schema } from "./schema"
 
-const stores = ["projects", "assets", "placements", "memos", "memoUpdates"] as const
 const initialInset = 24
 const insetSteps = 5
 const initialMemoHeight = 72
 const minimumMemoWidth = 120
-
-type WriteTransaction = IDBPTransaction<Schema, typeof stores, "readwrite">
 
 function keyPrefix(id: string) {
   return IDBKeyRange.bound([id], [id, []], false, true)
@@ -29,60 +27,12 @@ async function deletePlacementRecords(tx: WriteTransaction, placementId: string)
   await tx.objectStore("placements").delete(placementId)
 }
 
-async function commitWrite<Result>(
-  tx: WriteTransaction,
-  operation: () => Promise<Result>,
-): Promise<Result> {
-  const completion = tx.done
-  // Observe rejection while individual requests are still pending.
-  void completion.catch(() => undefined)
-  try {
-    const result = await operation()
-    await completion
-    return result
-  } catch (error) {
-    try {
-      tx.abort()
-    } catch (abortError) {
-      if (!(abortError instanceof DOMException && abortError.name === "InvalidStateError")) {
-        throw abortError
-      }
-    }
-    await completion.catch(() => undefined)
-    throw error
-  }
-}
-
 export function documentStorage(
   database: () => Promise<IDBPDatabase<Schema>>,
   validateProject: (value: unknown) => Project,
   publish: (change: ProjectChange) => void,
 ) {
-  async function commitEdit(
-    projectId: string,
-    edit: (tx: WriteTransaction) => Promise<boolean>,
-    missingProject: "reject" | "skip" = "reject",
-  ) {
-    const db = await database()
-    const tx = db.transaction(stores, "readwrite")
-    const committed = await commitWrite(tx, async () => {
-      const projects = tx.objectStore("projects")
-      const record = await projects.get(projectId)
-      if (!record) {
-        if (missingProject === "skip") return undefined
-        throw new Error("Project no longer exists")
-      }
-      const project = validateProject(record)
-      if (!await edit(tx)) return undefined
-
-      const next = { ...project, updatedAt: Date.now(), revision: project.revision + 1 }
-      await projects.put(next)
-      return next
-    })
-    if (committed) publish({ projectId, revision: committed.revision })
-    return committed !== undefined
-  }
-
+  const commitEdit = createCommitEdit(database, validateProject, publish)
   return {
     async addImage(projectId: string, asset: Asset) {
       validateAsset(asset, projectId)
