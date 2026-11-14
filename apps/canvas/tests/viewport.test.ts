@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { touchDragTarget, zoomAt } from "../src/pages/editor/model/viewport.ts"
+import { touchDragTarget, zoomAt } from "../src/widgets/editor-canvas/model/viewport.ts"
 
 test("zoom keeps the document point under the pointer fixed after the view moves", () => {
   const view = { x: 60, y: -30, scale: 2 }

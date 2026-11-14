@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { attachedMemoRect, resizePlacementAtWidth } from "../src/entities/project/model/geometry.ts"
-import { memoSizeAtEdge, resizeImageEdge } from "../src/pages/editor/model/resize-edge.ts"
+import { memoSizeAtEdge, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
   const stretched = { width: 160, height: 90 }
