@@ -53,7 +53,8 @@ export function ImageName({ asset }: { asset: Asset }) {
   </div>
 
   return <form className="image-name" onSubmit={(event) => void save(event)}>
-    <TextField name="name" defaultValue={name} isReadOnly={saving} isInvalid={!!error}>
+    <TextField name="name" defaultValue={name} isReadOnly={saving} isInvalid={!!error} validationBehavior="aria"
+      onChange={() => setError("")}>
       <Label>이미지 이름</Label>
       <Input className="control-field" autoFocus />
     </TextField>
