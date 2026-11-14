@@ -3,14 +3,16 @@ import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField } from "react-aria-components/NumberField"
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
 import { Choice } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes, maximumExportMargin } from "@/shared/export"
-import { exportImages, requestBounds, type ExportFormat, type ExportRequest, type ExportResult, type Region, type RenderExport } from "../model/export-request"
-import { downloadBlob, downloadName } from "../model/download"
+import { exportImages, requestBounds, type ExportFormat, type ExportRequest, type Region } from "../model/request"
+import { downloadBlob, downloadName } from "@/shared/download"
+
+import { usePreview } from "../model/use-preview"
 
 type Scope = "all" | Region["kind"]
 type Props = {
@@ -18,10 +20,8 @@ type Props = {
   region?: Region
   selectScope: (scope: Scope) => void
   scope: Scope
-  render: RenderExport
   close: () => void
 }
-type Preview = { request: ExportRequest; result: ExportResult; url?: string } | { request: ExportRequest; failed: true }
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
 const scopes = { all: "전체", rectangle: "사각형", ellipse: "원형", freehand: "자유형" } satisfies Record<Scope, string>
 const maximumQuality = 100
@@ -39,12 +39,11 @@ function QualitySlider({ label, value, onChange }: { label: string; value: numbe
   )
 }
 
-export function ImageExport({ document, region, selectScope, scope, render, close }: Props) {
+export function ImageExport({ document, region, selectScope, scope, close }: Props) {
   const [format, setFormat] = useState<ExportFormat>("png")
   const [margin, setMargin] = useState(0)
   const [quality, setQuality] = useState(maximumQuality)
   const [imageQualities, setImageQualities] = useState<ReadonlyMap<string, number>>(() => new Map())
-  const [preview, setPreview] = useState<Preview>()
   const images = useMemo(() => exportImages(document), [document])
   const bounds = useMemo(() => {
     if (scope === "all") return requestBounds(images, margin)
@@ -63,24 +62,7 @@ export function ImageExport({ document, region, selectScope, scope, render, clos
     }
   }, [bounds, format, imageQualities, images, quality, region, scope])
 
-  useEffect(() => {
-    if (!request) return
-    const controller = new AbortController()
-    let url: string | undefined
-    void render(request, controller.signal).then((result) => {
-      if (controller.signal.aborted) return
-      if (result.blob && result.blob.size <= maximumExportBytes) url = URL.createObjectURL(result.previewBlob ?? result.blob)
-      setPreview({ request, result, url })
-    }).catch(() => {
-      if (!controller.signal.aborted) setPreview({ request, failed: true })
-    })
-    return () => {
-      controller.abort()
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [request, render])
-
-  const current = request && preview?.request === request ? preview : undefined
+  const current = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob
   const filename = downloadName(document.project.title, format)

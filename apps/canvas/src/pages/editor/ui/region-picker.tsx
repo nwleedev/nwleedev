@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react"
 
-import type { Region } from "../model/export-request"
+import type { Region } from "@/features/export-image"
 import type { Point, Viewport } from "../model/viewport"
 
 type Props = { kind: Region["kind"]; view: Viewport; choose: (region: Region) => void }

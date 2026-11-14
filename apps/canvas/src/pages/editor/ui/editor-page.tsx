@@ -10,8 +10,7 @@ import type { Asset, Memo, MemoUpdate, PlacementGeometry, ProjectDocument, Size 
 import { imageSizeAtWidth } from "@/entities/project"
 import { BlobImage } from "@/shared/ui"
 
-import type { Region, RenderExport } from "../model/export-request"
-import { ImageExport } from "./image-export"
+import { ImageExport, type Region } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
 import { ImageUpload } from "./image-upload"
 import { MemoAttachment } from "./memo-attachment"
@@ -30,10 +29,9 @@ type Props = {
   updateMemoSize: (memoId: string, size: Size) => Promise<void>
   prepareArchive: () => Promise<Blob>
   readSavedRevision: () => Promise<number>
-  renderExport: RenderExport
 }
 
-export function EditorPage({ document, saveMemo, updatePlacement, addImage, addMemo, updateMemoSide, updateMemoSize, prepareArchive, readSavedRevision, renderExport }: Props) {
+export function EditorPage({ document, saveMemo, updatePlacement, addImage, addMemo, updateMemoSide, updateMemoSize, prepareArchive, readSavedRevision }: Props) {
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && document.project.revision >= exportRevision
   const [openingExport, setOpeningExport] = useState(false)
@@ -150,7 +148,6 @@ export function EditorPage({ document, saveMemo, updatePlacement, addImage, addM
             setRegion(undefined)
             setScope(next)
           }}
-          render={renderExport}
           close={() => setExportRevision(undefined)}
         /> : <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={inspectorOpen}>
           {original && (

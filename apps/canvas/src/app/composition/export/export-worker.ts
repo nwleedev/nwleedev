@@ -1,4 +1,4 @@
-import type { ExportRequest } from "@/pages/editor"
+import type { ExportRequest } from "@/features/export-image"
 
 import { render } from "./render"
 

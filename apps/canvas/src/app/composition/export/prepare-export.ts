@@ -1,4 +1,4 @@
-import type { ExportRequest, ExportResult, RenderExport } from "@/pages/editor"
+import type { ExportRequest, ExportResult, RenderExport } from "@/features/export-image"
 
 import { requestWorker } from "../request-worker"
 import ExportWorker from "./export-worker?worker&inline"

@@ -1,5 +1,5 @@
 import type { Rect } from "@/entities/project"
-import type { ExportRequest, ExportResult, Region } from "@/pages/editor"
+import type { ExportRequest, ExportResult, Region } from "@/features/export-image"
 import { fitsOutput, maximumExportBytes, overlapsOutput } from "@/shared/export"
 
 const memoFont = "12px Arial, sans-serif"

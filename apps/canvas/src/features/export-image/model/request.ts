@@ -1,10 +1,9 @@
 import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
 
 import { exportBounds } from "@/shared/export"
-import type { Point } from "./viewport"
 
 export type ExportFormat = "png" | "jpg" | "svg"
-export type Region = { kind: "rectangle" | "ellipse" | "freehand"; points: readonly Point[] }
+export type Region = { kind: "rectangle" | "ellipse" | "freehand"; points: readonly { x: number; y: number }[] }
 export type ExportImage = { id: string; rect: Rect; original: Blob; quality: number; memo?: { rect: Rect; body: string } }
 export type ExportRequest = {
   bounds: Rect

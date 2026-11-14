@@ -513,7 +513,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
 
-[캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치와 브라우저 구현 연결 기준이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
+[캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치, 필요한 FSD 레이어를 추가하는 기준과 브라우저 구현 연결 방식이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
 
 구현 계획에는 [캔버스 편집과 ZIP 처리 라이브러리 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/canvas-and-zip-libraries.md)을 적용한다.
 
@@ -548,6 +548,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 [이미지 편집 후 프레임 공백](docs/designs/image-annotation-canvas-2cb1ec/references/edit-rendering-performance.md)에 전후 수치와 대안 비교를 기록했다. 추가 성능 검증에서는 [정량 개선 기록](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#정량-개선-기록)을 따른다.
 
 ## HTML 시안 검토
+
+디자인과 UI 정비에 앞서 [기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링)을 진행한다. 편집 화면의 전달 전용 Props를 정리하고 저장, 탭 간 병합과 내보내기를 다시 검증한다.
 
 화면 통합 검증을 재개하기 전에 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 진행한다. 데스크톱과 모바일 시안을 각각 정리하고 최신 요구사항에 맞는 도구 배치와 편집 흐름을 확인한다.
 

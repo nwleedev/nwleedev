@@ -32,9 +32,9 @@ React Hook Form, TanStack Query, Zustand와 서버·클라이언트 분리 규�
 
 상태: 파일 배치와 주입 위치를 확정했다. 라우터와 목록 슬라이스의 초기 진입점을 사용하며, 저장소와 Worker의 연결은 해당 기능을 구현할 때 추가하고 검증한다.
 
-[코드 구조](requirements.md#코드-구조)에 따라 다음 파일 위치를 새 앱의 `src/` 기준으로 사용한다. `app`은 라우터와 의존성 조립을 맡는다. `pages`는 화면별 UI와 조작 흐름을 맡고, `entities`는 여러 화면이 사용하는 문서 모델과 규칙을 맡는다. `shared`에는 도메인과 무관한 UI와 스타일을 둔다. 공통 사용처가 생겼을 때 `features` 또는 `widgets`로 분리한다. 서로 다른 페이지가 직접 참조하거나 하위 레이어가 상위 레이어를 가져오지 않는다. 각 슬라이스에서 다른 레이어에 제공할 항목만 `index.ts`에 명시한다. [FSD 레이어](https://feature-sliced.design/docs/reference/layers), [FSD Public API](https://feature-sliced.design/docs/reference/public-api)
+[코드 구조](requirements.md#코드-구조)에 따라 다음 파일 위치를 새 앱의 `src/` 기준으로 사용한다. `app`은 라우터와 의존성 조립을 맡는다. `pages`는 화면별 UI와 조작 흐름을 맡고, `entities`는 여러 화면이 사용하는 문서 모델과 규칙을 맡는다. `shared`에는 도메인과 무관한 UI와 스타일을 둔다. 절차마다 변경할 코드의 책임을 확인한다. 여러 화면에서 재사용할 사용자 기능이나 독립적으로 관리할 사용자 기능은 `features`, 화면과 분리해 관리할 도메인 모델은 `entities`, 독립적으로 조립할 화면 블록은 `widgets`를 검토한다. 화면 전용 조작은 해당 페이지에 두고 도메인과 무관한 조작 요소는 `shared/ui/`에 둔다. 새 슬라이스를 추가하면 ESLint가 해당 레이어의 참조 방향과 슬라이스 외부 접근을 검사하는지 확인한다. 서로 다른 페이지가 직접 참조하거나 하위 레이어가 상위 레이어를 가져오지 않는다. 각 슬라이스에서 다른 레이어에 제공할 항목만 `index.ts`에 명시한다. [FSD 레이어](https://feature-sliced.design/docs/reference/layers), [FSD Public API](https://feature-sliced.design/docs/reference/public-api)
 
-의존성 조립은 `app/composition/`에서 수행한다. 프로젝트 저장과 조회의 타입은 `entities/project/model/`에서 정의하고, 편집용 파일과 이미지 출력에 필요한 타입은 해당 동작을 맡는 페이지의 `model/`에서 정의한다. 조립부에서 IndexedDB, zip.js와 Worker 연결을 구성하고 각 페이지 및 로더에 필요한 함수만 전달한다. React 트리 여러 곳에서 같은 의존성을 쓰면 역할별 Context를 사용할 수 있다. 조립에 필요한 항목은 일반 화면 진입점과 분리해 명시적으로 노출한다. 저장소와 Worker는 브라우저에서 사용 시 초기화하고 앱이 관리하는 수명이 끝나면 정리한다. [의존성 주입과 구성 분리](https://martinfowler.com/articles/injection.html)
+의존성 조립은 `app/composition/`에서 수행한다. 프로젝트 저장과 조회의 타입은 `entities/project/model/`에서 정의하고, 편집용 파일과 이미지 출력에 필요한 타입은 해당 동작을 맡는 페이지의 `model/`에서 정의한다. 조립부에서 IndexedDB, ZIP과 Worker 연결을 구성한다. 로더와 액션에는 필요한 함수를 직접 연결하고, React 하위 트리에는 기능별 Provider를 통해 주입한다. 편집 화면의 기존 함수 Props 연결은 아래 리팩토링 절차에서 교체한다. 조립에 필요한 항목은 일반 화면 진입점과 분리해 명시적으로 노출한다. 저장소와 Worker는 브라우저에서 사용 시 초기화하고 앱이 관리하는 수명이 끝나면 정리한다. [의존성 주입과 구성 분리](https://martinfowler.com/articles/injection.html)
 
 이 절차에는 별도 TDD를 적용하지 않는다. 기능 절차의 테스트에서 조립된 실제 동작을 확인한다. 통합 단계에서 레이어 방향, 슬라이스 내부 파일 우회, 순환 참조, 다른 앱의 소스 참조가 없는지 확인한다.
 
@@ -247,6 +247,19 @@ JPG는 Worker에서 흰색 배경을 먼저 칠하고 선택 모양으로 이미
 WebKit 27.2 영구 프로필에서 192×192px 반투명 PNG를 24px 여백의 JPG로 내려받았다. 저장 파일은 240×240px였고 여백은 RGBA (255, 255, 255, 255), 반투명 빨간색의 중심은 (255, 127, 126, 255)였다. 원형 선택을 유지한 채 JPG에서 PNG로 전환하자 두 파일의 치수는 192×193px로 일치했고 바깥쪽 픽셀은 JPG에서 흰색, PNG에서 알파 0이었다. 재현 시 캔버스 상단은 화면 좌표 163.65625px였고 WebKit은 포인터의 세로 좌표를 187px와 379px로 전달했다. 캔버스 안의 세로 좌표는 23.34375px와 215.34375px였다. 선택 전체를 담도록 위쪽을 23px, 아래쪽을 216px로 잡은 결과가 193px이며, 미리보기 치수와 일치했다.
 
 편집 화면에서 선택 모양과 확정 영역을 관리하고 내보내기 패널에서 형식, 여백, 품질과 현재 미리보기를 관리한다. 합성 요청은 이 값에서 계산하며 별도 상태에 복제하지 않는다. 미리보기 Effect는 요청 교체와 패널 닫기 시 요청을 취소하고 객체 URL을 해제한다. Worker 종료는 공통 요청 모듈에서 처리한다. 영역 그리기의 포인터 ref는 활성 입력과 다음 이벤트에서 읽을 좌표를 보존하고, 화면의 점 상태는 미리 그리기에 쓰인다. 확정 영역이나 Worker 응답을 ref로 다시 저장하는 코드는 확인되지 않았다.
+
+## 기능 모델과 의존성 조립 리팩토링
+
+디자인과 React Aria UI 정비를 재개하기 전에 앱의 브라우저 연결, 기능 모델과 편집 화면의 조립 책임을 분리한다. 기능 보존 기준은 [코드 구조](requirements.md#코드-구조)와 앞선 구현 절차의 동작 검증을 따른다.
+
+1. 라우터, 목록과 편집기에서 IndexedDB, ZIP, Worker를 호출하는 곳과 전달 전용 Props를 추적한다. 리팩토링 전 운영 빌드에서 저장 및 내보내기 동작을 확인하고, 각 동작의 소비자와 필요한 입력, 결과, 오류 및 취소 처리를 확인한다.
+2. `app/composition/`의 어댑터와 `app/router/`의 데이터 연결을 재사용해 운영 Provider를 조립한다. 저장소, 알림과 Worker의 초기화와 정리는 현재 수명에 맞춘다. React Router의 loader와 action은 기존 데이터 조회와 변경을 맡으며 Provider에서 로더 문서를 다시 저장하지 않는다. [React Context](https://react.dev/reference/react/useContext), [React Router 7.18.5 Route Object](https://reactrouter.com/7.18.5/start/data/route-object)
+3. 메모 편집, 이미지 배치, ZIP 읽기와 쓰기, 이미지 내보내기에서 실제로 호출하는 작업을 작은 함수 타입으로 정의한다. 기능별 Provider에서 해당 모델에 필요한 구현만 주입한다. 외부에서 사용하는 명령과 조립 진입점을 구분하고, 취소 신호를 Worker까지 전달한다. 기능과 화면 블록은 책임과 재사용 범위에 따라 `features/`, `widgets/` 또는 페이지 내부에 둔다. 하위 레이어는 페이지와 앱 조립부를 참조하지 않는다. [FSD Public API](https://feature-sliced.design/docs/reference/public-api)
+4. `EditorPage`는 레이아웃과 기능 사이의 흐름을 조립한다. `renderExport`, `saveMemo`, `updateMemoSide`처럼 페이지를 통과하는 구현 Props는 실제 소비 위치에서 연결한다. 화면이 직접 표시하는 값과 실행하는 이벤트는 Props로 유지한다. 목록에도 같은 기준을 적용한다. 공통 UI의 중복, 불필요하게 전달하는 함수와 중복된 상태를 정리한다.
+5. 순수 구조 이동은 기존 검증으로 확인한다. 저장 완료와 재조회 순서처럼 책임이 이동하는 동작에 기존 검증 공백이 있으면 실패 사례부터 확인한다. 테스트 Provider에 같은 모델을 연결해 메모 저장 실패 시 입력이 보존되고 재시도 후 내보낼 수 있는지 확인한다. 운영 Provider로 이미지 이동과 크기 저장, 여러 탭의 메모 병합, 입력 직후 내보내기의 최신 본문, 기존 ZIP을 새 프로젝트로 복원하는 흐름, 내보내기 설정 변경 시 이전 요청의 취소를 브라우저에서 다시 검증한다.
+6. 대단원 종료 리뷰에서 전달 전용 Props, FSD 참조 방향과 공개 API, 순환 참조, Provider 상태와 ref의 수명, 공통 UI 중복을 확인한다. 발견한 문제를 조치한 뒤 lint, 타입 검사, 운영 빌드와 기능 검증 결과를 기록하고 디자인 및 React Aria UI 정비를 재개한다.
+
+이미지 내보내기를 `features/export-image/`로 옮겼다. 앱 조립부의 Provider가 Worker 실행 함수를 공급하고 미리보기 모델이 사용한다. `EditorPage`의 실행 함수 Props를 제거했다. ZIP과 이미지가 함께 쓰는 파일 다운로드 함수는 `shared/download/`에 둔다. 기능의 조립 진입점은 앱 조립부에서만 참조할 수 있다. Chromium 운영 빌드에서 메모 입력 직후 내보내기를 열어 SVG 미리보기에 최신 본문이 포함되고 `.nwlee.svg`가 다운로드되는 것을 확인했다. lint, 운영 빌드와 기존 테스트 15건이 통과했다. 나머지 기능의 주입 전환과 회귀 검증은 이어서 진행한다.
 
 ## 디자인 규칙 적용과 React Aria UI 정비
 

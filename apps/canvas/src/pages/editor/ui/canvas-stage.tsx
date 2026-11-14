@@ -7,7 +7,7 @@ import { readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size
 
 import { Choice } from "@/shared/ui"
 
-import type { Region } from "../model/export-request"
+import type { Region } from "@/features/export-image"
 import { RegionPicker } from "./region-picker"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset } from "./canvas-asset"

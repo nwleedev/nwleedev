@@ -3,12 +3,14 @@ import { useCallback } from "react"
 
 import type { MemoUpdate } from "@/entities/project"
 
-import { EditorPage, exportImages, requestBounds } from "@/pages/editor"
+import { exportImages, requestBounds } from "@/features/export-image"
+import { EditorPage } from "@/pages/editor"
 import { ProjectsPage } from "@/pages/projects"
 
 import { prepareArchive } from "../composition/archive/prepare-archive"
 import { readProjectArchive, UnsupportedArchiveVersion } from "../composition/archive/read-project"
-import { prepareExport, prepareThumbnail } from "../composition/export/prepare-export"
+import { prepareThumbnail } from "../composition/export/prepare-export"
+import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { composeProjects } from "../composition/storage/projects"
 import { useProjectRevalidation } from "./use-project-revalidation"
 
@@ -90,23 +92,24 @@ function ProjectRoute() {
     await revalidate()
   }
   return (
-    <EditorPage
-      key={id}
-      document={document}
-      saveMemo={saveMemo}
-      renderExport={prepareExport}
-      readSavedRevision={async () => {
-        const saved = await projects.read(id)
-        if (!saved) throw data(null, { status: 404 })
-        return saved.revision
-      }}
-      prepareArchive={async () => prepareArchive(await readEditorDocument(id))}
-      addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
-      updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
-      addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
-      updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
-      updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
-    />
+    <ImageExportProvider>
+      <EditorPage
+        key={id}
+        document={document}
+        saveMemo={saveMemo}
+        readSavedRevision={async () => {
+          const saved = await projects.read(id)
+          if (!saved) throw data(null, { status: 404 })
+          return saved.revision
+        }}
+        prepareArchive={async () => prepareArchive(await readEditorDocument(id))}
+        addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
+        updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
+        addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
+        updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
+        updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
+      />
+    </ImageExportProvider>
   )
 }
 

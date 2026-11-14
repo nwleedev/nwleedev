@@ -1,7 +1,7 @@
 import { Button } from "react-aria-components/Button"
 import { useState } from "react"
 
-import { downloadBlob, downloadName } from "../model/download"
+import { downloadBlob, downloadName } from "@/shared/download"
 
 export function ProjectDownload({ title, prepare }: {
   title: string

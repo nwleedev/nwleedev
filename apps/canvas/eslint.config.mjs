@@ -53,6 +53,10 @@ export default defineConfig([
             dependency: { relationship: { to: "internal" } },
             allow: { to: { element: { type: "*" } } },
           },
+          {
+            from: { element: { type: "app", fileInternalPath: "composition/**" } },
+            allow: { to: { element: { type: "features", fileInternalPath: "composition.{ts,tsx}" } } },
+          },
           ...lowerLayerPolicies,
         ],
       }],
