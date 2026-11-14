@@ -1,11 +1,10 @@
 import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useRouteError } from "react-router"
 
-import { exportImages, requestBounds } from "@/features/export-image"
 import { EditorPage } from "@/pages/editor"
 import { ProjectsPage } from "@/pages/projects"
 
 import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
-import { prepareThumbnail } from "../composition/export/prepare-export"
+import { ProjectPreviewProvider } from "../composition/export/project-preview-provider"
 import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { projects } from "../composition/storage/browser-projects"
 import { ProjectEditorProvider } from "../composition/storage/project-editor-provider"
@@ -16,28 +15,6 @@ async function readEditorDocument(id: string | undefined) {
   if (!document) throw data(null, { status: 404 })
   return document
 }
-const cardPreviewSize = 320
-
-async function readCardPreview(id: string, signal: AbortSignal) {
-  const saved = await projects.readDocument(id)
-  if (!saved) return undefined
-  const images = exportImages(saved)
-  const bounds = requestBounds(images, 0)
-  if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return undefined
-
-  const scale = Math.min(1, cardPreviewSize / Math.max(bounds.width, bounds.height))
-  const theme = getComputedStyle(document.documentElement)
-  const { blob } = await prepareThumbnail({
-    bounds,
-    images,
-    format: "png",
-    quality: 1,
-    ink: theme.getPropertyValue("--text").trim(),
-    paper: theme.getPropertyValue("--surface").trim(),
-  }, scale, signal)
-  return blob
-}
-
 function ProjectListRoute() {
   const saved = useLoaderData<typeof projects.list>()
   useProjectRevalidation(projects.subscribe, ({ projectId, revision }) => {
@@ -49,12 +26,13 @@ function ProjectListRoute() {
 
   return (
     <ArchiveImportProvider>
-      <ProjectsPage
-        projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))}
-        readPreview={readCardPreview}
-        onCreate={creating ? undefined : () => creation.submit(null, { method: "post" })}
-        createFailed={!creating && creation.data?.failed === true}
-      />
+      <ProjectPreviewProvider>
+        <ProjectsPage
+          projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))}
+          onCreate={creating ? undefined : () => creation.submit(null, { method: "post" })}
+          createFailed={!creating && creation.data?.failed === true}
+        />
+      </ProjectPreviewProvider>
     </ArchiveImportProvider>
   )
 }

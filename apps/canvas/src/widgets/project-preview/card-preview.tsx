@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react"
 
 import { BlobImage } from "@/shared/ui"
 
-export type ReadPreview = (id: string, signal: AbortSignal) => Promise<Blob | undefined>
+import { useReadPreview } from "./preview-context"
 
-export function CardPreview({ id, read }: { id: string; read: ReadPreview }) {
+export function CardPreview({ id }: { id: string }) {
+  const read = useReadPreview()
   const container = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Blob>()
 

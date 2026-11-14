@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { ProjectImport } from "@/features/project-archive"
 
-import { CardPreview, type ReadPreview } from "./card-preview"
+import { CardPreview } from "@/widgets/project-preview"
 
 import "./projects-page.css"
 
@@ -17,7 +17,6 @@ type ProjectCard = {
 
 type Props = {
   projects?: readonly ProjectCard[]
-  readPreview: ReadPreview
   onCreate?: () => void
   createFailed?: boolean
 }
@@ -27,7 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeStyle: "short",
 })
 
-export function ProjectsPage({ projects = [], readPreview, onCreate, createFailed }: Props) {
+export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
   return (
     <>
       <header className="projects-header">
@@ -49,7 +48,7 @@ export function ProjectsPage({ projects = [], readPreview, onCreate, createFaile
             {projects.map(({ id, href, title, updatedAt, revision }) => (
               <li key={id}>
                 <Link className="project-card" to={href}>
-                  <CardPreview key={revision} id={id} read={readPreview} />
+                  <CardPreview key={revision} id={id} />
                   <h2>{title}</h2>
                   <time dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(new Date(updatedAt))}</time>
                 </Link>

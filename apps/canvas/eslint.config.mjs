@@ -55,7 +55,7 @@ export default defineConfig([
           },
           {
             from: { element: { type: "app", fileInternalPath: "composition/**" } },
-            allow: { to: { element: { type: "features", fileInternalPath: "composition.{ts,tsx}" } } },
+            allow: { to: { element: { type: ["features", "widgets"], fileInternalPath: "composition.{ts,tsx}" } } },
           },
           ...lowerLayerPolicies,
         ],
