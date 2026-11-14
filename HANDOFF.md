@@ -551,7 +551,7 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 디자인과 UI 정비에 앞서 [기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링)을 진행한다. 편집 화면의 전달 전용 Props를 정리하고 저장, 탭 간 병합과 내보내기를 다시 검증한다.
 
-화면 통합 검증을 재개하기 전에 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 진행한다. 데스크톱과 모바일 시안을 각각 정리하고 최신 요구사항에 맞는 도구 배치와 편집 흐름을 확인한다.
+다음 코드 작업은 [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링)이다. 기존 Provider와 저장 및 내보내기 검증 기록을 기준으로 편집기의 책임을 정리한다. 회귀 검증 후 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 재개한다. 이후 화면 통합을 검증한다.
 
 [목록 헤더와 불러오기](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#로컬-프로젝트-관리), [내보내기 패널](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)의 최신 기준을 시안에 적용한다. 새 프로젝트와 불러오기 아이콘은 도움말을 열기 전에 각 동작을 구별할 수 있는지 확인한다. 전체 내보내기 시안에서는 여백 0px와 24px의 미리보기를 비교한다.
 
