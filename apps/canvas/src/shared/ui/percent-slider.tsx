@@ -8,17 +8,18 @@ type Props = {
   value: number
   minValue: number
   maxValue?: number
+  formatValue?: (value: number) => string
   step?: number
   onChange: (value: number) => void
   onChangeEnd?: (value: number) => void
 }
 
-export function PercentSlider({ label, value, minValue, maxValue = maximumPercent, step, onChange, onChangeEnd }: Props) {
+export function PercentSlider({ label, value, minValue, maxValue = maximumPercent, step, formatValue = String, onChange, onChangeEnd }: Props) {
   return (
     <Slider className="percent-slider" minValue={minValue} maxValue={maxValue} step={step} value={value}
       onChange={onChange} onChangeEnd={onChangeEnd}>
       <Label>{label}</Label>
-      <span aria-hidden="true">{value}%</span>
+      <span aria-hidden="true">{formatValue(value)}%</span>
       <SliderTrack className="percent-track">
         <SliderThumb className="percent-thumb" />
       </SliderTrack>

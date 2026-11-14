@@ -464,3 +464,121 @@
   cursor: default;
   opacity: 0.65;
 }
+
+.editor-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.editor-panel-heading h2 {
+  margin: 0;
+  font-size: var(--text-section);
+}
+
+.editor-panel-heading button {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-touch);
+  min-block-size: var(--control-touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.editor-panel-heading svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.editor-inspector[data-mobile-open="false"] {
+  display: none;
+}
+
+.editor-image-dimensions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+@media (width > 48rem) {
+  .editor-workspace:has(.editor-inspector[data-mobile-open="false"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-image-dimensions {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 48rem) {
+  .editor-inspector[data-mobile-open="true"] {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    box-sizing: border-box;
+    max-block-size: 66dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--space-4) var(--space-4) 0 0;
+    background: var(--surface);
+  }
+
+  .editor-inspector .editor-panel-heading {
+    position: sticky;
+    inset-block-start: calc(-1 * var(--space-6));
+    z-index: 1;
+    background: var(--surface);
+  }
+}
+
+.memo-directions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.memo-direction-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.memo-direction-options .react-aria-Radio {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--control-touch);
+  border: 1px solid var(--line);
+  border-radius: var(--space-2);
+  cursor: pointer;
+}
+
+.memo-direction-options .react-aria-Radio[data-selected] {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.memo-direction-options .react-aria-Radio[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.memo-direction-options svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
