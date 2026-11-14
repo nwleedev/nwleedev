@@ -41,6 +41,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const setInspectorOpen = mobile ? setMobileInspectorOpen : setDesktopInspectorOpen
   const stageHost = useRef<HTMLDivElement>(null)
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
+  const inspectorPanel = useRef<HTMLElement>(null)
   const inspectorClose = useRef<HTMLButtonElement>(null)
   const restoreInspectorTrigger = useRef(false)
   const {
@@ -115,7 +116,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         <MemoSessionContext value={{ preserve, registerFlush, trackClose }}>
           <CanvasStage
             document={document}
-            bottomOverlay={mobile && mobileInspectorOpen && !output.active ? "editor-inspector" : undefined}
+            bottomOverlay={mobile && mobileInspectorOpen && !output.active ? inspectorPanel : undefined}
             zoomHost={zoomHost}
             toolsHost={toolsHost}
             selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}
@@ -156,6 +157,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         /> : <Inspector
           open={inspectorOpen}
           closeRef={inspectorClose}
+          panelRef={inspectorPanel}
           close={() => {
             if (mobile) restoreInspectorTrigger.current = true
             else stageHost.current?.querySelector<HTMLElement>(".editor-stage")?.focus()

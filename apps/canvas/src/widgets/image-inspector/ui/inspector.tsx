@@ -15,14 +15,15 @@ type Props = {
   cropping: boolean
   close: () => void
   closeRef: Ref<HTMLButtonElement>
+  panelRef: Ref<HTMLElement>
   placementFailed: boolean
   memoResizeFailed: boolean
   editPlacement: (id: string, change: PlacementGeometry) => Promise<boolean>
 }
 
-export function Inspector({ children, original, placement, memo, open, cropping, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: Props) {
+export function Inspector({ children, original, placement, memo, open, cropping, close, closeRef, panelRef, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
-    <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
+    <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
       <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
       {original && (
         <div className="editor-selection">

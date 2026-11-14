@@ -1,7 +1,7 @@
 import { Hand, Minus, MousePointer2, Plus } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Button } from "react-aria-components/Button"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -19,7 +19,7 @@ type Props = {
   document: ProjectDocument
   zoomHost: HTMLDivElement | null
   toolsHost: HTMLDivElement | null
-  bottomOverlay?: string
+  bottomOverlay?: RefObject<HTMLElement | null>
   selection?: Region["kind"]
   onRegion: (region: Region) => void
   selected?: Selection
@@ -64,8 +64,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
           if (!container.current || !navigation.current) return
           const canvasTop = container.current.getBoundingClientRect().top
           const navigationBottom = navigation.current.getBoundingClientRect().bottom
-          const overlay = bottomOverlay ? window.document.getElementById(bottomOverlay) : null
-          const overlayTop = overlay?.getBoundingClientRect().top
+          const overlayTop = bottomOverlay?.current?.getBoundingClientRect().top
           viewport.fit(Math.max(0, navigationBottom - canvasTop), overlayTop === undefined ? undefined : overlayTop - canvasTop)
         }}>전체 보기</Button>
         <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
