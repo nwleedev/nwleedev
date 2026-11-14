@@ -31,13 +31,13 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     addImage: (image) => commit(projects.addImage(projectId, { ...image, projectId })),
     renameImage: (id, name) => commitTracked(`name:${id}`, projects.renameImage(projectId, id, name)),
     updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
-    updatePlacement: (id, change) => commit(projects.updatePlacement(projectId, id, change)),
+    updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
   }), [commit, commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
     addMemo: (id) => commit(projects.addMemo(projectId, id)),
-    updateMemoSide: (id, side) => commit(projects.updateMemoSide(projectId, id, side)),
+    updateMemoSide: (id, side) => commitTracked(`memo-side:${id}`, projects.updateMemoSide(projectId, id, side)),
     updateMemoVisibility: (id, hidden) => commitTracked(`visibility:${id}`, projects.updateMemoVisibility(projectId, id, hidden)),
-    updateMemoSize: (id, size) => commit(projects.updateMemoSize(projectId, id, size)),
+    updateMemoSize: (id, size) => commitTracked(`memo-size:${id}`, projects.updateMemoSize(projectId, id, size)),
   }), [commit, commitTracked, projectId])
   const readRevision = useCallback(async () => {
     await Promise.all(trackedWrites.values())
