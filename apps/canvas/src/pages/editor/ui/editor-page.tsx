@@ -1,37 +1,28 @@
-import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { TextArea } from "react-aria-components/TextArea"
 import { TextField } from "react-aria-components/TextField"
 import { Button } from "react-aria-components/Button"
-import { useCallback, useRef, useState } from "react"
-import { Link } from "react-router"
+import { useState } from "react"
 
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
-import { imageSizeAtWidth } from "@/entities/project"
-import { BlobImage } from "@/shared/ui"
 
-import { useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
-import { ImageExport, type Region } from "@/features/export-image"
+import { useEditMemo, useEditPlacement } from "@/features/edit-project"
+import { ImageExport } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
+import { EditorHeader } from "./editor-header"
 import { ImageUpload } from "./image-upload"
-import { MemoAttachment } from "./memo-attachment"
+import { Inspector } from "./inspector"
+import { useExportSession } from "../model/use-export-session"
+import { useMemoSession } from "../model/use-memo-session"
 import { MemoField } from "./memo-field"
 import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
 
 export function EditorPage({ document }: { document: ProjectDocument }) {
-  const { addImage, updatePlacement } = useEditPlacement()
+  const { updatePlacement } = useEditPlacement()
   const { updateMemoSize } = useEditMemo()
-  const readSavedRevision = useReadRevision()
-  const exportTrigger = useRef<HTMLButtonElement>(null)
-  const [exportRevision, setExportRevision] = useState<number>()
-  const exporting = exportRevision !== undefined && document.project.revision >= exportRevision
-  const [openingExport, setOpeningExport] = useState(false)
-  const [exportOpenFailed, setExportOpenFailed] = useState(false)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
-  const [scope, setScope] = useState<"all" | Region["kind"]>("all")
-  const [region, setRegion] = useState<Region>()
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [selected, select] = useState<string>()
   const [placementFailed, setPlacementFailed] = useState(false)
@@ -40,42 +31,8 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const selectedId = placement?.id
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
-  const [unsaved, setUnsaved] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const memoFlushes = useRef(new Map<string, () => Promise<void>>())
-  const registerFlush = useCallback((id: string, flush: () => Promise<void>) => {
-    const flushes = memoFlushes.current
-    flushes.set(id, flush)
-    return () => { flushes.delete(id) }
-  }, [])
-  const preserve = useCallback((id: string, value: string) => {
-    setUnsaved((previous) => new Map(previous).set(id, value))
-  }, [])
-
-  async function flushMemos() {
-    await Promise.all(Array.from(memoFlushes.current.values(), (flush) => flush()))
-  }
-
-  function closeExport() {
-    setExportRevision(undefined)
-    exportTrigger.current?.focus()
-  }
-
-  async function toggleExport() {
-    if (exporting) {
-      closeExport()
-      return
-    }
-    setOpeningExport(true)
-    setExportOpenFailed(false)
-    try {
-      await flushMemos()
-      setExportRevision(await readSavedRevision())
-    } catch {
-      setExportOpenFailed(true)
-    } finally {
-      setOpeningExport(false)
-    }
-  }
+  const { unsaved, registerFlush, preserve, flushMemos } = useMemoSession()
+  const output = useExportSession(document.project.revision, flushMemos)
 
   async function editPlacement(id: string, change: PlacementGeometry) {
     try {
@@ -88,30 +45,32 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
 
   return (
     <main className="editor-page">
-      <header className="editor-header">
-        <div className="editor-document">
-          <Link to="/">프로젝트 목록</Link>
-          <h1>{document.project.title}</h1>
-        </div>
-        <ImageUpload add={async (image) => {
-          await addImage(image)
-          select(image.id)
-        }} />
+      <EditorHeader title={document.project.title}>
+        <ImageUpload onAdded={select} />
         <div className="editor-file-actions">
           <ProjectDownload title={document.project.title} beforeDownload={flushMemos} />
           <div className="editor-output-actions">
             <div ref={setZoomHost} />
-            <Button ref={exportTrigger} className="image-export-trigger" type="button" aria-expanded={exporting} isDisabled={openingExport || (exportRevision !== undefined && !exporting)} onPress={() => void toggleExport()}>이미지 내보내기</Button>
+            <Button
+              ref={output.trigger}
+              className="image-export-trigger"
+              type="button"
+              aria-expanded={output.active}
+              isDisabled={output.pending}
+              onPress={() => void output.toggle()}
+            >
+              이미지 내보내기
+            </Button>
           </div>
         </div>
-      </header>
-      {exportOpenFailed && <p role="alert">메모를 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
+      </EditorHeader>
+      {output.failed && <p role="alert">메모를 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
       <div className="editor-workspace">
         <CanvasStage
           document={document}
           zoomHost={zoomHost}
-          selection={exporting && scope !== "all" ? scope : undefined}
-          onRegion={setRegion}
+          selection={output.active && output.scope !== "all" ? output.scope : undefined}
+          onRegion={output.setRegion}
           selectedId={selectedId}
           onSelect={select}
           onEdit={editPlacement}
@@ -124,7 +83,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             }
           }}
         />
-        {!exporting && <div className="editor-touch-tools">
+        {!output.active && <div className="editor-touch-tools">
           <Button
             type="button"
             aria-expanded={inspectorOpen}
@@ -135,31 +94,21 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             {inspectorOpen ? "캔버스 편집" : "이미지 속성"}
           </Button>
         </div>}
-        {exporting ? <ImageExport
+        {output.active ? <ImageExport
           document={document}
-          scope={scope}
-          region={region}
-          selectScope={(next) => {
-            setRegion(undefined)
-            setScope(next)
-          }}
-          close={closeExport}
-        /> : <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={inspectorOpen}>
-          {original && (
-            <div className="editor-selection">
-              <BlobImage original={original.original} alt="선택한 이미지" />
-              <span>{original.originalWidth} × {original.originalHeight}px</span>
-            </div>
-          )}
-          {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
-          {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
-          {placement && (
-            <MemoAttachment
-              key={placement.id}
-              memo={memo}
-              placementId={placement.id}
-            />
-          )}
+          scope={output.scope}
+          region={output.region}
+          selectScope={output.selectScope}
+          close={output.close}
+        /> : <Inspector
+          open={inspectorOpen}
+          original={original}
+          placement={placement}
+          memo={memo}
+          placementFailed={placementFailed}
+          memoResizeFailed={memoResizeFailed}
+          editPlacement={editPlacement}
+        >
           {document.memos.map(({ id, placementId }) => (
             <div key={id} hidden={placementId !== selectedId}>
               <MemoField
@@ -170,45 +119,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
               />
             </div>
           ))}
-          {placement && original && (
-            <div className="editor-image-width">
-              <TextField key={`${placement.id}:${placement.width}`} defaultValue={String(placement.width)}>
-                <Label>이미지 너비 (px)</Label>
-                <Input
-                  className="control-field"
-                  type="number"
-                  min={1}
-                  max={original.originalWidth}
-                  step="any"
-                  onBlur={({ currentTarget }) => {
-                    const width = currentTarget.valueAsNumber
-                    if (!currentTarget.validity.valid || !Number.isFinite(width)) {
-                      currentTarget.value = String(placement.width)
-                      return
-                    }
-                    if (width !== placement.width) {
-                      void editPlacement(placement.id, { kind: "size", ...imageSizeAtWidth(original, width) })
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur()
-                  }}
-                />
-              </TextField>
-              <Button
-                type="button"
-                className="control-button"
-                isDisabled={placement.width === original.originalWidth}
-                onPress={() => void editPlacement(placement.id, {
-                  kind: "size",
-                  ...imageSizeAtWidth(original, original.originalWidth),
-                })}
-              >
-                원본 크기로 복원
-              </Button>
-            </div>
-          )}
-        </aside>}
+        </Inspector>}
       </div>
       {Array.from(unsaved, ([id, value]) => (
         <TextField key={id} isReadOnly value={value}>

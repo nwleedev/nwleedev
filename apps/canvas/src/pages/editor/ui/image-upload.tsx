@@ -2,11 +2,12 @@ import { FileTrigger } from "react-aria-components/FileTrigger"
 import { Button } from "react-aria-components/Button"
 import { useState } from "react"
 
-import type { Asset } from "@/entities/project"
+import { useEditPlacement } from "@/features/edit-project"
 
 import { readImage } from "../model/read-image"
 
-export function ImageUpload({ add }: { add: (image: Omit<Asset, "projectId">) => Promise<void> }) {
+export function ImageUpload({ onAdded }: { onAdded: (id: string) => void }) {
+  const { addImage } = useEditPlacement()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -16,7 +17,9 @@ export function ImageUpload({ add }: { add: (image: Omit<Asset, "projectId">) =>
     setPending(true)
     setFailed(false)
     try {
-      await add(await readImage(file))
+      const image = await readImage(file)
+      await addImage(image)
+      onAdded(image.id)
     } catch {
       setFailed(true)
     } finally {
