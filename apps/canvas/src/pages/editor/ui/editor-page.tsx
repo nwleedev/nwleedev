@@ -6,10 +6,11 @@ import { Button } from "react-aria-components/Button"
 import { useCallback, useRef, useState } from "react"
 import { Link } from "react-router"
 
-import type { Asset, Memo, MemoUpdate, PlacementGeometry, ProjectDocument, Size } from "@/entities/project"
+import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 import { imageSizeAtWidth } from "@/entities/project"
 import { BlobImage } from "@/shared/ui"
 
+import { useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
 import { ImageExport, type Region } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
 import { ImageUpload } from "./image-upload"
@@ -19,18 +20,10 @@ import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
 
-type Props = {
-  document: ProjectDocument
-  saveMemo: (update: MemoUpdate) => Promise<void>
-  updatePlacement: (id: string, change: PlacementGeometry) => Promise<void>
-  addImage: (image: Omit<Asset, "projectId">) => Promise<void>
-  addMemo: (placementId: string) => Promise<void>
-  updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
-  updateMemoSize: (memoId: string, size: Size) => Promise<void>
-  readSavedRevision: () => Promise<number>
-}
-
-export function EditorPage({ document, saveMemo, updatePlacement, addImage, addMemo, updateMemoSide, updateMemoSize, readSavedRevision }: Props) {
+export function EditorPage({ document }: { document: ProjectDocument }) {
+  const { addImage, updatePlacement } = useEditPlacement()
+  const { updateMemoSize } = useEditMemo()
+  const readSavedRevision = useReadRevision()
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && document.project.revision >= exportRevision
   const [openingExport, setOpeningExport] = useState(false)
@@ -158,8 +151,7 @@ export function EditorPage({ document, saveMemo, updatePlacement, addImage, addM
             <MemoAttachment
               key={placement.id}
               memo={memo}
-              onAdd={() => addMemo(placement.id)}
-              onChange={updateMemoSide}
+              placementId={placement.id}
             />
           )}
           {document.memos.map(({ id, placementId }) => (
@@ -167,7 +159,6 @@ export function EditorPage({ document, saveMemo, updatePlacement, addImage, addM
               <MemoField
                 memoId={id}
                 updates={document.memoUpdates.filter((update) => update.memoId === id)}
-                save={saveMemo}
                 preserve={preserve}
                 registerFlush={registerFlush}
               />

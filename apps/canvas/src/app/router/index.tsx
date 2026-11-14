@@ -1,7 +1,4 @@
-import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useRevalidator, useRouteError } from "react-router"
-import { useCallback } from "react"
-
-import type { MemoUpdate } from "@/entities/project"
+import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useRouteError } from "react-router"
 
 import { exportImages, requestBounds } from "@/features/export-image"
 import { EditorPage } from "@/pages/editor"
@@ -11,6 +8,7 @@ import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/a
 import { prepareThumbnail } from "../composition/export/prepare-export"
 import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { projects } from "../composition/storage/browser-projects"
+import { ProjectEditorProvider } from "../composition/storage/project-editor-provider"
 import { useProjectRevalidation } from "./use-project-revalidation"
 
 async function readEditorDocument(id: string | undefined) {
@@ -62,39 +60,18 @@ function ProjectListRoute() {
 }
 
 function ProjectRoute() {
-  const { revalidate } = useRevalidator()
   const document = useLoaderData() as Awaited<ReturnType<typeof readEditorDocument>>
   const { id } = document.project
-  const saveMemo = useCallback(async (update: MemoUpdate) => {
-    await projects.saveMemoUpdate(id, update)
-    await revalidate()
-  }, [id, revalidate])
   useProjectRevalidation(projects.subscribe, ({ projectId, revision }) =>
     projectId === id && revision > document.project.revision,
   )
 
-  async function commit(operation: Promise<unknown>) {
-    await operation
-    await revalidate()
-  }
   return (
     <ImageExportProvider>
       <ArchiveDownloadProvider projectId={id}>
-        <EditorPage
-          key={id}
-          document={document}
-          saveMemo={saveMemo}
-          readSavedRevision={async () => {
-            const saved = await projects.read(id)
-            if (!saved) throw data(null, { status: 404 })
-            return saved.revision
-          }}
-          addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
-          updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
-          addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
-          updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
-          updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
-        />
+        <ProjectEditorProvider projectId={id}>
+          <EditorPage key={id} document={document} />
+        </ProjectEditorProvider>
       </ArchiveDownloadProvider>
     </ImageExportProvider>
   )

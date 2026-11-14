@@ -4,17 +4,19 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import type { MemoUpdate } from "@/entities/project"
 
+import { useSaveMemo } from "@/features/edit-project"
+
 import { bindMemoInput } from "../model/memo-input"
 
 type Props = {
   memoId: string
   updates: readonly MemoUpdate[]
-  save: (update: MemoUpdate) => Promise<void>
   preserve: (id: string, value: string) => void
   registerFlush: (id: string, flush: () => Promise<void>) => () => void
 }
 
-export function MemoField({ memoId, updates, save, preserve, registerFlush }: Props) {
+export function MemoField({ memoId, updates, preserve, registerFlush }: Props) {
+  const save = useSaveMemo()
   const element = useRef<HTMLTextAreaElement>(null)
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)
   const [failed, setFailed] = useState(false)
