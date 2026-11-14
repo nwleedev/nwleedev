@@ -4,7 +4,7 @@ import { TextArea } from "react-aria-components/TextArea"
 import { TextField } from "react-aria-components/TextField"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 
@@ -21,7 +21,20 @@ import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
 
+const mobileLayout = "(max-width: 48rem)"
+
+function subscribeToLayout(change: () => void) {
+  const query = window.matchMedia(mobileLayout)
+  query.addEventListener("change", change)
+  return () => query.removeEventListener("change", change)
+}
+
+function isMobileLayout() {
+  return window.matchMedia(mobileLayout).matches
+}
+
 export function EditorPage({ document }: { document: ProjectDocument }) {
+  const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const { updatePlacement } = useEditPlacement()
   const { updateMemoSize } = useEditMemo()
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
@@ -47,29 +60,34 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
     }
   }
 
+  const exportTrigger = (
+    <TooltipTrigger>
+      <Button
+        ref={output.trigger}
+        className="image-export-trigger"
+        type="button"
+        aria-label="이미지 내보내기"
+        aria-expanded={output.active}
+        isDisabled={output.pending}
+        onPress={() => void output.toggle()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+        <span>내보내기</span>
+      </Button>
+      <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
+    </TooltipTrigger>
+  )
+
   return (
     <main className="editor-page">
       <EditorHeader title={document.project.title}>
         <div className="editor-tools" role="group" aria-label="편집 도구">
+          {mobile && exportTrigger}
           <div ref={setToolsHost} className="editor-mode-slot" />
           <div className="editor-upload-slot">
             <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
           </div>
-          <TooltipTrigger>
-            <Button
-              ref={output.trigger}
-              className="image-export-trigger"
-              type="button"
-              aria-label="이미지 내보내기"
-              aria-expanded={output.active}
-              isDisabled={output.pending}
-              onPress={() => void output.toggle()}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
-              <span>내보내기</span>
-            </Button>
-            <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
-          </TooltipTrigger>
+          {!mobile && exportTrigger}
         </div>
         <div className="editor-file-actions">
           <div className="editor-archive-slot">
