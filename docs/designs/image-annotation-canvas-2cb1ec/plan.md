@@ -470,6 +470,8 @@ WebKit에서 일반 자동화 컨텍스트로 이미지 추가 실패를 재현�
 
 데스크톱에서 긴 패널을 아래로 스크롤하면 제목과 닫기 버튼이 함께 화면 밖으로 이동했다. 별도 닫기 버튼을 반복해서 두는 대신 두 패널의 기존 제목 줄을 스크롤 영역 상단에 고정했다. Chromium 1,440×480px에서 두 패널을 각각 끝까지 스크롤했다. 화면 상단 기준 닫기 버튼의 위쪽 좌표는 속성에서 −27px에서 152px로, 내보내기에서 −177px에서 24px로 바뀌었다. 변경 뒤 두 버튼의 중앙이 화면에 보이고 포인터 입력을 받는 것을 확인했다. ESLint와 운영 빌드가 통과했다. [CSS 고정 위치](https://www.w3.org/TR/css-position-3/#sticky-pos)
 
+모바일 헤더의 프로젝트 목록 링크를 시안과 같이 왼쪽 Chevron으로 표시했다. 링크는 프로젝트 목록으로 이동하며 접근 가능한 이름과 44×44px 조작 영역을 제공한다. Chromium 320px와 390px에서 Tab으로 링크 다음의 내보내기에 도달했고, Enter로 목록에 돌아갔다. 1,440px 데스크톱에서는 기존 텍스트 링크가 표시됐다. ESLint와 운영 빌드가 통과했다. [WCAG 조작 영역 크기](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+
 ## 화면 통합과 배포 확인
 
 목록에서 작업 열기, 메모 편집, 이미지 내보내기, ZIP으로 다시 열기를 이어서 확인한다. 정적 배포에서 편집 주소로 직접 진입하거나 새로고침할 때 앱이 열리고 Worker 파일을 로드하는지 확인한다. TDD는 적용하지 않는다. 앞 절차의 동작 검사를 통과한 운영 빌드를 대상으로 화면과 배포 환경을 확인한다. [Vite Worker 지원](https://vite.dev/guide/features#web-workers), [React Router SPA 배포](https://reactrouter.com/how-to/spa)

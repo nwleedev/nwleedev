@@ -45,6 +45,10 @@
   color: inherit;
 }
 
+.editor-back-icon {
+  display: none;
+}
+
 .editor-file-actions {
   justify-content: end;
 }
@@ -295,6 +299,30 @@
 
   .editor-document {
     grid-area: document;
+    flex-wrap: nowrap;
+  }
+
+  .editor-document a {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+
+  .editor-document a span {
+    display: none;
+  }
+
+  .editor-back-icon {
+    display: block;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .editor-tools .image-export-trigger {
