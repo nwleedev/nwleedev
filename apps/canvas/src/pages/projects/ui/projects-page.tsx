@@ -1,31 +1,17 @@
 import { IconButton } from "@/shared/ui"
 import { Plus } from "lucide-react"
-import { Link } from "react-router"
 
 import { ProjectImport } from "@/features/project-archive"
 
-import { CardPreview } from "@/widgets/project-preview"
+import { ProjectList, type ProjectCard } from "@/widgets/project-preview"
 
 import "./projects-page.css"
-
-type ProjectCard = {
-  id: string
-  href: string
-  title: string
-  updatedAt: number
-  revision: number
-}
 
 type Props = {
   projects?: readonly ProjectCard[]
   onCreate?: () => void
   createFailed?: boolean
 }
-
-const dateFormat = new Intl.DateTimeFormat("ko-KR", {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
 
 export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
   return (
@@ -42,21 +28,7 @@ export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
       <main className="projects">
         <h1>이 브라우저의 프로젝트</h1>
         {createFailed && <p role="alert">프로젝트를 만들지 못했습니다. 다시 시도해 주세요.</p>}
-        {projects.length === 0 ? (
-          <p className="projects-empty">저장된 프로젝트가 없습니다.</p>
-        ) : (
-          <ul className="project-grid">
-            {projects.map(({ id, href, title, updatedAt, revision }) => (
-              <li key={id}>
-                <Link className="project-card" to={href}>
-                  <CardPreview key={revision} id={id} />
-                  <h2>{title}</h2>
-                  <time dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(new Date(updatedAt))}</time>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ProjectList projects={projects} />
       </main>
     </>
   )

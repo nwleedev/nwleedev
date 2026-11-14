@@ -1,0 +1,35 @@
+import { Link } from "react-router"
+
+import { CardPreview } from "./card-preview"
+import "./project-list.css"
+
+export type ProjectCard = {
+  id: string
+  href: string
+  title: string
+  updatedAt: number
+  revision: number
+}
+
+const dateFormat = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+})
+
+export function ProjectList({ projects }: { projects: readonly ProjectCard[] }) {
+  return projects.length === 0 ? (
+    <p className="projects-empty">저장된 프로젝트가 없습니다.</p>
+  ) : (
+    <ul className="project-grid">
+      {projects.map(({ id, href, title, updatedAt, revision }) => (
+        <li key={id}>
+          <Link className="project-card" to={href}>
+            <CardPreview key={revision} id={id} />
+            <h2>{title}</h2>
+            <time dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(new Date(updatedAt))}</time>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}

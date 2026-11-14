@@ -1,1 +1,1 @@
-export { CardPreview } from "./card-preview"
+export { ProjectList, type ProjectCard } from "./project-list"
