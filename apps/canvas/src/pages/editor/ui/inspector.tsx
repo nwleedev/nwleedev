@@ -35,14 +35,14 @@ export function Inspector({ children, original, placement, memo, open, imageSele
       {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
       {placement && (
         <MemoAttachment
-          key={placement.id}
+          key={`attachment:${placement.id}`}
           memo={memo}
           placementId={placement.id}
         />
       )}
       {children}
       {imageSelected && placement && original && (
-        <ImageQuality key={placement.id} placement={placement} original={original} />
+        <ImageQuality key={`quality:${placement.id}`} placement={placement} original={original} />
       )}
       {placement && original && (
         <div className="editor-image-width">
