@@ -17,3 +17,5 @@ export function BlobImage({ original, alt }: { original: Blob; alt: string }) {
 export { Choice } from "./choice"
 
 export { PercentSlider } from "./percent-slider"
+
+export { PanelHeading } from "./panel-heading"

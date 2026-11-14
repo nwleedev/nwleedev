@@ -54,6 +54,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const original = document.assets.find(({ id }) => id === placement?.assetId)
   const { unsaved, registerFlush, preserve, flushMemos } = useMemoSession()
   const readSavedRevision = useReadRevision()
+  const [drawing, setDrawing] = useState(false)
   const output = useExportSession(document.project.revision, flushMemos)
 
   async function editPlacement(id: string, change: PlacementGeometry) {
@@ -74,7 +75,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         aria-label="이미지 내보내기"
         aria-expanded={output.active}
         isDisabled={output.pending}
-        onPress={() => void output.toggle()}
+        onPress={() => {
+          setDrawing(false)
+          void output.toggle()
+        }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
         <span>내보내기</span>
@@ -113,8 +117,11 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           document={document}
           zoomHost={zoomHost}
           toolsHost={toolsHost}
-          selection={output.active && output.scope !== "all" ? output.scope : undefined}
-          onRegion={output.setRegion}
+          selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}
+          onRegion={(region) => {
+            output.setRegion(region)
+            setDrawing(false)
+          }}
           selected={selected?.kind === "memo" && (!memo || memo.hidden) ? undefined : selected}
           onSelect={(next) => {
             select(next)
@@ -147,7 +154,9 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           scope={output.scope}
           region={output.region}
           selectScope={output.selectScope}
-          close={output.close}
+          drawing={drawing}
+          startDrawing={() => setDrawing(true)}
+          close={drawing ? () => setDrawing(false) : output.close}
         /> : <Inspector
           open={inspectorOpen}
           close={() => {

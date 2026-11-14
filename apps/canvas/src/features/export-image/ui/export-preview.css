@@ -29,3 +29,64 @@
   inline-size: calc(min(100%, var(--preview-height) * var(--preview-aspect)) * var(--preview-scale));
   block-size: auto;
 }
+
+.export-preview-tools {
+  display: grid;
+  grid-template-columns: auto minmax(3rem, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.export-preview-tools output {
+  font-variant-numeric: tabular-nums;
+}
+
+.export-preview-zoom {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.export-preview-zoom:disabled {
+  color: var(--muted);
+  opacity: 0.65;
+}
+
+.export-preview-zoom svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (pointer: coarse) {
+  .export-preview-zoom {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+}
+
+@media (max-width: 25rem) {
+  .export-preview-tools {
+    grid-template-columns: auto minmax(3rem, 1fr) auto auto;
+  }
+
+  .export-preview-tools > .control-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+.export-preview-loading {
+  display: grid;
+  min-block-size: min(12rem, 30dvh);
+  place-items: center;
+  background: var(--placeholder);
+  color: var(--muted);
+}

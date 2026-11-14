@@ -58,8 +58,19 @@ export function ExportPreview({ url, aspectRatio }: { url: string; aspectRatio: 
       <img src={url} alt="내보내기 미리보기" draggable={false}
         style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties} />
     </div>
-    <PercentSlider label="미리보기 배율" minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
-      value={zoom} onChange={setZoom} />
-    <Button type="button" className="control-button" onPress={fit}>전체 보기</Button>
+    <div className="export-preview-tools">
+      <Button type="button" className="export-preview-zoom" aria-label="미리보기 축소"
+        isDisabled={zoom === fitZoom} onPress={() => setZoom(Math.max(fitZoom, zoom - zoomStep))}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5M7 10h6" /></svg>
+      </Button>
+      <PercentSlider label="미리보기 배율" hideLabel hideValue minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
+        value={zoom} onChange={setZoom} />
+      <Button type="button" className="export-preview-zoom" aria-label="미리보기 확대"
+        isDisabled={zoom === maximumZoom} onPress={() => setZoom(Math.min(maximumZoom, zoom + zoomStep))}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5M7 10h6m-3-3v6" /></svg>
+      </Button>
+      <output aria-label="현재 미리보기 배율">{zoom}%</output>
+      <Button type="button" className="control-button" onPress={fit}>전체 보기</Button>
+    </div>
   </div>
 }

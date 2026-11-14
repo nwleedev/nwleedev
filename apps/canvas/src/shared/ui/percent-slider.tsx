@@ -5,6 +5,8 @@ const maximumPercent = 100
 
 type Props = {
   label: string
+  hideLabel?: boolean
+  hideValue?: boolean
   value: number
   minValue: number
   maxValue?: number
@@ -14,12 +16,13 @@ type Props = {
   onChangeEnd?: (value: number) => void
 }
 
-export function PercentSlider({ label, value, minValue, maxValue = maximumPercent, step, formatValue = String, onChange, onChangeEnd }: Props) {
+export function PercentSlider({ label, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step, formatValue = String, onChange, onChangeEnd }: Props) {
   return (
     <Slider className="percent-slider" minValue={minValue} maxValue={maxValue} step={step} value={value}
+      aria-label={hideLabel ? label : undefined}
       onChange={onChange} onChangeEnd={onChangeEnd}>
-      <Label>{label}</Label>
-      <span aria-hidden="true">{formatValue(value)}%</span>
+      {!hideLabel && <Label>{label}</Label>}
+      {!hideValue && <span aria-hidden="true">{formatValue(value)}%</span>}
       <SliderTrack className="percent-track">
         <SliderThumb className="percent-thumb" />
       </SliderTrack>

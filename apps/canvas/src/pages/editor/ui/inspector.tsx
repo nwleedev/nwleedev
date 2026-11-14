@@ -1,8 +1,7 @@
-import { Button } from "react-aria-components/Button"
 import type { ReactNode } from "react"
 
 import { type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
-import { BlobImage } from "@/shared/ui"
+import { BlobImage, PanelHeading } from "@/shared/ui"
 
 import { ImageQuality } from "./image-quality"
 import { ImageSize } from "./image-size"
@@ -25,12 +24,7 @@ type Props = {
 export function Inspector({ children, original, placement, memo, open, close, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
     <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
-      <header className="editor-panel-heading">
-        <h2>이미지 속성</h2>
-        <Button type="button" aria-label="이미지 속성 닫기" onPress={close}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-        </Button>
-      </header>
+      <PanelHeading title="이미지 속성" close={close} />
       {original && (
         <div className="editor-selection">
           <BlobImage original={original.original} alt="선택한 이미지" />
