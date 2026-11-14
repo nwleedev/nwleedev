@@ -59,7 +59,9 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
       <h2>이미지 내보내기</h2>
       <Button type="button" onPress={close}>닫기</Button>
     </header>
-    {current && "url" in current && current.url && <ExportPreview url={current.url} />}
+    {bounds && current && "url" in current && current.url && (
+      <ExportPreview url={current.url} aspectRatio={bounds.width / bounds.height} />
+    )}
     <Choice label="범위" value={scope} options={scopes} onChange={selectScope} />
     <Choice label="형식" value={format} options={formats} onChange={setFormat} />
     {scope === "all" && <NumberField className="export-number" minValue={0} maxValue={maximumExportMargin}

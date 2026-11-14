@@ -5,11 +5,12 @@
 }
 
 .export-preview-viewport {
+  --preview-height: 18rem;
   --preview-check-light: #fff;
   --preview-check-dark: #e4e4e7;
   overflow: auto;
   overscroll-behavior: contain;
-  max-block-size: 18rem;
+  max-block-size: var(--preview-height);
   background: repeating-conic-gradient(var(--preview-check-light) 0% 25%, var(--preview-check-dark) 0% 50%) 0 / 1rem 1rem;
 }
 
@@ -25,11 +26,6 @@
 
 .export-preview-viewport img {
   display: block;
-  inline-size: calc(100% * var(--preview-scale));
+  inline-size: calc(min(100%, var(--preview-height) * var(--preview-aspect)) * var(--preview-scale));
   block-size: auto;
-}
-
-.export-preview-viewport[data-zoomed="false"] img {
-  max-block-size: 18rem;
-  object-fit: contain;
 }

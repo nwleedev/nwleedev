@@ -17,7 +17,7 @@ const direction = {
 
 type Drag = { id: number; x: number; y: number; left: number; top: number }
 
-export function ExportPreview({ url }: { url: string }) {
+export function ExportPreview({ url, aspectRatio }: { url: string; aspectRatio: number }) {
   const [zoom, setZoom] = useState(fitZoom)
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
@@ -56,7 +56,7 @@ export function ExportPreview({ url }: { url: string }) {
       tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDown={start}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
       <img src={url} alt="내보내기 미리보기" draggable={false}
-        style={{ "--preview-scale": zoom / fitZoom } as CSSProperties} />
+        style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties} />
     </div>
     <PercentSlider label="미리보기 배율" minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
       value={zoom} onChange={setZoom} />
