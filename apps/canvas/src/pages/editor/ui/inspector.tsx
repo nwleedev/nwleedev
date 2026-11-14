@@ -33,6 +33,7 @@ export function Inspector({ children, original, placement, memo, open, imageSele
       )}
       {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
       {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
+      {children}
       {placement && (
         <MemoAttachment
           key={`attachment:${placement.id}`}
@@ -40,7 +41,6 @@ export function Inspector({ children, original, placement, memo, open, imageSele
           placementId={placement.id}
         />
       )}
-      {children}
       {imageSelected && placement && original && (
         <ImageQuality key={`quality:${placement.id}`} placement={placement} original={original} />
       )}
