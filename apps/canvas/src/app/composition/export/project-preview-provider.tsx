@@ -11,7 +11,7 @@ const cardPreviewSize = 320
 async function readCardPreview(id: string, signal: AbortSignal) {
   const saved = await projects.readDocument(id)
   if (!saved) return undefined
-  const images = exportImages(saved)
+  const images = exportImages(saved, { includeMemos: false })
   const bounds = requestBounds(images, 0)
   if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return undefined
 

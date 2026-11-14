@@ -17,19 +17,19 @@ export type ExportRequest = {
 export type ExportResult = { blob: Blob; previewBlob?: Blob; clippedMemo: boolean }
 export type RenderExport = (request: ExportRequest, signal: AbortSignal) => Promise<ExportResult>
 
-export function exportImages(document: ProjectDocument): ExportImage[] {
+export function exportImages(document: ProjectDocument, options = { includeMemos: true }): ExportImage[] {
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
-  const memos = new Map(document.memos.map((memo) => [memo.placementId, memo]))
-  const bodies = readMemoBodies(document.memoUpdates)
+  const memos = options.includeMemos ? new Map(document.memos.map((memo) => [memo.placementId, memo])) : undefined
+  const bodies = memos?.size ? readMemoBodies(document.memoUpdates) : undefined
   return [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
     const asset = assets.get(placement.assetId)
     if (!asset) return []
     const { id, x, y, width, height, quality } = placement
     const rect = { x, y, width, height }
-    const memo = memos.get(id)
+    const memo = memos?.get(id)
     const item = { id, rect, original: asset.original, quality: quality / 100 }
     if (!memo) return [item]
-    return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies.get(memo.id) ?? "" } }]
+    return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies?.get(memo.id) ?? "" } }]
   })
 }
 
