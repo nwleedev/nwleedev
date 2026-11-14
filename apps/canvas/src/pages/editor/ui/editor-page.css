@@ -206,6 +206,12 @@
   max-width: calc(100% - 1rem);
 }
 
+@media (max-width: 48rem) and (pointer: coarse) {
+  .canvas-navigation > .choice {
+    display: none;
+  }
+}
+
 .image-export {
   display: grid;
   align-content: start;
