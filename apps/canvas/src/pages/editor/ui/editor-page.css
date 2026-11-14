@@ -605,6 +605,20 @@
 }
 
 @media (width > 48rem) {
+  .editor-workspace {
+    block-size: 100dvh;
+  }
+
+  .editor-workspace > .editor-canvas {
+    min-block-size: 0;
+  }
+
+  .editor-workspace > :is(.editor-inspector, .image-export) {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .editor-workspace:has(.image-export) {
     grid-template-columns: minmax(0, 1fr) minmax(20rem, min(33vw, 27rem));
   }
