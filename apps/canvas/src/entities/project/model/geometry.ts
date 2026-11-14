@@ -56,14 +56,12 @@ export function memoTextRect(box: Rect): Rect {
 }
 
 export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): Rect {
-  const { width, height } = memo
-  const centerX = image.x + (image.width - width) / 2
-  const centerY = image.y + (image.height - height) / 2
+  const { x, y, width, height } = image
   switch (memo.side) {
-    case "top": return { x: centerX, y: image.y - height, width, height }
-    case "right": return { x: image.x + image.width, y: centerY, width, height }
-    case "bottom": return { x: centerX, y: image.y + image.height, width, height }
-    case "left": return { x: image.x - width, y: centerY, width, height }
+    case "top": return { x, y: y - memo.height, width, height: memo.height }
+    case "right": return { x: x + width, y, width: memo.width, height }
+    case "bottom": return { x, y: y + height, width, height: memo.height }
+    case "left": return { x: x - memo.width, y, width: memo.width, height }
   }
 }
 
