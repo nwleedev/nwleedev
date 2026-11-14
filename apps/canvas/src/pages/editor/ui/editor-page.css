@@ -1,6 +1,8 @@
 .editor-page {
   --editor-glass: rgb(246 243 249 / 82%);
-  --editor-work-surface: #eeeaf2;
+  --editor-work-glass: rgb(240 236 245 / 62%);
+  --editor-work-light: #faf8fc;
+  --editor-work-shade: #ded8e7;
   --editor-ink: #312238;
   --editor-header-size: 4rem;
   position: relative;
@@ -110,7 +112,9 @@
   position: relative;
   min-width: 0;
   min-height: 24rem;
-  background: var(--editor-work-surface);
+  background:
+    linear-gradient(var(--editor-work-glass), var(--editor-work-glass)),
+    radial-gradient(ellipse at top left, var(--editor-work-light), var(--editor-work-shade));
 }
 
 .editor-inspector {
