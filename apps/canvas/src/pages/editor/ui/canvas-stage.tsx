@@ -21,6 +21,7 @@ type Props = {
   selection?: Region["kind"]
   onRegion: (region: Region) => void
   selected?: Selection
+  cropping: boolean
   onSelect: (target: Selection | undefined) => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
   onResizeMemo: (id: string, size: Size) => Promise<void>
@@ -28,7 +29,7 @@ type Props = {
 
 const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
 
-export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion, selected, onSelect, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
   const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
   const navigation = useRef<HTMLDivElement>(null)
@@ -118,6 +119,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
                         memo={memo}
                         memoBody={memo ? bodies.get(memo.id) ?? "" : ""}
                         selected={selected === placement.id}
+                        cropping={cropping && selected === placement.id}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
                         onEdit={onEdit}

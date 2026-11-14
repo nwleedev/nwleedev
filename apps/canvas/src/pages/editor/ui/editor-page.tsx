@@ -1,3 +1,4 @@
+import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Download } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Label } from "react-aria-components/Label"
@@ -48,10 +49,12 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
   const inspectorClose = useRef<HTMLButtonElement>(null)
   const [selected, select] = useState<Selection>()
+  const [cropTarget, setCropTarget] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
   const placement = document.placements.find(({ id }) => id === selected)
   const selectedId = placement?.id
+  const cropActive = !!placement && placement.keepRatio === false && cropTarget === selectedId
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
   const { unsaved, registerFlush, preserve, flushMemos } = useMemoSession()
@@ -63,9 +66,15 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
     if (mobileInspectorOpen) inspectorClose.current?.focus()
   }, [mobileInspectorOpen])
 
+  function selectPlacement(next: Selection | undefined) {
+    if (next !== selected) setCropTarget(undefined)
+    select(next)
+  }
+
   async function editPlacement(id: string, change: PlacementGeometry) {
     try {
       await updatePlacement(id, change)
+      if (change.kind === "ratio" && change.keepRatio) setCropTarget(undefined)
       setPlacementFailed(false)
       return true
     } catch {
@@ -102,7 +111,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           <div ref={setToolsHost} className="editor-mode-slot" />
           <div className="editor-upload-slot">
             <ImageUpload onAdded={(placementId) => {
-              select(placementId)
+              selectPlacement(placementId)
               if (!mobile) setDesktopInspectorOpen(true)
             }} />
           </div>
@@ -130,8 +139,9 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             setDrawing(false)
           }}
           selected={selectedId}
+          cropping={cropActive}
           onSelect={(next) => {
-            select(next)
+            selectPlacement(next)
             if (!mobile && next) setDesktopInspectorOpen(true)
           }}
           onEdit={editPlacement}
@@ -178,7 +188,14 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           placementFailed={placementFailed}
           memoResizeFailed={memoResizeFailed}
           editPlacement={editPlacement}
+          cropping={cropActive}
         >
+          {placement && <ToggleButton className="control-button editor-crop-toggle"
+            isDisabled={placement.keepRatio !== false}
+            isSelected={cropActive}
+            onChange={(enabled) => setCropTarget(enabled ? placement.id : undefined)}>
+            자르기
+          </ToggleButton>}
           {document.memos.map(({ id, placementId }) => (
             <div key={id} hidden={placementId !== selectedId}>
               <MemoField

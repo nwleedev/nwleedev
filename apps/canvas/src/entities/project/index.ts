@@ -34,3 +34,5 @@ export type ProjectDocument = {
   memos: readonly Memo[]
   memoUpdates: readonly MemoUpdate[]
 }
+
+export { cropEdge, initialCrop } from "./model/crop"

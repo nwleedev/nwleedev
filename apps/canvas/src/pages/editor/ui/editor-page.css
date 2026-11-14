@@ -719,3 +719,8 @@
     overflow-wrap: anywhere;
   }
 }
+
+.editor-crop-toggle[data-selected] {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+}

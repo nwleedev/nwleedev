@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, resizePlacementAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
+import { attachedMemoRect, cropEdge, initialCrop, resizePlacementAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
 
 import { memoSizeAtEdge, resizeImageEdge } from "../model/resize-edge"
 import { EdgeHandle } from "./edge-handle"
 import { ResizeHandle } from "./resize-handle"
 
 const minimumWidth = 1
+const cropSides = ["left", "right", "top", "bottom"] as const
 
 type Props = {
   asset: Asset
@@ -15,6 +16,7 @@ type Props = {
   memo?: Memo
   memoBody: string
   selected: boolean
+  cropping: boolean
   movable: boolean
   dragCancelled: () => boolean
   onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
@@ -39,14 +41,25 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, selected, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
+export function CanvasAsset({ asset, placement, memo, memoBody, selected, cropping, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
   const [preview, setPreview] = useState<Size & { dx?: number; dy?: number }>()
   const [memoPreview, setMemoPreview] = useState<Size>()
+  const [cropPreview, setCropPreview] = useState<ReturnType<typeof cropEdge>>()
   const { id, x, y } = placement
   const { width, height } = preview ?? placement
-  const imageRect = { x: preview?.dx ?? 0, y: preview?.dy ?? 0, width, height }
+  const imageRect = (cropping && cropPreview?.frame) || { x: preview?.dx ?? 0, y: preview?.dy ?? 0, width, height }
   const baseRect = { x: 0, y: 0, width: placement.width, height: placement.height }
+  const savedCrop = placement.crop
+  const sourceBounds = savedCrop
+    ? { originalWidth: savedCrop.width, originalHeight: savedCrop.height }
+    : asset
+  const fittedSource = cropping ? initialCrop(baseRect, sourceBounds) : undefined
+  const cropSource = fittedSource && {
+    ...fittedSource,
+    x: fittedSource.x + (savedCrop?.x ?? 0),
+    y: fittedSource.y + (savedCrop?.y ?? 0),
+  }
   const baseNote = memo && attachedMemoRect(baseRect, memo)
   const note = memo && attachedMemoRect(imageRect, { ...memo, ...memoPreview })
   const textBox = note && memoTextRect(note)
@@ -77,7 +90,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           void onEdit(id, { kind: "position", x: x + offset.x, y: y + offset.y })
         }}
       >
-        <Image image={image} {...imageRect} crop={placement.crop} />
+        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.source) || cropSource || placement.crop} />
         {selected && <Rect {...imageRect} stroke={accent} listening={false} />}
         {note && (
           <>
@@ -88,7 +101,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           </>
         )}
       </Group>
-      {selected && !memo && (
+      {selected && !cropping && !memo && (
         <ResizeHandle
           point={{ x: width, y: height }}
           fill={surface}
@@ -107,7 +120,26 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           }}
         />
       )}
-      {selected && memo && baseNote && (
+      {cropSource && cropSides.map((side) => (
+        <EdgeHandle key={side} rect={baseRect} side={side} stroke={accent} draggable={movable}
+          dragCancelled={dragCancelled} cancel={() => setCropPreview(undefined)}
+          change={(delta, commit) => {
+            const next = cropEdge(baseRect, cropSource, side, delta)
+            if (!commit) {
+              setCropPreview(next)
+              return
+            }
+            if (next.frame === baseRect) {
+              setCropPreview(undefined)
+              return
+            }
+            setCropPreview(next)
+            const frame = next.frame
+            void onEdit(id, { kind: "crop", ...frame, x: x + frame.x, y: y + frame.y, crop: next.source })
+              .finally(() => setCropPreview(undefined))
+          }} />
+      ))}
+      {selected && !cropping && memo && baseNote && (
         <>
           <EdgeHandle rect={baseRect} side={memo.side} stroke={accent} draggable={movable}
             dragCancelled={dragCancelled} cancel={() => setPreview(undefined)}

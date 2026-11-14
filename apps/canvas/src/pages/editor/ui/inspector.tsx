@@ -14,6 +14,7 @@ type Props = {
   placement?: Placement
   memo?: Memo
   open: boolean
+  cropping: boolean
   close: () => void
   closeRef: Ref<HTMLButtonElement>
   placementFailed: boolean
@@ -21,7 +22,7 @@ type Props = {
   editPlacement: (id: string, change: PlacementGeometry) => Promise<boolean>
 }
 
-export function Inspector({ children, original, placement, memo, open, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: Props) {
+export function Inspector({ children, original, placement, memo, open, cropping, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
     <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
       <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
@@ -35,7 +36,7 @@ export function Inspector({ children, original, placement, memo, open, close, cl
       )}
       {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
       {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
-      {placement && original && <ImageSize key={placement.id} original={original} placement={placement} save={editPlacement} />}
+      {placement && original && <ImageSize key={placement.id} original={original} placement={placement} cropping={cropping} save={editPlacement} />}
       {children}
       {placement && (
         <MemoAttachment
