@@ -1,0 +1,13 @@
+.editor-memo-field {
+  block-size: 100%;
+}
+
+.editor-memo-field textarea {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  resize: none;
+  background: var(--surface);
+}

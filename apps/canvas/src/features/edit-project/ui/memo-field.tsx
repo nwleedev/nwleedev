@@ -4,10 +4,12 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import type { MemoUpdate } from "@/entities/project"
 
-import { useSaveMemo } from "@/features/edit-project"
+import { useSaveMemo } from "../operations"
 
 import { useMemoInputSession } from "../model/use-memo-session"
 import { bindMemoInput } from "../model/memo-input"
+
+import "./memo-field.css"
 
 type Props = {
   memoId: string

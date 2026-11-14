@@ -12,7 +12,7 @@ import { Choice, IconButton } from "@/shared/ui"
 import type { Region } from "@/features/export-image"
 import { RegionPicker } from "./region-picker"
 import { useViewport } from "../model/use-viewport"
-import { MemoField } from "./memo-field"
+import { MemoField } from "@/features/edit-project"
 import { CanvasAsset } from "./canvas-asset"
 
 type Props = {

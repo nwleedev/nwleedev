@@ -17,7 +17,7 @@ import { EditorHeader } from "./editor-header"
 import { ImageUpload } from "./image-upload"
 import { Inspector } from "./inspector"
 import { useExportSession } from "../model/use-export-session"
-import { MemoSessionContext, useMemoSession } from "../model/use-memo-session"
+import { MemoSessionContext, useMemoSession } from "@/features/edit-project"
 import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
