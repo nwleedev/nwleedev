@@ -9,11 +9,10 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 
-import { useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
+import { ImageUpload, useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
 import { ImageExport } from "@/features/export-image"
 import { CanvasStage, type Selection } from "@/widgets/editor-canvas"
 import { EditorHeader } from "./editor-header"
-import { ImageUpload } from "./image-upload"
 import { Inspector } from "@/widgets/image-inspector"
 import { useExportSession } from "../model/use-export-session"
 import { MemoSessionContext, useMemoSession } from "@/features/edit-project"

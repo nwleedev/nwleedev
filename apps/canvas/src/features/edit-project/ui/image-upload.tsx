@@ -3,7 +3,7 @@ import { FileTrigger } from "react-aria-components/FileTrigger"
 import { Button } from "react-aria-components/Button"
 import { useState } from "react"
 
-import { useEditPlacement } from "@/features/edit-project"
+import { useEditPlacement } from "../operations"
 
 import { readImage } from "../model/read-image"
 

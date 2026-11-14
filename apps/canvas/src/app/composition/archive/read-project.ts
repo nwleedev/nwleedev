@@ -2,6 +2,7 @@ import { BlobReader, BlobWriter, TextWriter, ZipReader } from "@zip.js/zip.js"
 
 import type { ProjectDocument } from "@/entities/project"
 import { checkExtractedSize, checkOriginals, checkZipSize, maxOriginals, format, manifestName, originalEntry, version, parseManifest, restoreDocument } from "@/features/project-archive/composition"
+import { readImageDimensions } from "@/shared/image"
 
 export { UnsupportedArchiveVersion } from "@/features/project-archive/composition"
 
@@ -36,23 +37,9 @@ export async function readProjectArchive(file: Blob, signal?: AbortSignal): Prom
       const entry = entries.get(originalEntry(index))
       if (!entry || entry.directory) throw new Error("Missing original image")
       const original = await entry.getData(new BlobWriter(asset.mimeType), options)
-      signal?.throwIfAborted()
-      const url = URL.createObjectURL(original)
-      const image = new Image()
-      function stopDecode() {
-        image.removeAttribute("src")
-      }
-      signal?.addEventListener("abort", stopDecode, { once: true })
-      try {
-        image.src = url
-        await image.decode()
-        signal?.throwIfAborted()
-        if (image.naturalWidth !== asset.originalWidth || image.naturalHeight !== asset.originalHeight) {
-          throw new Error("Image dimensions do not match")
-        }
-      } finally {
-        signal?.removeEventListener("abort", stopDecode)
-        URL.revokeObjectURL(url)
+      const { width, height } = await readImageDimensions(original, signal)
+      if (width !== asset.originalWidth || height !== asset.originalHeight) {
+        throw new Error("Image dimensions do not match")
       }
       return original
     }, signal)
