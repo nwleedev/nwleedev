@@ -1,1 +1,1 @@
-export type Selection = { placementId: string; kind: "image" | "memo" }
+export type Selection = string

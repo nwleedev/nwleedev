@@ -78,8 +78,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function hitTarget(shape: Konva.Node | null | undefined): Selection | undefined {
-    const placementId = shape?.findAncestor(".placement", true)?.id()
-    if (placementId) return { placementId, kind: shape?.hasName("memo") ? "memo" : "image" }
+    return shape?.findAncestor(".placement", true)?.id() || undefined
   }
 
   function down(event: ReactPointerEvent<HTMLDivElement>) {
@@ -97,16 +96,14 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const hit = hitTarget(shape)
     const handMode = hand || space.current
     const touch = event.pointerType === "touch"
-    const selectedImage = selected?.kind === "image" ? selected.placementId : null
-    const touchedImage = hit?.kind === "image" ? hit.placementId : null
     const pan = handMode || (!handle && (touch
-      ? touchDragTarget(selectedImage, touchedImage, handMode) === "viewport"
+      ? touchDragTarget(selected ?? null, hit ?? null, handMode) === "viewport"
       : !placement))
     if (!handMode && !touch && hit) select(hit)
     active.set(event.pointerId, { point, origin: point, hit, pan, moved: false })
     if (active.size > 1) {
       cancelDrags()
-    } else if (pan || hit?.kind === "memo") {
+    } else if (pan) {
       suspend(placement)
       suspend(handle)
     }
@@ -150,7 +147,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       const shape = stage.current?.getIntersection(local(event))
       const released = hitTarget(shape)
       if (shape?.hasName("resize-handle")) return
-      if (contact.hit?.placementId === released?.placementId && contact.hit?.kind === released?.kind) select(released)
+      if (contact.hit === released) select(released)
     }
   }
 

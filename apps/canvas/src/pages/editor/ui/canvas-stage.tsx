@@ -117,7 +117,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
                         placement={placement}
                         memo={memo}
                         memoBody={memo ? bodies.get(memo.id) ?? "" : ""}
-                        selected={selected?.placementId === placement.id ? selected.kind : undefined}
+                        selected={selected === placement.id}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
                         onEdit={onEdit}

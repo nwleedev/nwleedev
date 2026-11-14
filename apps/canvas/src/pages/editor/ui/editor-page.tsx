@@ -50,7 +50,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const [selected, select] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
-  const placement = document.placements.find(({ id }) => id === selected?.placementId)
+  const placement = document.placements.find(({ id }) => id === selected)
   const selectedId = placement?.id
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
@@ -102,7 +102,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           <div ref={setToolsHost} className="editor-mode-slot" />
           <div className="editor-upload-slot">
             <ImageUpload onAdded={(placementId) => {
-              select({ placementId, kind: "image" })
+              select(placementId)
               if (!mobile) setDesktopInspectorOpen(true)
             }} />
           </div>
@@ -129,7 +129,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             output.setRegion(region)
             setDrawing(false)
           }}
-          selected={selected?.kind === "memo" && (!memo || memo.hidden) ? undefined : selected}
+          selected={selectedId}
           onSelect={(next) => {
             select(next)
             if (!mobile && next) setDesktopInspectorOpen(true)
@@ -172,7 +172,6 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             if (mobile) inspectorTrigger.current?.focus()
             else stageHost.current?.querySelector<HTMLElement>(".editor-stage")?.focus()
           }}
-          imageSelected={selected?.kind === "image"}
           original={original}
           placement={placement}
           memo={memo}

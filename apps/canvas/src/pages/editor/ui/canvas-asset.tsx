@@ -13,7 +13,7 @@ type Props = {
   placement: Placement
   memo?: Memo
   memoBody: string
-  selected?: "image" | "memo"
+  selected: boolean
   movable: boolean
   dragCancelled: () => boolean
   onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
@@ -75,17 +75,17 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
         }}
       >
         <Image image={image} width={width} height={height} crop={placement.crop} />
-        {selected === "image" && <Rect width={width} height={height} stroke={accent} listening={false} />}
+        {selected && <Rect width={width} height={height} stroke={accent} listening={false} />}
         {note && (
           <>
-            <Rect {...note} name="memo" fill={surface} stroke={selected === "memo" ? accent : undefined} />
+            <Rect {...note} name="memo" fill={surface} stroke={selected ? accent : undefined} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
             )}
           </>
         )}
       </Group>
-      {selected === "image" && (
+      {selected && (
         <ResizeHandle
           point={{ x: width, y: height }}
           fill={surface}
@@ -104,7 +104,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           }}
         />
       )}
-      {selected === "memo" && memo && note && (
+      {selected && memo && note && (
         <ResizeHandle
           point={memoCorner(note, memo.side)}
           fill={surface}

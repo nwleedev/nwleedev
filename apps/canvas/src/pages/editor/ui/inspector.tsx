@@ -16,13 +16,12 @@ type Props = {
   open: boolean
   close: () => void
   closeRef: Ref<HTMLButtonElement>
-  imageSelected: boolean
   placementFailed: boolean
   memoResizeFailed: boolean
   editPlacement: (id: string, change: PlacementGeometry) => Promise<boolean>
 }
 
-export function Inspector({ children, original, placement, memo, open, close, closeRef, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {
+export function Inspector({ children, original, placement, memo, open, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
     <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
       <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
@@ -45,7 +44,7 @@ export function Inspector({ children, original, placement, memo, open, close, cl
           placementId={placement.id}
         />
       )}
-      {imageSelected && placement && original && (
+      {placement && original && (
         <ImageQuality key={`quality:${placement.id}`} placement={placement} original={original} />
       )}
     </aside>
