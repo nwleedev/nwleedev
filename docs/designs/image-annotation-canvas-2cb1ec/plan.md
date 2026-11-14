@@ -462,6 +462,8 @@ WebKit의 iPhone 15 에뮬레이션과 영구 프로필에서 운영 빌드로 �
 
 320×460px, 글자 크기 200%에서 패널에 적용한 좌우 여백도 확대되면서 한국어 제목이 세 줄로 나뉘었다. 제목 크기나 닫기 버튼을 줄이는 대신 화면 폭에 맞게 좌우 여백을 제한하고 단어 사이에서 줄을 나눴다. Chromium, Firefox와 WebKit에서 같은 화면에 변경 전 스타일을 다시 적용해 비교했다. 내보내기 제목 높이는 162px에서 108px로 줄었고 패널 스크롤 너비는 320px를 유지했다. 세 브라우저에서 PNG를 저장했다.
 
+WebKit에서 일반 자동화 컨텍스트로 이미지 추가 실패를 재현했다. 파일 선택은 완료됐고 별도의 PNG 디코딩 검사도 성공했다. 같은 컨텍스트의 IndexedDB에서 File과 Blob을 저장하면 `Error preparing Blob/File data to be stored in object store`로 트랜잭션이 중단됐고 Uint8Array 저장은 성공했다. 영구 프로필에서는 앞선 PNG 추가와 내보내기가 동작했다. WebKit은 임시 세션의 IndexedDB Blob 쓰기를 막는 동작을 기록하고 있다. 임시 세션 지원 여부를 정한 뒤 원본 바이트 저장 형식, 기존 Blob 호환과 대표 이미지 열 장에 대한 메모리 비용을 검토한다. [WebKit 임시 세션의 Blob 쓰기](https://bugs.webkit.org/show_bug.cgi?id=286561)
+
 ## 화면 통합과 배포 확인
 
 목록에서 작업 열기, 메모 편집, 이미지 내보내기, ZIP으로 다시 열기를 이어서 확인한다. 정적 배포에서 편집 주소로 직접 진입하거나 새로고침할 때 앱이 열리고 Worker 파일을 로드하는지 확인한다. TDD는 적용하지 않는다. 앞 절차의 동작 검사를 통과한 운영 빌드를 대상으로 화면과 배포 환경을 확인한다. [Vite Worker 지원](https://vite.dev/guide/features#web-workers), [React Router SPA 배포](https://reactrouter.com/how-to/spa)
