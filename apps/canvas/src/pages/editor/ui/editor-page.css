@@ -416,3 +416,51 @@
     display: none;
   }
 }
+
+.memo-attachment-settings {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.memo-visibility {
+  display: flex;
+  min-block-size: var(--control-touch);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.memo-visibility-track {
+  display: flex;
+  align-items: center;
+  inline-size: var(--control-touch);
+  block-size: var(--space-6);
+  box-sizing: border-box;
+  padding-inline: var(--space-1);
+  border-radius: var(--space-6);
+  background: var(--line-strong);
+}
+
+.memo-visibility-track::before {
+  content: "";
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.memo-visibility[data-selected] .memo-visibility-track {
+  justify-content: end;
+  background: var(--accent-ink);
+}
+
+.memo-visibility[data-focus-visible] .memo-visibility-track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.memo-visibility[data-disabled] {
+  cursor: default;
+  opacity: 0.65;
+}

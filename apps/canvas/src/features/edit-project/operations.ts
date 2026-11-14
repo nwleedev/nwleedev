@@ -12,6 +12,7 @@ export type EditPlacement = {
 export type EditMemo = {
   addMemo: (placementId: string) => Promise<void>
   updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
+  updateMemoVisibility: (memoId: string, hidden: boolean) => Promise<void>
   updateMemoSize: (memoId: string, size: Size) => Promise<void>
 }
 export type ReadRevision = () => Promise<number>

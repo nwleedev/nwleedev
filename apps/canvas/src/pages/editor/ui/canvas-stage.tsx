@@ -33,7 +33,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
   const navigation = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>()
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
-  const memos = new Map(document.memos.map((memo) => [memo.placementId, memo]))
+  const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
   useEffect(() => {

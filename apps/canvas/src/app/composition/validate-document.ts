@@ -28,7 +28,8 @@ export function validateDocument(document: ProjectDocument) {
   for (const memo of memos) {
     if (
       !placementIds.has(memo.placementId) ||
-      !memoSides.includes(memo.side)
+      !memoSides.includes(memo.side) ||
+      (memo.hidden !== undefined && typeof memo.hidden !== "boolean")
     ) throw new Error("Invalid memo")
     validateSize(memo)
   }

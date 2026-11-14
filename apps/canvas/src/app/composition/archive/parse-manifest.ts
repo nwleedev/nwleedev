@@ -53,12 +53,15 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
   const memos = records(root.memos).map((memo) => {
     const side = memoSides.find((candidate) => candidate === memo.side)
     if (!side) throw new Error("Invalid memo side")
+    const { hidden } = memo
+    if (hidden !== undefined && typeof hidden !== "boolean") throw new Error("Invalid memo visibility")
     return {
       id: string(memo.id),
       placementId: string(memo.placementId),
       width: number(memo.width),
       height: number(memo.height),
       body: string(memo.body),
+      hidden,
       side,
     }
   })

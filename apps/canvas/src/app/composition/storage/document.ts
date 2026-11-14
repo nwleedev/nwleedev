@@ -174,6 +174,18 @@ export function documentStorage(
       })
     },
 
+    async updateMemoVisibility(projectId: string, memoId: string, hidden: boolean) {
+      await commitEdit(projectId, async (tx) => {
+        const memos = tx.objectStore("memos")
+        const memo = await memos.get(memoId)
+        const placement = memo && await tx.objectStore("placements").get(memo.placementId)
+        if (!memo || placement?.projectId !== projectId) throw new Error("Memo no longer exists")
+        if ((memo.hidden ?? false) === hidden) return false
+        await memos.put({ ...memo, hidden })
+        return true
+      })
+    },
+
     async updateMemoSize(projectId: string, memoId: string, size: Size) {
       await commitEdit(projectId, async (tx) => {
         const memos = tx.objectStore("memos")

@@ -10,18 +10,18 @@ import { projects } from "./browser-projects"
 
 export function ProjectEditorProvider({ children, projectId }: PropsWithChildren<{ projectId: string }>) {
   const { revalidate } = useRevalidator()
-  const [imageWrites] = useState(() => new Map<string, Promise<void>>())
+  const [trackedWrites] = useState(() => new Map<string, Promise<void>>())
   const commit = useCallback(async (operation: Promise<unknown>) => {
     await operation
     await revalidate()
   }, [revalidate])
-  const commitImage = useCallback((key: string, operation: Promise<unknown>) => {
+  const commitTracked = useCallback((key: string, operation: Promise<unknown>) => {
     const write = commit(operation)
-    imageWrites.set(key, write)
+    trackedWrites.set(key, write)
     return write.then(() => {
-      if (imageWrites.get(key) === write) imageWrites.delete(key)
+      if (trackedWrites.get(key) === write) trackedWrites.delete(key)
     })
-  }, [commit, imageWrites])
+  }, [commit, trackedWrites])
 
   const saveMemo = useCallback<SaveMemo>(
     (update) => commit(projects.saveMemoUpdate(projectId, update)),
@@ -29,21 +29,22 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
   )
   const placement = useMemo<EditPlacement>(() => ({
     addImage: (image) => commit(projects.addImage(projectId, { ...image, projectId })),
-    renameImage: (id, name) => commitImage(`name:${id}`, projects.renameImage(projectId, id, name)),
-    updateQuality: (id, quality) => commitImage(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
+    renameImage: (id, name) => commitTracked(`name:${id}`, projects.renameImage(projectId, id, name)),
+    updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
     updatePlacement: (id, change) => commit(projects.updatePlacement(projectId, id, change)),
-  }), [commit, commitImage, projectId])
+  }), [commit, commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
     addMemo: (id) => commit(projects.addMemo(projectId, id)),
     updateMemoSide: (id, side) => commit(projects.updateMemoSide(projectId, id, side)),
+    updateMemoVisibility: (id, hidden) => commitTracked(`visibility:${id}`, projects.updateMemoVisibility(projectId, id, hidden)),
     updateMemoSize: (id, size) => commit(projects.updateMemoSize(projectId, id, size)),
-  }), [commit, projectId])
+  }), [commit, commitTracked, projectId])
   const readRevision = useCallback(async () => {
-    await Promise.all(imageWrites.values())
+    await Promise.all(trackedWrites.values())
     const saved = await projects.read(projectId)
     if (!saved) throw data(null, { status: 404 })
     return saved.revision
-  }, [projectId, imageWrites])
+  }, [projectId, trackedWrites])
 
   return (
     <SaveMemoContext value={saveMemo}>

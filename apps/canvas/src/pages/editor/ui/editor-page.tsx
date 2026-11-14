@@ -107,7 +107,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           toolsHost={toolsHost}
           selection={output.active && output.scope !== "all" ? output.scope : undefined}
           onRegion={output.setRegion}
-          selected={selected?.kind === "memo" && !memo ? undefined : selected}
+          selected={selected?.kind === "memo" && (!memo || memo.hidden) ? undefined : selected}
           onSelect={select}
           onEdit={editPlacement}
           onResizeMemo={async (id, size) => {

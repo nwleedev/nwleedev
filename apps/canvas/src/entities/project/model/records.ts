@@ -23,6 +23,7 @@ export type Placement = {
 export type Memo = {
   id: string
   placementId: string
+  hidden?: boolean
   side: "top" | "right" | "bottom" | "left"
   width: number
   height: number

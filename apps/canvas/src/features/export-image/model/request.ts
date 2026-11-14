@@ -19,7 +19,7 @@ export type RenderExport = (request: ExportRequest, signal: AbortSignal) => Prom
 
 export function exportImages(document: ProjectDocument, options = { includeMemos: true }): ExportImage[] {
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
-  const memos = options.includeMemos ? new Map(document.memos.map((memo) => [memo.placementId, memo])) : undefined
+  const memos = options.includeMemos ? new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])) : undefined
   const bodies = memos?.size ? readMemoBodies(document.memoUpdates) : undefined
   return [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
     const asset = assets.get(placement.assetId)
