@@ -16,6 +16,7 @@ import { CanvasAsset } from "./canvas-asset"
 type Props = {
   document: ProjectDocument
   zoomHost: HTMLDivElement | null
+  toolsHost: HTMLDivElement | null
   selection?: Region["kind"]
   onRegion: (region: Region) => void
   selected?: Selection
@@ -26,7 +27,7 @@ type Props = {
 
 const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
 
-export function CanvasStage({ document, zoomHost, selection, onRegion, selected, onSelect, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion, selected, onSelect, onEdit, onResizeMemo }: Props) {
   const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>()
@@ -48,11 +49,21 @@ export function CanvasStage({ document, zoomHost, selection, onRegion, selected,
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
       <div className="canvas-navigation" role="group" aria-label="캔버스 화면 조작">
-        <Button className="control-button" type="button" aria-pressed={viewport.hand} onPress={() => viewport.setHand(!viewport.hand)}>화면 이동</Button>
         <Button className="control-button" type="button" onPress={viewport.fit}>전체 보기</Button>
         <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
           options={inputOptions} onChange={viewport.setInput} />
       </div>
+      {toolsHost && createPortal(
+        <div className="editor-mode">
+          <Button type="button" aria-label="선택" aria-pressed={!viewport.hand} onPress={() => viewport.setHand(false)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-7 1-3 7z" /></svg>
+          </Button>
+          <Button type="button" aria-label="화면 이동" aria-pressed={viewport.hand} onPress={() => viewport.setHand(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v3a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-3-5a1.6 1.6 0 0 1 2.5-2Z" /></svg>
+          </Button>
+        </div>,
+        toolsHost,
+      )}
       {zoomHost && createPortal(
         <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
           <Button type="button" aria-label="축소" onPress={() => viewport.zoom(false)}>−</Button>

@@ -1,50 +1,72 @@
-.editor-header,
-.editor-document,
-.editor-file-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+.editor-page {
+  --editor-glass: rgb(246 243 249 / 82%);
+  --editor-work-surface: #eeeaf2;
+  --editor-ink: #312238;
+  --editor-header-size: 4rem;
+  position: relative;
+  color: var(--editor-ink);
 }
 
 .editor-header {
-  padding: 0.375rem 1rem;
-  min-height: 2.5rem;
-  border-bottom: 1px solid var(--line);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-block-size: var(--editor-header-size);
+  padding-inline: var(--space-4);
+  background: var(--editor-glass);
+  backdrop-filter: blur(8px);
 }
 
-.editor-document {
-  min-width: 0;
+.editor-document,
+.editor-tools,
+.editor-mode,
+.editor-file-actions,
+.editor-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
 }
 
 .editor-document h1 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-item);
   overflow-wrap: anywhere;
 }
 
 .editor-document a {
-  color: var(--muted);
+  color: inherit;
 }
 
 .editor-file-actions {
-  margin-inline-start: auto;
+  justify-content: end;
 }
 
-.editor-image-upload {
-  display: grid;
-  place-items: center;
-  min-inline-size: 2rem;
-  min-block-size: 2rem;
-  padding: 0;
+.editor-tools button,
+.editor-file-actions button {
+  min-inline-size: 24px;
+  min-block-size: 24px;
   border: 0;
   background: transparent;
-  color: var(--text);
+  color: inherit;
 }
 
-.editor-image-upload svg {
-  width: 1.25rem;
-  height: 1.25rem;
+.editor-tools button {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+  padding: 0;
+}
+
+.editor-tools svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -52,22 +74,20 @@
   stroke-linejoin: round;
 }
 
-.editor-output-actions,
-.editor-zoom {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
+.editor-mode button[aria-pressed="true"] svg {
+  fill: var(--accent);
 }
 
-.editor-header button {
-  font: inherit;
+.image-export-trigger span {
+  display: none;
 }
 
-.editor-file-actions button {
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  min-block-size: 24px;
+.editor-tooltip {
+  z-index: 4;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--text);
+  color: var(--surface);
 }
 
 .editor-zoom output {
@@ -76,22 +96,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.editor-zoom button {
-  min-inline-size: 24px;
-  min-block-size: 24px;
-}
-
 .editor-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
   min-height: 75vh;
 }
 
+.editor-workspace > :is(.editor-inspector, .image-export) {
+  padding-block-start: calc(var(--editor-header-size) + var(--space-6));
+}
+
 .editor-canvas {
   position: relative;
   min-width: 0;
   min-height: 24rem;
-  background: var(--placeholder);
+  background: var(--editor-work-surface);
 }
 
 .editor-inspector {
@@ -157,20 +176,13 @@
 
 .canvas-navigation {
   position: absolute;
-  inset: 0.5rem 0.5rem auto auto;
+  inset: calc(var(--editor-header-size) + var(--space-2)) var(--space-2) auto auto;
   z-index: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem;
   max-width: calc(100% - 1rem);
-}
-
-.editor-file-actions .image-export-trigger {
-  color: var(--accent-ink, var(--text));
-  background: transparent;
-  border: 0;
-  min-height: 24px;
 }
 
 .image-export {
@@ -298,40 +310,60 @@
 }
 
 @media (max-width: 48rem) {
-  .editor-header {
+  .editor-page {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, auto);
-    gap: 0.25rem 0.75rem;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "document document document export"
+      "canvas canvas canvas canvas"
+      "mode upload zoom zoom"
+      "archive archive archive archive";
+    --editor-header-size: 4.75rem;
   }
 
-  .editor-document {
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  .editor-file-actions {
+  .editor-header,
+  .editor-tools,
+  .editor-file-actions,
+  .editor-workspace {
     display: contents;
   }
 
-  .editor-output-actions {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-  }
-
-  .editor-header button,
-  .editor-file-actions .image-export-trigger {
+  .editor-document,
+  .image-export-trigger {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+    padding: var(--space-2);
+    background: var(--editor-glass);
+    backdrop-filter: blur(8px);
     min-block-size: var(--control-touch);
   }
 
-  .editor-image-upload,
-  .editor-zoom button {
-    min-inline-size: var(--control-touch);
+  .editor-document {
+    grid-area: document;
   }
 
-  .editor-workspace {
-    display: flex;
-    flex-direction: column;
-    min-block-size: 0;
+  .editor-tools .image-export-trigger {
+    grid-area: export;
+    padding-inline: var(--space-3);
+    background: var(--editor-glass);
+    color: var(--accent-ink);
+  }
+
+  .image-export-trigger svg {
+    display: none;
+  }
+
+  .image-export-trigger span {
+    display: inline;
+  }
+
+  .editor-page > [role="alert"],
+  .editor-canvas,
+  .editor-touch-tools,
+  .editor-inspector,
+  .image-export {
+    grid-column: 1 / -1;
   }
 
   .editor-canvas {
@@ -339,34 +371,51 @@
   }
 
   .canvas-navigation {
-    inset: auto 0.5rem 0.5rem;
-    justify-content: center;
+    inset: var(--space-2) var(--space-2) auto;
+    justify-content: end;
     max-width: none;
   }
 
-  .canvas-navigation button {
+  .canvas-navigation button,
+  .editor-mode button,
+  .editor-tools .editor-image-upload,
+  .editor-zoom button {
     min-block-size: var(--control-touch);
+    min-inline-size: var(--control-touch);
+  }
+
+  .editor-canvas {
+    grid-area: canvas;
+  }
+
+  .editor-tools > div:first-child { grid-area: mode; }
+  .editor-tools > div:nth-child(2) { grid-area: upload; }
+  .editor-file-actions > div:first-child { grid-area: archive; }
+  .editor-file-actions > div:nth-child(2) { grid-area: zoom; }
+
+  .editor-file-actions > div:first-child {
+    justify-self: end;
+    padding-inline: var(--space-2);
   }
 
   .editor-touch-tools {
     display: flex;
     justify-content: center;
-    padding: 0.375rem 1rem;
+    padding: var(--space-2) var(--space-4);
     border-block-start: 1px solid var(--line);
   }
 
   .editor-touch-tools button {
     min-block-size: var(--control-touch);
-    padding-inline: 1rem;
+    padding-inline: var(--space-4);
     border: 1px solid var(--line);
-    border-radius: 0.25rem;
+    border-radius: var(--space-1);
     background: var(--surface);
     color: var(--text);
-    font: inherit;
   }
 
-  .editor-inspector,
-  .image-export {
+  .editor-workspace > :is(.editor-inspector, .image-export) {
+    padding-block-start: var(--space-6);
     border-inline-start: 0;
     border-block-start: 1px solid var(--line);
   }
@@ -377,47 +426,5 @@
 
   .editor-inspector[data-mobile-open="false"] {
     display: none;
-  }
-
-  .editor-inspector:focus-within,
-  .image-export:focus-within {
-    scroll-margin-block: 0.75rem;
-  }
-}
-
-@media (max-width: 48rem) {
-  .editor-output-actions {
-    flex-wrap: wrap;
-    min-inline-size: 0;
-  }
-
-  .editor-file-actions > *,
-  .editor-output-actions > * {
-    max-inline-size: 100%;
-  }
-
-  .editor-file-actions button {
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 20em) {
-  .editor-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .editor-file-actions {
-    display: flex;
-    grid-column: 1 / -1;
-    justify-content: space-between;
-    margin-inline-start: 0;
-  }
-
-  .editor-file-actions button {
-    max-inline-size: 100%;
-  }
-
-  .editor-zoom {
-    flex-wrap: wrap;
   }
 }

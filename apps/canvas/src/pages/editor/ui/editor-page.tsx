@@ -3,6 +3,7 @@ import { Label } from "react-aria-components/Label"
 import { TextArea } from "react-aria-components/TextArea"
 import { TextField } from "react-aria-components/TextField"
 import { Button } from "react-aria-components/Button"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useState } from "react"
 
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
@@ -24,6 +25,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const { updatePlacement } = useEditPlacement()
   const { updateMemoSize } = useEditMemo()
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
+  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [selected, select] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
@@ -48,25 +50,31 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   return (
     <main className="editor-page">
       <EditorHeader title={document.project.title}>
-        <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
+        <div className="editor-tools" role="group" aria-label="편집 도구">
+          <div ref={setToolsHost} />
+          <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
+          <TooltipTrigger>
+            <Button
+              ref={output.trigger}
+              className="image-export-trigger"
+              type="button"
+              aria-label="이미지 내보내기"
+              aria-expanded={output.active}
+              isDisabled={output.pending}
+              onPress={() => void output.toggle()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+              <span>내보내기</span>
+            </Button>
+            <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
+          </TooltipTrigger>
+        </div>
         <div className="editor-file-actions">
           <ProjectDownload title={document.project.title} beforeDownload={async () => {
             await flushMemos()
             await readSavedRevision()
           }} />
-          <div className="editor-output-actions">
-            <div ref={setZoomHost} />
-            <Button
-              ref={output.trigger}
-              className="image-export-trigger"
-              type="button"
-              aria-expanded={output.active}
-              isDisabled={output.pending}
-              onPress={() => void output.toggle()}
-            >
-              이미지 내보내기
-            </Button>
-          </div>
+          <div ref={setZoomHost} />
         </div>
       </EditorHeader>
       {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
@@ -74,6 +82,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         <CanvasStage
           document={document}
           zoomHost={zoomHost}
+          toolsHost={toolsHost}
           selection={output.active && output.scope !== "all" ? output.scope : undefined}
           onRegion={output.setRegion}
           selected={selected?.kind === "memo" && !memo ? undefined : selected}
