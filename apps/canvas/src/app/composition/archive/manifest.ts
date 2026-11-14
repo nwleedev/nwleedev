@@ -2,7 +2,8 @@ import { readMemoBodies, type Asset, type Memo, type Placement, type ProjectDocu
 
 export const manifestName = "manifest.json"
 export const format = "nwlee.canvas"
-export const version = 1
+export const legacyVersion = 1
+export const version = 2
 
 export type Manifest = {
   format: typeof format
@@ -28,8 +29,8 @@ export function buildManifest(document: ProjectDocument): Manifest {
       id, mimeType, originalWidth, originalHeight,
       name: name ?? (original instanceof File ? original.name || undefined : undefined),
     })),
-    placements: document.placements.map(({ id, assetId, x, y, width, height, zIndex, quality }) => ({
-      id, assetId, x, y, width, height, zIndex, quality,
+    placements: document.placements.map(({ id, assetId, x, y, width, height, zIndex, quality, keepRatio, crop }) => ({
+      id, assetId, x, y, width, height, zIndex, quality, keepRatio, crop,
     })),
     memos: document.memos.map((memo) => ({ ...memo, body: bodies.get(memo.id) ?? "" })),
   }

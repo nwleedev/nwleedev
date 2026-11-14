@@ -44,6 +44,18 @@ test("the archive manifest retains hidden memo data and reads older visible memo
   assert.equal(exportImages(restoredDocument)[0].memo.body, body)
 })
 
+test("editable manifests retain saved crop and accept version 1 placements", () => {
+  const crop = { x: 25, y: 0, width: 75, height: 80 }
+  const cropped = { ...placement, x: 25, width: 75, keepRatio: false, crop }
+  const fresh = buildManifest({ ...document, placements: [cropped] })
+  assert.equal(fresh.version, 2)
+  const restored = parseManifest(JSON.parse(JSON.stringify(fresh)), format, version)
+  assert.deepEqual(restored.placements[0].crop, crop)
+  assert.equal(restored.placements[0].keepRatio, false)
+  const legacy = { ...buildManifest(document), version: 1 }
+  assert.equal(parseManifest(legacy, format, version).placements[0].crop, undefined)
+})
+
 test("a tap at fractional canvas coordinates does not select an export area", () => {
   const point = { x: 15.5, y: 26.25 }
   assert.equal(requestBounds([], 0, { kind: "rectangle", points: [point, point] }), undefined)

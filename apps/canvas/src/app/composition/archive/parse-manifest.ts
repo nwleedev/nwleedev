@@ -1,5 +1,5 @@
 import { memoSides } from "../validate-document"
-import type { Manifest } from "./manifest"
+import { legacyVersion, type Manifest } from "./manifest"
 
 function fields(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid manifest record")
@@ -31,7 +31,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
   const root = fields(value)
   if (root.format !== format) throw new Error("Invalid project format")
   if (!Number.isSafeInteger(root.version)) throw new Error("Invalid project version")
-  if (root.version !== version) throw new UnsupportedArchiveVersion()
+  if (root.version !== version && root.version !== legacyVersion) throw new UnsupportedArchiveVersion()
 
   const assets = records(root.assets).map((asset) => ({
     id: string(asset.id),
@@ -40,16 +40,23 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
     originalWidth: number(asset.originalWidth),
     originalHeight: number(asset.originalHeight),
   }))
-  const placements = records(root.placements).map((placement) => ({
-    id: string(placement.id),
-    assetId: string(placement.assetId),
-    x: number(placement.x),
-    y: number(placement.y),
-    width: number(placement.width),
-    height: number(placement.height),
-    zIndex: number(placement.zIndex),
-    quality: number(placement.quality),
-  }))
+  const placements = records(root.placements).map((placement) => {
+    const keepRatio = root.version === version ? placement.keepRatio : undefined
+    if (keepRatio !== undefined && typeof keepRatio !== "boolean") throw new Error("Invalid ratio lock")
+    const crop = root.version === version && placement.crop !== undefined ? fields(placement.crop) : undefined
+    return {
+      id: string(placement.id),
+      assetId: string(placement.assetId),
+      x: number(placement.x),
+      y: number(placement.y),
+      width: number(placement.width),
+      height: number(placement.height),
+      zIndex: number(placement.zIndex),
+      quality: number(placement.quality),
+      keepRatio,
+      crop: crop && { x: number(crop.x), y: number(crop.y), width: number(crop.width), height: number(crop.height) },
+    }
+  })
   const memos = records(root.memos).map((memo) => {
     const side = memoSides.find((candidate) => candidate === memo.side)
     if (!side) throw new Error("Invalid memo side")

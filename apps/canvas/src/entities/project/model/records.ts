@@ -8,6 +8,8 @@ export type Asset = {
   original: Blob
 }
 
+export type SourceRect = { x: number; y: number; width: number; height: number }
+
 export type Placement = {
   id: string
   projectId: string
@@ -16,6 +18,8 @@ export type Placement = {
   y: number
   width: number
   height: number
+  keepRatio?: boolean
+  crop?: SourceRect
   zIndex: number
   quality: number
 }
