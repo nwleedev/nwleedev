@@ -64,3 +64,15 @@ test("a tap at fractional canvas coordinates does not select an export area", ()
     points: [point, { x: 16, y: 27 }],
   }), { x: 15, y: 26, width: 1, height: 1 })
 })
+
+test("a moved and stretched crop keeps the same source pixels in image and card requests", () => {
+  const crop = { x: 25, y: 10, width: 50, height: 60 }
+  const frame = { x: 12, y: 40, width: 180, height: 90 }
+  const cropped = { ...document, placements: [{ ...placement, ...frame, crop }] }
+  const [image] = exportImages(cropped)
+  const [card] = exportImages(cropped, { includeMemos: false })
+  assert.deepEqual(image.rect, frame)
+  assert.deepEqual(image.crop, { source: crop, originalSize: { width: 100, height: 80 } })
+  assert.deepEqual(card.crop, image.crop)
+  assert.equal(card.memo, undefined)
+})

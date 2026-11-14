@@ -1,10 +1,17 @@
-import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
+import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect, type Size } from "@/entities/project"
 
 import { exportBounds } from "@/shared/export"
 
 export type ExportFormat = "png" | "jpg" | "svg"
 export type Region = { kind: "rectangle" | "ellipse" | "freehand"; points: readonly { x: number; y: number }[] }
-export type ExportImage = { id: string; rect: Rect; original: Blob; quality: number; memo?: { rect: Rect; body: string } }
+export type ExportImage = {
+  id: string
+  rect: Rect
+  original: Blob
+  quality: number
+  crop?: { source: Rect; originalSize: Size }
+  memo?: { rect: Rect; body: string }
+}
 export type ExportRequest = {
   bounds: Rect
   region?: Region
@@ -27,7 +34,11 @@ export function exportImages(document: ProjectDocument, options = { includeMemos
     const { id, x, y, width, height, quality } = placement
     const rect = { x, y, width, height }
     const memo = memos?.get(id)
-    const item = { id, rect, original: asset.original, quality: quality / 100 }
+    const crop = placement.crop && {
+      source: placement.crop,
+      originalSize: { width: asset.originalWidth, height: asset.originalHeight },
+    }
+    const item = { id, rect, original: asset.original, quality: quality / 100, crop }
     if (!memo) return [item]
     return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies?.get(memo.id) ?? "" } }]
   })

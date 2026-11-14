@@ -135,11 +135,18 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
   const markup: string[] = []
   let clippedMemo = false
 
-  for (const { rect, original, quality: imageQuality, memo } of images) {
+  for (const { rect, original, quality: imageQuality, crop, memo } of images) {
     if (overlapsOutput(bounds, rect)) {
       if (svg) {
         const data = await dataUrl(original)
-        markup.push(`<image ${svgRect(rect)} href="${xml(data)}"/>`)
+        const href = xml(data)
+        if (crop) {
+          const { x, y, width, height } = crop.source
+          const originalRect = { x: 0, y: 0, ...crop.originalSize }
+          markup.push(`<svg ${svgRect(rect)} viewBox="${x} ${y} ${width} ${height}" preserveAspectRatio="none" overflow="hidden"><image ${svgRect(originalRect)} href="${href}"/></svg>`)
+        } else {
+          markup.push(`<image ${svgRect(rect)} preserveAspectRatio="none" href="${href}"/>`)
+        }
       } else {
         let bitmap = await createImageBitmap(original)
         try {
@@ -148,7 +155,12 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
             bitmap.close()
             bitmap = compressed
           }
-          context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
+          if (crop) {
+            const { x, y, width, height } = crop.source
+            context.drawImage(bitmap, x, y, width, height, rect.x, rect.y, rect.width, rect.height)
+          } else {
+            context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
+          }
         } finally {
           bitmap.close()
         }
