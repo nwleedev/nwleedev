@@ -89,6 +89,17 @@ body {
   gap: var(--space-2);
 }
 
+.choice-chevron {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .control-button[aria-pressed="true"] {
   border-color: var(--accent-ink);
   color: var(--accent-ink);

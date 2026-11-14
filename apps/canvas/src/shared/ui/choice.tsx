@@ -30,7 +30,9 @@ export function Choice<Value extends string>({ label, value, options, onChange, 
       {!hideLabel && <Label>{label}</Label>}
       <Button className="choice-trigger">
         <SelectValue />
-        <span aria-hidden="true">⌄</span>
+        <svg className="choice-chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
       </Button>
       <Popover className="choice-popover">
         <ListBox>
