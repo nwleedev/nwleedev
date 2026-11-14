@@ -1,17 +1,16 @@
 import type { IDBPDatabase } from "idb"
 
-import { applyPlacementGeometry, resizeMemo, validatePlacementGeometry } from "@/entities/project"
-import type { Asset, Memo, MemoUpdate, PlacementGeometry, Project, ProjectChange, ProjectDocument, Size } from "@/entities/project"
+import { applyPlacementGeometry, validatePlacementGeometry } from "@/entities/project"
+import type { Asset, MemoUpdate, PlacementGeometry, Project, ProjectChange, ProjectDocument } from "@/entities/project"
 
-import { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "@/entities/project"
+import { maximumQuality, validateQuality, validateAsset, validateDocument } from "@/entities/project"
 
 import { commitWrite, createCommitEdit, stores, type WriteTransaction } from "./commit-edit"
+import { memoStorage } from "./memo-storage"
 import type { Schema } from "./schema"
 
 const initialInset = 24
 const insetSteps = 5
-const initialMemoHeight = 72
-const minimumMemoWidth = 120
 
 function keyPrefix(id: string) {
   return IDBKeyRange.bound([id], [id, []], false, true)
@@ -93,76 +92,7 @@ export function documentStorage(
       })
     },
 
-    async addMemo(projectId: string, placementId: string) {
-      await commitEdit(projectId, async (tx) => {
-        const placement = await tx.objectStore("placements").get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
-        const memos = tx.objectStore("memos")
-        if (await memos.index("placement").getKey(placementId) !== undefined) return false
-
-        await memos.add({
-          id: crypto.randomUUID(),
-          placementId,
-          side: "bottom",
-          width: Math.max(minimumMemoWidth, placement.width),
-          height: initialMemoHeight,
-        })
-        return true
-      })
-    },
-
-    async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]) {
-      if (!memoSides.includes(side)) throw new Error("Invalid memo side")
-      await commitEdit(projectId, async (tx) => {
-        const memos = tx.objectStore("memos")
-        const memo = await memos.get(memoId)
-        const placement = memo && await tx.objectStore("placements").get(memo.placementId)
-        if (!memo || placement?.projectId !== projectId) throw new Error("Memo no longer exists")
-        if (memo.side === side) return false
-        await memos.put({ ...memo, side })
-        return true
-      })
-    },
-
-    async updateMemoVisibility(projectId: string, memoId: string, hidden: boolean) {
-      await commitEdit(projectId, async (tx) => {
-        const memos = tx.objectStore("memos")
-        const memo = await memos.get(memoId)
-        const placement = memo && await tx.objectStore("placements").get(memo.placementId)
-        if (!memo || placement?.projectId !== projectId) throw new Error("Memo no longer exists")
-        if ((memo.hidden ?? false) === hidden) return false
-        await memos.put({ ...memo, hidden })
-        return true
-      })
-    },
-
-    async updateMemoSize(projectId: string, memoId: string, size: Size) {
-      await commitEdit(projectId, async (tx) => {
-        const memos = tx.objectStore("memos")
-        const memo = await memos.get(memoId)
-        if (!memo) throw new Error("Memo no longer exists")
-        const placement = await tx.objectStore("placements").get(memo.placementId)
-        if (placement?.projectId !== projectId) throw new Error("Memo no longer exists")
-
-        await memos.put(resizeMemo(memo, size))
-        return true
-      })
-    },
-
-    async saveMemoUpdate(projectId: string, update: MemoUpdate) {
-      validateMemoUpdate(update)
-      await commitEdit(projectId, async (tx) => {
-        const memo = await tx.objectStore("memos").get(update.memoId)
-        const placement = memo && await tx.objectStore("placements").get(memo.placementId)
-        if (placement?.projectId !== projectId) throw new Error("Memo no longer exists")
-
-        const updates = tx.objectStore("memoUpdates")
-        if (await updates.getKey([update.memoId, update.updateId]) !== undefined) return false
-
-        await updates.add(update)
-        return true
-      })
-    },
+    ...memoStorage(commitEdit),
 
     async deletePlacement(projectId: string, placementId: string) {
       return commitEdit(projectId, async (tx) => {
