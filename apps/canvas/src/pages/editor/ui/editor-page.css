@@ -381,9 +381,6 @@
     border-block-start: 1px solid var(--line);
   }
 
-  .editor-inspector[data-mobile-open="false"] {
-    display: none;
-  }
 }
 
 .memo-attachment-settings {
@@ -487,27 +484,6 @@
 
   .editor-image-dimensions {
     flex-direction: column;
-  }
-}
-
-@media (max-width: 48rem) {
-  .editor-inspector[data-mobile-open="true"] {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 4;
-    box-sizing: border-box;
-    max-block-size: 66dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: var(--space-4) var(--space-4) 0 0;
-    background: var(--surface);
-  }
-
-  .editor-inspector .editor-panel-heading {
-    position: sticky;
-    inset-block-start: calc(-1 * var(--space-6));
-    z-index: 1;
-    background: var(--surface);
   }
 }
 
@@ -635,18 +611,26 @@
 }
 
 @media (max-width: 48rem) {
-  .editor-workspace > .image-export {
+  .editor-workspace > :is(.editor-inspector[data-mobile-open="true"], .image-export) {
     position: fixed;
     inset: auto 0 0;
     z-index: 4;
     box-sizing: border-box;
-    max-block-size: 78dvh;
+    max-block-size: var(--panel-block-size);
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: var(--space-4) var(--space-4) 0 0;
   }
 
-  .image-export-content .editor-panel-heading {
+  .editor-inspector {
+    --panel-block-size: 66dvh;
+  }
+
+  .image-export {
+    --panel-block-size: 78dvh;
+  }
+
+  :is(.editor-inspector, .image-export-content) .editor-panel-heading {
     position: sticky;
     inset-block-start: calc(-1 * var(--space-6));
     z-index: 1;
