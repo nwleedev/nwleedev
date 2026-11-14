@@ -1,5 +1,5 @@
+import { IconButton } from "@/shared/ui"
 import { Plus } from "lucide-react"
-import { Button } from "react-aria-components/Button"
 import { Link } from "react-router"
 
 import { ProjectImport } from "@/features/project-archive"
@@ -33,9 +33,9 @@ export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
       <header className="projects-header">
         <span className="projects-logo" aria-hidden="true" />
         <div className="projects-actions">
-          <Button type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
+          <IconButton type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
             <Plus aria-hidden="true" />
-          </Button>
+          </IconButton>
           <ProjectImport />
         </div>
       </header>

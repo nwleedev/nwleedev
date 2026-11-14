@@ -7,7 +7,7 @@ import { Group, Layer, Stage } from "react-konva"
 
 import { readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
 
-import { Choice } from "@/shared/ui"
+import { Choice, IconButton } from "@/shared/ui"
 
 import type { Region } from "@/features/export-image"
 import { RegionPicker } from "./region-picker"
@@ -73,9 +73,9 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
       )}
       {zoomHost && createPortal(
         <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
-          <Button type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></Button>
+          <IconButton type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></IconButton>
           <output aria-label="확대율">{Math.round(viewport.view.scale * 100)}%</output>
-          <Button type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></Button>
+          <IconButton type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></IconButton>
         </div>,
         zoomHost,
       )}

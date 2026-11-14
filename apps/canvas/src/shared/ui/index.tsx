@@ -19,3 +19,5 @@ export { Choice } from "./choice"
 export { PercentSlider } from "./percent-slider"
 
 export { PanelHeading } from "./panel-heading"
+
+export { IconButton } from "./icon-button"
