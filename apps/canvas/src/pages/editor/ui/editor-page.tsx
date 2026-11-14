@@ -24,6 +24,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const { addImage, updatePlacement } = useEditPlacement()
   const { updateMemoSize } = useEditMemo()
   const readSavedRevision = useReadRevision()
+  const exportTrigger = useRef<HTMLButtonElement>(null)
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && document.project.revision >= exportRevision
   const [openingExport, setOpeningExport] = useState(false)
@@ -54,9 +55,14 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
     await Promise.all(Array.from(memoFlushes.current.values(), (flush) => flush()))
   }
 
+  function closeExport() {
+    setExportRevision(undefined)
+    exportTrigger.current?.focus()
+  }
+
   async function toggleExport() {
     if (exporting) {
-      setExportRevision(undefined)
+      closeExport()
       return
     }
     setOpeningExport(true)
@@ -95,7 +101,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           <ProjectDownload title={document.project.title} beforeDownload={flushMemos} />
           <div className="editor-output-actions">
             <div ref={setZoomHost} />
-            <Button className="image-export-trigger" type="button" aria-expanded={exporting} isDisabled={openingExport || (exportRevision !== undefined && !exporting)} onPress={() => void toggleExport()}>이미지 내보내기</Button>
+            <Button ref={exportTrigger} className="image-export-trigger" type="button" aria-expanded={exporting} isDisabled={openingExport || (exportRevision !== undefined && !exporting)} onPress={() => void toggleExport()}>이미지 내보내기</Button>
           </div>
         </div>
       </header>
@@ -137,7 +143,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             setRegion(undefined)
             setScope(next)
           }}
-          close={() => setExportRevision(undefined)}
+          close={closeExport}
         /> : <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={inspectorOpen}>
           {original && (
             <div className="editor-selection">
