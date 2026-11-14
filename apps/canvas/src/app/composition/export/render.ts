@@ -69,14 +69,46 @@ function svgRect({ x, y, width, height }: Rect) {
   return `x="${x}" y="${y}" width="${width}" height="${height}"`
 }
 
-function hasTransparency(context: OffscreenCanvasRenderingContext2D, width: number, height: number) {
+async function compressImage(bitmap: ImageBitmap, quality: number) {
+  const { width, height } = bitmap
+  const source = new OffscreenCanvas(width, height)
+  const context = source.getContext("2d", { willReadFrequently: true })
+  if (!context) throw new Error("Image quality context unavailable")
+  context.drawImage(bitmap, 0, 0)
+  let alpha: Uint8Array | undefined
+
   for (let y = 0; y < height; y += scanRows) {
-    const { data } = context.getImageData(0, y, width, Math.min(scanRows, height - y))
-    for (let i = alphaOffset; i < data.length; i += bytesPerPixel) {
-      if (data[i] !== opaque) return true
+    const pixels = context.getImageData(0, y, width, Math.min(scanRows, height - y))
+    const start = y * width
+    let changed = false
+    for (let i = alphaOffset; i < pixels.data.length; i += bytesPerPixel) {
+      const value = pixels.data[i]
+      if (value === opaque) continue
+      alpha ??= new Uint8Array(width * height).fill(opaque)
+      alpha[start + Math.floor(i / bytesPerPixel)] = value
+      pixels.data[i] = opaque
+      changed = true
     }
+    if (changed) context.putImageData(pixels, 0, y)
   }
-  return false
+
+  const encoded = await source.convertToBlob({ type: "image/jpeg", quality })
+  const compressed = await createImageBitmap(encoded)
+  if (!alpha) return compressed
+  try {
+    context.drawImage(compressed, 0, 0)
+    for (let y = 0; y < height; y += scanRows) {
+      const pixels = context.getImageData(0, y, width, Math.min(scanRows, height - y))
+      const start = y * width
+      for (let i = alphaOffset; i < pixels.data.length; i += bytesPerPixel) {
+        pixels.data[i] = alpha[start + Math.floor(i / bytesPerPixel)]
+      }
+      context.putImageData(pixels, 0, y)
+    }
+    return await createImageBitmap(source)
+  } finally {
+    compressed.close()
+  }
 }
 
 export async function render(request: ExportRequest, previewScale = 1): Promise<ExportResult> {
@@ -112,15 +144,9 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
         let bitmap = await createImageBitmap(original)
         try {
           if (format === "jpg" && imageQuality < 1) {
-            const source = new OffscreenCanvas(bitmap.width, bitmap.height)
-            const sourceContext = source.getContext("2d", { willReadFrequently: true })
-            if (!sourceContext) throw new Error("Image quality context unavailable")
-            sourceContext.drawImage(bitmap, 0, 0)
-            if (!hasTransparency(sourceContext, source.width, source.height)) {
-              const encoded = await source.convertToBlob({ type: "image/jpeg", quality: imageQuality })
-              bitmap.close()
-              bitmap = await createImageBitmap(encoded)
-            }
+            const compressed = await compressImage(bitmap, imageQuality)
+            bitmap.close()
+            bitmap = compressed
           }
           context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
         } finally {
