@@ -35,6 +35,17 @@ export function imageSizeAtWidth(original: Pick<Asset, "originalWidth" | "origin
   return size
 }
 
+const memoTextPadding = 8
+
+export function memoTextRect(box: Rect): Rect {
+  return {
+    x: box.x + memoTextPadding,
+    y: box.y + memoTextPadding,
+    width: Math.max(0, box.width - memoTextPadding * 2),
+    height: Math.max(0, box.height - memoTextPadding * 2),
+  }
+}
+
 export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): Rect {
   const { width, height } = memo
   const centerX = image.x + (image.width - width) / 2

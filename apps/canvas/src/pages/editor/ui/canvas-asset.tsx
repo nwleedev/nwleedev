@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, imageSizeAtWidth, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
+import { attachedMemoRect, imageSizeAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
 
 import { memoCorner, memoSizeAtCorner } from "../model/memo-resize"
 import { ResizeHandle } from "./resize-handle"
@@ -47,6 +47,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
   const { width, height } = preview ?? placement
   const imageRect = { x: 0, y: 0, width, height }
   const note = memo && attachedMemoRect(imageRect, { ...memo, ...memoPreview })
+  const textBox = note && memoTextRect(note)
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
   const surface = theme.getPropertyValue("--surface").trim()
@@ -80,7 +81,9 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
         {note && (
           <>
             <Rect {...note} fill={surface} listening={false} />
-            <Text {...note} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
+            {textBox && textBox.width > 0 && textBox.height > 0 && (
+              <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
+            )}
           </>
         )}
       </Group>

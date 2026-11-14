@@ -1,4 +1,4 @@
-import type { Rect } from "@/entities/project"
+import { memoTextRect, type Rect } from "@/entities/project"
 import type { ExportRequest, ExportResult, Region } from "@/features/export-image"
 import { fitsOutput, maximumExportBytes, overlapsOutput } from "@/shared/export"
 
@@ -130,24 +130,26 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     }
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
-    const lines = memoLines(context, memo.body, box.width)
-    const maxLines = Math.floor(box.height / memoLineHeight)
-    clippedMemo ||= lines.length > maxLines || lines.some((line) => context.measureText(line).width > box.width)
+    const textBox = memoTextRect(box)
+    const lines = textBox.width > 0 ? memoLines(context, memo.body, textBox.width) : []
+    const maxLines = Math.floor(textBox.height / memoLineHeight)
+    clippedMemo ||= !!memo.body && (textBox.width === 0 || lines.length > maxLines ||
+      lines.some((line) => context.measureText(line).width > textBox.width))
     if (svg) {
       const id = `memo-${markup.length}`
-      markup.push(`<clipPath id="${id}"><rect ${svgRect(box)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
+      markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
       markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="Arial,sans-serif" font-size="12" dominant-baseline="hanging">`)
-      lines.slice(0, maxLines).forEach((line, index) => markup.push(`<text x="${box.x}" y="${box.y + index * memoLineHeight}" xml:space="preserve">${xml(line)}</text>`))
+      lines.slice(0, maxLines).forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * memoLineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
       context.save()
-      context.beginPath()
-      context.rect(box.x, box.y, box.width, box.height)
-      context.clip()
       context.fillStyle = paper
       context.fillRect(box.x, box.y, box.width, box.height)
+      context.beginPath()
+      context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
+      context.clip()
       context.fillStyle = ink
-      lines.slice(0, maxLines).forEach((line, index) => context.fillText(line, box.x, box.y + index * memoLineHeight))
+      lines.slice(0, maxLines).forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * memoLineHeight))
       context.restore()
     }
   }
