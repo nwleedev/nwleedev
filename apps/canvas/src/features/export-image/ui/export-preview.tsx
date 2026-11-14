@@ -1,7 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 import { Button } from "react-aria-components/Button"
-import { Label } from "react-aria-components/Label"
-import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider"
+import { PercentSlider } from "@/shared/ui"
 
 import "./export-preview.css"
 
@@ -59,12 +58,8 @@ export function ExportPreview({ url }: { url: string }) {
       <img src={url} alt="내보내기 미리보기" draggable={false}
         style={{ "--preview-scale": zoom / fitZoom } as CSSProperties} />
     </div>
-    <Slider className="quality-slider" minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
-      value={zoom} onChange={setZoom}>
-      <Label>미리보기 배율</Label>
-      <span aria-hidden="true">{zoom}%</span>
-      <SliderTrack className="quality-track"><SliderThumb className="quality-thumb" /></SliderTrack>
-    </Slider>
+    <PercentSlider label="미리보기 배율" minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
+      value={zoom} onChange={setZoom} />
     <Button type="button" className="control-button" onPress={fit}>전체 보기</Button>
   </div>
 }

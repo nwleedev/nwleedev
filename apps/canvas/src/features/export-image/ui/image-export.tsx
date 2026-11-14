@@ -2,7 +2,7 @@ import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField } from "react-aria-components/NumberField"
-import { QualitySlider } from "@/shared/ui"
+import { PercentSlider } from "@/shared/ui"
 import { useMemo, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
@@ -71,7 +71,7 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
     </NumberField>}
     {format === "jpg" && <>
       <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>
-      <QualitySlider label="전체 JPG 품질" minValue={1} value={quality} onChange={setQuality} />
+      <PercentSlider label="전체 JPG 품질" minValue={1} value={quality} onChange={setQuality} />
     </>}
     <div className="image-export-file">
       <p>{filename}</p>

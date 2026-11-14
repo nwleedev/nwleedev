@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import type { Asset, Placement } from "@/entities/project"
 import { useEditPlacement } from "@/features/edit-project"
 import { ImageQualityPreview } from "@/features/export-image"
-import { QualitySlider } from "@/shared/ui"
+import { PercentSlider } from "@/shared/ui"
 
 const maximumQuality = 100
 const previewDelay = 120
@@ -33,7 +33,7 @@ export function ImageQuality({ placement, original }: { placement: Placement; or
 
   return (
     <div className="editor-image-quality">
-      <QualitySlider label="이 이미지의 JPG 품질" minValue={0} value={value}
+      <PercentSlider label="이 이미지의 JPG 품질" minValue={0} value={value}
         onChange={setDraft} onChangeEnd={(quality) => void save(quality)} />
       {preview !== undefined && (
         <ImageQualityPreview original={source} width={placement.width}
