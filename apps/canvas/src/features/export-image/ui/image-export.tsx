@@ -2,7 +2,7 @@ import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField } from "react-aria-components/NumberField"
-import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider"
+import { QualitySlider } from "@/shared/ui"
 import { useMemo, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
@@ -27,23 +27,10 @@ const scopes = { all: "전체", rectangle: "사각형", ellipse: "원형", freeh
 const maximumQuality = 100
 const mib = 1024 ** 2
 
-function QualitySlider({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return (
-    <Slider className="quality-slider" minValue={1} maxValue={maximumQuality} value={value} onChange={onChange}>
-      <Label>{label}</Label>
-      <span aria-hidden="true">{value}%</span>
-      <SliderTrack className="quality-track">
-        <SliderThumb className="quality-thumb" />
-      </SliderTrack>
-    </Slider>
-  )
-}
-
 export function ImageExport({ document, region, selectScope, scope, close }: Props) {
   const [format, setFormat] = useState<ExportFormat>("png")
   const [margin, setMargin] = useState(0)
   const [quality, setQuality] = useState(maximumQuality)
-  const [imageQualities, setImageQualities] = useState<ReadonlyMap<string, number>>(() => new Map())
   const images = useMemo(() => exportImages(document), [document])
   const bounds = useMemo(() => {
     if (scope === "all") return requestBounds(images, margin)
@@ -54,13 +41,11 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
     const theme = getComputedStyle(window.document.documentElement)
     return {
       bounds, region: scope === "all" ? undefined : region, format, quality: quality / maximumQuality,
-      images: format === "jpg" ? images.map((image) => ({
-        ...image, quality: imageQualities.get(image.id) ?? image.quality,
-      })) : images,
+      images,
       ink: theme.getPropertyValue("--text").trim(),
       paper: theme.getPropertyValue("--surface").trim(),
     }
-  }, [bounds, format, imageQualities, images, quality, region, scope])
+  }, [bounds, format, images, quality, region, scope])
 
   const current = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
@@ -84,13 +69,7 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
     </NumberField>}
     {format === "jpg" && <>
       <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>
-      <QualitySlider label="전체 JPG 품질" value={quality} onChange={setQuality} />
-      {images.map(({ id, quality }, index) => {
-        const percent = Math.round((imageQualities.get(id) ?? quality) * maximumQuality)
-        return <QualitySlider key={id} label={`이미지 ${index + 1} 품질`} value={percent} onChange={(value) => {
-          setImageQualities((previous) => new Map(previous).set(id, value / maximumQuality))
-        }} />
-      })}
+      <QualitySlider label="전체 JPG 품질" minValue={1} value={quality} onChange={setQuality} />
     </>}
     <div className="image-export-file">
       <p>{filename}</p>

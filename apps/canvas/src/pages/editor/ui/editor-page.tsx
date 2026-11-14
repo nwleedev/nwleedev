@@ -103,6 +103,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           close={output.close}
         /> : <Inspector
           open={inspectorOpen}
+          imageSelected={selected?.kind === "image"}
           original={original}
           placement={placement}
           memo={memo}

@@ -7,6 +7,7 @@ import type { ReactNode } from "react"
 import { imageSizeAtWidth, type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
 import { BlobImage } from "@/shared/ui"
 
+import { ImageQuality } from "./image-quality"
 import { MemoAttachment } from "./memo-attachment"
 
 type Props = {
@@ -15,12 +16,13 @@ type Props = {
   placement?: Placement
   memo?: Memo
   open: boolean
+  imageSelected: boolean
   placementFailed: boolean
   memoResizeFailed: boolean
   editPlacement: (id: string, change: PlacementGeometry) => Promise<void>
 }
 
-export function Inspector({ children, original, placement, memo, open, placementFailed, memoResizeFailed, editPlacement }: Props) {
+export function Inspector({ children, original, placement, memo, open, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
     <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
       {original && (
@@ -39,6 +41,9 @@ export function Inspector({ children, original, placement, memo, open, placement
         />
       )}
       {children}
+      {imageSelected && placement && original && (
+        <ImageQuality key={placement.id} placement={placement} original={original} />
+      )}
       {placement && original && (
         <div className="editor-image-width">
           <TextField key={`${placement.id}:${placement.width}`} defaultValue={String(placement.width)}>

@@ -134,6 +134,17 @@
   resize: vertical;
 }
 
+.editor-image-quality {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.image-quality-preview {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
 .editor-stage {
   position: absolute;
   inset: 0;

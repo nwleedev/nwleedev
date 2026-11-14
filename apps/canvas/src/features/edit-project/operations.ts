@@ -5,6 +5,7 @@ import type { Asset, Memo, MemoUpdate, PlacementGeometry, Size } from "@/entitie
 export type SaveMemo = (update: MemoUpdate) => Promise<void>
 export type EditPlacement = {
   addImage: (image: Omit<Asset, "projectId">) => Promise<void>
+  updateQuality: (id: string, quality: number) => Promise<void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<void>
 }
 export type EditMemo = {

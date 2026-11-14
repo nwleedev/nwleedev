@@ -15,3 +15,5 @@ export function BlobImage({ original, alt }: { original: Blob; alt: string }) {
 }
 
 export { Choice } from "./choice"
+
+export { QualitySlider } from "./quality-slider"

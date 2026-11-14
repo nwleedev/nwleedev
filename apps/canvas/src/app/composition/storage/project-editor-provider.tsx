@@ -21,6 +21,7 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
   )
   const placement = useMemo<EditPlacement>(() => ({
     addImage: (image) => commit(projects.addImage(projectId, { ...image, projectId })),
+    updateQuality: (id, quality) => commit(projects.updateQuality(projectId, id, quality)),
     updatePlacement: (id, change) => commit(projects.updatePlacement(projectId, id, change)),
   }), [commit, projectId])
   const memo = useMemo<EditMemo>(() => ({

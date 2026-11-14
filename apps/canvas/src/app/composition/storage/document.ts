@@ -3,7 +3,7 @@ import type { IDBPDatabase, IDBPTransaction } from "idb"
 import { applyPlacementGeometry, resizeMemo, validatePlacementGeometry } from "@/entities/project"
 import type { Asset, Memo, MemoUpdate, PlacementGeometry, Project, ProjectChange, ProjectDocument, Size } from "@/entities/project"
 
-import { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoUpdate } from "../validate-document"
+import { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "../validate-document"
 
 import type { Schema } from "./schema"
 
@@ -99,6 +99,18 @@ export function documentStorage(
           width: originalWidth, height: originalHeight,
           zIndex, quality: maximumQuality,
         })
+        return true
+      })
+    },
+
+    async updateQuality(projectId: string, placementId: string, quality: number) {
+      validateQuality(quality)
+      await commitEdit(projectId, async (tx) => {
+        const placements = tx.objectStore("placements")
+        const placement = await placements.get(placementId)
+        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
+        if (placement.quality === quality) return false
+        await placements.put({ ...placement, quality })
         return true
       })
     },
