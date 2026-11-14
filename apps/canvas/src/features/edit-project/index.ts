@@ -1,5 +1,6 @@
 export { useEditMemo, useEditPlacement, useReadRevision, useSaveMemo } from "./operations"
-export { MemoSessionContext, useMemoSession } from "./model/use-memo-session"
+export { MemoSession, UnsavedMemos } from "./ui/memo-session"
+export { useMemoSession } from "./model/use-memo-session"
 export { MemoField } from "./ui/memo-field"
 export { ImageName } from "./ui/image-name"
 export { ImageSize } from "./ui/image-size"

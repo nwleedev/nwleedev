@@ -1,6 +1,6 @@
 import type { IDBPDatabase, IDBPTransaction } from "idb"
 
-import type { Project, ProjectChange } from "@/entities/project"
+import { recordProjectEdit, validateProject, type ProjectChange } from "@/entities/project"
 
 import type { Schema } from "./schema"
 
@@ -34,7 +34,6 @@ export async function commitWrite<Result>(
 
 export function createCommitEdit(
   database: () => Promise<IDBPDatabase<Schema>>,
-  validateProject: (value: unknown) => Project,
   publish: (change: ProjectChange) => void,
 ) {
   return async function commitEdit(
@@ -54,7 +53,7 @@ export function createCommitEdit(
       const project = validateProject(record)
       if (!await edit(tx)) return undefined
 
-      const next = { ...project, updatedAt: Date.now(), revision: project.revision + 1 }
+      const next = recordProjectEdit(project, Date.now())
       await projects.put(next)
       return next
     })

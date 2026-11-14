@@ -37,3 +37,5 @@ export type ProjectDocument = {
 
 export { cropEdge, initialCrop } from "./model/crop"
 export { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "./model/validate-document"
+
+export { recordProjectEdit, validateProject } from "./model/project"

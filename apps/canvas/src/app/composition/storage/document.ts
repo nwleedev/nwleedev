@@ -1,6 +1,6 @@
 import type { IDBPDatabase } from "idb"
 
-import { validateDocument, type MemoUpdate, type Project, type ProjectChange, type ProjectDocument } from "@/entities/project"
+import { validateDocument, validateProject, type MemoUpdate, type ProjectChange, type ProjectDocument } from "@/entities/project"
 
 import { commitWrite, createCommitEdit, stores } from "./commit-edit"
 import { memoStorage } from "./memo-storage"
@@ -10,10 +10,9 @@ import type { Schema } from "./schema"
 
 export function documentStorage(
   database: () => Promise<IDBPDatabase<Schema>>,
-  validateProject: (value: unknown) => Project,
   publish: (change: ProjectChange) => void,
 ) {
-  const commitEdit = createCommitEdit(database, validateProject, publish)
+  const commitEdit = createCommitEdit(database, publish)
   return {
     ...placementStorage(commitEdit),
     ...memoStorage(commitEdit),

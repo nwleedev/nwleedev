@@ -1,1 +1,1 @@
-export { CanvasStage } from "./ui/canvas-stage"
+export { Editor } from "./ui/editor"
