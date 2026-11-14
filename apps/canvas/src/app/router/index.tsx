@@ -47,8 +47,8 @@ function ProjectRoute() {
   return (
     <ImageExportProvider>
       <ArchiveDownloadProvider projectId={id}>
-        <ProjectEditorProvider projectId={id}>
-          <EditorPage key={id} document={document} />
+        <ProjectEditorProvider key={id} projectId={id}>
+          <EditorPage document={document} />
         </ProjectEditorProvider>
       </ArchiveDownloadProvider>
     </ImageExportProvider>
