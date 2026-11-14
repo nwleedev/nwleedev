@@ -115,6 +115,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         <MemoSessionContext value={{ preserve, registerFlush, trackClose }}>
           <CanvasStage
             document={document}
+            bottomOverlay={mobile && mobileInspectorOpen && !output.active ? "editor-inspector" : undefined}
             zoomHost={zoomHost}
             toolsHost={toolsHost}
             selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}

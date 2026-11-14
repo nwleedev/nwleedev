@@ -19,6 +19,7 @@ type Props = {
   document: ProjectDocument
   zoomHost: HTMLDivElement | null
   toolsHost: HTMLDivElement | null
+  bottomOverlay?: string
   selection?: Region["kind"]
   onRegion: (region: Region) => void
   selected?: Selection
@@ -30,7 +31,7 @@ type Props = {
 
 const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
 
-export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, selection, onRegion, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
   const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
   const navigation = useRef<HTMLDivElement>(null)
@@ -63,7 +64,9 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
           if (!container.current || !navigation.current) return
           const canvasTop = container.current.getBoundingClientRect().top
           const navigationBottom = navigation.current.getBoundingClientRect().bottom
-          viewport.fit(Math.max(0, navigationBottom - canvasTop))
+          const overlay = bottomOverlay ? window.document.getElementById(bottomOverlay) : null
+          const overlayTop = overlay?.getBoundingClientRect().top
+          viewport.fit(Math.max(0, navigationBottom - canvasTop), overlayTop === undefined ? undefined : overlayTop - canvasTop)
         }}>전체 보기</Button>
         <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
           options={inputOptions} onChange={viewport.setInput} />

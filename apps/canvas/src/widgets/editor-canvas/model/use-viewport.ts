@@ -171,7 +171,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     setView((current) => scaled(current, point, inward ? zoomStep : 1 / zoomStep))
   }
 
-  function fit(topInset: number) {
+  function fit(topInset: number, visibleBottom?: number) {
     const canvas = stage.current
     const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
     if (!canvas || !bounds?.width || !bounds.height) {
@@ -179,7 +179,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       return
     }
     const { width, height } = canvas.size()
-    const availableHeight = Math.max(0, height - topInset)
+    const availableHeight = Math.max(0, Math.min(height, visibleBottom ?? height) - topInset)
     const scale = Math.min(1, Math.max(Number.EPSILON, Math.min(
       (width - 2 * fitPadding) / bounds.width, (availableHeight - 2 * fitPadding) / bounds.height,
     )))
