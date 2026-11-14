@@ -13,6 +13,7 @@ import { exportImages, requestBounds, type ExportFormat, type ExportRequest, typ
 import { downloadBlob, downloadName } from "@/shared/download"
 
 import { usePreview } from "../model/use-preview"
+import { ExportPreview } from "./export-preview"
 
 type Scope = "all" | Region["kind"]
 type Props = {
@@ -58,8 +59,9 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
       <h2>이미지 내보내기</h2>
       <Button type="button" onPress={close}>닫기</Button>
     </header>
-    <Choice label="형식" value={format} options={formats} onChange={setFormat} />
+    {current && "url" in current && current.url && <ExportPreview url={current.url} />}
     <Choice label="범위" value={scope} options={scopes} onChange={selectScope} />
+    <Choice label="형식" value={format} options={formats} onChange={setFormat} />
     {scope === "all" && <NumberField className="export-number" minValue={0} maxValue={maximumExportMargin}
       step={1} value={margin} onChange={(value) => {
         if (Number.isInteger(value)) setMargin(value)
@@ -82,7 +84,6 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
     {current && "failed" in current && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
     {result?.clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
     {tooLarge && <p role="alert">64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요.</p>}
-    {current && "url" in current && current.url && <img src={current.url} alt="내보내기 미리보기" />}
     <Button className="image-export-save" type="button" isDisabled={!output || !!tooLarge} onPress={() => {
       if (output && !tooLarge) downloadBlob(output, filename)
     }}>이미지 저장</Button>
