@@ -10,11 +10,10 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 
 import { ImageUpload, useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
-import { ImageExport } from "@/features/export-image"
+import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage, type Selection } from "@/widgets/editor-canvas"
 import { EditorHeader } from "./editor-header"
 import { Inspector } from "@/widgets/image-inspector"
-import { useExportSession } from "../model/use-export-session"
 import { MemoSessionContext, useMemoSession } from "@/features/edit-project"
 import { ProjectDownload } from "@/features/project-archive"
 
@@ -58,7 +57,12 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const [drawing, setDrawing] = useState(false)
-  const output = useExportSession(document.project.revision, flushMemos)
+  const output = useExportSession(document.project.revision, readReadyRevision)
+
+  async function readReadyRevision() {
+    await flushMemos()
+    return readSavedRevision()
+  }
 
   useLayoutEffect(() => {
     if (!mobile) return
@@ -125,10 +129,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         </div>
         <div className="editor-file-actions">
           <div className="editor-archive-slot">
-            <ProjectDownload title={document.project.title} beforeDownload={async () => {
-              await flushMemos()
-              await readSavedRevision()
-            }} />
+            <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
           </div>
           <div ref={setZoomHost} className="editor-zoom-slot" />
         </div>

@@ -1,10 +1,8 @@
 import { useRef, useState } from "react"
 
-import { useReadRevision } from "@/features/edit-project"
-import type { Region } from "@/features/export-image"
+import type { Region } from "./request"
 
-export function useExportSession(revision: number, flushMemos: () => Promise<void>) {
-  const readSavedRevision = useReadRevision()
+export function useExportSession(revision: number, readReadyRevision: () => Promise<number>) {
   const exportTrigger = useRef<HTMLButtonElement>(null)
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && revision >= exportRevision
@@ -25,8 +23,7 @@ export function useExportSession(revision: number, flushMemos: () => Promise<voi
     setOpeningExport(true)
     setExportOpenFailed(false)
     try {
-      await flushMemos()
-      setExportRevision(await readSavedRevision())
+      setExportRevision(await readReadyRevision())
     } catch {
       setExportOpenFailed(true)
     } finally {
