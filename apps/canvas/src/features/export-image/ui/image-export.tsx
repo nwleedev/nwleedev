@@ -27,6 +27,7 @@ const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFo
 const scopes = { all: "전체", rectangle: "사각형", ellipse: "원형", freehand: "자유형" } satisfies Record<Scope, string>
 const maximumQuality = 100
 const mib = 1024 ** 2
+const byteCount = new Intl.NumberFormat("ko-KR")
 
 export function ImageExport({ document, region, selectScope, scope, close }: Props) {
   const [format, setFormat] = useState<ExportFormat>("png")
@@ -78,7 +79,9 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
     <div className="image-export-file">
       <p>{filename}</p>
       {bounds && <p>{bounds.width} × {bounds.height}px</p>}
-      {output && <p>예상 용량 {(output.size / mib).toFixed(2)} MiB</p>}
+      {output && <p>예상 용량 {byteCount.format(output.size)}바이트{output.size >= mib && (
+        <> ({(output.size / mib).toFixed(2)} MiB)</>
+      )}</p>}
     </div>
     {!bounds && <p>{scope === "all" ? "내보낼 이미지를 추가해 주세요." : "캔버스에서 내보낼 영역을 그려 주세요."}</p>}
     {bounds && !request && <p role="alert">출력 크기 한도를 넘었습니다. 선택 영역이나 배치를 조정해 주세요.</p>}
