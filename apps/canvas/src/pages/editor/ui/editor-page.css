@@ -271,6 +271,7 @@
 @media (max-width: 48rem) {
   .editor-page {
     display: grid;
+    reading-flow: grid-rows;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "document document document export"
