@@ -51,8 +51,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
     <main className="editor-page">
       <EditorHeader title={document.project.title}>
         <div className="editor-tools" role="group" aria-label="편집 도구">
-          <div ref={setToolsHost} />
-          <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
+          <div ref={setToolsHost} className="editor-mode-slot" />
+          <div className="editor-upload-slot">
+            <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
+          </div>
           <TooltipTrigger>
             <Button
               ref={output.trigger}
@@ -70,11 +72,13 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           </TooltipTrigger>
         </div>
         <div className="editor-file-actions">
-          <ProjectDownload title={document.project.title} beforeDownload={async () => {
-            await flushMemos()
-            await readSavedRevision()
-          }} />
-          <div ref={setZoomHost} />
+          <div className="editor-archive-slot">
+            <ProjectDownload title={document.project.title} beforeDownload={async () => {
+              await flushMemos()
+              await readSavedRevision()
+            }} />
+          </div>
+          <div ref={setZoomHost} className="editor-zoom-slot" />
         </div>
       </EditorHeader>
       {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
