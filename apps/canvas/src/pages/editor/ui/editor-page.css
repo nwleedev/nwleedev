@@ -365,7 +365,7 @@
   }
 
   .canvas-navigation {
-    inset: var(--space-2) var(--space-2) auto;
+    inset: calc(var(--editor-header-size) + var(--space-2)) var(--space-2) auto;
     justify-content: end;
     max-width: none;
   }
@@ -379,7 +379,7 @@
   }
 
   .editor-canvas {
-    grid-area: canvas;
+    grid-area: 1 / 1 / 3 / -1;
   }
 
   .editor-tools > div:first-child { grid-area: mode; }
