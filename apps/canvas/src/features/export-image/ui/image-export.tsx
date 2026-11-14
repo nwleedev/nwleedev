@@ -68,7 +68,7 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
 
   return <section className="image-export" aria-label="이미지 내보내기 설정" data-drawing={drawing}>
     <div className="image-export-content" hidden={drawing}>
-      <PanelHeading title="이미지 내보내기" close={close} />
+      <PanelHeading title="이미지 내보내기" close={close} autoFocus />
       {bounds && request && (
         <ExportPreview url={current && "url" in current ? current.url : undefined}
           loading={!current} aspectRatio={bounds.width / bounds.height} />
