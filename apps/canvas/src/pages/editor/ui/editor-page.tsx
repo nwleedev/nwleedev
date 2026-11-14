@@ -1,3 +1,4 @@
+import { Download } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Label } from "react-aria-components/Label"
 import { TextArea } from "react-aria-components/TextArea"
@@ -87,7 +88,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           void output.toggle()
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+        <Download aria-hidden="true" />
       </Button>
       <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>

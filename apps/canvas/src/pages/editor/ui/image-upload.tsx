@@ -1,3 +1,4 @@
+import { ImagePlus } from "lucide-react"
 import { FileTrigger } from "react-aria-components/FileTrigger"
 import { Button } from "react-aria-components/Button"
 import { useState } from "react"
@@ -31,9 +32,7 @@ export function ImageUpload({ onAdded }: { onAdded: (id: string) => void }) {
     <div>
       <FileTrigger acceptedFileTypes={["image/*"]} onSelect={(files) => void upload(files)}>
         <Button className="editor-image-upload" type="button" aria-label="이미지 추가" isDisabled={pending}>
-          <svg viewBox="1.5 -1 24 24" aria-hidden="true">
-            <path d="M14 5H4v14h16v-7M4 16l5-5 4 4 2-2 5 5M19 3v8m-4-4h8" />
-          </svg>
+          <ImagePlus aria-hidden="true" />
         </Button>
       </FileTrigger>
       {failed && <p role="alert">이미지를 추가하지 못했습니다.</p>}

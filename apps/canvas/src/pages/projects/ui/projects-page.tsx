@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Link } from "react-router"
 
@@ -33,7 +34,7 @@ export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
         <span className="projects-logo" aria-hidden="true" />
         <div className="projects-actions">
           <Button type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <Plus aria-hidden="true" />
           </Button>
           <ProjectImport />
         </div>

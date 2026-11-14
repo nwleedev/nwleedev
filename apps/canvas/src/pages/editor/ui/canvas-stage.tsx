@@ -1,3 +1,4 @@
+import { Hand, Minus, MousePointer2, Plus } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Button } from "react-aria-components/Button"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -62,19 +63,19 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
       {toolsHost && createPortal(
         <div className="editor-mode">
           <Button type="button" aria-label="선택" aria-pressed={!viewport.hand} onPress={() => viewport.setHand(false)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-7 1-3 7z" /></svg>
+            <MousePointer2 aria-hidden="true" />
           </Button>
           <Button type="button" aria-label="화면 이동" aria-pressed={viewport.hand} onPress={() => viewport.setHand(true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v3a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-3-5a1.6 1.6 0 0 1 2.5-2Z" /></svg>
+            <Hand aria-hidden="true" />
           </Button>
         </div>,
         toolsHost,
       )}
       {zoomHost && createPortal(
         <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
-          <Button type="button" aria-label="축소" onPress={() => viewport.zoom(false)}>−</Button>
+          <Button type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></Button>
           <output aria-label="확대율">{Math.round(viewport.view.scale * 100)}%</output>
-          <Button type="button" aria-label="확대" onPress={() => viewport.zoom(true)}>+</Button>
+          <Button type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></Button>
         </div>,
         zoomHost,
       )}

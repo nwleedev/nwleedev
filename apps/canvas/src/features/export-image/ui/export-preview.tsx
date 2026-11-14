@@ -1,3 +1,4 @@
+import { ZoomIn, ZoomOut } from "lucide-react"
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 import { Button } from "react-aria-components/Button"
 import { PercentSlider } from "@/shared/ui"
@@ -66,13 +67,13 @@ export function ExportPreview({ url, loading, aspectRatio }: { url?: string; loa
     <div className="export-preview-tools">
       <Button type="button" className="export-preview-zoom" aria-label="미리보기 축소"
         isDisabled={zoom === fitZoom} onPress={() => setZoom(Math.max(fitZoom, zoom - zoomStep))}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5M7 10h6" /></svg>
+        <ZoomOut aria-hidden="true" />
       </Button>
       <PercentSlider label="미리보기 배율" hideLabel hideValue minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
         value={zoom} onChange={setZoom} />
       <Button type="button" className="export-preview-zoom" aria-label="미리보기 확대"
         isDisabled={zoom === maximumZoom} onPress={() => setZoom(Math.min(maximumZoom, zoom + zoomStep))}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5M7 10h6m-3-3v6" /></svg>
+        <ZoomIn aria-hidden="true" />
       </Button>
       <output aria-label="현재 미리보기 배율">{zoom}%</output>
       <Button type="button" className="control-button" onPress={fit}>전체 보기</Button>

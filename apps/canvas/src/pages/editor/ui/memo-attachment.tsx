@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Label } from "react-aria-components/Label"
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
@@ -9,12 +10,7 @@ import type { Memo } from "@/entities/project"
 import { useEditMemo } from "@/features/edit-project"
 
 const sides = { top: "위", bottom: "아래", right: "오른쪽", left: "왼쪽" } satisfies Record<Memo["side"], string>
-const chevrons = {
-  top: "m6 15 6-6 6 6",
-  bottom: "m6 9 6 6 6-6",
-  right: "m9 6 6 6-6 6",
-  left: "m15 6-6 6 6 6",
-} satisfies Record<Memo["side"], string>
+const chevrons = { top: ChevronUp, bottom: ChevronDown, right: ChevronRight, left: ChevronLeft }
 const directions = Object.keys(sides) as Memo["side"][]
 
 type Props = {
@@ -55,9 +51,12 @@ export function MemoAttachment({ memo, placementId }: Props) {
             }}>
             <Label>부착 방향</Label>
             <div className="memo-direction-options">
-              {directions.map((side) => <Radio key={side} value={side} aria-label={sides[side]}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={chevrons[side]} /></svg>
-              </Radio>)}
+              {directions.map((side) => {
+                const Icon = chevrons[side]
+                return <Radio key={side} value={side} aria-label={sides[side]}>
+                  <Icon aria-hidden="true" />
+                </Radio>
+              })}
             </div>
           </RadioGroup>
         </div>

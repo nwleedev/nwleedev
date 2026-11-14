@@ -1,3 +1,4 @@
+import { FolderInput } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { FileTrigger } from "react-aria-components/FileTrigger"
 import { Heading } from "react-aria-components/Heading"
@@ -67,7 +68,7 @@ export function ProjectImport() {
         if (file) void inspect(file)
       }}>
         <Button type="button" aria-label="불러오기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v12H3V7Zm9 3v6m-3-3 3 3 3-3" /></svg>
+          <FolderInput aria-hidden="true" />
         </Button>
       </FileTrigger>
       <ModalOverlay className="project-import-overlay" isOpen={!!state}

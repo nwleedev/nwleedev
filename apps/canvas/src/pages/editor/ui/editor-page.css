@@ -92,6 +92,17 @@
   color: var(--surface);
 }
 
+.editor-zoom button:has(svg) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.editor-zoom svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
 .editor-zoom output {
   min-inline-size: 4ch;
   text-align: center;

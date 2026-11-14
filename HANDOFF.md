@@ -515,7 +515,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
 
-[편집 조작](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#편집-조작)에서 캔버스 메모의 직접 편집과 숨김 동작을 확인한다.
+[캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)의 이미지 배치, 메모 부착과 편집 조작 항목에서 한 쌍으로 선택하는 기준과 크기 조절 방법을 확인한다. [변경된 요구사항 우선 적용](docs/designs/image-annotation-canvas-2cb1ec/plan.md#변경된-요구사항-우선-적용)에서 배치와 저장 호환, 편집 조작, 출력 검증과 기기별 UI 적용 순서를 확인한다. 아이콘은 [Lucide 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/icon-library.md)을 따른다. 자르기 토글, 미리보기와 드래그 종료 시 저장 조건은 위 요구사항의 이미지 배치 항목을 따른다.
 
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
 
