@@ -1,7 +1,12 @@
-.export-preview {
+.export-preview:not([hidden]) {
   display: grid;
   min-inline-size: 0;
   gap: var(--space-2);
+}
+
+.export-preview-frame {
+  position: relative;
+  min-inline-size: 0;
 }
 
 .export-preview-viewport {
@@ -24,10 +29,15 @@
   cursor: grab;
 }
 
-.export-preview-viewport img {
-  display: block;
+.export-preview-image {
   inline-size: calc(min(100%, var(--preview-height) * var(--preview-aspect)) * var(--preview-scale));
-  block-size: auto;
+  aspect-ratio: var(--preview-aspect);
+}
+
+.export-preview-image img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .export-preview-tools {
@@ -84,8 +94,9 @@
 }
 
 .export-preview-loading {
+  position: absolute;
+  inset: 0;
   display: grid;
-  min-block-size: min(12rem, 30dvh);
   place-items: center;
   background: var(--placeholder);
   color: var(--muted);

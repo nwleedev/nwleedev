@@ -69,10 +69,10 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
   return <section className="image-export" aria-label="이미지 내보내기 설정" data-drawing={drawing}>
     <div className="image-export-content" hidden={drawing}>
       <PanelHeading title="이미지 내보내기" close={close} />
-      {bounds && current && "url" in current && current.url && (
-        <ExportPreview url={current.url} aspectRatio={bounds.width / bounds.height} />
+      {bounds && request && (
+        <ExportPreview url={current && "url" in current ? current.url : undefined}
+          loading={!current} aspectRatio={bounds.width / bounds.height} />
       )}
-      {request && !current && <div className="export-preview-loading" role="status">미리보기를 만드는 중입니다.</div>}
       <RadioGroup className="export-option-group" orientation="horizontal" value={format} onChange={(value) => {
         const next = (Object.keys(formats) as ExportFormat[]).find((key) => key === value)
         if (next) setFormat(next)

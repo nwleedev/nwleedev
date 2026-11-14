@@ -17,7 +17,7 @@ const direction = {
 
 type Drag = { id: number; x: number; y: number; left: number; top: number }
 
-export function ExportPreview({ url, aspectRatio }: { url: string; aspectRatio: number }) {
+export function ExportPreview({ url, loading, aspectRatio }: { url?: string; loading: boolean; aspectRatio: number }) {
   const [zoom, setZoom] = useState(fitZoom)
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
@@ -51,12 +51,17 @@ export function ExportPreview({ url, aspectRatio }: { url: string; aspectRatio: 
     viewport.current?.scrollTo(0, 0)
   }
 
-  return <div className="export-preview">
-    <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
-      tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDown={start}
-      onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-      <img src={url} alt="내보내기 미리보기" draggable={false}
-        style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties} />
+  return <div className="export-preview" hidden={!loading && !url}>
+    <div className="export-preview-frame">
+      <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
+        tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDown={start}
+        onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+        <div className="export-preview-image"
+          style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
+          {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
+        </div>
+      </div>
+      {loading && <div className="export-preview-loading" role="status">미리보기를 만드는 중입니다.</div>}
     </div>
     <div className="export-preview-tools">
       <Button type="button" className="export-preview-zoom" aria-label="미리보기 축소"
