@@ -314,7 +314,7 @@
 @media (max-width: 48rem) {
   .editor-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, auto);
     gap: 0.25rem 0.75rem;
   }
 
@@ -324,9 +324,12 @@
   }
 
   .editor-file-actions {
+    display: contents;
+  }
+
+  .editor-output-actions {
     grid-column: 1 / -1;
     justify-content: space-between;
-    margin-inline-start: 0;
   }
 
   .editor-header button,
@@ -409,5 +412,26 @@
 
   .editor-file-actions button {
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 20em) {
+  .editor-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .editor-file-actions {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    margin-inline-start: 0;
+  }
+
+  .editor-file-actions button {
+    max-inline-size: 100%;
+  }
+
+  .editor-zoom {
+    flex-wrap: wrap;
   }
 }
