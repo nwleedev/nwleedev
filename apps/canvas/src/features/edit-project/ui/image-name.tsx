@@ -5,7 +5,7 @@ import { Label } from "react-aria-components/Label"
 import { TextField } from "react-aria-components/TextField"
 
 import type { Asset } from "@/entities/project"
-import { useEditPlacement } from "@/features/edit-project"
+import { useEditPlacement } from "../operations"
 
 export function ImageName({ asset }: { asset: Asset }) {
   const { renameImage } = useEditPlacement()

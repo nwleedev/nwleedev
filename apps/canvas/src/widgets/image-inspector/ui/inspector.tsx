@@ -1,12 +1,10 @@
 import type { ReactNode, Ref } from "react"
 
 import { type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
+import { ImageName, ImageSize, MemoAttachment } from "@/features/edit-project"
 import { BlobImage, PanelHeading } from "@/shared/ui"
 
 import { ImageQuality } from "./image-quality"
-import { ImageSize } from "./image-size"
-import { ImageName } from "./image-name"
-import { MemoAttachment } from "./memo-attachment"
 
 type Props = {
   children: ReactNode

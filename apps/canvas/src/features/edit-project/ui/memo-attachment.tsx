@@ -7,7 +7,7 @@ import { useState } from "react"
 
 import type { Memo } from "@/entities/project"
 
-import { useEditMemo } from "@/features/edit-project"
+import { useEditMemo } from "../operations"
 
 const sides = { top: "위", bottom: "아래", right: "오른쪽", left: "왼쪽" } satisfies Record<Memo["side"], string>
 const chevrons = { top: ChevronUp, bottom: ChevronDown, right: ChevronRight, left: ChevronLeft }
