@@ -20,7 +20,7 @@ export function ImageSize({ original, placement, cropping, save }: {
   cropping: boolean
   save: (id: string, change: PlacementGeometry) => Promise<boolean>
 }) {
-  const [inputReset, setInputReset] = useState(0)
+  const [widthDraft, setWidthDraft] = useState<string>()
   const [draft, setDraft] = useState<number>()
   const minimumRatio = (minimumWidth / original.originalWidth) * fullScale
   const minimum = Math.floor(minimumRatio / ratioStep) * ratioStep
@@ -52,21 +52,18 @@ export function ImageSize({ original, placement, cropping, save }: {
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
-    <TextField isDisabled={cropping} key={`${placement.width}:${inputReset}`} defaultValue={String(placement.width)}>
+    <TextField isDisabled={cropping} value={widthDraft ?? String(placement.width)} onChange={setWidthDraft}>
       <Label>이미지 너비 (px)</Label>
       <Input className="control-field" type="number" min={minimumWidth} step="any"
         onBlur={({ currentTarget }) => {
           const width = currentTarget.valueAsNumber
           if (!currentTarget.validity.valid || !Number.isFinite(width)) {
-            currentTarget.value = String(placement.width)
+            setWidthDraft(undefined)
             return
           }
-          const input = currentTarget
-          const submittedValue = input.value
-          void saveWidth(width).then((saved) => {
-            if (!saved && input.value === submittedValue && input.ownerDocument.activeElement !== input) {
-              setInputReset((previous) => previous + 1)
-            }
+          const submittedValue = currentTarget.value
+          void saveWidth(width).finally(() => {
+            setWidthDraft((current) => current === submittedValue ? undefined : current)
           })
         }}
         onKeyDown={(event) => {
