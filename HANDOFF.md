@@ -513,6 +513,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
 
+속성 및 내보내기 화면을 적용할 때에는 [데스크톱과 모바일의 편집 패널](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#데스크톱과-모바일의-편집-패널)에서 패널별 조작 순서와 숨긴 메모의 내보내기 및 ZIP 처리 기준을 확인한다.
+
 편집기 헤더의 새 시안을 검토할 때는 [UI 디자인과 시안 검토](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)를 기준으로 삼는다. 흐림과 투명도는 시안에서 비교해 정한다. 겹치는 콘텐츠의 가독성은 [Apple의 도구 모음 가이드](https://developer.apple.com/design/human-interface-guidelines/scroll-views)와 [Microsoft의 Acrylic 가이드](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic)를 참고한다.
 
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
