@@ -69,7 +69,10 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
   const tooLarge = output && output.size > maximumExportBytes
 
   return <section className="image-export" aria-label="이미지 내보내기 설정">
-    <Button type="button" onPress={close}>닫기</Button>
+    <header className="image-export-header">
+      <h2>이미지 내보내기</h2>
+      <Button type="button" onPress={close}>닫기</Button>
+    </header>
     <Choice label="형식" value={format} options={formats} onChange={setFormat} />
     <Choice label="범위" value={scope} options={scopes} onChange={selectScope} />
     {scope === "all" && <NumberField className="export-number" minValue={0} maxValue={maximumExportMargin}
@@ -89,17 +92,19 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
         }} />
       })}
     </>}
-    <p>{filename}</p>
-    {bounds && <p>{bounds.width} × {bounds.height}px</p>}
+    <div className="image-export-file">
+      <p>{filename}</p>
+      {bounds && <p>{bounds.width} × {bounds.height}px</p>}
+      {output && <p>예상 용량 {(output.size / mib).toFixed(2)} MiB</p>}
+    </div>
     {!bounds && <p>{scope === "all" ? "내보낼 이미지를 추가해 주세요." : "캔버스에서 내보낼 영역을 그려 주세요."}</p>}
     {bounds && !request && <p role="alert">출력 크기 한도를 넘었습니다. 선택 영역이나 배치를 조정해 주세요.</p>}
     {request && !current && <p role="status">미리보기를 만드는 중입니다.</p>}
     {current && "failed" in current && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
     {result?.clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
-    {output && <p>예상 용량 {(output.size / mib).toFixed(2)} MiB</p>}
     {tooLarge && <p role="alert">64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요.</p>}
     {current && "url" in current && current.url && <img src={current.url} alt="내보내기 미리보기" />}
-    <Button type="button" isDisabled={!output || !!tooLarge} onPress={() => {
+    <Button className="image-export-save" type="button" isDisabled={!output || !!tooLarge} onPress={() => {
       if (output && !tooLarge) downloadBlob(output, filename)
     }}>이미지 저장</Button>
   </section>

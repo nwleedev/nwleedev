@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("/fonts/pretendard-variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   --accent: #ee5165;
   --accent-ink: #a52b42;
@@ -22,7 +29,7 @@
   --space-12: 3rem;
   --space-16: 4rem;
   --control-touch: 2.75rem;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--surface);
@@ -101,4 +108,8 @@ body {
 .choice-popover [role="option"][data-selected] {
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+:where(button, input, textarea) {
+  font: inherit;
 }
