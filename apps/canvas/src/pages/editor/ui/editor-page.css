@@ -654,3 +654,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 22rem) {
+  .editor-workspace > :is(.editor-inspector, .image-export) {
+    padding-inline: min(var(--space-6), 5vw);
+  }
+
+  .editor-panel-heading h2 {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+}
