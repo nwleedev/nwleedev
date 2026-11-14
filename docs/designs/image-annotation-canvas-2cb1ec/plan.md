@@ -476,6 +476,8 @@ WebKit에서 일반 자동화 컨텍스트로 이미지 추가 실패를 재현�
 
 모바일에서 키보드로 내보내기를 열고 Tab을 누르면 열린 패널 뒤의 선택 도구로 이동했다. 기존 패널 제목의 닫기 버튼을 초기 포커스로 지정해 그 다음 Tab이 설정으로 이어지도록 했다. Chromium, Firefox와 WebKit의 1,440px 및 390px 화면에서 Enter로 열기, 패널 안에서 Tab 이동, 닫기 후 헤더 조작으로 복귀를 확인했다. CSS 배치나 새 포커스 상태를 추가하지 않고 React Aria Button의 초기 포커스를 사용했다. ESLint와 운영 빌드가 통과했다. [React Aria Button](https://react-aria.adobe.com/Button), [WCAG 포커스 순서](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)
 
+모바일 이미지 속성을 열면 공용 제목의 닫기 버튼으로 포커스가 이동한다. 속성 입력은 접힌 동안에도 유지되므로 초기 마운트에만 적용되는 자동 포커스 대신 패널이 열릴 때 버튼 ref를 사용한다. Chromium과 Firefox의 390px 화면에서 키보드로 패널을 열고 Tab으로 이름 수정에 도달한 뒤, 패널을 닫아 속성 열기 조작에 포커스가 돌아오는 것을 확인했다. ESLint와 운영 빌드가 통과했다. [React DOM ref](https://react.dev/reference/react/useLayoutEffect)
+
 ## 화면 통합과 배포 확인
 
 최신 헤더와 네 패널을 포함한 로컬 운영 빌드에서 Chromium 1,440px와 390px 화면을 확인했다. 프로젝트를 연 뒤 네트워크를 끊고 메모 입력 직후 PNG를 저장했다. 모바일에서는 내보내기를 닫자 열려 있던 속성 패널과 메모 본문이 복원됐다. 속성을 닫은 뒤 편집용 ZIP을 저장했다. 두 화면 모두 목록에서 ZIP을 새 프로젝트로 불러와 주소를 새로고침한 뒤 PNG를 다시 저장했다. 원래 프로젝트와 복원 프로젝트의 PNG는 각 화면에서 1,033,385바이트였고 파일 내용도 일치했다. 오프라인 검사는 앱을 먼저 연 세션에서 진행했다.

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 
 import { type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
 import { BlobImage, PanelHeading } from "@/shared/ui"
@@ -15,16 +15,17 @@ type Props = {
   memo?: Memo
   open: boolean
   close: () => void
+  closeRef: Ref<HTMLButtonElement>
   imageSelected: boolean
   placementFailed: boolean
   memoResizeFailed: boolean
   editPlacement: (id: string, change: PlacementGeometry) => Promise<void>
 }
 
-export function Inspector({ children, original, placement, memo, open, close, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {
+export function Inspector({ children, original, placement, memo, open, close, closeRef, imageSelected, placementFailed, memoResizeFailed, editPlacement }: Props) {
   return (
     <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
-      <PanelHeading title="이미지 속성" close={close} />
+      <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
       {original && (
         <div className="editor-selection">
           <BlobImage original={original.original} alt="선택한 이미지" />

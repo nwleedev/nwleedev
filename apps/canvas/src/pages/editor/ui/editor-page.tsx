@@ -4,7 +4,7 @@ import { TextArea } from "react-aria-components/TextArea"
 import { TextField } from "react-aria-components/TextField"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 
@@ -45,6 +45,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const setInspectorOpen = mobile ? setMobileInspectorOpen : setDesktopInspectorOpen
   const stageHost = useRef<HTMLDivElement>(null)
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
+  const inspectorClose = useRef<HTMLButtonElement>(null)
   const [selected, select] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
@@ -56,6 +57,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const readSavedRevision = useReadRevision()
   const [drawing, setDrawing] = useState(false)
   const output = useExportSession(document.project.revision, flushMemos)
+
+  useLayoutEffect(() => {
+    if (mobileInspectorOpen) inspectorClose.current?.focus()
+  }, [mobileInspectorOpen])
 
   async function editPlacement(id: string, change: PlacementGeometry) {
     try {
@@ -159,6 +164,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           close={drawing ? () => setDrawing(false) : output.close}
         /> : <Inspector
           open={inspectorOpen}
+          closeRef={inspectorClose}
           close={() => {
             setInspectorOpen(false)
             if (mobile) inspectorTrigger.current?.focus()
