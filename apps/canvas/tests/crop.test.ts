@@ -34,7 +34,7 @@ test("dragging each edge inward clips only the source pixels beside that edge", 
     ["right", -20, { frame: { x: 20, y: 30, width: 140, height: 90 }, source: { x: 0, y: 37.5, width: 350, height: 225 } }],
     ["top", 15, { frame: { x: 20, y: 45, width: 160, height: 75 }, source: { x: 0, y: 75, width: 400, height: 187.5 } }],
     ["bottom", -15, { frame: { x: 20, y: 30, width: 160, height: 75 }, source: { x: 0, y: 37.5, width: 400, height: 187.5 } }],
-  ]
+  ] as const
 
   for (const [edge, delta, expected] of cases) {
     assert.deepEqual(cropEdge(frame, source, edge, delta), expected, edge)
@@ -56,7 +56,7 @@ test("a later crop uses the remaining source pixels and preserves previously fix
 test("outward drags do not enlarge a cropped frame or reveal clipped pixels", () => {
   const frame = { x: 40, y: 45, width: 120, height: 70 }
   const source = { x: 50, y: 75, width: 300, height: 175 }
-  const cases = [["left", -20], ["right", 20], ["top", -15], ["bottom", 15]]
+  const cases = [["left", -20], ["right", 20], ["top", -15], ["bottom", 15]] as const
 
   for (const [edge, delta] of cases) {
     assert.deepEqual(cropEdge(frame, source, edge, delta), { frame, source }, edge)

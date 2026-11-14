@@ -19,7 +19,7 @@ test("memo resizing changes only the thickness perpendicular to the attached edg
     ["right", { x: 200, y: 90 }],
     ["bottom", { x: 90, y: 170 }],
     ["left", { x: -120, y: 90 }],
-  ]
+  ] as const
 
   for (const [side, point] of cases) {
     const size = memoSizeAtEdge(image, side, point)

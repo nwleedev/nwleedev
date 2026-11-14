@@ -555,6 +555,10 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+남은 캔버스 기능 작업에 앞서 [FSD 배치 정리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#남은-기능-작업-전-fsd-배치-정리)를 진행한다.
+
+캔버스 테스트 실행과 타입 검사 기준은 [테스트의 TypeScript 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-테스트의-typescript-전환)에 있다.
+
 디자인과 UI 정비에 앞서 [기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링)을 진행한다. 편집 화면의 전달 전용 Props를 정리하고 저장, 탭 간 병합과 내보내기를 다시 검증한다.
 
 다음 코드 작업은 [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링)이다. 기존 Provider와 저장 및 내보내기 검증 기록을 기준으로 편집기의 책임을 정리한다. 회귀 검증 후 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 재개한다. 이후 화면 통합을 검증한다.
