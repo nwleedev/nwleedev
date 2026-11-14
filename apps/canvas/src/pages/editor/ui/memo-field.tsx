@@ -6,16 +6,17 @@ import type { MemoUpdate } from "@/entities/project"
 
 import { useSaveMemo } from "@/features/edit-project"
 
+import { useMemoInputSession } from "../model/use-memo-session"
 import { bindMemoInput } from "../model/memo-input"
 
 type Props = {
   memoId: string
   updates: readonly MemoUpdate[]
-  preserve: (id: string, value: string) => void
-  registerFlush: (id: string, flush: () => Promise<void>) => () => void
+  onClose: () => void
 }
 
-export function MemoField({ memoId, updates, preserve, registerFlush }: Props) {
+export function MemoField({ memoId, updates, onClose }: Props) {
+  const { preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
   const element = useRef<HTMLTextAreaElement>(null)
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)
@@ -29,22 +30,27 @@ export function MemoField({ memoId, updates, preserve, registerFlush }: Props) {
     return () => {
       unregister()
       const unsaved = input.unsaved()
-      if (unsaved !== undefined) preserve(memoId, unsaved)
       binding.current = null
-      input.dispose()
+      trackClose(input.dispose().catch((error: unknown) => {
+        if (unsaved !== undefined) preserve(memoId, unsaved)
+        throw error
+      }))
     }
-  }, [memoId, preserve, registerFlush, save])
+  }, [memoId, preserve, registerFlush, trackClose, save])
 
   useLayoutEffect(() => {
     binding.current?.merge(updates)
   }, [memoId, save, updates])
 
+  useLayoutEffect(() => { element.current?.focus() }, [])
+
   return (
     <div className="editor-memo-field">
-      <label>
-        메모
-        <TextArea className="control-field" ref={element} />
-      </label>
+      <TextArea aria-label="메모" className="control-field" ref={element}
+        onBlur={() => void binding.current?.persist()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose()
+        }} />
       {failed && <Button className="control-button" type="button" onPress={() => void binding.current?.persist()}>메모 저장 다시 시도</Button>}
     </div>
   )

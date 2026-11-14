@@ -111,7 +111,7 @@ export function bindMemoInput(
       input.removeEventListener("input", accept)
       input.removeEventListener("compositionstart", startComposition)
       input.removeEventListener("compositionend", endComposition)
-      void writer.flush().finally(text.destroy).catch(() => undefined)
+      return (composing ? Promise.reject(new Error("Memo composition is active")) : writer.flush()).finally(text.destroy)
     },
   }
 }

@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
 
 import { Choice, IconButton } from "@/shared/ui"
 
 import type { Region } from "@/features/export-image"
 import { RegionPicker } from "./region-picker"
 import { useViewport } from "../model/use-viewport"
+import { MemoField } from "./memo-field"
 import { CanvasAsset } from "./canvas-asset"
 
 type Props = {
@@ -33,9 +34,15 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
   const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
   const navigation = useRef<HTMLDivElement>(null)
+  const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
+  const currentPlacement = document.placements.find(({ id }) => id === selected)
+  const currentMemo = selected ? memos.get(selected) : undefined
+  const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
+  const memoRect = currentPlacement && editingMemo ? attachedMemoRect(currentPlacement, editingMemo) : undefined
+  const { view } = viewport
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
   useEffect(() => {
@@ -86,6 +93,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
           tabIndex={0}
           aria-label="캔버스 작업 영역"
           onPointerDownCapture={(event) => {
+            setEditingMemoId(undefined)
             event.currentTarget.focus({ preventScroll: true })
             viewport.down(event)
           }}
@@ -117,7 +125,8 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
                         asset={asset}
                         placement={placement}
                         memo={memo}
-                        memoBody={memo ? bodies.get(memo.id) ?? "" : ""}
+                        memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
+                        editMemo={memo && !viewport.hand && !cropping && !selection ? () => setEditingMemoId(memo.id) : undefined}
                         selected={selected === placement.id}
                         cropping={cropping && selected === placement.id}
                         movable={!viewport.hand}
@@ -130,6 +139,21 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
               </Group>
             </Layer>
           </Stage>
+        </div>
+      )}
+      {editingMemo && memoRect && (
+        <div className="canvas-memo-editor" style={{
+          left: view.x + memoRect.x * view.scale,
+          top: view.y + memoRect.y * view.scale,
+          width: memoRect.width * view.scale,
+          height: memoRect.height * view.scale,
+        }}>
+          <MemoField key={editingMemo.id} memoId={editingMemo.id}
+            updates={document.memoUpdates.filter(({ memoId }) => memoId === editingMemo.id)}
+            onClose={() => {
+              setEditingMemoId(undefined)
+              container.current?.querySelector<HTMLElement>(".editor-stage")?.focus({ preventScroll: true })
+            }} />
         </div>
       )}
       {selection && <RegionPicker key={selection} kind={selection} view={viewport.view} choose={onRegion} />}

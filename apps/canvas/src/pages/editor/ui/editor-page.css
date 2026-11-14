@@ -724,3 +724,23 @@
   border-color: var(--accent-ink);
   color: var(--accent-ink);
 }
+
+.canvas-memo-editor {
+  position: absolute;
+  z-index: 1;
+}
+
+.canvas-memo-editor .editor-memo-field {
+  margin: 0;
+  block-size: 100%;
+}
+
+.canvas-memo-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  resize: none;
+  background: var(--surface);
+}

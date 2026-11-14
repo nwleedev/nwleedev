@@ -17,8 +17,7 @@ import { EditorHeader } from "./editor-header"
 import { ImageUpload } from "./image-upload"
 import { Inspector } from "./inspector"
 import { useExportSession } from "../model/use-export-session"
-import { useMemoSession } from "../model/use-memo-session"
-import { MemoField } from "./memo-field"
+import { MemoSessionContext, useMemoSession } from "../model/use-memo-session"
 import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
@@ -57,7 +56,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const cropActive = !!placement && placement.keepRatio === false && cropTarget === selectedId
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
-  const { unsaved, registerFlush, preserve, flushMemos } = useMemoSession()
+  const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const [drawing, setDrawing] = useState(false)
   const output = useExportSession(document.project.revision, flushMemos)
@@ -129,31 +128,33 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
       </EditorHeader>
       {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
       <div className="editor-workspace" ref={stageHost}>
-        <CanvasStage
-          document={document}
-          zoomHost={zoomHost}
-          toolsHost={toolsHost}
-          selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}
-          onRegion={(region) => {
-            output.setRegion(region)
-            setDrawing(false)
-          }}
-          selected={selectedId}
-          cropping={cropActive}
-          onSelect={(next) => {
-            selectPlacement(next)
-            if (!mobile && next) setDesktopInspectorOpen(true)
-          }}
-          onEdit={editPlacement}
-          onResizeMemo={async (id, size) => {
-            try {
-              await updateMemoSize(id, size)
-              setMemoResizeFailed(false)
-            } catch {
-              setMemoResizeFailed(true)
-            }
-          }}
-        />
+        <MemoSessionContext value={{ preserve, registerFlush, trackClose }}>
+          <CanvasStage
+            document={document}
+            zoomHost={zoomHost}
+            toolsHost={toolsHost}
+            selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}
+            onRegion={(region) => {
+              output.setRegion(region)
+              setDrawing(false)
+            }}
+            selected={selectedId}
+            cropping={cropActive}
+            onSelect={(next) => {
+              selectPlacement(next)
+              if (!mobile && next) setDesktopInspectorOpen(true)
+            }}
+            onEdit={editPlacement}
+            onResizeMemo={async (id, size) => {
+              try {
+                await updateMemoSize(id, size)
+                setMemoResizeFailed(false)
+              } catch {
+                setMemoResizeFailed(true)
+              }
+            }}
+          />
+        </MemoSessionContext>
         {!output.active && <div className="editor-touch-tools" data-open={inspectorOpen}>
           <Button
             type="button"
@@ -196,16 +197,6 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             onChange={(enabled) => setCropTarget(enabled ? placement.id : undefined)}>
             자르기
           </ToggleButton>}
-          {document.memos.map(({ id, placementId }) => (
-            <div key={id} hidden={placementId !== selectedId}>
-              <MemoField
-                memoId={id}
-                updates={document.memoUpdates.filter((update) => update.memoId === id)}
-                preserve={preserve}
-                registerFlush={registerFlush}
-              />
-            </div>
-          ))}
         </Inspector>}
       </div>
       {Array.from(unsaved, ([id, value]) => (

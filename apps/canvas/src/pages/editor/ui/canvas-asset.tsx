@@ -15,6 +15,7 @@ type Props = {
   placement: Placement
   memo?: Memo
   memoBody: string
+  editMemo?: () => void
   selected: boolean
   cropping: boolean
   movable: boolean
@@ -41,7 +42,7 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, selected, cropping, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
+export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, selected, cropping, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
   const [preview, setPreview] = useState<Size & { dx?: number; dy?: number }>()
   const [memoPreview, setMemoPreview] = useState<Size>()
@@ -94,7 +95,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, croppi
         {selected && <Rect {...imageRect} stroke={accent} listening={false} />}
         {note && (
           <>
-            <Rect {...note} name="memo" fill={surface} stroke={selected ? accent : undefined} />
+            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} stroke={selected ? accent : undefined} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
             )}
