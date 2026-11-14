@@ -18,9 +18,15 @@ export function ImageSize({ original, placement, save }: {
   save: (id: string, change: PlacementGeometry) => Promise<void>
 }) {
   const [draft, setDraft] = useState<number>()
-  const minimum = Math.min(fullScale, (minimumWidth / original.originalWidth) * fullScale)
+  const minimumRatio = (minimumWidth / original.originalWidth) * fullScale
+  const minimum = Math.floor(minimumRatio / ratioStep) * ratioStep
   const percent = (placement.width / original.originalWidth) * fullScale
-  const size = draft === undefined ? placement : imageSizeAtWidth(original, (draft / fullScale) * original.originalWidth)
+
+  function widthAtRatio(value: number) {
+    return Math.max(minimumWidth, (value / fullScale) * original.originalWidth)
+  }
+
+  const size = draft === undefined ? placement : imageSizeAtWidth(original, widthAtRatio(draft))
 
   async function saveWidth(width: number) {
     if (width === placement.width) return
@@ -31,7 +37,7 @@ export function ImageSize({ original, placement, save }: {
     <PercentSlider label="배치 비율" value={Math.max(minimum, draft ?? percent)} minValue={minimum}
       step={ratioStep} formatValue={dimensions.format}
       onChange={setDraft} onChangeEnd={(value) => {
-        void saveWidth((value / fullScale) * original.originalWidth).finally(() => setDraft(undefined))
+        void saveWidth(widthAtRatio(value)).finally(() => setDraft(undefined))
       }} />
     <div className="editor-image-dimensions">
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
