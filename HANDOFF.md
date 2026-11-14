@@ -513,9 +513,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
 
-속성 및 내보내기 화면을 적용할 때에는 [데스크톱과 모바일의 편집 패널](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#데스크톱과-모바일의-편집-패널)에서 패널별 조작 순서와 숨긴 메모의 내보내기 및 ZIP 처리 기준을 확인한다.
-
-편집기 헤더의 새 시안을 검토할 때는 [UI 디자인과 시안 검토](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)를 기준으로 삼는다. 흐림과 투명도는 시안에서 비교해 정한다. 겹치는 콘텐츠의 가독성은 [Apple의 도구 모음 가이드](https://developer.apple.com/design/human-interface-guidelines/scroll-views)와 [Microsoft의 Acrylic 가이드](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic)를 참고한다.
+[편집 조작](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#편집-조작)에서 캔버스 메모의 직접 편집과 숨김 동작을 확인한다.
 
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
 
@@ -553,16 +551,11 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 [이미지 편집 후 프레임 공백](docs/designs/image-annotation-canvas-2cb1ec/references/edit-rendering-performance.md)에 전후 수치와 대안 비교를 기록했다. 추가 성능 검증에서는 [정량 개선 기록](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#정량-개선-기록)을 따른다.
 
-## HTML 시안 검토
+## 편집기 정비
 
 디자인과 UI 정비에 앞서 [기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링)을 진행한다. 편집 화면의 전달 전용 Props를 정리하고 저장, 탭 간 병합과 내보내기를 다시 검증한다.
 
 다음 코드 작업은 [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링)이다. 기존 Provider와 저장 및 내보내기 검증 기록을 기준으로 편집기의 책임을 정리한다. 회귀 검증 후 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 재개한다. 이후 화면 통합을 검증한다.
 
-[목록 헤더와 불러오기](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#로컬-프로젝트-관리), [내보내기 패널](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)의 최신 기준을 시안에 적용한다. 새 프로젝트와 불러오기 아이콘은 도움말을 열기 전에 각 동작을 구별할 수 있는지 확인한다. 전체 내보내기 시안에서는 여백 0px와 24px의 미리보기를 비교한다.
-
-데스크톱 화면은 [캔버스 요구사항의 UI 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)을 따른다. 이전 시안의 메모 방향 표시 띠와 배경이 채워진 내보내기 버튼은 이 기준과 다르다. 시안을 검토할 때는 선택한 이미지를 보여 주는 썸네일, 위치와 품질을 조절하는 요소, 헤더의 아이콘과 글자가 각자의 역할을 시각적으로 전달하는지 확인한다.
 
 AI 이미지 생성에 쓸 합성본의 식별자 표시는 검증 후 정한다. 같은 이미지, 메모, 배치와 생성 프롬프트로 식별자 없이 밀착한 안과 식별자를 추가한 안을 대상 모델별로 반복 비교한다. 비전 모델이 이미지별 메모를 올바르게 읽는지, 이미지 생성 결과가 각 참조의 지침을 따르는지, 메모 글자나 식별자가 결과에 나타나는지를 각각 기록한다. 유사한 이미지가 나란히 있거나 메모가 옆 이미지에 가까운 경우도 포함한다. [Set-of-Mark 연구](https://arxiv.org/abs/2310.11441)는 대상 식별의 근거다. [OpenAI 비전 가이드](https://developers.openai.com/api/docs/guides/images-vision#limitations)와 [이미지 프롬프트 가이드](https://developers.openai.com/api/docs/guides/image-prompting)는 글자 판독과 참조 반영의 한계를 판단할 때 참고한다.
-
-[캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에서 이미지와 메모가 맞닿는 조건과 드래그로 조절할 대상을 확인한다. [속성별 조작 방식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/property-controls.md)를 참고해 하나의 HTML에서 데스크톱과 모바일 조작을 비교한다. 피드백은 이미지 선택과 이동, 크기 조절, 메모 부착과 크기 조절, 내보내기 순서로 확인한다. 시안의 품질 표시와 예상 용량은 예시다. 다음 시안에서는 AI 이미지 생성용 참고 이미지와 지침이 한 장으로 읽히는지 확인한다. 실제 표시 크기에서 제목과 아이콘의 시각적 정렬, 아이콘만으로 이해할 수 있는 조작은 [UI 디자인과 시안 검토 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)을 적용한다.
