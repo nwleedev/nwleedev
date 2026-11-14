@@ -1,3 +1,4 @@
+import type { Selection } from "./selection"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 
@@ -12,7 +13,7 @@ const maximumZoom = 16
 const linePixels = 16
 
 type Input = "mouse" | "trackpad"
-type Contact = { point: Point; origin: Point; hit?: string; pan: boolean; moved: boolean }
+type Contact = { point: Point; origin: Point; hit?: Selection; pan: boolean; moved: boolean }
 
 function center(a: Point, b: Point) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -22,7 +23,7 @@ function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
-export function useViewport(selectedId: string | undefined, select: (id: string | undefined) => void) {
+export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void) {
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
@@ -76,6 +77,11 @@ export function useViewport(selectedId: string | undefined, select: (id: string 
     for (const node of scene.current?.find(".placement, .resize-handle") ?? []) suspend(node)
   }
 
+  function hitTarget(shape: Konva.Node | null | undefined): Selection | undefined {
+    const placementId = shape?.findAncestor(".placement", true)?.id()
+    if (placementId) return { placementId, kind: shape?.hasName("memo") ? "memo" : "image" }
+  }
+
   function down(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
     const active = contacts.current
@@ -88,14 +94,19 @@ export function useViewport(selectedId: string | undefined, select: (id: string 
     const shape = stage.current?.getIntersection(point)
     const placement = shape?.findAncestor(".placement", true)
     const handle = shape?.hasName("resize-handle") ? shape : undefined
-    const hit = placement?.id()
+    const hit = hitTarget(shape)
     const handMode = hand || space.current
     const touch = event.pointerType === "touch"
-    const pan = handMode || (touch ? !handle && touchDragTarget(selectedId ?? null, hit ?? null, handMode) === "viewport" : !placement && !handle)
+    const selectedImage = selected?.kind === "image" ? selected.placementId : null
+    const touchedImage = hit?.kind === "image" ? hit.placementId : null
+    const pan = handMode || (!handle && (touch
+      ? touchDragTarget(selectedImage, touchedImage, handMode) === "viewport"
+      : !placement))
+    if (!handMode && !touch && hit) select(hit)
     active.set(event.pointerId, { point, origin: point, hit, pan, moved: false })
     if (active.size > 1) {
       cancelDrags()
-    } else if (pan) {
+    } else if (pan || hit?.kind === "memo") {
       suspend(placement)
       suspend(handle)
     }
@@ -137,8 +148,9 @@ export function useViewport(selectedId: string | undefined, select: (id: string 
     if (!contact || cancelled.current || contact.moved || hand || space.current) return
     if (event.pointerType === "touch" || !contact.hit) {
       const shape = stage.current?.getIntersection(local(event))
-      const released = shape?.findAncestor(".placement", true)?.id()
-      if (!shape?.hasName("resize-handle") && contact.hit === released) select(released)
+      const released = hitTarget(shape)
+      if (shape?.hasName("resize-handle")) return
+      if (contact.hit?.placementId === released?.placementId && contact.hit?.kind === released?.kind) select(released)
     }
   }
 

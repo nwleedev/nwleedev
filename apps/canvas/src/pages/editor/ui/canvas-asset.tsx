@@ -13,10 +13,9 @@ type Props = {
   placement: Placement
   memo?: Memo
   memoBody: string
-  selected: boolean
+  selected?: "image" | "memo"
   movable: boolean
   dragCancelled: () => boolean
-  onSelect: (id: string) => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<void>
   onResizeMemo: (id: string, size: Size) => Promise<void>
 }
@@ -39,7 +38,7 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, selected, movable, dragCancelled, onSelect, onEdit, onResizeMemo }: Props) {
+export function CanvasAsset({ asset, placement, memo, memoBody, selected, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
   const [preview, setPreview] = useState<Size>()
   const [memoPreview, setMemoPreview] = useState<Size>()
@@ -64,10 +63,6 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
         name="placement"
         id={id}
         draggable={movable}
-        onPointerDown={({ evt }) => {
-          if (movable && evt.pointerType !== "touch") onSelect(id)
-        }}
-        onDragStart={() => onSelect(id)}
         onDragEnd={(event) => {
           const node = event.target
           const offset = node.position()
@@ -77,17 +72,17 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
         }}
       >
         <Image image={image} width={width} height={height} />
-        {selected && <Rect width={width} height={height} stroke={accent} listening={false} />}
+        {selected === "image" && <Rect width={width} height={height} stroke={accent} listening={false} />}
         {note && (
           <>
-            <Rect {...note} fill={surface} listening={false} />
+            <Rect {...note} name="memo" fill={surface} stroke={selected === "memo" ? accent : undefined} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
             )}
           </>
         )}
       </Group>
-      {selected && (
+      {selected === "image" && (
         <ResizeHandle
           point={{ x: width, y: height }}
           fill={surface}
@@ -106,7 +101,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           }}
         />
       )}
-      {selected && memo && note && (
+      {selected === "memo" && memo && note && (
         <ResizeHandle
           point={memoCorner(note, memo.side)}
           fill={surface}

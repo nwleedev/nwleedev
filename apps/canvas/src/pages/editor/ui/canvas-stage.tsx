@@ -1,3 +1,4 @@
+import type { Selection } from "../model/selection"
 import { Button } from "react-aria-components/Button"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -17,16 +18,16 @@ type Props = {
   zoomHost: HTMLDivElement | null
   selection?: Region["kind"]
   onRegion: (region: Region) => void
-  selectedId?: string
-  onSelect: (id: string | undefined) => void
+  selected?: Selection
+  onSelect: (target: Selection | undefined) => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<void>
   onResizeMemo: (id: string, size: Size) => Promise<void>
 }
 
 const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
 
-export function CanvasStage({ document, zoomHost, selection, onRegion, selectedId, onSelect, onEdit, onResizeMemo }: Props) {
-  const viewport = useViewport(selectedId, onSelect)
+export function CanvasStage({ document, zoomHost, selection, onRegion, selected, onSelect, onEdit, onResizeMemo }: Props) {
+  const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>()
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
@@ -98,10 +99,9 @@ export function CanvasStage({ document, zoomHost, selection, onRegion, selectedI
                         placement={placement}
                         memo={memo}
                         memoBody={memo ? bodies.get(memo.id) ?? "" : ""}
-                        selected={selectedId === placement.id}
+                        selected={selected?.placementId === placement.id ? selected.kind : undefined}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
-                        onSelect={onSelect}
                         onEdit={onEdit}
                         onResizeMemo={onResizeMemo}
                       />

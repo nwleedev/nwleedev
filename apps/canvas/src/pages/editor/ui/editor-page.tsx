@@ -1,3 +1,4 @@
+import type { Selection } from "../model/selection"
 import { Label } from "react-aria-components/Label"
 import { TextArea } from "react-aria-components/TextArea"
 import { TextField } from "react-aria-components/TextField"
@@ -24,10 +25,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const { updateMemoSize } = useEditMemo()
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
-  const [selected, select] = useState<string>()
+  const [selected, select] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
-  const placement = document.placements.find(({ id }) => id === selected)
+  const placement = document.placements.find(({ id }) => id === selected?.placementId)
   const selectedId = placement?.id
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
@@ -46,7 +47,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   return (
     <main className="editor-page">
       <EditorHeader title={document.project.title}>
-        <ImageUpload onAdded={select} />
+        <ImageUpload onAdded={(placementId) => select({ placementId, kind: "image" })} />
         <div className="editor-file-actions">
           <ProjectDownload title={document.project.title} beforeDownload={flushMemos} />
           <div className="editor-output-actions">
@@ -71,7 +72,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           zoomHost={zoomHost}
           selection={output.active && output.scope !== "all" ? output.scope : undefined}
           onRegion={output.setRegion}
-          selectedId={selectedId}
+          selected={selected?.kind === "memo" && !memo ? undefined : selected}
           onSelect={select}
           onEdit={editPlacement}
           onResizeMemo={async (id, size) => {
