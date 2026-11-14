@@ -48,6 +48,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   const [memoPreview, setMemoPreview] = useState<Size>()
   const [cropPreview, setCropPreview] = useState<ReturnType<typeof cropEdge>>()
   const { id, x, y } = placement
+  const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number }>()
   const { width, height } = preview ?? placement
   const imageRect = (cropping && cropPreview?.frame) || { x: preview?.dx ?? 0, y: preview?.dy ?? 0, width, height }
   const baseRect = { x: 0, y: 0, width: placement.width, height: placement.height }
@@ -78,17 +79,20 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   }
 
   return (
-    <Group x={x} y={y}>
+    <Group x={dragOrigin?.x ?? x} y={dragOrigin?.y ?? y}>
       <Group
         name="placement"
         id={id}
         draggable={movable}
+        onDragStart={() => setDragOrigin({ x, y })}
         onDragEnd={(event) => {
           const node = event.target
           const offset = node.position()
+          const origin = dragOrigin ?? { x, y }
           node.position({ x: 0, y: 0 })
+          setDragOrigin(undefined)
           if (dragCancelled()) return
-          void onEdit(id, { kind: "position", x: x + offset.x, y: y + offset.y })
+          void onEdit(id, { kind: "position", x: origin.x + offset.x, y: origin.y + offset.y })
         }}
       >
         <Image image={image} {...imageRect} crop={(cropping && cropPreview?.source) || cropSource || placement.crop} />
