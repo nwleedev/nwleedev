@@ -1,6 +1,6 @@
 import type { ProjectDocument } from "@/entities/project"
 
-import { requestWorker } from "../request-worker"
+import { requestWorker } from "@/shared/worker"
 import ArchiveWorker from "./archive-worker?worker&inline"
 
 export function prepareArchive(document: ProjectDocument) {

@@ -1,35 +1,23 @@
-import { applyPlacementGeometry, maximumQuality, validateAsset, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementGeometry, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
-
-const initialInset = 24
-const insetSteps = 5
 
 export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
     async addImage(projectId: string, asset: Asset) {
       validateAsset(asset, projectId)
-      const { id, originalWidth, originalHeight } = asset
       await commitEdit(projectId, async (tx) => {
         const placements = tx.objectStore("placements")
         const previous = await placements.index("projectOrder").openCursor(keyPrefix(projectId), "prev")
-        const zIndex = previous ? previous.value.zIndex + 1 : 0
-        const inset = initialInset + (zIndex % insetSteps) * initialInset
         await tx.objectStore("assets").add(asset)
-        await placements.add({
-          id, projectId, assetId: id,
-          x: inset, y: inset,
-          width: originalWidth, height: originalHeight,
-          zIndex, quality: maximumQuality,
-        })
+        await placements.add(placeOriginal(asset, previous?.value.zIndex, maximumQuality))
         return true
       })
     },
 
     async renameImage(projectId: string, assetId: string, name: string) {
-      const nextName = name.trim()
-      if (!nextName) throw new Error("Invalid image name")
+      const nextName = validateImageName(name)
       await commitEdit(projectId, async (tx) => {
         const assets = tx.objectStore("assets")
         const asset = await assets.get([projectId, assetId])

@@ -32,3 +32,40 @@ export type Memo = {
   width: number
   height: number
 }
+
+const initialPlacementInset = 24
+const placementInsetSteps = 5
+const initialMemoHeight = 72
+const minimumMemoWidth = 120
+
+export function placeOriginal(asset: Asset, previousOrder: number | undefined, quality: number): Placement {
+  const zIndex = previousOrder === undefined ? 0 : previousOrder + 1
+  const inset = initialPlacementInset + (zIndex % placementInsetSteps) * initialPlacementInset
+  return {
+    id: asset.id,
+    projectId: asset.projectId,
+    assetId: asset.id,
+    x: inset,
+    y: inset,
+    width: asset.originalWidth,
+    height: asset.originalHeight,
+    zIndex,
+    quality,
+  }
+}
+
+export function attachMemo(id: string, placement: Placement): Memo {
+  return {
+    id,
+    placementId: placement.id,
+    side: "bottom",
+    width: Math.max(minimumMemoWidth, placement.width),
+    height: initialMemoHeight,
+  }
+}
+
+export function validateImageName(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error("Invalid image name")
+  return trimmed
+}

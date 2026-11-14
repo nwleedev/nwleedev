@@ -1,27 +1,16 @@
-import { useCallback, useMemo, useState, type PropsWithChildren } from "react"
+import { useCallback, useMemo, type PropsWithChildren } from "react"
 import { data, useRevalidator } from "react-router"
 
 import {
   EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext,
-  type EditMemo, type EditPlacement, type SaveMemo,
+  useEditWrites, type EditMemo, type EditPlacement, type SaveMemo,
 } from "@/features/edit-project/composition"
 
 import { projects } from "./browser-projects"
 
 export function ProjectEditorProvider({ children, projectId }: PropsWithChildren<{ projectId: string }>) {
   const { revalidate } = useRevalidator()
-  const [trackedWrites] = useState(() => new Map<string, Promise<void>>())
-  const commit = useCallback(async (operation: Promise<unknown>) => {
-    await operation
-    await revalidate()
-  }, [revalidate])
-  const commitTracked = useCallback((key: string, operation: Promise<unknown>) => {
-    const write = commit(operation)
-    trackedWrites.set(key, write)
-    return write.then(() => {
-      if (trackedWrites.get(key) === write) trackedWrites.delete(key)
-    })
-  }, [commit, trackedWrites])
+  const { commit, commitTracked, waitForWrites } = useEditWrites(revalidate)
 
   const saveMemo = useCallback<SaveMemo>(
     (update) => commit(projects.saveMemoUpdate(projectId, update)),
@@ -40,11 +29,11 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     updateMemoSize: (id, size) => commitTracked(`memo-size:${id}`, projects.updateMemoSize(projectId, id, size)),
   }), [commit, commitTracked, projectId])
   const readRevision = useCallback(async () => {
-    await Promise.all(trackedWrites.values())
+    await waitForWrites()
     const saved = await projects.read(projectId)
     if (!saved) throw data(null, { status: 404 })
     return saved.revision
-  }, [projectId, trackedWrites])
+  }, [projectId, waitForWrites])
 
   return (
     <SaveMemoContext value={saveMemo}>

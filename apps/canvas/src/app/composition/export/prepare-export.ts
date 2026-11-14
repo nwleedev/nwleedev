@@ -1,6 +1,6 @@
 import type { ExportRequest, ExportResult, RenderExport } from "@/features/export-image"
 
-import { requestWorker } from "../request-worker"
+import { requestWorker } from "@/shared/worker"
 import ExportWorker from "./export-worker?worker&inline"
 
 function decode(value: unknown): ExportResult | undefined {

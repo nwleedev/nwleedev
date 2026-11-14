@@ -555,7 +555,7 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
-남은 캔버스 기능 작업 전에 [앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)를 진행한다. 앞서 완료한 FSD 정리 결과는 같은 계획에 보존되어 있다.
+[앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)의 검증 기록을 기준으로 남은 배포 전 확인을 이어간다.
 
 캔버스 테스트 실행과 타입 검사 기준은 [테스트의 TypeScript 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-테스트의-typescript-전환)에 있다.
 

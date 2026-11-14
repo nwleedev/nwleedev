@@ -1,9 +1,6 @@
-import { memoSides, resizeMemo, validateMemoUpdate, type Memo, type MemoUpdate, type Size } from "@/entities/project"
+import { attachMemo, memoSides, resizeMemo, validateMemoUpdate, type Memo, type MemoUpdate, type Size } from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
-
-const initialMemoHeight = 72
-const minimumMemoWidth = 120
 
 async function readProjectMemo(tx: WriteTransaction, projectId: string, memoId: string) {
   const memo = await tx.objectStore("memos").get(memoId)
@@ -21,13 +18,7 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
         const memos = tx.objectStore("memos")
         if (await memos.index("placement").getKey(placementId) !== undefined) return false
 
-        await memos.add({
-          id: crypto.randomUUID(),
-          placementId,
-          side: "bottom",
-          width: Math.max(minimumMemoWidth, placement.width),
-          height: initialMemoHeight,
-        })
+        await memos.add(attachMemo(crypto.randomUUID(), placement))
         return true
       })
     },
