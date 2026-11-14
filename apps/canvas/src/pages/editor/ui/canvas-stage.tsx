@@ -30,6 +30,7 @@ const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
 export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion, selected, onSelect, onEdit, onResizeMemo }: Props) {
   const viewport = useViewport(selected, onSelect)
   const container = useRef<HTMLDivElement>(null)
+  const navigation = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>()
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.map((memo) => [memo.placementId, memo]))
@@ -48,8 +49,13 @@ export function CanvasStage({ document, zoomHost, toolsHost, selection, onRegion
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
-      <div className="canvas-navigation" role="group" aria-label="캔버스 화면 조작">
-        <Button className="control-button" type="button" onPress={viewport.fit}>전체 보기</Button>
+      <div ref={navigation} className="canvas-navigation" role="group" aria-label="캔버스 화면 조작">
+        <Button className="control-button" type="button" onPress={() => {
+          if (!container.current || !navigation.current) return
+          const canvasTop = container.current.getBoundingClientRect().top
+          const navigationBottom = navigation.current.getBoundingClientRect().bottom
+          viewport.fit(Math.max(0, navigationBottom - canvasTop))
+        }}>전체 보기</Button>
         <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
           options={inputOptions} onChange={viewport.setInput} />
       </div>
