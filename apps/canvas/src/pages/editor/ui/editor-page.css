@@ -104,10 +104,6 @@
   min-height: 75vh;
 }
 
-.editor-workspace > .editor-inspector {
-  padding-block-start: calc(var(--editor-header-size) + var(--space-6));
-}
-
 .editor-canvas {
   position: relative;
   min-width: 0;
@@ -120,6 +116,7 @@
 .editor-inspector {
   padding: var(--space-6);
   border-inline-start: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .editor-selection {
@@ -632,16 +629,16 @@
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scroll-padding-block-start: calc(var(--panel-heading-offset, 0px) + var(--control-touch));
+    scroll-padding-block-start: var(--control-touch);
   }
 
-  .editor-inspector {
-    --panel-heading-offset: var(--editor-header-size);
+  .editor-workspace > .editor-inspector {
+    margin-block-start: var(--editor-header-size);
   }
 
   :is(.editor-inspector, .image-export-content) .editor-panel-heading {
     position: sticky;
-    inset-block-start: var(--panel-heading-offset, 0px);
+    inset-block-start: 0;
     z-index: 1;
     background: var(--surface);
   }
