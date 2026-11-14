@@ -511,7 +511,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 ## 후속 설계에서 확인할 항목
 
-[캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 다음 시안에서는 목록 썸네일, 메모 안쪽 여백, 내보내기 미리보기 조작과 데스크톱 중앙 도구 모음을 확인한다.
+[캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
 
 편집기 헤더의 새 시안을 검토할 때는 [UI 디자인과 시안 검토](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)를 기준으로 삼는다. 흐림과 투명도는 시안에서 비교해 정한다. 겹치는 콘텐츠의 가독성은 [Apple의 도구 모음 가이드](https://developer.apple.com/design/human-interface-guidelines/scroll-views)와 [Microsoft의 Acrylic 가이드](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic)를 참고한다.
 
