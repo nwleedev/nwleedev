@@ -511,6 +511,10 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 ## 후속 설계에서 확인할 항목
 
+[캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 다음 시안에서는 목록 썸네일, 메모 안쪽 여백, 내보내기 미리보기 조작과 데스크톱 중앙 도구 모음을 확인한다.
+
+편집기 헤더의 새 시안을 검토할 때는 [UI 디자인과 시안 검토](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)를 기준으로 삼는다. 흐림과 투명도는 시안에서 비교해 정한다. 겹치는 콘텐츠의 가독성은 [Apple의 도구 모음 가이드](https://developer.apple.com/design/human-interface-guidelines/scroll-views)와 [Microsoft의 Acrylic 가이드](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic)를 참고한다.
+
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
 
 [캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치, 필요한 FSD 레이어를 추가하는 기준과 브라우저 구현 연결 방식이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
