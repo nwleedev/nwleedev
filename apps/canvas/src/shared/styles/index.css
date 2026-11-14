@@ -198,3 +198,24 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+.project-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 4;
+  background: var(--placeholder);
+  overflow: clip;
+}
+
+.project-preview img {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+}
+
+@media (max-width: 36rem) {
+  .project-preview {
+    aspect-ratio: 4 / 3;
+  }
+}
