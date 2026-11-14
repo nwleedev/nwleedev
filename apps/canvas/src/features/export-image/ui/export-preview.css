@@ -90,3 +90,13 @@
   background: var(--placeholder);
   color: var(--muted);
 }
+
+@media (max-width: 22rem) {
+  .export-preview-tools {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .export-preview-tools output {
+    grid-column: 1 / -1;
+  }
+}
