@@ -3,7 +3,7 @@ import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField } from "react-aria-components/NumberField"
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
-import { useMemo, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -35,6 +35,15 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
   const [format, setFormat] = useState<ExportFormat>("png")
   const [margin, setMargin] = useState(0)
   const [quality, setQuality] = useState(maximumQuality)
+  const drawTrigger = useRef<HTMLButtonElement>(null)
+  const cancelDrawing = useRef<HTMLButtonElement>(null)
+  const wasDrawing = useRef(false)
+
+  useLayoutEffect(() => {
+    if (drawing) cancelDrawing.current?.focus()
+    else if (wasDrawing.current) drawTrigger.current?.focus()
+    wasDrawing.current = drawing
+  }, [drawing])
   const images = useMemo(() => exportImages(document), [document])
   const bounds = useMemo(() => {
     if (scope === "all") return requestBounds(images, margin)
@@ -83,7 +92,7 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
       </RadioGroup>
       {scope !== "all" && <div className="export-region-options">
         <Choice label="선택 영역 모양" value={scope} options={shapes} onChange={selectScope} />
-        <Button type="button" className="control-button" onPress={startDrawing}>영역 그리기</Button>
+        <Button ref={drawTrigger} type="button" className="control-button" onPress={startDrawing}>영역 그리기</Button>
       </div>}
       {scope === "all" && <NumberField className="export-number" minValue={0} maxValue={maximumExportMargin}
         step={1} value={margin} onChange={(value) => {
@@ -114,6 +123,6 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
         }}>이미지 저장</Button>
       </footer>
     </div>
-    {drawing && <Button className="control-button" type="button" onPress={close}>영역 그리기 취소</Button>}
+    {drawing && <Button ref={cancelDrawing} className="control-button" type="button" onPress={close}>영역 그리기 취소</Button>}
   </section>
 }
