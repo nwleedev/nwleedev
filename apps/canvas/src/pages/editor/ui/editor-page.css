@@ -84,10 +84,6 @@
   fill: var(--accent);
 }
 
-.image-export-trigger span {
-  display: none;
-}
-
 .editor-tooltip {
   z-index: 4;
   padding: var(--space-1) var(--space-2);
@@ -327,17 +323,8 @@
 
   .editor-tools .image-export-trigger {
     grid-area: export;
-    padding-inline: var(--space-3);
-    background: var(--editor-glass);
+    min-inline-size: var(--control-touch);
     color: var(--accent-ink);
-  }
-
-  .image-export-trigger svg {
-    display: none;
-  }
-
-  .image-export-trigger span {
-    display: inline;
   }
 
   .editor-page > [role="alert"],

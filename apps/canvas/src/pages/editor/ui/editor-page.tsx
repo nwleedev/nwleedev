@@ -88,7 +88,6 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
         }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
-        <span>내보내기</span>
       </Button>
       <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>
