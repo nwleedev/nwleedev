@@ -7,11 +7,11 @@ import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
-import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
+import type { ProjectDocument } from "@/entities/project"
 
-import { ImageUpload, useEditMemo, useEditPlacement, useReadRevision } from "@/features/edit-project"
+import { ImageUpload, usePlacementEditing, useReadRevision } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
-import { CanvasStage, type Selection } from "@/widgets/editor-canvas"
+import { CanvasStage } from "@/widgets/editor-canvas"
 import { EditorHeader } from "./editor-header"
 import { Inspector } from "@/widgets/image-inspector"
 import { MemoSessionContext, useMemoSession } from "@/features/edit-project"
@@ -33,8 +33,6 @@ function isMobileLayout() {
 
 export function EditorPage({ document }: { document: ProjectDocument }) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
-  const { updatePlacement } = useEditPlacement()
-  const { updateMemoSize } = useEditMemo()
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null)
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false)
@@ -45,15 +43,10 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
   const inspectorClose = useRef<HTMLButtonElement>(null)
   const restoreInspectorTrigger = useRef(false)
-  const [selected, select] = useState<Selection>()
-  const [cropTarget, setCropTarget] = useState<Selection>()
-  const [placementFailed, setPlacementFailed] = useState(false)
-  const [memoResizeFailed, setMemoResizeFailed] = useState(false)
-  const placement = document.placements.find(({ id }) => id === selected)
-  const selectedId = placement?.id
-  const cropActive = !!placement && placement.keepRatio === false && cropTarget === selectedId
-  const memo = document.memos.find(({ placementId }) => placementId === selectedId)
-  const original = document.assets.find(({ id }) => id === placement?.assetId)
+  const {
+    placement, selectedId, original, memo, cropActive, selectPlacement,
+    editPlacement, resizeMemo, toggleCrop, placementFailed, memoResizeFailed,
+  } = usePlacementEditing(document)
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const [drawing, setDrawing] = useState(false)
@@ -75,23 +68,6 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
       inspectorTrigger.current?.focus()
     }
   }, [mobile, mobileInspectorOpen])
-
-  function selectPlacement(next: Selection | undefined) {
-    if (next !== selected) setCropTarget(undefined)
-    select(next)
-  }
-
-  async function editPlacement(id: string, change: PlacementGeometry) {
-    try {
-      await updatePlacement(id, change)
-      if (change.kind === "ratio" && change.keepRatio) setCropTarget(undefined)
-      setPlacementFailed(false)
-      return true
-    } catch {
-      setPlacementFailed(true)
-      return false
-    }
-  }
 
   const exportTrigger = (
     <TooltipTrigger>
@@ -153,14 +129,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
               if (!mobile && next) setDesktopInspectorOpen(true)
             }}
             onEdit={editPlacement}
-            onResizeMemo={async (id, size) => {
-              try {
-                await updateMemoSize(id, size)
-                setMemoResizeFailed(false)
-              } catch {
-                setMemoResizeFailed(true)
-              }
-            }}
+            onResizeMemo={resizeMemo}
           />
         </MemoSessionContext>
         {(!output.active && !mobileInspectorOpen) && <div className="editor-touch-tools">
@@ -202,7 +171,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           {placement && <ToggleButton className="control-button editor-crop-toggle"
             isDisabled={placement.keepRatio !== false}
             isSelected={cropActive}
-            onChange={(enabled) => setCropTarget(enabled ? placement.id : undefined)}>
+            onChange={toggleCrop}>
             자르기
           </ToggleButton>}
         </Inspector>}
