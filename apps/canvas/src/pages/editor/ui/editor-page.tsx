@@ -119,7 +119,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             }
           }}
         />
-        {!output.active && <div className="editor-touch-tools">
+        {!output.active && <div className="editor-touch-tools" data-open={inspectorOpen}>
           <Button
             type="button"
             aria-expanded={inspectorOpen}

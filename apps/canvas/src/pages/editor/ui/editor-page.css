@@ -374,6 +374,17 @@
     color: var(--text);
   }
 
+  .editor-touch-tools[data-open="true"] {
+    position: sticky;
+    inset-block-start: var(--editor-header-size);
+    z-index: 2;
+    background: var(--surface);
+  }
+
+  .editor-memo-field textarea {
+    scroll-margin-block-start: calc(var(--editor-header-size) + var(--control-touch) + var(--space-6));
+  }
+
   .editor-workspace > :is(.editor-inspector, .image-export) {
     padding-block-start: var(--space-6);
     border-inline-start: 0;
