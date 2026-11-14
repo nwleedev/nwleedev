@@ -3,7 +3,7 @@ import type { IDBPDatabase, IDBPTransaction } from "idb"
 import { applyPlacementGeometry, resizeMemo, validatePlacementGeometry } from "@/entities/project"
 import type { Asset, Memo, MemoUpdate, PlacementGeometry, Project, ProjectChange, ProjectDocument, Size } from "@/entities/project"
 
-import { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "../validate-document"
+import { maximumQuality, memoSides, validateQuality, validateAsset, validateDocument, validateMemoUpdate } from "@/entities/project"
 
 import type { Schema } from "./schema"
 

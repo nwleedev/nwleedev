@@ -10,8 +10,8 @@ const server = await createServer({ root, server: { middlewareMode: true, ws: fa
 after(() => server.close())
 
 const { exportImages, requestBounds } = await server.ssrLoadModule("/src/features/export-image/model/request.ts") as typeof import("../src/features/export-image/model/request.ts")
-const { buildManifest, format, version } = await server.ssrLoadModule("/src/app/composition/archive/manifest.ts") as typeof import("../src/app/composition/archive/manifest.ts")
-const { parseManifest } = await server.ssrLoadModule("/src/app/composition/archive/parse-manifest.ts") as typeof import("../src/app/composition/archive/parse-manifest.ts")
+const { buildManifest, format, version } = await server.ssrLoadModule("/src/features/project-archive/model/manifest.ts") as typeof import("../src/features/project-archive/model/manifest.ts")
+const { parseManifest } = await server.ssrLoadModule("/src/features/project-archive/model/parse-manifest.ts") as typeof import("../src/features/project-archive/model/parse-manifest.ts")
 const { createMemoText } = await server.ssrLoadModule("/src/entities/project/index.ts") as typeof import("../src/entities/project/index.ts")
 
 const original = new Uint8Array([1])

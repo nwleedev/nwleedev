@@ -1,13 +1,10 @@
 import { BlobReader, BlobWriter, TextWriter, ZipReader } from "@zip.js/zip.js"
 
-import { createMemoText, type ProjectDocument } from "@/entities/project"
+import { createMemoText, validateDocument, type ProjectDocument } from "@/entities/project"
+import { checkExtractedSize, checkOriginals, checkZipSize, maxOriginals, format, manifestName, originalEntry, version, parseManifest } from "@/features/project-archive/composition"
 
-import { validateDocument } from "../validate-document"
-import { checkExtractedSize, checkOriginals, checkZipSize, maxOriginals } from "./limits"
-import { format, manifestName, originalEntry, version } from "./manifest"
-import { parseManifest } from "./parse-manifest"
 
-export { UnsupportedArchiveVersion } from "./parse-manifest"
+export { UnsupportedArchiveVersion } from "@/features/project-archive/composition"
 
 export async function readProjectArchive(file: Blob, signal?: AbortSignal): Promise<ProjectDocument> {
   signal?.throwIfAborted()

@@ -1,4 +1,4 @@
-import { memoSides } from "../validate-document"
+import { memoSides } from "@/entities/project"
 import { legacyVersion, type Manifest } from "./manifest"
 
 function fields(value: unknown): Record<string, unknown> {

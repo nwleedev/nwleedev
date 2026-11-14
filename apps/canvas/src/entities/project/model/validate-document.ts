@@ -1,4 +1,6 @@
-import { validatePlacementGeometry, validateSize, type Asset, type MemoUpdate, type ProjectDocument } from "@/entities/project"
+import { validatePlacementGeometry, validateSize } from "./geometry"
+import type { Asset } from "./records"
+import type { MemoUpdate, ProjectDocument } from "../index"
 
 const minimumQuality = 0
 export const maximumQuality = 100
