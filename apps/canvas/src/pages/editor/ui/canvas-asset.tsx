@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, imageSizeAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
+import { attachedMemoRect, resizePlacementAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
 
 import { memoCorner, memoSizeAtCorner } from "../model/memo-resize"
 import { ResizeHandle } from "./resize-handle"
@@ -52,9 +52,12 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
   const surface = theme.getPropertyValue("--surface").trim()
 
   function resize(position: { x: number; y: number }) {
-    const ratio = asset.originalHeight / asset.originalWidth
+    const ratio = placement.height / placement.width
     const projectedWidth = (position.x + position.y * ratio) / (1 + ratio ** 2)
-    return imageSizeAtWidth(asset, Math.max(minimumWidth, projectedWidth))
+    if (placement.keepRatio === false) {
+      return { width: Math.max(minimumWidth, position.x), height: Math.max(minimumWidth, position.y) }
+    }
+    return resizePlacementAtWidth(placement, Math.max(minimumWidth, projectedWidth))
   }
 
   return (
@@ -71,7 +74,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           void onEdit(id, { kind: "position", x: x + offset.x, y: y + offset.y })
         }}
       >
-        <Image image={image} width={width} height={height} />
+        <Image image={image} width={width} height={height} crop={placement.crop} />
         {selected === "image" && <Rect width={width} height={height} stroke={accent} listening={false} />}
         {note && (
           <>

@@ -1,23 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { attachedMemoRect, imageSizeAtWidth } from "../src/entities/project/model/geometry.ts"
+import { attachedMemoRect, resizePlacementAtWidth } from "../src/entities/project/model/geometry.ts"
 import { memoSizeAtCorner } from "../src/pages/editor/model/memo-resize.ts"
 
-test("resizing preserves the original ratio and caps enlargement at the original size", () => {
-  for (const [originalWidth, originalHeight] of [[640, 480], [300, 600]]) {
-    const original = { originalWidth, originalHeight }
-    assert.deepEqual(imageSizeAtWidth(original, originalWidth / 2), {
-      width: originalWidth / 2,
-      height: originalHeight / 2,
-    })
-    assert.deepEqual(imageSizeAtWidth(original, originalWidth * 2), {
-      width: originalWidth,
-      height: originalHeight,
-    })
-    assert.throws(() => imageSizeAtWidth(original, Infinity))
-    assert.throws(() => imageSizeAtWidth(original, 0))
-  }
+test("placement width can exceed the original and keeps the current ratio when locked", () => {
+  const stretched = { width: 160, height: 90 }
+  assert.deepEqual(resizePlacementAtWidth(stretched, 640), { width: 640, height: 360 })
+  assert.deepEqual(resizePlacementAtWidth({ ...stretched, keepRatio: false }, 640), { width: 640, height: 90 })
+  assert.throws(() => resizePlacementAtWidth(stretched, Infinity))
+  assert.throws(() => resizePlacementAtWidth(stretched, 0))
 })
 
 test("memo resizing changes only the thickness perpendicular to the attached edge", () => {

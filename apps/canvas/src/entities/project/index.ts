@@ -1,7 +1,7 @@
 import type { Asset, Memo, Placement } from "./model/records"
 
 export type { Asset, Memo, Placement } from "./model/records"
-export { applyPlacementGeometry, attachedMemoRect, imageSizeAtWidth, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
+export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
 export type { PlacementGeometry, Rect, Size } from "./model/geometry"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
 

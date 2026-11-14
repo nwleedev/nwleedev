@@ -34,10 +34,9 @@ export function validatePlacementGeometry(placement: Placement, asset: Asset) {
   }
 }
 
-export function imageSizeAtWidth(original: Pick<Asset, "originalWidth" | "originalHeight">, requestedWidth: number): Size {
-  if (!Number.isFinite(requestedWidth) || requestedWidth <= 0) throw new Error("Invalid image width")
-  const width = Math.min(requestedWidth, original.originalWidth)
-  const height = (width / original.originalWidth) * original.originalHeight
+export function resizePlacementAtWidth(placement: Size & Pick<Placement, "keepRatio">, width: number): Size {
+  validateSize(placement)
+  const height = placement.keepRatio === false ? placement.height : (width / placement.width) * placement.height
   const size = { width, height }
   validateSize(size)
   return size
