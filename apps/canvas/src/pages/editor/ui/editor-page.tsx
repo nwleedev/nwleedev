@@ -47,6 +47,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const stageHost = useRef<HTMLDivElement>(null)
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
   const inspectorClose = useRef<HTMLButtonElement>(null)
+  const restoreInspectorTrigger = useRef(false)
   const [selected, select] = useState<Selection>()
   const [cropTarget, setCropTarget] = useState<Selection>()
   const [placementFailed, setPlacementFailed] = useState(false)
@@ -62,8 +63,16 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
   const output = useExportSession(document.project.revision, flushMemos)
 
   useLayoutEffect(() => {
-    if (mobileInspectorOpen) inspectorClose.current?.focus()
-  }, [mobileInspectorOpen])
+    if (!mobile) return
+    if (mobileInspectorOpen) {
+      inspectorClose.current?.focus()
+      return
+    }
+    if (restoreInspectorTrigger.current) {
+      restoreInspectorTrigger.current = false
+      inspectorTrigger.current?.focus()
+    }
+  }, [mobile, mobileInspectorOpen])
 
   function selectPlacement(next: Selection | undefined) {
     if (next !== selected) setCropTarget(undefined)
@@ -155,16 +164,16 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
             }}
           />
         </MemoSessionContext>
-        {!output.active && <div className="editor-touch-tools" data-open={inspectorOpen}>
+        {(!output.active && !mobileInspectorOpen) && <div className="editor-touch-tools">
           <Button
             type="button"
             ref={inspectorTrigger}
-            aria-expanded={inspectorOpen}
+            aria-expanded={false}
             aria-controls="editor-inspector"
-            isDisabled={!selectedId && !inspectorOpen}
-            onPress={() => setInspectorOpen(!inspectorOpen)}
+            isDisabled={!selectedId}
+            onPress={() => setMobileInspectorOpen(true)}
           >
-            {inspectorOpen ? "캔버스 편집" : "이미지 속성"}
+            이미지 속성
           </Button>
         </div>}
         {output.active ? <ImageExport
@@ -179,9 +188,9 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
           open={inspectorOpen}
           closeRef={inspectorClose}
           close={() => {
-            setInspectorOpen(false)
-            if (mobile) inspectorTrigger.current?.focus()
+            if (mobile) restoreInspectorTrigger.current = true
             else stageHost.current?.querySelector<HTMLElement>(".editor-stage")?.focus()
+            setInspectorOpen(false)
           }}
           original={original}
           placement={placement}
