@@ -12,7 +12,7 @@
 
 이미지 합성을 `features/export-image/model/render.ts`로 옮겼다. 앱의 Worker 진입점은 내보내기 기능의 조립용 API를 호출한다. Chromium에서 실제 Worker가 저장된 자르기 영역을 100×50px PNG, JPG, SVG와 50×25px 카드용 PNG에 반영하는지 출력 픽셀로 확인했다. ESLint, 앱 및 테스트 타입 검사, 테스트 25개와 운영 빌드가 통과했다.
 
-ZIP 매니페스트 작성과 해석, 파일 및 원본 한도 검사를 `features/project-archive/model/`로 옮겼다. ZIP 입출력 어댑터는 기능의 조립용 API를 호출하고 zip.js의 Reader와 Writer 수명을 관리한다. ZIP을 읽을 때와 IndexedDB에 문서를 저장할 때 적용하는 문서 검증은 `entities/project/model/validate-document.ts`에서 공유한다. Chromium에서 Worker가 작성한 ZIP을 실제 어댑터로 읽어 원본 바이트, 자르기 영역, 메모의 숨김 상태와 새 이미지 배치에 대한 연결을 확인했다. 버전 1 호환 검사를 포함한 TypeScript 테스트 25개, 타입 검사, ESLint와 운영 빌드가 통과했다. ZIP에서 새 프로젝트 문서를 구성하는 규칙과 이미지 디코딩의 분리는 남아 있다.
+ZIP 매니페스트 작성과 해석, 파일 및 원본 한도 검사를 `features/project-archive/model/`로 옮겼다. ZIP 입출력 어댑터는 기능의 조립용 API를 호출하고 zip.js의 Reader와 Writer 수명을 관리한다. ZIP을 읽을 때와 IndexedDB에 문서를 저장할 때 적용하는 문서 검증은 `entities/project/model/validate-document.ts`에서 공유한다. Chromium에서 Worker가 작성한 ZIP을 실제 어댑터로 읽어 원본 바이트, 자르기 영역, 메모의 숨김 상태와 새 이미지 배치에 대한 연결을 확인했다. 버전 1 호환 검사를 포함한 TypeScript 테스트 25개, 타입 검사, ESLint와 운영 빌드가 통과했다. ZIP에서 새 프로젝트 문서를 만들 때 식별자를 다시 부여하고 이미지와 메모를 연결하는 규칙을 보관 기능으로 분리했다. ZIP 어댑터는 원본 추출과 이미지 디코딩을 담당하며 보관 기능에 원본 읽기를 주입한다. Chromium에서 Worker로 작성한 ZIP을 다시 읽어 새 프로젝트 식별자, 원본 바이트, 자르기 영역, 숨긴 메모의 본문과 이미지 연결을 확인했다.
 
 구현과 호출부를 함께 읽어 입력, 반환값, 상태와 부수 효과를 확인한다. 각 작업 단위에서 어떤 책임을 분리할지, 어떤 구현을 재사용할지, 어디의 참조를 바꿀지 정한다. 하나의 책임으로 묶인 파일은 함께 옮기고, 여러 책임이 있는 파일은 해당 코드부터 분리한다.
 
