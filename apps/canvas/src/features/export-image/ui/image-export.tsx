@@ -80,7 +80,7 @@ export function ImageExport({ document, region, selectScope, scope, close }: Pro
         if (Number.isInteger(value)) setMargin(value)
       }}>
       <Label>여백 (px)</Label>
-      <Input />
+      <Input className="control-field" />
     </NumberField>}
     {format === "jpg" && <>
       <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>

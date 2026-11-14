@@ -175,6 +175,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
               <TextField key={`${placement.id}:${placement.width}`} defaultValue={String(placement.width)}>
                 <Label>이미지 너비 (px)</Label>
                 <Input
+                  className="control-field"
                   type="number"
                   min={1}
                   max={original.originalWidth}
@@ -196,6 +197,7 @@ export function EditorPage({ document }: { document: ProjectDocument }) {
               </TextField>
               <Button
                 type="button"
+                className="control-button"
                 isDisabled={placement.width === original.originalWidth}
                 onPress={() => void editPlacement(placement.id, {
                   kind: "size",

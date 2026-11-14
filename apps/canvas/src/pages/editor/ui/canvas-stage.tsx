@@ -47,8 +47,8 @@ export function CanvasStage({ document, zoomHost, selection, onRegion, selectedI
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
       <div className="canvas-navigation" role="group" aria-label="캔버스 화면 조작">
-        <Button type="button" aria-pressed={viewport.hand} onPress={() => viewport.setHand(!viewport.hand)}>화면 이동</Button>
-        <Button type="button" onPress={viewport.fit}>전체 보기</Button>
+        <Button className="control-button" type="button" aria-pressed={viewport.hand} onPress={() => viewport.setHand(!viewport.hand)}>화면 이동</Button>
+        <Button className="control-button" type="button" onPress={viewport.fit}>전체 보기</Button>
         <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
           options={inputOptions} onChange={viewport.setInput} />
       </div>

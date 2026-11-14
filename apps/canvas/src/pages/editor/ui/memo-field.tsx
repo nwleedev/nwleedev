@@ -43,9 +43,9 @@ export function MemoField({ memoId, updates, preserve, registerFlush }: Props) {
     <div className="editor-memo-field">
       <label>
         메모
-        <TextArea ref={element} />
+        <TextArea className="control-field" ref={element} />
       </label>
-      {failed && <Button type="button" onPress={() => void binding.current?.persist()}>메모 저장 다시 시도</Button>}
+      {failed && <Button className="control-button" type="button" onPress={() => void binding.current?.persist()}>메모 저장 다시 시도</Button>}
     </div>
   )
 }

@@ -123,26 +123,15 @@
 
 .editor-memo-field label,
 .editor-image-width,
-.editor-image-width label {
+.editor-image-width .react-aria-TextField {
   display: grid;
   gap: 0.375rem;
 }
 
 .editor-memo-field textarea {
-  box-sizing: border-box;
   width: 100%;
   min-height: 6rem;
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.25rem;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
   resize: vertical;
-}
-
-.editor-memo-field textarea:focus {
-  border-color: var(--focus);
 }
 
 .editor-stage {
@@ -261,20 +250,6 @@
 .quality-slider {
   display: grid;
   gap: 0.375rem;
-}
-
-.export-number input {
-  min-width: 0;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--line);
-  border-radius: 0.25rem;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-.export-number input:focus {
-  border-color: var(--focus);
 }
 
 .quality-slider {

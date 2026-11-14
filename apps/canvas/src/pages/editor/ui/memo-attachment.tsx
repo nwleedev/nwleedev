@@ -36,7 +36,7 @@ export function MemoAttachment({ memo, placementId }: Props) {
         <Choice label="메모 부착 방향" value={memo.side} options={sides} isDisabled={pending}
           onChange={(side) => void commit(() => updateMemoSide(memo.id, side))} />
       ) : (
-        <Button type="button" isDisabled={pending} onPress={() => void commit(() => addMemo(placementId))}>메모 추가</Button>
+        <Button className="control-button" type="button" isDisabled={pending} onPress={() => void commit(() => addMemo(placementId))}>메모 추가</Button>
       )}
       {failed && <p role="alert">메모 부착 정보를 저장하지 못했습니다.</p>}
     </div>
