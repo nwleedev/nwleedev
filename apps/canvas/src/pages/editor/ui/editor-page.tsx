@@ -15,7 +15,7 @@ import { CanvasStage } from "./canvas-stage"
 import { ImageUpload } from "./image-upload"
 import { MemoAttachment } from "./memo-attachment"
 import { MemoField } from "./memo-field"
-import { ProjectDownload } from "./project-download"
+import { ProjectDownload } from "@/features/project-archive"
 
 import "./editor-page.css"
 
@@ -27,11 +27,10 @@ type Props = {
   addMemo: (placementId: string) => Promise<void>
   updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
   updateMemoSize: (memoId: string, size: Size) => Promise<void>
-  prepareArchive: () => Promise<Blob>
   readSavedRevision: () => Promise<number>
 }
 
-export function EditorPage({ document, saveMemo, updatePlacement, addImage, addMemo, updateMemoSide, updateMemoSize, prepareArchive, readSavedRevision }: Props) {
+export function EditorPage({ document, saveMemo, updatePlacement, addImage, addMemo, updateMemoSide, updateMemoSize, readSavedRevision }: Props) {
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && document.project.revision >= exportRevision
   const [openingExport, setOpeningExport] = useState(false)
@@ -100,10 +99,7 @@ export function EditorPage({ document, saveMemo, updatePlacement, addImage, addM
           select(image.id)
         }} />
         <div className="editor-file-actions">
-          <ProjectDownload title={document.project.title} prepare={async () => {
-            await flushMemos()
-            return prepareArchive()
-          }} />
+          <ProjectDownload title={document.project.title} beforeDownload={flushMemos} />
           <div className="editor-output-actions">
             <div ref={setZoomHost} />
             <Button className="image-export-trigger" type="button" aria-expanded={exporting} isDisabled={openingExport || (exportRevision !== undefined && !exporting)} onPress={() => void toggleExport()}>이미지 내보내기</Button>

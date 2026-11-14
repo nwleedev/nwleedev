@@ -3,15 +3,19 @@ import { useState } from "react"
 
 import { downloadBlob, downloadName } from "@/shared/download"
 
-export function ProjectDownload({ title, prepare }: {
+import { usePrepareArchive } from "./archive-context"
+
+export function ProjectDownload({ title, beforeDownload }: {
   title: string
-  prepare: () => Promise<Blob>
+  beforeDownload: () => Promise<void>
 }) {
+  const prepare = usePrepareArchive()
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle")
 
   async function download() {
     setStatus("pending")
     try {
+      await beforeDownload()
       const blob = await prepare()
       downloadBlob(blob, downloadName(title, "zip"))
       setStatus("idle")

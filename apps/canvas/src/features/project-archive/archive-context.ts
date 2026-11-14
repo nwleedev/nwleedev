@@ -1,0 +1,31 @@
+import { createContext, useContext } from "react"
+
+import type { ProjectDocument } from "@/entities/project"
+
+type ReadArchive = (file: File, signal: AbortSignal) => Promise<
+  { project: ProjectDocument } | { issue: "unsupported-version" }
+>
+type RestoreArchive = (project: ProjectDocument) => Promise<void>
+type PrepareArchive = () => Promise<Blob>
+
+export const ReadArchiveContext = createContext<ReadArchive | null>(null)
+export const RestoreArchiveContext = createContext<RestoreArchive | null>(null)
+export const PrepareArchiveContext = createContext<PrepareArchive | null>(null)
+
+export function useReadArchive() {
+  const read = useContext(ReadArchiveContext)
+  if (!read) throw new Error("Project import requires a reader")
+  return read
+}
+
+export function useRestoreArchive() {
+  const restore = useContext(RestoreArchiveContext)
+  if (!restore) throw new Error("Project import requires a restore operation")
+  return restore
+}
+
+export function usePrepareArchive() {
+  const prepare = useContext(PrepareArchiveContext)
+  if (!prepare) throw new Error("Project download requires an archive writer")
+  return prepare
+}

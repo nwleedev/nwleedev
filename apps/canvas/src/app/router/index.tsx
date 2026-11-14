@@ -1,4 +1,4 @@
-import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator, useRouteError } from "react-router"
+import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useRevalidator, useRouteError } from "react-router"
 import { useCallback } from "react"
 
 import type { MemoUpdate } from "@/entities/project"
@@ -7,14 +7,11 @@ import { exportImages, requestBounds } from "@/features/export-image"
 import { EditorPage } from "@/pages/editor"
 import { ProjectsPage } from "@/pages/projects"
 
-import { prepareArchive } from "../composition/archive/prepare-archive"
-import { readProjectArchive, UnsupportedArchiveVersion } from "../composition/archive/read-project"
+import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
 import { prepareThumbnail } from "../composition/export/prepare-export"
 import { ImageExportProvider } from "../composition/export/image-export-provider"
-import { composeProjects } from "../composition/storage/projects"
+import { projects } from "../composition/storage/browser-projects"
 import { useProjectRevalidation } from "./use-project-revalidation"
-
-const projects = composeProjects()
 
 async function readEditorDocument(id: string | undefined) {
   const document = id ? await projects.readDocument(id) : undefined
@@ -44,7 +41,6 @@ async function readCardPreview(id: string, signal: AbortSignal) {
 }
 
 function ProjectListRoute() {
-  const navigate = useNavigate()
   const saved = useLoaderData<typeof projects.list>()
   useProjectRevalidation(projects.subscribe, ({ projectId, revision }) => {
     const project = saved.find(({ id }) => id === projectId)
@@ -54,24 +50,14 @@ function ProjectListRoute() {
   const creating = creation.state !== "idle"
 
   return (
-    <ProjectsPage
-      projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))}
-      readPreview={readCardPreview}
-      onCreate={creating ? undefined : () => creation.submit(null, { method: "post" })}
-      createFailed={!creating && creation.data?.failed === true}
-      readArchive={async (file, signal) => {
-        try {
-          return { project: await readProjectArchive(file, signal) }
-        } catch (error) {
-          if (error instanceof UnsupportedArchiveVersion) return { issue: "unsupported-version" }
-          throw error
-        }
-      }}
-      restore={async (document) => {
-        await projects.addDocument(document)
-        await navigate(`/projects/${document.project.id}`)
-      }}
-    />
+    <ArchiveImportProvider>
+      <ProjectsPage
+        projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))}
+        readPreview={readCardPreview}
+        onCreate={creating ? undefined : () => creation.submit(null, { method: "post" })}
+        createFailed={!creating && creation.data?.failed === true}
+      />
+    </ArchiveImportProvider>
   )
 }
 
@@ -93,22 +79,23 @@ function ProjectRoute() {
   }
   return (
     <ImageExportProvider>
-      <EditorPage
-        key={id}
-        document={document}
-        saveMemo={saveMemo}
-        readSavedRevision={async () => {
-          const saved = await projects.read(id)
-          if (!saved) throw data(null, { status: 404 })
-          return saved.revision
-        }}
-        prepareArchive={async () => prepareArchive(await readEditorDocument(id))}
-        addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
-        updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
-        addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
-        updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
-        updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
-      />
+      <ArchiveDownloadProvider projectId={id}>
+        <EditorPage
+          key={id}
+          document={document}
+          saveMemo={saveMemo}
+          readSavedRevision={async () => {
+            const saved = await projects.read(id)
+            if (!saved) throw data(null, { status: 404 })
+            return saved.revision
+          }}
+          addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
+          updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
+          addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
+          updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
+          updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
+        />
+      </ArchiveDownloadProvider>
     </ImageExportProvider>
   )
 }

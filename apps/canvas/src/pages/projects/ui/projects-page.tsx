@@ -1,10 +1,9 @@
 import { Button } from "react-aria-components/Button"
 import { Link } from "react-router"
 
-import type { ProjectDocument } from "@/entities/project"
+import { ProjectImport } from "@/features/project-archive"
 
 import { CardPreview, type ReadPreview } from "./card-preview"
-import { ProjectImport, type ReadArchive } from "./project-import"
 
 import "./projects-page.css"
 
@@ -20,8 +19,6 @@ type Props = {
   projects?: readonly ProjectCard[]
   readPreview: ReadPreview
   onCreate?: () => void
-  readArchive: ReadArchive
-  restore: (project: ProjectDocument) => Promise<void>
   createFailed?: boolean
 }
 
@@ -30,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeStyle: "short",
 })
 
-export function ProjectsPage({ projects = [], readPreview, onCreate, readArchive, restore, createFailed }: Props) {
+export function ProjectsPage({ projects = [], readPreview, onCreate, createFailed }: Props) {
   return (
     <>
       <header className="projects-header">
@@ -39,7 +36,7 @@ export function ProjectsPage({ projects = [], readPreview, onCreate, readArchive
           <Button type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </Button>
-          <ProjectImport read={readArchive} restore={restore} />
+          <ProjectImport />
         </div>
       </header>
       <main className="projects">

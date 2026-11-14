@@ -8,20 +8,15 @@ import { useEffect, useRef, useState } from "react"
 import type { ProjectDocument } from "@/entities/project"
 import { BlobImage } from "@/shared/ui"
 
-export type ReadArchive = (file: File, signal: AbortSignal) => Promise<
-  { project: ProjectDocument } | { issue: "unsupported-version" }
->
-
-type Props = {
-  read: ReadArchive
-  restore: (project: ProjectDocument) => Promise<void>
-}
+import { useReadArchive, useRestoreArchive } from "./archive-context"
 
 type ImportState =
   | { status: "reading" | "invalid" | "unsupported-version"; name: string }
   | { status: "ready" | "saving" | "failed"; name: string; project: ProjectDocument }
 
-export function ProjectImport({ read, restore }: Props) {
+export function ProjectImport() {
+  const read = useReadArchive()
+  const restore = useRestoreArchive()
   const request = useRef<AbortController | null>(null)
   const [state, setState] = useState<ImportState>()
 
