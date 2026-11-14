@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { attachedMemoRect, resizePlacementAtWidth } from "../src/entities/project/model/geometry.ts"
-import { memoSizeAtCorner } from "../src/pages/editor/model/memo-resize.ts"
+import { memoSizeAtEdge, resizeImageEdge } from "../src/pages/editor/model/resize-edge.ts"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
   const stretched = { width: 160, height: 90 }
@@ -22,7 +22,7 @@ test("memo resizing changes only the thickness perpendicular to the attached edg
   ]
 
   for (const [side, point] of cases) {
-    const size = memoSizeAtCorner(image, side, point)
+    const size = memoSizeAtEdge(image, side, point)
     const expected = side === "left" || side === "right"
       ? { width: 100, height: image.height }
       : { width: image.width, height: 60 }
@@ -39,4 +39,13 @@ test("memo attachment matches the image edge and preserves outward thickness", (
     assert.deepEqual(attachedMemoRect(image, { ...memo, side: "left" }), { x: x - 42, y, width: 42, height })
     assert.deepEqual(attachedMemoRect(image, { ...memo, side: "right" }), { x: x + width, y, width: 42, height })
   }
+})
+
+test("image edge resize fixes the opposite edge and respects the ratio lock", () => {
+  const frame = { width: 120, height: 90, keepRatio: false }
+  assert.deepEqual(resizeImageEdge(frame, "left", 20), { width: 100, height: 90, dx: 20, dy: 0 })
+  assert.deepEqual(resizeImageEdge(frame, "right", 20), { width: 140, height: 90, dx: 0, dy: 0 })
+  assert.deepEqual(resizeImageEdge(frame, "top", 30), { width: 120, height: 60, dx: 0, dy: 30 })
+  assert.deepEqual(resizeImageEdge(frame, "bottom", 30), { width: 120, height: 120, dx: 0, dy: 0 })
+  assert.deepEqual(resizeImageEdge({ ...frame, keepRatio: true }, "top", 30), { width: 80, height: 60, dx: 0, dy: 30 })
 })

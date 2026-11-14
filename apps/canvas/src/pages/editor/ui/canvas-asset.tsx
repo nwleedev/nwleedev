@@ -3,7 +3,8 @@ import { Group, Image, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, resizePlacementAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
 
-import { memoCorner, memoSizeAtCorner } from "../model/memo-resize"
+import { memoSizeAtEdge, resizeImageEdge } from "../model/resize-edge"
+import { EdgeHandle } from "./edge-handle"
 import { ResizeHandle } from "./resize-handle"
 
 const minimumWidth = 1
@@ -40,11 +41,13 @@ function useOriginal({ id, original }: Asset) {
 
 export function CanvasAsset({ asset, placement, memo, memoBody, selected, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
-  const [preview, setPreview] = useState<Size>()
+  const [preview, setPreview] = useState<Size & { dx?: number; dy?: number }>()
   const [memoPreview, setMemoPreview] = useState<Size>()
   const { id, x, y } = placement
   const { width, height } = preview ?? placement
-  const imageRect = { x: 0, y: 0, width, height }
+  const imageRect = { x: preview?.dx ?? 0, y: preview?.dy ?? 0, width, height }
+  const baseRect = { x: 0, y: 0, width: placement.width, height: placement.height }
+  const baseNote = memo && attachedMemoRect(baseRect, memo)
   const note = memo && attachedMemoRect(imageRect, { ...memo, ...memoPreview })
   const textBox = note && memoTextRect(note)
   const theme = getComputedStyle(document.documentElement)
@@ -74,8 +77,8 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           void onEdit(id, { kind: "position", x: x + offset.x, y: y + offset.y })
         }}
       >
-        <Image image={image} width={width} height={height} crop={placement.crop} />
-        {selected && <Rect width={width} height={height} stroke={accent} listening={false} />}
+        <Image image={image} {...imageRect} crop={placement.crop} />
+        {selected && <Rect {...imageRect} stroke={accent} listening={false} />}
         {note && (
           <>
             <Rect {...note} name="memo" fill={surface} stroke={selected ? accent : undefined} />
@@ -85,7 +88,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           </>
         )}
       </Group>
-      {selected && (
+      {selected && !memo && (
         <ResizeHandle
           point={{ x: width, y: height }}
           fill={surface}
@@ -104,24 +107,25 @@ export function CanvasAsset({ asset, placement, memo, memoBody, selected, movabl
           }}
         />
       )}
-      {selected && memo && note && (
-        <ResizeHandle
-          point={memoCorner(note, memo.side)}
-          fill={surface}
-          stroke={accent}
-          draggable={movable}
-          dragCancelled={dragCancelled}
-          onCancel={() => setMemoPreview(undefined)}
-          onPreview={(point) => {
-            const next = memoSizeAtCorner(imageRect, memo.side, point)
-            setMemoPreview(next)
-            return memoCorner(attachedMemoRect(imageRect, { side: memo.side, ...next }), memo.side)
-          }}
-          onCommit={(point) => {
-            const next = memoSizeAtCorner(imageRect, memo.side, point)
-            void onResizeMemo(memo.id, next).finally(() => setMemoPreview(undefined))
-          }}
-        />
+      {selected && memo && baseNote && (
+        <>
+          <EdgeHandle rect={baseRect} side={memo.side} stroke={accent} draggable={movable}
+            dragCancelled={dragCancelled} cancel={() => setPreview(undefined)}
+            change={(delta, commit) => {
+              const next = resizeImageEdge(placement, memo.side, delta)
+              setPreview(next)
+              if (commit) void onEdit(id, { kind: "size", ...next }).finally(() => setPreview(undefined))
+            }} />
+          <EdgeHandle rect={baseNote} side={memo.side} stroke={accent} draggable={movable}
+            dragCancelled={dragCancelled} cancel={() => setMemoPreview(undefined)}
+            change={(delta, commit) => {
+              const x = memo.side === "left" ? baseNote.x : baseNote.x + baseNote.width
+              const y = memo.side === "top" ? baseNote.y : baseNote.y + baseNote.height
+              const next = memoSizeAtEdge(baseRect, memo.side, { x: x + delta, y: y + delta })
+              setMemoPreview(next)
+              if (commit) void onResizeMemo(memo.id, next).finally(() => setMemoPreview(undefined))
+            }} />
+        </>
       )}
     </Group>
   )
