@@ -1,31 +1,56 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { Group, Image, Rect, Text } from "react-konva"
+import { useEffect, useEffectEvent, useState } from "react"
+import { Group, Image, Line, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
+import { attachedMemoRect, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
 
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
-import { EdgeHandle } from "./edge-handle"
 import { ResizeHandle } from "./resize-handle"
 
-const cropSides = ["left", "right", "top", "bottom"] as const
-const cropCorners = [
+const sides = ["left", "right", "top", "bottom"] as const
+const corners = [
   { key: "top-left", horizontalEdge: "left", verticalEdge: "top" },
   { key: "top-right", horizontalEdge: "right", verticalEdge: "top" },
   { key: "bottom-left", horizontalEdge: "left", verticalEdge: "bottom" },
   { key: "bottom-right", horizontalEdge: "right", verticalEdge: "bottom" },
 ] as const
 
-type CropGesture = {
-  frame: ReturnType<typeof cropCorner>["frame"]
-  source: ReturnType<typeof cropCorner>["source"]
-  point: { x: number; y: number }
+type Side = Memo["side"]
+
+const selectionStroke = 2
+const seamStroke = 1
+
+function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top" | "bottom") {
+  return {
+    x: horizontal === "left" ? frame.x : frame.x + frame.width,
+    y: vertical === "top" ? frame.y : frame.y + frame.height,
+  }
 }
 
-function cropCornerPoint(frame: CropGesture["frame"], horizontalEdge: "left" | "right", verticalEdge: "top" | "bottom") {
-  return {
-    x: horizontalEdge === "left" ? frame.x : frame.x + frame.width,
-    y: verticalEdge === "top" ? frame.y : frame.y + frame.height,
+function edgePoint(frame: Frame, side: Side) {
+  const middleX = frame.x + frame.width / 2
+  const middleY = frame.y + frame.height / 2
+  switch (side) {
+    case "left": return { x: frame.x, y: middleY }
+    case "right": return { x: frame.x + frame.width, y: middleY }
+    case "top": return { x: middleX, y: frame.y }
+    case "bottom": return { x: middleX, y: frame.y + frame.height }
   }
+}
+
+function seamPoints(frame: Frame, side: Side) {
+  const { x, y } = edgePoint(frame, side)
+  return side === "left" || side === "right"
+    ? [x, frame.y, x, frame.y + frame.height]
+    : [frame.x, y, frame.x + frame.width, y]
+}
+
+function outline(image: Frame, note?: Frame) {
+  if (!note) return image
+  const x = Math.min(image.x, note.x)
+  const y = Math.min(image.y, note.y)
+  const right = Math.max(image.x + image.width, note.x + note.width)
+  const bottom = Math.max(image.y + image.height, note.y + note.height)
+  return { x, y, width: right - x, height: bottom - y }
 }
 
 type Props = {
@@ -65,7 +90,6 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   const [preview, setPreview] = useState<Size & { dx?: number; dy?: number }>()
   const [memoPreview, setMemoPreview] = useState<Size>()
   const [cropPreview, setCropPreview] = useState<ReturnType<typeof cropEdge>>()
-  const cropGesture = useRef<CropGesture | undefined>(undefined)
   const { id, x, y } = placement
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number }>()
   const { width, height } = preview ?? placement
@@ -88,15 +112,8 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   const accent = theme.getPropertyValue("--accent").trim()
   const surface = theme.getPropertyValue("--surface").trim()
 
-  function resize(position: { x: number; y: number }) {
-    return resizeImageCorner(placement, "right", "bottom", {
-      x: position.x - placement.width,
-      y: position.y - placement.height,
-    })
-  }
-
-  function commitCrop(next: ReturnType<typeof cropEdge>, startFrame = baseRect) {
-    if (next.frame === startFrame) {
+  function commitCrop(next: ReturnType<typeof cropEdge>) {
+    if (next.frame === baseRect) {
       setCropPreview(undefined)
       return
     }
@@ -105,6 +122,38 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
     void onEdit(id, { kind: "crop", ...frame, x: x + frame.x, y: y + frame.y, crop: next.source })
       .finally(() => setCropPreview(undefined))
   }
+
+  type Point = { x: number; y: number }
+  type Resize = (delta: Point) => ReturnType<typeof resizeImageEdge>
+  type Crop = (delta: Point) => ReturnType<typeof cropEdge>
+
+  function imageDrag(move: Resize, crop: Crop | undefined, pointAt: (frame: Frame) => Point) {
+    if (crop) return {
+      onCancel: () => setCropPreview(undefined),
+      onPreview: (delta: Point) => {
+        const next = crop(delta)
+        setCropPreview(next)
+        return pointAt(next.frame)
+      },
+      onCommit: (delta: Point) => commitCrop(crop(delta)),
+    }
+
+    return {
+      onCancel: () => setPreview(undefined),
+      onPreview: (delta: Point) => {
+        const next = move(delta)
+        setPreview(next)
+        return pointAt({ x: next.dx, y: next.dy, width: next.width, height: next.height })
+      },
+      onCommit: (delta: Point) => {
+        const next = move(delta)
+        setPreview(next)
+        void onEdit(id, { kind: "size", ...next }).finally(() => setPreview(undefined))
+      },
+    }
+  }
+
+  const handleProps = { fill: surface, stroke: accent, draggable: movable, dragCancelled, placementId: id }
 
   return (
     <Group x={dragOrigin?.x ?? x} y={dragOrigin?.y ?? y}>
@@ -124,97 +173,49 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
         }}
       >
         <Image image={image} {...imageRect} crop={(cropping && cropPreview?.source) || cropSource || placement.crop} />
-        {selected && <Rect {...imageRect} stroke={accent} listening={false} />}
         {note && (
           <>
-            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} stroke={selected ? accent : undefined} />
+            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
             )}
           </>
         )}
+        {selected && <>
+          <Rect {...outline(imageRect, note)} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
+          {memo && <Line points={seamPoints(imageRect, memo.side)} stroke={accent} strokeWidth={seamStroke}
+            strokeScaleEnabled={false} listening={false} />}
+          {corners.map(({ key, horizontalEdge, verticalEdge }) => {
+            const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
+            const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
+            const move = (delta: Point) => resizeImageCorner(placement, horizontalEdge, verticalEdge, delta)
+            return <ResizeHandle key={key} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
+          })}
+          {sides.map((side) => {
+            const pointAt = (frame: Frame) => edgePoint(frame, side)
+            const axisDelta = (delta: Point) => side === "left" || side === "right" ? delta.x : delta.y
+            const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
+            const move = (delta: Point) => resizeImageEdge(placement, side, axisDelta(delta))
+            return <ResizeHandle key={side} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
+          })}
+          {memo && note && baseNote && (
+            <ResizeHandle {...handleProps} point={edgePoint(note, memo.side)}
+              onCancel={() => setMemoPreview(undefined)}
+              onPreview={(delta) => {
+                const start = edgePoint(baseNote, memo.side)
+                const next = memoSizeAtEdge(baseRect, memo.side, { x: start.x + delta.x, y: start.y + delta.y })
+                setMemoPreview(next)
+                return edgePoint(attachedMemoRect(baseRect, { ...next, side: memo.side }), memo.side)
+              }}
+              onCommit={(delta) => {
+                const start = edgePoint(baseNote, memo.side)
+                const next = memoSizeAtEdge(baseRect, memo.side, { x: start.x + delta.x, y: start.y + delta.y })
+                setMemoPreview(next)
+                void onResizeMemo(memo.id, next).finally(() => setMemoPreview(undefined))
+              }} />
+          )}
+        </>}
       </Group>
-      {selected && !cropping && !memo && (
-        <ResizeHandle
-          point={{ x: width, y: height }}
-          fill={surface}
-          stroke={accent}
-          draggable={movable}
-          dragCancelled={dragCancelled}
-          onCancel={() => setPreview(undefined)}
-          onPreview={(point) => {
-            const next = resize(point)
-            setPreview(next)
-            return { x: next.width, y: next.height }
-          }}
-          onCommit={(point) => {
-            const next = resize(point)
-            void onEdit(id, { kind: "size", ...next }).finally(() => setPreview(undefined))
-          }}
-        />
-      )}
-      {cropSource && cropCorners.map(({ key, horizontalEdge, verticalEdge }) => {
-        const point = cropCornerPoint(baseRect, horizontalEdge, verticalEdge)
-        return (
-          <ResizeHandle key={key} point={point} fill={surface} stroke={accent} draggable={movable}
-            dragCancelled={dragCancelled}
-            onCancel={() => {
-              cropGesture.current = undefined
-              setCropPreview(undefined)
-            }}
-            onPreview={(position) => {
-              const start = cropGesture.current ?? { frame: baseRect, source: cropSource, point }
-              cropGesture.current = start
-              const next = cropCorner(start.frame, start.source, horizontalEdge, verticalEdge, {
-                x: position.x - start.point.x,
-                y: position.y - start.point.y,
-              })
-              setCropPreview(next)
-              return cropCornerPoint(next.frame, horizontalEdge, verticalEdge)
-            }}
-            onCommit={(position) => {
-              const start = cropGesture.current ?? { frame: baseRect, source: cropSource, point }
-              cropGesture.current = undefined
-              const next = cropCorner(start.frame, start.source, horizontalEdge, verticalEdge, {
-                x: position.x - start.point.x,
-                y: position.y - start.point.y,
-              })
-              commitCrop(next, start.frame)
-            }} />
-        )
-      })}
-      {cropSource && cropSides.map((side) => (
-        <EdgeHandle key={side} rect={baseRect} side={side} stroke={accent} draggable={movable}
-          dragCancelled={dragCancelled} cancel={() => setCropPreview(undefined)}
-          change={(delta, commit) => {
-            const next = cropEdge(baseRect, cropSource, side, delta)
-            if (!commit) {
-              setCropPreview(next)
-              return
-            }
-            commitCrop(next)
-          }} />
-      ))}
-      {selected && !cropping && memo && baseNote && (
-        <>
-          <EdgeHandle rect={baseRect} side={memo.side} stroke={accent} draggable={movable}
-            dragCancelled={dragCancelled} cancel={() => setPreview(undefined)}
-            change={(delta, commit) => {
-              const next = resizeImageEdge(placement, memo.side, delta)
-              setPreview(next)
-              if (commit) void onEdit(id, { kind: "size", ...next }).finally(() => setPreview(undefined))
-            }} />
-          <EdgeHandle rect={baseNote} side={memo.side} stroke={accent} draggable={movable}
-            dragCancelled={dragCancelled} cancel={() => setMemoPreview(undefined)}
-            change={(delta, commit) => {
-              const x = memo.side === "left" ? baseNote.x : baseNote.x + baseNote.width
-              const y = memo.side === "top" ? baseNote.y : baseNote.y + baseNote.height
-              const next = memoSizeAtEdge(baseRect, memo.side, { x: x + delta, y: y + delta })
-              setMemoPreview(next)
-              if (commit) void onResizeMemo(memo.id, next).finally(() => setMemoPreview(undefined))
-            }} />
-        </>
-      )}
     </Group>
   )
 }

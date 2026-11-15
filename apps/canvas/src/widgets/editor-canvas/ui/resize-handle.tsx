@@ -1,19 +1,31 @@
+import { useRef } from "react"
 import { Rect } from "react-konva"
 
 type Point = { x: number; y: number }
 
-const radius = 5
-
-export function ResizeHandle({ point, fill, stroke, draggable, dragCancelled, onCancel, onPreview, onCommit }: {
+type Props = {
   point: Point
   fill: string
   stroke: string
   draggable: boolean
+  placementId: string
   dragCancelled: () => boolean
   onCancel: () => void
-  onPreview: (point: Point) => Point
-  onCommit: (point: Point) => void
-}) {
+  onPreview: (delta: Point) => Point
+  onCommit: (delta: Point) => void
+}
+
+type Gesture = Pick<Props, "point" | "onPreview" | "onCommit">
+
+const radius = 5
+
+function movement(position: Point, start: Point): Point {
+  return { x: position.x - start.x, y: position.y - start.y }
+}
+
+export function ResizeHandle({ point, fill, stroke, draggable, placementId, dragCancelled, onCancel, onPreview, onCommit }: Props) {
+  const gesture = useRef<Gesture>(undefined)
+
   return (
     <Rect
       {...point}
@@ -24,13 +36,28 @@ export function ResizeHandle({ point, fill, stroke, draggable, dragCancelled, on
       fill={fill}
       stroke={stroke}
       name="resize-handle"
+      placementId={placementId}
       draggable={draggable}
-      onDragMove={({ target }) => target.position(onPreview(target.position()))}
-      onDragEnd={({ target }) => {
+      onDragStart={(event) => {
+        event.cancelBubble = true
+        gesture.current = { point, onPreview, onCommit }
+      }}
+      onDragMove={(event) => {
+        event.cancelBubble = true
+        const start = gesture.current
+        if (start) event.target.position(start.onPreview(movement(event.target.position(), start.point)))
+      }}
+      onDragEnd={(event) => {
+        event.cancelBubble = true
+        const start = gesture.current
+        gesture.current = undefined
+        if (!start) return
         if (dragCancelled()) {
-          target.position(point)
+          event.target.position(start.point)
           onCancel()
-        } else onCommit(target.position())
+          return
+        }
+        start.onCommit(movement(event.target.position(), start.point))
       }}
     />
   )
