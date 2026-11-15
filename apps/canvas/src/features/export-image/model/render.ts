@@ -1,9 +1,8 @@
-import { memoTextRect, type Rect } from "@/entities/project"
+import type { Rect } from "@/entities/project"
 import type { ExportRequest, ExportResult, Region } from "./request"
 import { fitsOutput, maximumExportBytes, overlapsOutput } from "@/shared/export"
 
-const memoFont = "12px Arial, sans-serif"
-const memoLineHeight = 14
+import { layoutMemo, memoFont, memoLineHeight } from "./memo-layout"
 const jpegBackground = "#ffffff"
 const alphaOffset = 3
 const bytesPerPixel = 4
@@ -35,22 +34,6 @@ function clipShape(region: Region | undefined, bounds: Rect) {
   path.closePath()
   const points = region.points.map(({ x, y }) => `${x},${y}`).join(" ")
   return { path, svg: `<polygon points="${points}"/>` }
-}
-
-function memoLines(context: OffscreenCanvasRenderingContext2D, body: string, width: number) {
-  const lines: string[] = []
-  for (const paragraph of body.split("\n")) {
-    let line = ""
-    for (const character of paragraph) {
-      const next = line + character
-      if (line && context.measureText(next).width > width) {
-        lines.push(line)
-        line = character
-      } else line = next
-    }
-    lines.push(line)
-  }
-  return lines
 }
 
 function dataUrl(blob: Blob) {
@@ -168,16 +151,13 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     }
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
-    const textBox = memoTextRect(box)
-    const lines = textBox.width > 0 ? memoLines(context, memo.body, textBox.width) : []
-    const maxLines = Math.floor(textBox.height / memoLineHeight)
-    clippedMemo ||= !!memo.body && (textBox.width === 0 || lines.length > maxLines ||
-      lines.some((line) => context.measureText(line).width > textBox.width))
+    const { textBox, lines, clipped } = layoutMemo(context, memo)
+    clippedMemo ||= clipped
     if (svg) {
       const id = `memo-${markup.length}`
       markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
       markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="Arial,sans-serif" font-size="12" dominant-baseline="hanging">`)
-      lines.slice(0, maxLines).forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * memoLineHeight}" xml:space="preserve">${xml(line)}</text>`))
+      lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * memoLineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
       context.save()
@@ -187,7 +167,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
       context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
       context.clip()
       context.fillStyle = ink
-      lines.slice(0, maxLines).forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * memoLineHeight))
+      lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * memoLineHeight))
       context.restore()
     }
   }

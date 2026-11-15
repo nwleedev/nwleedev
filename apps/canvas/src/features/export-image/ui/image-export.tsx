@@ -12,6 +12,7 @@ import { fitsOutput, maximumExportBytes, maximumExportMargin } from "@/shared/ex
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest, type Region } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
 
+import { hasClippedMemo } from "../model/memo-layout"
 import { usePreview } from "../model/use-preview"
 import { ExportPreview } from "./export-preview"
 
@@ -60,6 +61,7 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
     }
   }, [bounds, format, images, quality, region, scope])
 
+  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds), [images, bounds])
   const current = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob
@@ -108,7 +110,7 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
       {!bounds && <p>{scope === "all" ? "내보낼 이미지를 추가해 주세요." : "캔버스에서 내보낼 영역을 그려 주세요."}</p>}
       {bounds && !request && <p role="alert">출력 크기 한도를 넘었습니다. 선택 영역이나 배치를 조정해 주세요.</p>}
       {current && "failed" in current && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
-      {result?.clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
+      {clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
       {tooLarge && <p role="alert">64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요.</p>}
       <footer className="image-export-footer">
         <div className="image-export-file">
