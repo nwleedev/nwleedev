@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react"
 
-import type { Asset, Memo, MemoUpdate, PlacementGeometry, Size } from "@/entities/project"
+import type { Memo, MemoUpdate, PlacementGeometry, Size } from "@/entities/project"
+
+import type { uploadImages } from "./model/upload-images"
 
 export type SaveMemo = (update: MemoUpdate) => Promise<void>
 export type EditPlacement = {
-  addImage: (image: Omit<Asset, "projectId">, memoVisible: boolean) => Promise<void>
+  addImages: (files: readonly File[]) => ReturnType<typeof uploadImages>
   renameImage: (id: string, name: string) => Promise<void>
   updateQuality: (id: string, quality: number) => Promise<void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>

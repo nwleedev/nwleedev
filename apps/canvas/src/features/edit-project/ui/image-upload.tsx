@@ -5,13 +5,10 @@ import { FilePicker } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
-import { readImage } from "../model/read-image"
-import { uploadImages } from "../model/upload-images"
-
 type Props = { onAdded: (id: string) => void }
 
 export function ImageUpload({ onAdded }: Props) {
-  const { addImage } = useEditPlacement()
+  const { addImages } = useEditPlacement()
   const [pending, setPending] = useState(false)
   const [failedNames, setFailedNames] = useState<string[]>([])
 
@@ -20,7 +17,7 @@ export function ImageUpload({ onAdded }: Props) {
     setPending(true)
     setFailedNames([])
     try {
-      const result = await uploadImages(files, readImage, addImage)
+      const result = await addImages(files)
       if (result.lastAddedId) onAdded(result.lastAddedId)
       setFailedNames(result.failedNames)
     } finally {

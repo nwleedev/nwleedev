@@ -3,7 +3,7 @@ import { data, useRevalidator } from "react-router"
 
 import {
   EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext,
-  useEditWrites, type EditMemo, type EditPlacement, type SaveMemo,
+  readImage, uploadImages, useEditWrites, type EditMemo, type EditPlacement, type SaveMemo,
 } from "@/features/edit-project/composition"
 
 import { projects } from "./browser-projects"
@@ -19,7 +19,9 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     [commit, projectId],
   )
   const placement = useMemo<EditPlacement>(() => ({
-    addImage: (image, memoVisible) => commitTracked(`image:${image.id}`, projects.addImage(projectId, { ...image, projectId }, memoVisible)),
+    addImages: (files) => commitTracked("image-upload", uploadImages(files, readImage, (image, memoVisible) =>
+      projects.addImage(projectId, { ...image, projectId }, memoVisible),
+    )),
     renameImage: (id, name) => commitTracked(`name:${id}`, projects.renameImage(projectId, id, name)),
     updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
