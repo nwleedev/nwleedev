@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { touchDragTarget, zoomAt } from "../src/widgets/editor-canvas/model/viewport.ts"
+import { classifyPointerStart, shouldCancelGesture, zoomAt } from "../src/widgets/editor-canvas/model/viewport.ts"
 
 test("zoom keeps the document point under the pointer fixed after the view moves", () => {
   const view = { x: 60, y: -30, scale: 2 }
@@ -30,14 +30,51 @@ test("zoom uses the requested absolute scale when zooming out around an off-cent
   assert.equal((pointer.y - zoomed.y) / zoomed.scale, 100)
 })
 
-test("touch drag moves only the selected image when the hand tool is inactive", () => {
-  assert.equal(touchDragTarget("image-a", "image-a", false), "asset")
-  assert.equal(touchDragTarget("image-a", "image-b", false), "viewport")
-  assert.equal(touchDragTarget("image-a", null, false), "viewport")
+test("a mouse press on an image selects it and starts a move", () => {
+  const hit = { kind: "asset", id: "image-b" } as const
+
+  assert.deepEqual(classifyPointerStart({ hit, selected: "image-a", touch: false, handMode: false }), {
+    action: "move",
+    select: hit.id,
+  })
 })
 
-test("touch drag pans the view when no image is selected or the hand tool is active", () => {
-  assert.equal(touchDragTarget(null, "image-a", false), "viewport")
-  assert.equal(touchDragTarget(null, null, false), "viewport")
-  assert.equal(touchDragTarget("image-a", "image-a", true), "viewport")
+test("a touch drag moves only the selected image and leaves selection to a tap", () => {
+  const hit = { kind: "asset", id: "image-b" } as const
+
+  assert.deepEqual(classifyPointerStart({ hit, selected: hit.id, touch: true, handMode: false }), { action: "move" })
+  assert.deepEqual(classifyPointerStart({ hit, selected: "image-a", touch: true, handMode: false }), { action: "pan" })
+  assert.deepEqual(classifyPointerStart({ hit, touch: true, handMode: false }), { action: "pan" })
+})
+
+test("a mouse or touch press on a resize handle selects its image and starts resizing", () => {
+  const hit = { kind: "resize", id: "image-b" } as const
+  const expected = { action: "resize", select: hit.id }
+
+  assert.deepEqual(classifyPointerStart({ hit, selected: "image-a", touch: false, handMode: false }), expected)
+  assert.deepEqual(classifyPointerStart({ hit, selected: "image-a", touch: true, handMode: false }), expected)
+})
+
+test("a drag from the empty work surface pans without changing selection", () => {
+  assert.deepEqual(classifyPointerStart({ selected: "image-a", touch: false, handMode: false }), { action: "pan" })
+  assert.deepEqual(classifyPointerStart({ selected: "image-a", touch: true, handMode: false }), { action: "pan" })
+  assert.deepEqual(classifyPointerStart({ touch: true, handMode: false }), { action: "pan" })
+})
+
+test("the hand tool pans from an image or resize handle without changing selection", () => {
+  const image = { kind: "asset", id: "image-a" } as const
+  const handle = { kind: "resize", id: "image-a" } as const
+
+  assert.deepEqual(classifyPointerStart({ hit: image, selected: image.id, touch: true, handMode: true }), { action: "pan" })
+  assert.deepEqual(classifyPointerStart({ hit: handle, selected: handle.id, touch: false, handMode: true }), { action: "pan" })
+})
+
+test("a second contact cancels the edit when it is pressed", () => {
+  assert.equal(shouldCancelGesture("down", 1), false)
+  assert.equal(shouldCancelGesture("down", 2), true)
+})
+
+test("pointer cancellation interrupts the edit while normal release can finish it", () => {
+  assert.equal(shouldCancelGesture("cancel", 0), true)
+  assert.equal(shouldCancelGesture("up", 0), false)
 })

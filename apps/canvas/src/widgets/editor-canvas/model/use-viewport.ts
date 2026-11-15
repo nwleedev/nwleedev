@@ -2,7 +2,7 @@ import type { Selection } from "./selection"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 
-import { initialViewport, touchDragTarget, zoomAt, type Point, type Viewport } from "./viewport"
+import { classifyPointerStart, initialViewport, shouldCancelGesture, zoomAt, type Point, type Viewport } from "./viewport"
 
 const wheelRate = 0.002
 const zoomStep = 1.25
@@ -78,6 +78,8 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function hitTarget(shape: Konva.Node | null | undefined): Selection | undefined {
+    const placementId = shape?.getAttr("placementId")
+    if (typeof placementId === "string") return placementId
     return shape?.findAncestor(".placement", true)?.id() || undefined
   }
 
@@ -96,16 +98,21 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const hit = hitTarget(shape)
     const handMode = hand || space.current
     const touch = event.pointerType === "touch"
-    const pan = handMode || (!handle && (touch
-      ? touchDragTarget(selected ?? null, hit ?? null, handMode) === "viewport"
-      : !placement))
-    if (!handMode && !touch && hit) select(hit)
-    active.set(event.pointerId, { point, origin: point, hit, pan, moved: false })
-    if (active.size > 1) {
+    const pointerStart = classifyPointerStart({
+      hit: hit ? { kind: handle ? "resize" : "asset", id: hit } : undefined,
+      selected,
+      touch,
+      handMode,
+    })
+    active.set(event.pointerId, { point, origin: point, hit, pan: pointerStart.action === "pan", moved: false })
+    if (shouldCancelGesture("down", active.size)) {
       cancelDrags()
-    } else if (pan) {
-      suspend(placement)
-      suspend(handle)
+    } else {
+      if (pointerStart.select) select(pointerStart.select)
+      if (pointerStart.action === "pan") {
+        suspend(placement)
+        suspend(handle)
+      }
     }
     // Capture on the native canvas target so Konva still receives compatibility events.
     if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId)
@@ -137,12 +144,14 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   function end(event: ReactPointerEvent<HTMLDivElement>) {
     const contact = contacts.current.get(event.pointerId)
+    if (!contact) return
     contacts.current.delete(event.pointerId)
-    if (event.type !== "pointerup") {
-      if (contact) cancelDrags()
+    const phase = event.type === "pointerup" ? "up" : "cancel"
+    if (shouldCancelGesture(phase, contacts.current.size)) {
+      cancelDrags()
       return
     }
-    if (!contact || cancelled.current || contact.moved || hand || space.current) return
+    if (cancelled.current || contact.moved || hand || space.current) return
     if (event.pointerType === "touch" || !contact.hit) {
       const shape = stage.current?.getIntersection(local(event))
       const released = hitTarget(shape)
