@@ -9,14 +9,14 @@ type Props = {
   className?: string
   disabled?: boolean
   label: string
-  onPick: (file: File) => void
+  multiple?: boolean
+  onPick: (files: readonly File[]) => void
 }
 
-export function FilePicker({ accept, children, className, disabled, label, onPick }: Props) {
+export function FilePicker({ accept, children, className, disabled, label, multiple = false, onPick }: Props) {
   return <FileTrigger acceptedFileTypes={accept} onSelect={(files) => {
-    const file = files?.[0]
-    if (file) onPick(file)
-  }}>
+    if (files) onPick(Array.from(files))
+  }} allowsMultiple={multiple}>
     <IconButton className={className} aria-label={label} isDisabled={disabled}>{children}</IconButton>
   </FileTrigger>
 }

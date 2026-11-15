@@ -63,7 +63,10 @@ export function ProjectImport() {
 
   return (
     <>
-      <FilePicker accept={[".zip", "application/zip"]} label="불러오기" onPick={(file) => void inspect(file)}>
+      <FilePicker accept={[".zip", "application/zip"]} label="불러오기" onPick={(files) => {
+        const file = files[0]
+        if (file) void inspect(file)
+      }}>
         <FolderInput aria-hidden="true" />
       </FilePicker>
       <ModalOverlay className="project-import-overlay" isOpen={!!state}

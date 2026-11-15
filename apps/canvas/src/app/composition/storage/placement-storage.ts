@@ -5,7 +5,7 @@ import { deletePlacementRecords, keyPrefix } from "./placement-records"
 
 export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
-    async addImage(projectId: string, asset: Asset) {
+    async addImage(projectId: string, asset: Asset, memoVisible: boolean) {
       validateAsset(asset, projectId)
       await commitEdit(projectId, async (tx) => {
         const placements = tx.objectStore("placements")
@@ -13,7 +13,8 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         await tx.objectStore("assets").add(asset)
         const placement = placeOriginal(asset, previous?.value.zIndex, maximumQuality)
         await placements.add(placement)
-        await tx.objectStore("memos").add(attachMemo(crypto.randomUUID(), placement))
+        const memo = attachMemo(crypto.randomUUID(), placement)
+        await tx.objectStore("memos").add(memoVisible ? memo : { ...memo, hidden: true })
         return true
       })
     },
