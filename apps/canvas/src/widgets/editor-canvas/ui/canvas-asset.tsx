@@ -1,13 +1,12 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, cropEdge, initialCrop, resizePlacementAtWidth, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
+import { attachedMemoRect, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Size } from "@/entities/project"
 
-import { memoSizeAtEdge, resizeImageEdge } from "../model/resize-edge"
+import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { EdgeHandle } from "./edge-handle"
 import { ResizeHandle } from "./resize-handle"
 
-const minimumWidth = 1
 const cropSides = ["left", "right", "top", "bottom"] as const
 
 type Props = {
@@ -70,12 +69,10 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   const surface = theme.getPropertyValue("--surface").trim()
 
   function resize(position: { x: number; y: number }) {
-    const ratio = placement.height / placement.width
-    const projectedWidth = (position.x + position.y * ratio) / (1 + ratio ** 2)
-    if (placement.keepRatio === false) {
-      return { width: Math.max(minimumWidth, position.x), height: Math.max(minimumWidth, position.y) }
-    }
-    return resizePlacementAtWidth(placement, Math.max(minimumWidth, projectedWidth))
+    return resizeImageCorner(placement, "right", "bottom", {
+      x: position.x - placement.width,
+      y: position.y - placement.height,
+    })
   }
 
   return (

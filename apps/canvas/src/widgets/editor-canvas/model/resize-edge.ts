@@ -13,6 +13,29 @@ export function memoSizeAtEdge(image: Rect, side: Memo["side"], point: { x: numb
   return { width: Math.max(minimumSize, width), height: Math.max(minimumSize, height) }
 }
 
+export function resizeImageCorner(
+  frame: Pick<Rect, "width" | "height"> & { keepRatio?: boolean },
+  horizontalEdge: "left" | "right",
+  verticalEdge: "top" | "bottom",
+  delta: { x: number; y: number },
+) {
+  const horizontalDirection = horizontalEdge === "left" ? -1 : 1
+  const verticalDirection = verticalEdge === "top" ? -1 : 1
+  const width = frame.width + horizontalDirection * delta.x
+  const height = frame.height + verticalDirection * delta.y
+  const lock = frame.keepRatio !== false
+  const ratio = frame.height / frame.width
+  const projectedWidth = (width + height * ratio) / (1 + ratio ** 2)
+  const nextWidth = lock ? Math.max(minimumSize, projectedWidth) : Math.max(minimumSize, width)
+  const nextHeight = lock ? frame.height * (nextWidth / frame.width) : Math.max(minimumSize, height)
+
+  return {
+    width: nextWidth,
+    height: nextHeight,
+    dx: horizontalEdge === "left" ? frame.width - nextWidth : 0,
+    dy: verticalEdge === "top" ? frame.height - nextHeight : 0,
+  }
+}
 
 export function resizeImageEdge(frame: Pick<Rect, "width" | "height"> & { keepRatio?: boolean }, edge: Memo["side"], delta: number) {
   const horizontal = edge === "left" || edge === "right"

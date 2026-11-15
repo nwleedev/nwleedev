@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { attachedMemoRect, resizePlacementAtWidth } from "../src/entities/project/model/geometry.ts"
-import { memoSizeAtEdge, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
+import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
   const stretched = { width: 160, height: 90 }
@@ -12,26 +12,28 @@ test("placement width can exceed the original and keeps the current ratio when l
   assert.throws(() => resizePlacementAtWidth(stretched, 0))
 })
 
-test("memo resizing changes only the thickness perpendicular to the attached edge", () => {
-  const image = { x: -20, y: 10, width: 120, height: 100 }
+test("a diagonal memo drag changes only its outward thickness and keeps the image fixed", () => {
+  const image = Object.freeze({ x: -20, y: 10, width: 120, height: 100 })
   const cases = [
-    ["top", { x: 90, y: -50 }],
-    ["right", { x: 200, y: 90 }],
-    ["bottom", { x: 90, y: 170 }],
-    ["left", { x: -120, y: 90 }],
+    ["top", { x: 90, y: -50 }, { x: image.x, y: -50, width: image.width, height: 60 }],
+    ["right", { x: 200, y: 90 }, { x: 100, y: image.y, width: 100, height: image.height }],
+    ["bottom", { x: 90, y: 170 }, { x: image.x, y: 110, width: image.width, height: 60 }],
+    ["left", { x: -120, y: 90 }, { x: -120, y: image.y, width: 100, height: image.height }],
   ] as const
 
-  for (const [side, point] of cases) {
+  for (const [side, point, expected] of cases) {
     const size = memoSizeAtEdge(image, side, point)
-    const expected = side === "left" || side === "right"
-      ? { width: 100, height: image.height }
-      : { width: image.width, height: 60 }
-    assert.deepEqual(size, expected)
+    assert.deepEqual(size, { width: expected.width, height: expected.height }, side)
+    assert.deepEqual(attachedMemoRect(image, { ...size, side }), expected, side)
   }
 })
 
-test("memo attachment matches the image edge and preserves outward thickness", () => {
-  for (const image of [{ x: -90, y: 12, width: 320, height: 240 }, { x: 82, y: -63, width: 640, height: 480 }]) {
+test("memo attachment follows an image resize on all four sides and preserves outward thickness", () => {
+  const frame = { x: -90, y: 12, width: 320, height: 240, keepRatio: false }
+  const resized = resizeImageCorner(frame, "left", "bottom", { x: -20, y: -30 })
+  const resizedFrame = { x: frame.x + resized.dx, y: frame.y + resized.dy, width: resized.width, height: resized.height }
+
+  for (const image of [frame, resizedFrame]) {
     const { x, y, width, height } = image
     const memo = { width: 42, height: 71 }
     assert.deepEqual(attachedMemoRect(image, { ...memo, side: "top" }), { x, y: y - 71, width, height: 71 })
@@ -48,4 +50,26 @@ test("image edge resize fixes the opposite edge and respects the ratio lock", ()
   assert.deepEqual(resizeImageEdge(frame, "top", 30), { width: 120, height: 60, dx: 0, dy: 30 })
   assert.deepEqual(resizeImageEdge(frame, "bottom", 30), { width: 120, height: 120, dx: 0, dy: 0 })
   assert.deepEqual(resizeImageEdge({ ...frame, keepRatio: true }, "top", 30), { width: 80, height: 60, dx: 0, dy: 30 })
+})
+
+test("a locked image corner resize preserves the ratio and fixes the opposite corner", () => {
+  const frame = { width: 120, height: 90, keepRatio: true }
+  const cases = [
+    ["left", "top", { x: -75, y: -25 }, { dx: -60, dy: -45 }],
+    ["right", "top", { x: 75, y: -25 }, { dx: 0, dy: -45 }],
+    ["left", "bottom", { x: -75, y: 25 }, { dx: -60, dy: 0 }],
+    ["right", "bottom", { x: 75, y: 25 }, { dx: 0, dy: 0 }],
+  ] as const
+
+  for (const [horizontal, vertical, delta, offset] of cases) {
+    const resized = resizeImageCorner(frame, horizontal, vertical, delta)
+    assert.deepEqual(resized, { width: 180, height: 135, ...offset }, `${vertical}-${horizontal}`)
+  }
+})
+
+test("an unlocked image corner can shrink one axis and grow the other", () => {
+  const frame = { width: 120, height: 90, keepRatio: false }
+  const resized = resizeImageCorner(frame, "right", "top", { x: -25, y: -30 })
+
+  assert.deepEqual(resized, { width: 95, height: 120, dx: 0, dy: -30 })
 })
