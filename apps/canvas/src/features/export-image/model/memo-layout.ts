@@ -1,7 +1,8 @@
 import { memoTextRect, type Rect } from "@/entities/project"
 import { overlapsOutput } from "@/shared/export"
 
-import type { ExportRequest } from "./request"
+import { selectionOverlap } from "./selection-mask"
+import type { ExportRequest, Region } from "./request"
 
 export const memoFont = "12px Arial, sans-serif"
 export const memoLineHeight = 14
@@ -32,7 +33,7 @@ export function layoutMemo(context: Pick<OffscreenCanvasRenderingContext2D, "mea
   return { textBox, lines: lines.slice(0, maxLines), clipped }
 }
 
-export function hasClippedMemo(images: ExportRequest["images"], bounds: Rect) {
+export function hasClippedMemo(images: ExportRequest["images"], bounds: Rect, region?: Region) {
   const memos = images.flatMap(({ memo }) =>
     memo?.body && overlapsOutput(bounds, memo.rect) ? [memo] : [],
   )
@@ -41,5 +42,6 @@ export function hasClippedMemo(images: ExportRequest["images"], bounds: Rect) {
   const context = canvas.getContext("2d")
   if (!context) return false
   context.font = memoFont
-  return memos.some((memo) => layoutMemo(context, memo).clipped)
+  const withinSelection = selectionOverlap(bounds, region)
+  return memos.some((memo) => layoutMemo(context, memo).clipped && withinSelection(memo.rect))
 }

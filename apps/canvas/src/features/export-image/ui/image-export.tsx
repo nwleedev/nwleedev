@@ -58,7 +58,7 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
     }
   }, [bounds, format, images, quality, region, scope])
 
-  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds), [images, bounds])
+  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds, scope === "all" ? undefined : region), [images, bounds, region, scope])
   const current = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob

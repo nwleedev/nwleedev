@@ -1,8 +1,9 @@
 import type { Rect } from "@/entities/project"
-import type { ExportRequest, ExportResult, Region } from "./request"
+import type { ExportRequest, ExportResult } from "./request"
 import { fitsOutput, maximumExportBytes, overlapsOutput } from "@/shared/export"
 
 import { layoutMemo, memoFont, memoLineHeight } from "./memo-layout"
+import { clipShape } from "./selection-mask"
 const jpegBackground = "#ffffff"
 const alphaOffset = 3
 const bytesPerPixel = 4
@@ -14,26 +15,6 @@ const xmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&
 
 function xml(text: string) {
   return text.replace(escapeCharacters, (char) => xmlEntities[char] ?? char)
-}
-
-function clipShape(region: Region | undefined, bounds: Rect) {
-  if (!region || region.kind === "rectangle") return undefined
-  const path = new Path2D()
-  if (region.kind === "ellipse") {
-    const rx = bounds.width / 2
-    const ry = bounds.height / 2
-    const cx = bounds.x + rx
-    const cy = bounds.y + ry
-    path.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    return { path, svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>` }
-  }
-  const [first, ...rest] = region.points
-  if (!first) return undefined
-  path.moveTo(first.x, first.y)
-  for (const point of rest) path.lineTo(point.x, point.y)
-  path.closePath()
-  const points = region.points.map(({ x, y }) => `${x},${y}`).join(" ")
-  return { path, svg: `<polygon points="${points}"/>` }
 }
 
 function dataUrl(blob: Blob) {
