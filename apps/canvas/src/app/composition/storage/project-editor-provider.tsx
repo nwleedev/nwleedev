@@ -8,7 +8,9 @@ import {
 
 import { projects } from "./browser-projects"
 
-export function ProjectEditorProvider({ children, projectId }: PropsWithChildren<{ projectId: string }>) {
+type Props = { projectId: string }
+
+export function ProjectEditorProvider({ children, projectId }: PropsWithChildren<Props>) {
   const { revalidate } = useRevalidator()
   const { commit, commitTracked, waitForWrites } = useEditWrites(revalidate)
 

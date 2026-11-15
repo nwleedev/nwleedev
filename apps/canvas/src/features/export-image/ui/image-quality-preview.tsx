@@ -7,12 +7,14 @@ const previewWidth = 320
 const previewHeight = 240
 const fullQuality = 1
 
-export function ImageQualityPreview({ original, width, height, quality }: {
+type Props = {
   original: Blob
   width: number
   height: number
   quality: number
-}) {
+}
+
+export function ImageQualityPreview({ original, width, height, quality }: Props) {
   const request = useMemo<ExportRequest>(() => {
     const scale = Math.min(fullQuality, previewWidth / width, previewHeight / height)
     const bounds = { x: 0, y: 0, width: Math.ceil(width * scale), height: Math.ceil(height * scale) }

@@ -5,14 +5,18 @@ import { LabeledTextField } from "@/shared/ui"
 
 import { MemoSessionContext } from "../model/use-memo-session"
 
-export function MemoSession({ value, children }: {
+type MemoSessionProps = {
   value: NonNullable<ContextType<typeof MemoSessionContext>>
   children: ReactNode
-}) {
+}
+
+export function MemoSession({ value, children }: MemoSessionProps) {
   return <MemoSessionContext value={value}>{children}</MemoSessionContext>
 }
 
-export function UnsavedMemos({ values }: { values: ReadonlyMap<string, string> }) {
+type UnsavedMemosProps = { values: ReadonlyMap<string, string> }
+
+export function UnsavedMemos({ values }: UnsavedMemosProps) {
   return Array.from(values, ([id, value]) => (
     <LabeledTextField label="저장하지 못한 메모" key={id} isReadOnly value={value}>
       <TextArea />

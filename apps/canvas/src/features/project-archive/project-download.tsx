@@ -5,10 +5,12 @@ import { downloadBlob, downloadName } from "@/shared/download"
 
 import { usePrepareArchive } from "./archive-context"
 
-export function ProjectDownload({ title, beforeDownload }: {
+type Props = {
   title: string
   beforeDownload: () => Promise<void>
-}) {
+}
+
+export function ProjectDownload({ title, beforeDownload }: Props) {
   const prepare = usePrepareArchive()
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle")
 

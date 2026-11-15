@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react"
 
-export function BlobImage({ original, alt }: { original: Blob; alt: string }) {
+type Props = { original: Blob; alt: string }
+
+export function BlobImage({ original, alt }: Props) {
   const image = useRef<HTMLImageElement>(null)
 
   useEffect(() => {

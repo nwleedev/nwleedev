@@ -7,7 +7,9 @@ import { LabeledTextField } from "@/shared/ui"
 import type { Asset } from "@/entities/project"
 import { useEditPlacement } from "../operations"
 
-export function ImageName({ asset }: { asset: Asset }) {
+type Props = { asset: Asset }
+
+export function ImageName({ asset }: Props) {
   const { renameImage } = useEditPlacement()
   const name = asset.name ?? (asset.original instanceof File ? asset.original.name : "")
   const [editing, setEditing] = useState(false)

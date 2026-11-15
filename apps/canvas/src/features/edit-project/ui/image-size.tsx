@@ -11,12 +11,14 @@ const sliderHeadroom = 2
 const ratioStep = 0.01
 const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
 
-export function ImageSize({ original, placement, cropping, save }: {
+type Props = {
   original: Asset
   placement: Placement
   cropping: boolean
   save: (id: string, change: PlacementGeometry) => Promise<number | false>
-}) {
+}
+
+export function ImageSize({ original, placement, cropping, save }: Props) {
   const [widthDraft, setWidthDraft] = useState<string>()
   const [draft, setDraft] = useState<number>()
   const minimumRatio = (minimumWidth / original.originalWidth) * fullScale

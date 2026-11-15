@@ -4,7 +4,9 @@ import { BlobImage } from "@/shared/ui"
 
 import { useReadPreview } from "./preview-context"
 
-export function CardPreview({ id }: { id: string }) {
+type Props = { id: string }
+
+export function CardPreview({ id }: Props) {
   const read = useReadPreview()
   const container = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Blob>()

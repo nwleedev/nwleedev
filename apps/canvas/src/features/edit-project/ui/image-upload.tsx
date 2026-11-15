@@ -7,7 +7,9 @@ import { useEditPlacement } from "../operations"
 
 import { readImage } from "../model/read-image"
 
-export function ImageUpload({ onAdded }: { onAdded: (id: string) => void }) {
+type Props = { onAdded: (id: string) => void }
+
+export function ImageUpload({ onAdded }: Props) {
   const { addImage } = useEditPlacement()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)

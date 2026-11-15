@@ -31,7 +31,9 @@ export function ArchiveImportProvider({ children }: PropsWithChildren) {
   )
 }
 
-export function ArchiveDownloadProvider({ children, projectId }: PropsWithChildren<{ projectId: string }>) {
+type Props = { projectId: string }
+
+export function ArchiveDownloadProvider({ children, projectId }: PropsWithChildren<Props>) {
   const prepare = useCallback(async () => {
     const document = await projects.readDocument(projectId)
     if (!document) throw new Error("Project not found")

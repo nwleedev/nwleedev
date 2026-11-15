@@ -18,7 +18,13 @@ const direction = {
 
 type Drag = { id: number; x: number; y: number; left: number; top: number }
 
-export function ExportPreview({ url, loading, aspectRatio }: { url?: string; loading: boolean; aspectRatio: number }) {
+type Props = {
+  url?: string
+  loading: boolean
+  aspectRatio: number
+}
+
+export function ExportPreview({ url, loading, aspectRatio }: Props) {
   const [zoom, setZoom] = useState(fitZoom)
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)

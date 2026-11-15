@@ -29,7 +29,9 @@ function isMobileLayout() {
   return window.matchMedia(mobileLayout).matches
 }
 
-export function Editor({ document }: { document: ProjectDocument }) {
+type Props = { document: ProjectDocument }
+
+export function Editor({ document }: Props) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null)

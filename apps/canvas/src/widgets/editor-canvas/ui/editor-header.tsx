@@ -2,7 +2,9 @@ import { ChevronLeft } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
-export function EditorHeader({ title, children }: { title: string; children: ReactNode }) {
+type Props = { title: string; children: ReactNode }
+
+export function EditorHeader({ title, children }: Props) {
   return (
     <header className="editor-header">
       <div className="editor-document">
