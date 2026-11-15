@@ -8,7 +8,7 @@ export type Rect = Pick<Placement, "x" | "y"> & Size
 export type PlacementGeometry =
   | ({ kind: "position" } & Pick<Placement, "x" | "y">)
   | ({ kind: "size"; dx?: number; dy?: number } & Size)
-  | ({ kind: "crop"; crop: NonNullable<Placement["crop"]> } & Rect)
+  | ({ kind: "crop"; crop: NonNullable<Placement["crop"]>; dx?: number; dy?: number } & Size)
   | { kind: "ratio"; keepRatio: boolean }
   | { kind: "restore"; size: Size }
 
@@ -68,11 +68,14 @@ export function applyPlacementGeometry(placement: Placement, change: PlacementGe
   if (change.kind === "position") return { ...placement, x: change.x, y: change.y }
   if (change.kind === "ratio") return { ...placement, keepRatio: change.keepRatio }
   if (change.kind === "restore") return { ...placement, ...change.size, crop: undefined }
-  if (change.kind === "crop") {
-    const { x, y, width, height, crop } = change
-    return { ...placement, x, y, width, height, crop }
+  const frame = {
+    x: placement.x + (change.dx ?? 0),
+    y: placement.y + (change.dy ?? 0),
+    width: change.width,
+    height: change.height,
   }
-  return { ...placement, x: placement.x + (change.dx ?? 0), y: placement.y + (change.dy ?? 0), width: change.width, height: change.height }
+  if (change.kind === "crop") return { ...placement, ...frame, crop: change.crop }
+  return { ...placement, ...frame }
 }
 
 export function resizeMemo(memo: Memo, size: Size): Memo {

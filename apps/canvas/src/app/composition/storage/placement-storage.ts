@@ -41,7 +41,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
     },
 
     async updatePlacement(projectId: string, placementId: string, change: PlacementGeometry) {
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const placements = tx.objectStore("placements")
         const placement = await placements.get(placementId)
         if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
@@ -56,7 +56,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
     },
 
     async deletePlacement(projectId: string, placementId: string) {
-      return commitEdit(projectId, async (tx) => {
+      const revision = await commitEdit(projectId, async (tx) => {
         const placements = tx.objectStore("placements")
         const placement = await placements.get(placementId)
         if (placement?.projectId !== projectId) return false
@@ -68,6 +68,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         }
         return true
       }, "skip")
+      return revision !== undefined
     },
   }
 }

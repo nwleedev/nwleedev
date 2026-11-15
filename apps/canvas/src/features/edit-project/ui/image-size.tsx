@@ -15,7 +15,7 @@ export function ImageSize({ original, placement, cropping, save }: {
   original: Asset
   placement: Placement
   cropping: boolean
-  save: (id: string, change: PlacementGeometry) => Promise<boolean>
+  save: (id: string, change: PlacementGeometry) => Promise<number | false>
 }) {
   const [widthDraft, setWidthDraft] = useState<string>()
   const [draft, setDraft] = useState<number>()
@@ -30,7 +30,7 @@ export function ImageSize({ original, placement, cropping, save }: {
   const size = draft === undefined ? placement : resizePlacementAtWidth(placement, widthAtRatio(draft))
 
   async function saveWidth(width: number) {
-    if (width === placement.width) return true
+    if (width === placement.width) return
     return save(placement.id, { kind: "size", ...resizePlacementAtWidth(placement, width) })
   }
 

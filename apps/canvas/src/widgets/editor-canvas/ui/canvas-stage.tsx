@@ -25,8 +25,8 @@ type Props = {
   selected?: Selection
   cropping: boolean
   onSelect: (target: Selection | undefined) => void
-  onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
-  onResizeMemo: (id: string, size: Size) => Promise<void>
+  onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
+  onResizeMemo: (id: string, size: Size) => Promise<number | false>
 }
 
 const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
@@ -126,6 +126,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
                         key={`${placement.id}:${asset.id}`}
                         asset={asset}
                         placement={placement}
+                        revision={document.project.revision}
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
                         editMemo={memo && !viewport.hand && !cropping && !selection ? () => setEditingMemoId(memo.id) : undefined}

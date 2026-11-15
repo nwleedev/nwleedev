@@ -3,6 +3,7 @@ import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
 
+import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { ResizeHandle } from "./resize-handle"
 
@@ -15,6 +16,9 @@ const corners = [
 ] as const
 
 type Side = Memo["side"]
+type PlacementPatch = Partial<Pick<Placement, "x" | "y" | "width" | "height" | "crop">>
+type MemoPatch = { memoId: string } & Size
+type Preview<T> = { id: symbol; value: T }
 
 const selectionStroke = 2
 const seamStroke = 1
@@ -63,8 +67,9 @@ type Props = {
   cropping: boolean
   movable: boolean
   dragCancelled: () => boolean
-  onEdit: (id: string, change: PlacementGeometry) => Promise<boolean>
-  onResizeMemo: (id: string, size: Size) => Promise<void>
+  revision: number
+  onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
+  onResizeMemo: (id: string, size: Size) => Promise<number | false>
 }
 
 function useOriginal({ id, original }: Asset) {
@@ -85,17 +90,26 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, selected, cropping, movable, dragCancelled, onEdit, onResizeMemo }: Props) {
+export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, selected, cropping, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
-  const [preview, setPreview] = useState<Size & { dx?: number; dy?: number }>()
-  const [memoPreview, setMemoPreview] = useState<Size>()
-  const [cropPreview, setCropPreview] = useState<ReturnType<typeof cropEdge>>()
-  const { id, x, y } = placement
+  const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
+  const [memoPreview, setMemoPreview] = useState<Preview<Size>>()
+  const [cropPreview, setCropPreview] = useState<Preview<ReturnType<typeof cropEdge>>>()
+  const [pending, setPending] = useState<PendingGeometry<PlacementPatch>>([])
+  const [pendingMemo, setPendingMemo] = useState<PendingGeometry<MemoPatch>>([])
+  const pendingPlacementChanges = visibleGeometry(pending, revision)
+  const displayedPlacement = Object.assign({ ...placement }, ...pendingPlacementChanges)
+  const pendingMemoChanges = visibleGeometry(pendingMemo, revision)
+    .filter(({ memoId }) => memoId === memo?.id)
+    .map(({ width, height }) => ({ width, height }))
+  const displayedMemo = memo && Object.assign({ ...memo }, ...pendingMemoChanges)
+  const { id, x, y } = displayedPlacement
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number }>()
-  const { width, height } = preview ?? placement
-  const imageRect = (cropping && cropPreview?.frame) || { x: preview?.dx ?? 0, y: preview?.dy ?? 0, width, height }
-  const baseRect = { x: 0, y: 0, width: placement.width, height: placement.height }
-  const savedCrop = placement.crop
+  const { width, height } = preview?.value ?? displayedPlacement
+  const cropFrame = cropPreview?.value.frame
+  const imageRect = (cropping && cropFrame) || { x: preview?.value.dx ?? 0, y: preview?.value.dy ?? 0, width, height }
+  const baseRect = { x: 0, y: 0, width: displayedPlacement.width, height: displayedPlacement.height }
+  const savedCrop = displayedPlacement.crop
   const sourceBounds = savedCrop
     ? { originalWidth: savedCrop.width, originalHeight: savedCrop.height }
     : asset
@@ -105,22 +119,29 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
     x: fittedSource.x + (savedCrop?.x ?? 0),
     y: fittedSource.y + (savedCrop?.y ?? 0),
   }
-  const baseNote = memo && attachedMemoRect(baseRect, memo)
-  const note = memo && attachedMemoRect(imageRect, { ...memo, ...memoPreview })
+  const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
+  const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
   const surface = theme.getPropertyValue("--surface").trim()
 
-  function commitCrop(next: ReturnType<typeof cropEdge>) {
-    if (next.frame === baseRect) {
-      setCropPreview(undefined)
-      return
-    }
-    setCropPreview(next)
-    const frame = next.frame
-    void onEdit(id, { kind: "crop", ...frame, x: x + frame.x, y: y + frame.y, crop: next.source })
-      .finally(() => setCropPreview(undefined))
+  function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
+    const editId = Symbol()
+    setPending((current) => queueGeometry(current, editId, value, revision))
+    void onEdit(id, change).then(
+      (savedRevision) => setPending((current) => settleGeometry(current, editId, savedRevision)),
+      () => setPending((current) => settleGeometry(current, editId, false)),
+    )
+  }
+
+  function saveMemoSize(memoId: string, size: Size) {
+    const editId = Symbol()
+    setPendingMemo((current) => queueGeometry(current, editId, { memoId, ...size }, revision))
+    void onResizeMemo(memoId, size).then(
+      (savedRevision) => setPendingMemo((current) => settleGeometry(current, editId, savedRevision)),
+      () => setPendingMemo((current) => settleGeometry(current, editId, false)),
+    )
   }
 
   type Point = { x: number; y: number }
@@ -128,32 +149,62 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   type Crop = (delta: Point) => ReturnType<typeof cropEdge>
 
   function imageDrag(move: Resize, crop: Crop | undefined, pointAt: (frame: Frame) => Point) {
+    const gestureId = Symbol()
     if (crop) return {
-      onCancel: () => setCropPreview(undefined),
+      onCancel: () => setCropPreview((current) => current?.id === gestureId ? undefined : current),
       onPreview: (delta: Point) => {
         const next = crop(delta)
-        setCropPreview(next)
+        setCropPreview({ id: gestureId, value: next })
         return pointAt(next.frame)
       },
-      onCommit: (delta: Point) => commitCrop(crop(delta)),
+      onCommit: (delta: Point) => {
+        const next = crop(delta)
+        setCropPreview((current) => current?.id === gestureId ? undefined : current)
+        if (next.frame === baseRect) return
+        const { frame } = next
+        const change: PlacementGeometry = {
+          kind: "crop",
+          width: frame.width,
+          height: frame.height,
+          dx: frame.x,
+          dy: frame.y,
+          crop: next.source,
+        }
+        const value: PlacementPatch = {
+          ...(frame.x !== 0 ? { x: displayedPlacement.x + frame.x } : {}),
+          ...(frame.y !== 0 ? { y: displayedPlacement.y + frame.y } : {}),
+          width: frame.width,
+          height: frame.height,
+          crop: next.source,
+        }
+        savePlacement(change, value)
+      },
     }
 
     return {
-      onCancel: () => setPreview(undefined),
+      onCancel: () => setPreview((current) => current?.id === gestureId ? undefined : current),
       onPreview: (delta: Point) => {
         const next = move(delta)
-        setPreview(next)
+        setPreview({ id: gestureId, value: next })
         return pointAt({ x: next.dx, y: next.dy, width: next.width, height: next.height })
       },
       onCommit: (delta: Point) => {
         const next = move(delta)
-        setPreview(next)
-        void onEdit(id, { kind: "size", ...next }).finally(() => setPreview(undefined))
+        setPreview((current) => current?.id === gestureId ? undefined : current)
+        const change: PlacementGeometry = { kind: "size", ...next }
+        const value: PlacementPatch = {
+          ...(next.dx !== undefined && next.dx !== 0 ? { x: displayedPlacement.x + next.dx } : {}),
+          ...(next.dy !== undefined && next.dy !== 0 ? { y: displayedPlacement.y + next.dy } : {}),
+          width: next.width,
+          height: next.height,
+        }
+        savePlacement(change, value)
       },
     }
   }
 
   const handleProps = { fill: surface, stroke: accent, draggable: movable, dragCancelled, placementId: id }
+  const memoGestureId = Symbol()
 
   return (
     <Group x={dragOrigin?.x ?? x} y={dragOrigin?.y ?? y}>
@@ -166,13 +217,18 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
           const node = event.target
           const offset = node.position()
           const origin = dragOrigin ?? { x, y }
+          if (dragCancelled()) {
+            node.position({ x: 0, y: 0 })
+            setDragOrigin(undefined)
+            return
+          }
+          const position = { x: origin.x + offset.x, y: origin.y + offset.y }
+          savePlacement({ kind: "position", ...position }, position)
           node.position({ x: 0, y: 0 })
           setDragOrigin(undefined)
-          if (dragCancelled()) return
-          void onEdit(id, { kind: "position", x: origin.x + offset.x, y: origin.y + offset.y })
         }}
       >
-        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.source) || cropSource || placement.crop} />
+        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop} />
         {note && (
           <>
             <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} />
@@ -183,35 +239,35 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
         )}
         {selected && <>
           <Rect {...outline(imageRect, note)} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
-          {memo && <Line points={seamPoints(imageRect, memo.side)} stroke={accent} strokeWidth={seamStroke}
+          {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={accent} strokeWidth={seamStroke}
             strokeScaleEnabled={false} listening={false} />}
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
-            const move = (delta: Point) => resizeImageCorner(placement, horizontalEdge, verticalEdge, delta)
+            const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
             return <ResizeHandle key={key} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
           })}
           {sides.map((side) => {
             const pointAt = (frame: Frame) => edgePoint(frame, side)
             const axisDelta = (delta: Point) => side === "left" || side === "right" ? delta.x : delta.y
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
-            const move = (delta: Point) => resizeImageEdge(placement, side, axisDelta(delta))
+            const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
             return <ResizeHandle key={side} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
           })}
-          {memo && note && baseNote && (
-            <ResizeHandle {...handleProps} point={edgePoint(note, memo.side)}
-              onCancel={() => setMemoPreview(undefined)}
+          {displayedMemo && note && baseNote && (
+            <ResizeHandle {...handleProps} point={edgePoint(note, displayedMemo.side)}
+              onCancel={() => setMemoPreview((current) => current?.id === memoGestureId ? undefined : current)}
               onPreview={(delta) => {
-                const start = edgePoint(baseNote, memo.side)
-                const next = memoSizeAtEdge(baseRect, memo.side, { x: start.x + delta.x, y: start.y + delta.y })
-                setMemoPreview(next)
-                return edgePoint(attachedMemoRect(baseRect, { ...next, side: memo.side }), memo.side)
+                const start = edgePoint(baseNote, displayedMemo.side)
+                const next = memoSizeAtEdge(baseRect, displayedMemo.side, { x: start.x + delta.x, y: start.y + delta.y })
+                setMemoPreview({ id: memoGestureId, value: next })
+                return edgePoint(attachedMemoRect(baseRect, { ...next, side: displayedMemo.side }), displayedMemo.side)
               }}
               onCommit={(delta) => {
-                const start = edgePoint(baseNote, memo.side)
-                const next = memoSizeAtEdge(baseRect, memo.side, { x: start.x + delta.x, y: start.y + delta.y })
-                setMemoPreview(next)
-                void onResizeMemo(memo.id, next).finally(() => setMemoPreview(undefined))
+                const start = edgePoint(baseNote, displayedMemo.side)
+                const next = memoSizeAtEdge(baseRect, displayedMemo.side, { x: start.x + delta.x, y: start.y + delta.y })
+                setMemoPreview((current) => current?.id === memoGestureId ? undefined : current)
+                saveMemoSize(displayedMemo.id, next)
               }} />
           )}
         </>}

@@ -15,7 +15,7 @@ type Props = {
   onCommit: (delta: Point) => void
 }
 
-type Gesture = Pick<Props, "point" | "onPreview" | "onCommit">
+type Gesture = Pick<Props, "point" | "onCancel" | "onPreview" | "onCommit">
 
 const radius = 5
 
@@ -40,7 +40,7 @@ export function ResizeHandle({ point, fill, stroke, draggable, placementId, drag
       draggable={draggable}
       onDragStart={(event) => {
         event.cancelBubble = true
-        gesture.current = { point, onPreview, onCommit }
+        gesture.current = { point, onCancel, onPreview, onCommit }
       }}
       onDragMove={(event) => {
         event.cancelBubble = true
@@ -54,7 +54,7 @@ export function ResizeHandle({ point, fill, stroke, draggable, placementId, drag
         if (!start) return
         if (dragCancelled()) {
           event.target.position(start.point)
-          onCancel()
+          start.onCancel()
           return
         }
         start.onCommit(movement(event.target.position(), start.point))

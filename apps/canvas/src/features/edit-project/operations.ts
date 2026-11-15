@@ -7,13 +7,13 @@ export type EditPlacement = {
   addImage: (image: Omit<Asset, "projectId">) => Promise<void>
   renameImage: (id: string, name: string) => Promise<void>
   updateQuality: (id: string, quality: number) => Promise<void>
-  updatePlacement: (id: string, change: PlacementGeometry) => Promise<void>
+  updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>
 }
 export type EditMemo = {
   addMemo: (placementId: string) => Promise<void>
   updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
   updateMemoVisibility: (memoId: string, hidden: boolean) => Promise<void>
-  updateMemoSize: (memoId: string, size: Size) => Promise<void>
+  updateMemoSize: (memoId: string, size: Size) => Promise<number | undefined>
 }
 export type ReadRevision = () => Promise<number>
 

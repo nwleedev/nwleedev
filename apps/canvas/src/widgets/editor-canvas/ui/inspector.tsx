@@ -18,7 +18,7 @@ type Props = {
   panelRef: Ref<HTMLElement>
   placementFailed: boolean
   memoResizeFailed: boolean
-  editPlacement: (id: string, change: PlacementGeometry) => Promise<boolean>
+  editPlacement: (id: string, change: PlacementGeometry) => Promise<number | false>
 }
 
 export function Inspector({ children, original, placement, memo, open, cropping, close, closeRef, panelRef, placementFailed, memoResizeFailed, editPlacement }: Props) {

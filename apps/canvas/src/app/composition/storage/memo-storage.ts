@@ -45,7 +45,7 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
     },
 
     async updateMemoSize(projectId: string, memoId: string, size: Size) {
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const memos = tx.objectStore("memos")
         const memo = await readProjectMemo(tx, projectId, memoId)
 

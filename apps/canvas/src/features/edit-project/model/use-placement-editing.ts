@@ -24,10 +24,10 @@ export function usePlacementEditing(document: ProjectDocument) {
 
   async function editPlacement(id: string, change: PlacementGeometry) {
     try {
-      await updatePlacement(id, change)
+      const revision = await updatePlacement(id, change)
       if (change.kind === "ratio" && change.keepRatio) setCropTarget(undefined)
       setPlacementFailed(false)
-      return true
+      return revision ?? false
     } catch {
       setPlacementFailed(true)
       return false
@@ -36,10 +36,12 @@ export function usePlacementEditing(document: ProjectDocument) {
 
   async function resizeMemo(id: string, size: Size) {
     try {
-      await updateMemoSize(id, size)
+      const revision = await updateMemoSize(id, size)
       setMemoResizeFailed(false)
+      return revision ?? false
     } catch {
       setMemoResizeFailed(true)
+      return false
     }
   }
 

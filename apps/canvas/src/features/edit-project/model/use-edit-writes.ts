@@ -1,17 +1,18 @@
 import { useCallback, useRef } from "react"
 
 export function useEditWrites(refresh: () => Promise<void>) {
-  const tracked = useRef(new Map<string, Promise<void>>())
-  const commit = useCallback(async (operation: Promise<unknown>) => {
-    await operation
+  const tracked = useRef(new Map<string, Promise<unknown>>())
+  const commit = useCallback(async <Result>(operation: Promise<Result>) => {
+    const result = await operation
     await refresh()
+    return result
   }, [refresh])
 
-  const commitTracked = useCallback((key: string, operation: Promise<unknown>) => {
+  const commitTracked = useCallback(<Result>(key: string, operation: Promise<Result>) => {
     const writes = tracked.current
     const write = commit(operation)
     writes.set(key, write)
-    return write.then(() => {
+    return write.finally(() => {
       if (writes.get(key) === write) writes.delete(key)
     })
   }, [commit])

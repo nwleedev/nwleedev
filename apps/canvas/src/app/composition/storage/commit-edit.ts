@@ -58,6 +58,6 @@ export function createCommitEdit(
       return next
     })
     if (committed) publish({ projectId, revision: committed.revision })
-    return committed !== undefined
+    return committed?.revision
   }
 }
