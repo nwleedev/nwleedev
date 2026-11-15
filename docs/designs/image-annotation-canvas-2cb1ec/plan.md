@@ -507,7 +507,7 @@ Chromium에서 선택 전 이미지 위 드래그로 화면이 이동하고, 손
 
 시점 변경 전후의 파일 비교는 [배포 전 필수 확인](#배포-전-필수-확인)의 Safari 검증에 기록했다. 데스크톱 실제 터치패드에서 두 손가락을 밀어 시점을 옮기고 손가락을 모으거나 벌려 확대율을 바꾸는 검증은 남아 있다. 모바일 실기기 검증은 [백로그](requirements.md#백로그)에 둔다.
 
-현재 터치패드 확대는 수정 키가 포함된 `wheel`을 처리한다. macOS Safari가 핀치에 전달할 수 있는 `gesturechange`에는 연결이 없다. Safari에서 핀치에 전달되는 이벤트와 캔버스 확대율 및 페이지 확대율을 각각 확인한다. Safari 전용 제스처가 필요한 경우 작업면에서만 받아 기존 확대 계산에 연결하고, 같은 핀치의 휠 입력으로 확대율을 두 번 적용하지 않는지 확인한다. [WebKit의 macOS 핀치 이벤트 기록](https://bugs.webkit.org/show_bug.cgi?id=233141)
+기존 터치패드 확대는 수정 키가 포함된 `wheel`을 처리했다. macOS Safari가 핀치에 전달하는 제스처를 `src/widgets/editor-canvas/model/use-viewport.ts`의 작업면에서 받아 기존 확대 계산에 연결했다. `gesturechange`의 누적 배율은 직전 값과의 비율로 적용한다. 제스처가 진행되는 동안 수정 키가 포함된 휠 이벤트의 확대 처리를 건너뛴다. 제스처 리스너는 터치패드 모드에서만 등록한다. 코드 검토에서 휠과 제스처가 같은 배율 계산을 사용하는지 확인했다. ESLint, 타입 검사, 기존 테스트 43개와 운영 빌드가 통과했다. 실제 Safari 터치패드에서 두 입력의 전달 순서와 캔버스 및 페이지 확대율은 별도로 확인한다. [WebKit의 macOS 핀치 이벤트 기록](https://bugs.webkit.org/show_bug.cgi?id=233141)
 
 [캔버스 화면 이동과 확대](requirements.md#캔버스-화면-이동과-확대)를 편집 화면에 연결한다. 화면의 이동량과 확대율은 문서 좌표 및 저장 상태와 분리해 캔버스 조작을 맡는 하위 모듈에서 관리한다. 캔버스와 확대 조작은 같은 화면 상태를 사용한다. 마우스 휠과 터치패드 스크롤을 확실히 구분하기 어려운 브라우저에서는 마우스와 터치패드 입력 방식의 명시적인 전환을 제공한다. [입력 방식 조사](references/canvas-navigation.md) [Konva 포인터 기준 확대](https://konvajs.org/docs/sandbox/Zooming_Relative_To_Pointer.html) [Konva 멀티터치 확대](https://konvajs.org/docs/sandbox/Multi-touch_Scale_Stage.html)
 

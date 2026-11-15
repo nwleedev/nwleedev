@@ -23,6 +23,11 @@ function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
+function scaled(current: Viewport, point: Point, factor: number) {
+  const scale = Math.max(minimumZoom, Math.min(maximumZoom, current.scale * factor))
+  return zoomAt(current, point, scale)
+}
+
 export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void) {
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
@@ -30,6 +35,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const suspended = useRef<Konva.Node[]>([])
   const cancelled = useRef(false)
   const space = useRef(false)
+  const nativePinchScale = useRef<number | undefined>(undefined)
   const [view, setView] = useState<Viewport>(initialViewport)
   const [hand, setHand] = useState(false)
   const [input, setInput] = useState<Input>("mouse")
@@ -56,14 +62,45 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     }
   }, [])
 
+  useEffect(() => {
+    const canvas = stage.current
+    if (input !== "trackpad" || !canvas) return
+    const surface = canvas.container()
+    function start(event: Event) {
+      event.preventDefault()
+      nativePinchScale.current = 1
+    }
+    function change(event: Event) {
+      const previous = nativePinchScale.current
+      if (previous === undefined) return
+      event.preventDefault()
+      if (!("scale" in event) || typeof event.scale !== "number" || !Number.isFinite(event.scale) || event.scale <= 0) return
+      const factor = event.scale / previous
+      nativePinchScale.current = event.scale
+      const rect = surface.getBoundingClientRect()
+      const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
+      const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
+      setView((current) => scaled(current, { x, y }, factor))
+    }
+    function end(event: Event) {
+      if (nativePinchScale.current === undefined) return
+      event.preventDefault()
+      nativePinchScale.current = undefined
+    }
+    surface.addEventListener("gesturestart", start)
+    surface.addEventListener("gesturechange", change)
+    surface.addEventListener("gestureend", end)
+    return () => {
+      nativePinchScale.current = undefined
+      surface.removeEventListener("gesturestart", start)
+      surface.removeEventListener("gesturechange", change)
+      surface.removeEventListener("gestureend", end)
+    }
+  }, [input])
+
   function local(event: { clientX: number; clientY: number }) {
     const rect = stage.current?.container().getBoundingClientRect()
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
-  }
-
-  function scaled(current: Viewport, point: Point, factor: number) {
-    const scale = Math.max(minimumZoom, Math.min(maximumZoom, current.scale * factor))
-    return zoomAt(current, point, scale)
   }
 
   function suspend(node: Konva.Node | undefined) {
@@ -162,6 +199,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   function wheel(event: WheelEvent) {
     event.preventDefault()
+    if (nativePinchScale.current !== undefined && (event.ctrlKey || event.metaKey)) return
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? linePixels :
       event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.current?.height() ?? 1 : 1
     if (input === "trackpad" && !event.ctrlKey && !event.metaKey) {
