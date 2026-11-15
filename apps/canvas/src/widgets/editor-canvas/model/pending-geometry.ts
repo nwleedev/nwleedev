@@ -4,13 +4,17 @@ export type PendingGeometry<T> = ReadonlyArray<{
   revision?: number
 }>
 
+function outstandingGeometry<T>(pending: PendingGeometry<T>, loadedRevision: number) {
+  return pending.filter((item) => item.revision === undefined || item.revision > loadedRevision)
+}
+
 export function queueGeometry<T>(
   pending: PendingGeometry<T>,
   id: symbol,
   value: T,
   loadedRevision: number,
 ): PendingGeometry<T> {
-  const active = pending.filter((item) => item.revision === undefined || item.revision > loadedRevision)
+  const active = outstandingGeometry(pending, loadedRevision)
   return [...active.filter((item) => item.id !== id), { id, value }]
 }
 
@@ -24,7 +28,5 @@ export function settleGeometry<T>(
 }
 
 export function visibleGeometry<T>(pending: PendingGeometry<T>, loadedRevision: number): T[] {
-  return pending
-    .filter((item) => item.revision === undefined || item.revision > loadedRevision)
-    .map(({ value }) => value)
+  return outstandingGeometry(pending, loadedRevision).map(({ value }) => value)
 }

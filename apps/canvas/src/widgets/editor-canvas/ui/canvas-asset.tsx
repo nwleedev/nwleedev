@@ -206,6 +206,27 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
   const handleProps = { fill: surface, stroke: accent, draggable: movable, dragCancelled, placementId: id }
   const memoGestureId = Symbol()
 
+  function memoDrag(memo: Memo, startFrame: Frame) {
+    const { side } = memo
+    const start = edgePoint(startFrame, side)
+    const resize = (delta: Point) =>
+      memoSizeAtEdge(baseRect, side, { x: start.x + delta.x, y: start.y + delta.y })
+    const clear = () => setMemoPreview((current) => current?.id === memoGestureId ? undefined : current)
+
+    return {
+      onCancel: clear,
+      onPreview: (delta: Point) => {
+        const next = resize(delta)
+        setMemoPreview({ id: memoGestureId, value: next })
+        return edgePoint(attachedMemoRect(baseRect, { ...next, side }), side)
+      },
+      onCommit: (delta: Point) => {
+        clear()
+        saveMemoSize(memo.id, resize(delta))
+      },
+    }
+  }
+
   return (
     <Group x={dragOrigin?.x ?? x} y={dragOrigin?.y ?? y}>
       <Group
@@ -238,7 +259,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
           </>
         )}
         {selected && <>
-          <Rect {...outline(imageRect, note)} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
+          <Rect {...outline(imageRect, note)} fillEnabled={false} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
           {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={accent} strokeWidth={seamStroke}
             strokeScaleEnabled={false} listening={false} />}
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
@@ -255,20 +276,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
             return <ResizeHandle key={side} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
-            <ResizeHandle {...handleProps} point={edgePoint(note, displayedMemo.side)}
-              onCancel={() => setMemoPreview((current) => current?.id === memoGestureId ? undefined : current)}
-              onPreview={(delta) => {
-                const start = edgePoint(baseNote, displayedMemo.side)
-                const next = memoSizeAtEdge(baseRect, displayedMemo.side, { x: start.x + delta.x, y: start.y + delta.y })
-                setMemoPreview({ id: memoGestureId, value: next })
-                return edgePoint(attachedMemoRect(baseRect, { ...next, side: displayedMemo.side }), displayedMemo.side)
-              }}
-              onCommit={(delta) => {
-                const start = edgePoint(baseNote, displayedMemo.side)
-                const next = memoSizeAtEdge(baseRect, displayedMemo.side, { x: start.x + delta.x, y: start.y + delta.y })
-                setMemoPreview((current) => current?.id === memoGestureId ? undefined : current)
-                saveMemoSize(displayedMemo.id, next)
-              }} />
+            <ResizeHandle {...handleProps} point={edgePoint(note, displayedMemo.side)} {...memoDrag(displayedMemo, baseNote)} />
           )}
         </>}
       </Group>
