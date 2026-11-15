@@ -1,11 +1,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Button } from "react-aria-components/Button"
-import { Label } from "react-aria-components/Label"
-import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
+import { Radio } from "react-aria-components/RadioGroup"
 import { useState } from "react"
 
 import type { Memo } from "@/entities/project"
-import { Switch } from "@/shared/ui"
+import { RadioChoices, Switch } from "@/shared/ui"
 
 import { useEditMemo } from "../operations"
 
@@ -43,21 +42,18 @@ export function MemoAttachment({ memo, placementId }: Props) {
             onChange={(visible) => void commit(() => updateMemoVisibility(memo.id, !visible))}>
             메모 표시
           </Switch>
-          <RadioGroup className="memo-directions" orientation="horizontal" value={memo.side} isDisabled={pending}
+          <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={pending}
             onChange={(value) => {
               const side = directions.find((direction) => direction === value)
               if (side) void commit(() => updateMemoSide(memo.id, side))
             }}>
-            <Label>부착 방향</Label>
-            <div className="memo-direction-options">
-              {directions.map((side) => {
-                const Icon = chevrons[side]
-                return <Radio key={side} value={side} aria-label={sides[side]}>
-                  <Icon aria-hidden="true" />
-                </Radio>
-              })}
-            </div>
-          </RadioGroup>
+            {directions.map((side) => {
+              const Icon = chevrons[side]
+              return <Radio key={side} value={side} aria-label={sides[side]}>
+                <Icon aria-hidden="true" />
+              </Radio>
+            })}
+          </RadioChoices>
         </div>
       ) : (
         <Button className="control-button" type="button" isDisabled={pending} onPress={() => void commit(() => addMemo(placementId))}>메모 추가</Button>

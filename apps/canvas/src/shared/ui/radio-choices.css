@@ -1,0 +1,88 @@
+.radio-choices[data-layout="grid"] {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.radio-choices[data-layout="grid"] .radio-choices-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.radio-choices[data-layout="grid"] .radio-choices-options .react-aria-Radio {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--control-touch);
+  border: 1px solid var(--line);
+  border-radius: var(--space-2);
+  cursor: pointer;
+}
+
+.radio-choices[data-layout="grid"] .radio-choices-options .react-aria-Radio[data-selected] {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.radio-choices[data-layout="grid"] .radio-choices-options .react-aria-Radio[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.radio-choices[data-layout="grid"] .radio-choices-options svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.radio-choices[data-layout="row"] {
+  display: grid;
+  grid-template-columns: minmax(6.75rem, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.radio-choices[data-layout="row"] .radio-choices-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  min-block-size: var(--space-8);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--space-2);
+  cursor: pointer;
+}
+
+.radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio[data-selected] {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+  color: var(--on-accent);
+}
+
+.radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 48rem) {
+  .radio-choices[data-layout="row"] .react-aria-Radio {
+    min-block-size: var(--control-touch);
+  }
+}
+
+@media (max-width: 25rem) {
+  .radio-choices[data-layout="row"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

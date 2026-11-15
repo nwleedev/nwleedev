@@ -24,3 +24,4 @@ export { IconButton } from "./icon-button"
 
 export { FilePicker } from "./file-picker"
 export { Switch } from "./switch"
+export { RadioChoices } from "./radio-choices"

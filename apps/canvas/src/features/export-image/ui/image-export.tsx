@@ -2,12 +2,12 @@ import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField } from "react-aria-components/NumberField"
-import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
+import { Radio } from "react-aria-components/RadioGroup"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { Choice, PanelHeading, PercentSlider } from "@/shared/ui"
+import { Choice, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes, maximumExportMargin } from "@/shared/export"
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest, type Region } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
@@ -75,23 +75,17 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
         <ExportPreview url={current && "url" in current ? current.url : undefined}
           loading={!current} aspectRatio={bounds.width / bounds.height} />
       )}
-      <RadioGroup className="export-option-group" orientation="horizontal" value={format} onChange={(value) => {
+      <RadioChoices label="파일 형식" value={format} onChange={(value) => {
         const next = (Object.keys(formats) as ExportFormat[]).find((key) => key === value)
         if (next) setFormat(next)
       }}>
-        <Label>파일 형식</Label>
-        <div className="export-option-list">
-          {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
-        </div>
-      </RadioGroup>
-      <RadioGroup className="export-option-group" orientation="horizontal" value={scope === "all" ? "all" : "region"}
+        {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
+      </RadioChoices>
+      <RadioChoices label="내보내기 범위" value={scope === "all" ? "all" : "region"}
         onChange={(value) => selectScope(value === "all" ? "all" : "rectangle")}>
-        <Label>내보내기 범위</Label>
-        <div className="export-option-list">
-          <Radio value="all">전체</Radio>
-          <Radio value="region">선택 영역</Radio>
-        </div>
-      </RadioGroup>
+        <Radio value="all">전체</Radio>
+        <Radio value="region">선택 영역</Radio>
+      </RadioChoices>
       {scope !== "all" && <div className="export-region-options">
         <Choice label="선택 영역 모양" value={scope} options={shapes} onChange={selectScope} />
         <Button ref={drawTrigger} type="button" className="control-button" onPress={startDrawing}>영역 그리기</Button>
