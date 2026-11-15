@@ -120,6 +120,14 @@ TDD를 적용한다. `tests/crop.test.ts`에서 네 꼭짓점을 안쪽으로 �
 
 상태 전환에는 TDD를 적용한다. `tests/pending-geometry.test.ts`에 이전 저장이 늦게 끝나도 두 번째 조작의 표시값이 유지되는 경우, 실패나 취소가 그 조작에만 적용되는 경우, 재조회로 최신 위치와 치수가 반영되면 표시용 값이 정리되는 경우를 추가한다. 실제 IndexedDB 및 라우터 연동은 데스크톱 브라우저에서 확인한다. 저장을 지연시키고 포인터를 놓은 직후부터 재조회까지 이전 위치가 다시 나타나지 않는지 관찰한다. 두 탭에서 같은 치수를 바꿨을 때 마지막으로 저장된 값이 보이고 서로 다른 속성의 변경이 모두 남는지 확인한다.
 
+#### 업로드 시 기본 메모와 표시 설정
+
+[메모 부착](requirements.md#이미지에-붙이는-메모)과 [편집 조작](requirements.md#편집-조작)을 다시 확인한다. 이미지, 배치, 빈 메모는 하나의 IndexedDB 트랜잭션에 기록한다. `src/app/composition/storage/placement-storage.ts`는 기존 `placeOriginal`과 `attachMemo`를 호출해 세 레코드를 저장한다. 실패하면 세 레코드 모두 남기지 않는다.
+
+`src/features/edit-project/ui/memo-attachment.tsx`에서 기존 공용 React Aria `Switch`를 재사용한다. 표시 상태를 바꾸는 명령은 `src/features/edit-project/operations.ts`에서 선언하고 `src/app/composition/storage/project-editor-provider.tsx`에서 연결한다. `src/app/composition/storage/memo-storage.ts`의 표시 명령은 같은 트랜잭션 안에서 배치에 붙은 메모를 조회한다. 메모가 없는 기존 배치는 처음 켤 때 빈 메모를 만든다. 기존 메모의 본문, 부착 방향과 치수를 보존한다.
+
+기존 모델과 스키마를 재사용하므로 순수 모델에 별도 TDD를 추가하지 않는다. 실제 IndexedDB를 쓰는 브라우저에서 새 이미지에 빈 메모가 하나씩 생기는지, 메모가 없는 기존 배치는 처음 켰을 때만 메모를 만드는지 확인한다. 두 탭에서 동시에 켜도 메모가 하나만 남아야 한다. 토글을 끄고 새로고침하거나 ZIP을 다시 불러왔을 때 숨김 상태와 기존 본문이 보존되는지 확인한다. 실패한 업로드는 이미지, 배치와 메모 중 어느 것도 남기지 않아야 한다.
+
 #### 화면, 편집과 저장의 회귀 확인
 
 착수 전에는 실제 변경 파일의 레이어와 재사용한 컴포넌트 목록을 대조한다. 공용 React Aria 컴포넌트에 새 구현이 겹치거나, 페이지와 앱 조립부에 기능 동작이 추가된 경우 그 동작을 맡을 모듈을 확인한다.
