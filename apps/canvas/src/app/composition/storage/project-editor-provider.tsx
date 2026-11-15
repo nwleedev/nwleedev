@@ -23,11 +23,10 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
   }), [commit, commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
-    addMemo: (id) => commit(projects.addMemo(projectId, id)),
     updateMemoSide: (id, side) => commitTracked(`memo-side:${id}`, projects.updateMemoSide(projectId, id, side)),
-    updateMemoVisibility: (id, hidden) => commitTracked(`visibility:${id}`, projects.updateMemoVisibility(projectId, id, hidden)),
+    setMemoVisibility: (id, visible) => commitTracked(`visibility:${id}`, projects.setMemoVisibility(projectId, id, visible)),
     updateMemoSize: (id, size) => commitTracked(`memo-size:${id}`, projects.updateMemoSize(projectId, id, size)),
-  }), [commit, commitTracked, projectId])
+  }), [commitTracked, projectId])
   const readRevision = useCallback(async () => {
     await waitForWrites()
     const saved = await projects.read(projectId)

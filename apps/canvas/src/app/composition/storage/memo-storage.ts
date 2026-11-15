@@ -11,18 +11,6 @@ async function readProjectMemo(tx: WriteTransaction, projectId: string, memoId: 
 
 export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
-    async addMemo(projectId: string, placementId: string) {
-      await commitEdit(projectId, async (tx) => {
-        const placement = await tx.objectStore("placements").get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
-        const memos = tx.objectStore("memos")
-        if (await memos.index("placement").getKey(placementId) !== undefined) return false
-
-        await memos.add(attachMemo(crypto.randomUUID(), placement))
-        return true
-      })
-    },
-
     async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]) {
       if (!memoSides.includes(side)) throw new Error("Invalid memo side")
       await commitEdit(projectId, async (tx) => {
@@ -34,10 +22,19 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateMemoVisibility(projectId: string, memoId: string, hidden: boolean) {
+    async setMemoVisibility(projectId: string, placementId: string, visible: boolean) {
       await commitEdit(projectId, async (tx) => {
+        const placement = await tx.objectStore("placements").get(placementId)
+        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
         const memos = tx.objectStore("memos")
-        const memo = await readProjectMemo(tx, projectId, memoId)
+        const memo = await memos.index("placement").get(placementId)
+        if (!memo) {
+          if (!visible) return false
+          await memos.add(attachMemo(crypto.randomUUID(), placement))
+          return true
+        }
+
+        const hidden = !visible
         if ((memo.hidden ?? false) === hidden) return false
         await memos.put({ ...memo, hidden })
         return true

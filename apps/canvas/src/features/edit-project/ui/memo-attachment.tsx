@@ -1,5 +1,4 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
-import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useState } from "react"
 
@@ -18,7 +17,7 @@ type Props = {
 }
 
 export function MemoAttachment({ memo, placementId }: Props) {
-  const { addMemo, updateMemoSide, updateMemoVisibility } = useEditMemo()
+  const { setMemoVisibility, updateMemoSide } = useEditMemo()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -36,12 +35,12 @@ export function MemoAttachment({ memo, placementId }: Props) {
 
   return (
     <div>
-      {memo ? (
-        <div className="memo-attachment-settings">
-          <Switch isSelected={!memo.hidden} isDisabled={pending}
-            onChange={(visible) => void commit(() => updateMemoVisibility(memo.id, !visible))}>
-            메모 표시
-          </Switch>
+      <div className="memo-attachment-settings">
+        <Switch isSelected={!!memo && !memo.hidden} isDisabled={pending}
+          onChange={(visible) => void commit(() => setMemoVisibility(placementId, visible))}>
+          메모 표시
+        </Switch>
+        {memo && (
           <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={pending}
             onChange={(value) => {
               const side = directions.find((direction) => direction === value)
@@ -54,10 +53,8 @@ export function MemoAttachment({ memo, placementId }: Props) {
               </Radio>
             })}
           </RadioChoices>
-        </div>
-      ) : (
-        <Button className="control-button" type="button" isDisabled={pending} onPress={() => void commit(() => addMemo(placementId))}>메모 추가</Button>
-      )}
+        )}
+      </div>
       {failed && <p role="alert">메모 설정을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
     </div>
   )

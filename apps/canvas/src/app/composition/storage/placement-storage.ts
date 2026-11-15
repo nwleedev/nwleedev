@@ -1,4 +1,4 @@
-import { applyPlacementGeometry, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementGeometry, attachMemo, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
@@ -11,7 +11,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         const placements = tx.objectStore("placements")
         const previous = await placements.index("projectOrder").openCursor(keyPrefix(projectId), "prev")
         await tx.objectStore("assets").add(asset)
-        await placements.add(placeOriginal(asset, previous?.value.zIndex, maximumQuality))
+        const placement = placeOriginal(asset, previous?.value.zIndex, maximumQuality)
+        await placements.add(placement)
+        await tx.objectStore("memos").add(attachMemo(crypto.randomUUID(), placement))
         return true
       })
     },
