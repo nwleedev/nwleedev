@@ -763,7 +763,9 @@ WebKit의 iPhone 15 에뮬레이션과 영구 프로필에서 운영 빌드로 �
 
 320×460px, 글자 크기 200%에서 패널에 적용한 좌우 여백도 확대되면서 한국어 제목이 세 줄로 나뉘었다. 제목 크기나 닫기 버튼을 줄이는 대신 화면 폭에 맞게 좌우 여백을 제한하고 단어 사이에서 줄을 나눴다. Chromium, Firefox와 WebKit에서 같은 화면에 변경 전 스타일을 다시 적용해 비교했다. 내보내기 제목 높이는 162px에서 108px로 줄었고 패널 스크롤 너비는 320px를 유지했다. 세 브라우저에서 PNG를 저장했다.
 
-WebKit에서 일반 자동화 컨텍스트로 이미지 추가 실패를 재현했다. 파일 선택은 완료됐고 별도의 PNG 디코딩 검사도 성공했다. 같은 컨텍스트의 IndexedDB에서 File과 Blob을 저장하면 `Error preparing Blob/File data to be stored in object store`로 트랜잭션이 중단됐고 Uint8Array 저장은 성공했다. 영구 프로필에서는 앞선 PNG 추가와 내보내기가 동작했다. WebKit은 임시 세션의 IndexedDB Blob 쓰기를 막는 동작을 기록하고 있다. 임시 세션 지원 여부를 정한 뒤 원본 바이트 저장 형식, 기존 Blob 호환과 대표 이미지 열 장에 대한 메모리 비용을 검토한다. [WebKit 임시 세션의 Blob 쓰기](https://bugs.webkit.org/show_bug.cgi?id=286561)
+WebKit에서 일반 자동화 컨텍스트로 이미지 추가 실패를 재현했다. 파일 선택은 완료됐고 별도의 PNG 디코딩 검사도 성공했다. 같은 컨텍스트의 IndexedDB에서 File과 Blob을 저장하면 `Error preparing Blob/File data to be stored in object store`로 트랜잭션이 중단됐고 Uint8Array 저장은 성공했다. 영구 프로필에서는 앞선 PNG 추가와 내보내기가 동작했다. WebKit은 임시 세션의 IndexedDB Blob 쓰기를 막는 동작을 기록하고 있다. [WebKit 임시 세션의 Blob 쓰기](https://bugs.webkit.org/show_bug.cgi?id=286561)
+
+[사용 환경](requirements.md#사용-환경)에 따라 Safari의 초기 검증은 일반 브라우징을 기준으로 한다. 비공개 브라우징 지원을 검토할 때는 원본 바이트 저장 형식, 기존 Blob 호환과 대표 이미지 열 장의 메모리 사용량을 확인한다.
 
 편집 작업면의 단색 배경을 옅은 회보라색 바탕과 반투명 표면의 두 층으로 바꿨다. 작업면 배경에만 적용해 사진과 메모의 렌더링은 기존과 같다. Chromium 1,440px와 390px 화면을 캡처해 작업면을 확인했다. 같은 프로젝트를 새 표면과 이전 단색 표면에서 PNG로 저장했고 두 화면 모두 각 파일이 1,024,860바이트로 내용도 일치했다. ESLint, 운영 빌드와 기존 테스트 17건이 통과했다. [CSS 색상 투명도](https://www.w3.org/TR/css-color-4/#alpha-syntax)
 
