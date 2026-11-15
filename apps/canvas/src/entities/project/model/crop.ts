@@ -90,3 +90,14 @@ export function cropEdge(frame: Rect, source: SourceRect, edge: CropEdge, delta:
   }
   throw new Error("Invalid crop edge")
 }
+
+export function cropCorner(
+  frame: Rect,
+  source: SourceRect,
+  horizontalEdge: "left" | "right",
+  verticalEdge: "top" | "bottom",
+  delta: { x: number; y: number },
+) {
+  const horizontalCrop = cropEdge(frame, source, horizontalEdge, delta.x)
+  return cropEdge(horizontalCrop.frame, horizontalCrop.source, verticalEdge, delta.y)
+}
