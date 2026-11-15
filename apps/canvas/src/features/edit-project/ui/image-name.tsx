@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
-import { Label } from "react-aria-components/Label"
-import { TextField } from "react-aria-components/TextField"
+
+import { LabeledTextField } from "@/shared/ui"
 
 import type { Asset } from "@/entities/project"
 import { useEditPlacement } from "../operations"
@@ -53,11 +53,10 @@ export function ImageName({ asset }: { asset: Asset }) {
   </div>
 
   return <form className="image-name" onSubmit={(event) => void save(event)}>
-    <TextField name="name" defaultValue={name} isReadOnly={saving} isInvalid={!!error} validationBehavior="aria"
+    <LabeledTextField label="이미지 이름" name="name" defaultValue={name} isReadOnly={saving} isInvalid={!!error} validationBehavior="aria"
       onChange={() => setError("")}>
-      <Label>이미지 이름</Label>
       <Input className="control-field" autoFocus />
-    </TextField>
+    </LabeledTextField>
     {error && <p role="alert">{error}</p>}
     <div className="image-name-actions">
       <Button type="submit" className="control-button" isDisabled={saving}>이름 저장</Button>

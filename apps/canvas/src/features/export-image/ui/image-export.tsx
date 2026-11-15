@@ -1,13 +1,10 @@
 import { Button } from "react-aria-components/Button"
-import { Input } from "react-aria-components/Input"
-import { Label } from "react-aria-components/Label"
-import { NumberField } from "react-aria-components/NumberField"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { Choice, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
+import { Choice, NumberInput, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes, maximumExportMargin } from "@/shared/export"
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest, type Region } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
@@ -90,13 +87,10 @@ export function ImageExport({ document, region, selectScope, scope, close, drawi
         <Choice label="선택 영역 모양" value={scope} options={shapes} onChange={selectScope} />
         <Button ref={drawTrigger} type="button" className="control-button" onPress={startDrawing}>영역 그리기</Button>
       </div>}
-      {scope === "all" && <NumberField className="export-number" minValue={0} maxValue={maximumExportMargin}
+      {scope === "all" && <NumberInput className="export-number" label="균일 여백" unit="px" minValue={0} maxValue={maximumExportMargin}
         step={1} value={margin} onChange={(value) => {
           if (Number.isInteger(value)) setMargin(value)
-        }}>
-        <Label>균일 여백</Label>
-        <div className="export-margin-input"><Input className="control-field" aria-label="균일 여백 (px)" /><span>px</span></div>
-      </NumberField>}
+        }} />}
       {format === "jpg" && <>
         <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>
         <PercentSlider label="전체 JPG 품질" minValue={1} value={quality} onChange={setQuality} />

@@ -1,11 +1,9 @@
 import { useState } from "react"
 import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
-import { Label } from "react-aria-components/Label"
-import { TextField } from "react-aria-components/TextField"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
-import { PercentSlider, Switch } from "@/shared/ui"
+import { LabeledTextField, PercentSlider, Switch } from "@/shared/ui"
 
 const fullScale = 100
 const minimumWidth = 1
@@ -50,8 +48,7 @@ export function ImageSize({ original, placement, cropping, save }: {
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
-    <TextField isDisabled={cropping} value={widthDraft ?? String(placement.width)} onChange={setWidthDraft}>
-      <Label>이미지 너비 (px)</Label>
+    <LabeledTextField label="이미지 너비 (px)" isDisabled={cropping} value={widthDraft ?? String(placement.width)} onChange={setWidthDraft}>
       <Input className="control-field" type="number" min={minimumWidth} step="any"
         onBlur={({ currentTarget }) => {
           const width = currentTarget.valueAsNumber
@@ -67,7 +64,7 @@ export function ImageSize({ original, placement, cropping, save }: {
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur()
         }} />
-    </TextField>
+    </LabeledTextField>
     <Button type="button" className="control-button" isDisabled={cropping || (!placement.crop && placement.width === original.originalWidth && placement.height === original.originalHeight)}
       onPress={() => void save(placement.id, { kind: "restore", size: { width: original.originalWidth, height: original.originalHeight } })}>원본 크기로 복원</Button>
   </section>

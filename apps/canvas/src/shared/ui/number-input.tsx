@@ -1,0 +1,20 @@
+import { Input } from "react-aria-components/Input"
+import { Label } from "react-aria-components/Label"
+import { NumberField, type NumberFieldProps } from "react-aria-components/NumberField"
+
+import "./number-input.css"
+
+type Props = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange"> & {
+  label: string
+  unit?: string
+}
+
+export function NumberInput({ label, unit, ...props }: Props) {
+  return <NumberField {...props}>
+    <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
+    <div className="number-input-value">
+      <Input className="control-field" />
+      {unit && <span aria-hidden="true">{unit}</span>}
+    </div>
+  </NumberField>
+}
