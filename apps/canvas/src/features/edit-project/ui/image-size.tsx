@@ -2,11 +2,10 @@ import { useState } from "react"
 import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
-import { Switch } from "react-aria-components/Switch"
 import { TextField } from "react-aria-components/TextField"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
-import { PercentSlider } from "@/shared/ui"
+import { PercentSlider, Switch } from "@/shared/ui"
 
 const fullScale = 100
 const minimumWidth = 1
@@ -38,10 +37,9 @@ export function ImageSize({ original, placement, cropping, save }: {
   }
 
   return <section className="editor-image-width" aria-label="이미지 크기">
-    <Switch className="memo-visibility" isSelected={placement.keepRatio !== false}
+    <Switch isSelected={placement.keepRatio !== false}
       onChange={(keepRatio) => void save(placement.id, { kind: "ratio", keepRatio })}>
       비율 유지
-      <span className="memo-visibility-track" aria-hidden="true" />
     </Switch>
     <PercentSlider isDisabled={cropping} label="배치 비율" value={Math.max(minimum, draft ?? percent)} minValue={minimum} maxValue={Math.max(fullScale * sliderHeadroom, Math.ceil(percent / fullScale) * fullScale + fullScale)}
       step={ratioStep} formatValue={dimensions.format}

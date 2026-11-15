@@ -21,3 +21,6 @@ export { PercentSlider } from "./percent-slider"
 export { PanelHeading } from "./panel-heading"
 
 export { IconButton } from "./icon-button"
+
+export { FilePicker } from "./file-picker"
+export { Switch } from "./switch"

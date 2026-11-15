@@ -1,13 +1,12 @@
 import { FolderInput } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
-import { FileTrigger } from "react-aria-components/FileTrigger"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
 import { useEffect, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
-import { BlobImage } from "@/shared/ui"
+import { BlobImage, FilePicker } from "@/shared/ui"
 
 import { useReadArchive, useRestoreArchive } from "./archive-context"
 import "./project-import.css"
@@ -64,14 +63,9 @@ export function ProjectImport() {
 
   return (
     <>
-      <FileTrigger acceptedFileTypes={[".zip", "application/zip"]} onSelect={(files) => {
-        const file = files?.[0]
-        if (file) void inspect(file)
-      }}>
-        <Button type="button" aria-label="불러오기">
-          <FolderInput aria-hidden="true" />
-        </Button>
-      </FileTrigger>
+      <FilePicker accept={[".zip", "application/zip"]} label="불러오기" onPick={(file) => void inspect(file)}>
+        <FolderInput aria-hidden="true" />
+      </FilePicker>
       <ModalOverlay className="project-import-overlay" isOpen={!!state}
         isKeyboardDismissDisabled={status === "saving"} onOpenChange={(open) => {
           if (!open) reset()

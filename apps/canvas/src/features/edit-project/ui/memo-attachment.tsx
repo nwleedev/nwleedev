@@ -2,10 +2,10 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Label } from "react-aria-components/Label"
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
-import { Switch } from "react-aria-components/Switch"
 import { useState } from "react"
 
 import type { Memo } from "@/entities/project"
+import { Switch } from "@/shared/ui"
 
 import { useEditMemo } from "../operations"
 
@@ -39,10 +39,9 @@ export function MemoAttachment({ memo, placementId }: Props) {
     <div>
       {memo ? (
         <div className="memo-attachment-settings">
-          <Switch className="memo-visibility" isSelected={!memo.hidden} isDisabled={pending}
+          <Switch isSelected={!memo.hidden} isDisabled={pending}
             onChange={(visible) => void commit(() => updateMemoVisibility(memo.id, !visible))}>
             메모 표시
-            <span className="memo-visibility-track" aria-hidden="true" />
           </Switch>
           <RadioGroup className="memo-directions" orientation="horizontal" value={memo.side} isDisabled={pending}
             onChange={(value) => {

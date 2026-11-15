@@ -1,7 +1,7 @@
 import { ImagePlus } from "lucide-react"
-import { FileTrigger } from "react-aria-components/FileTrigger"
-import { Button } from "react-aria-components/Button"
 import { useState } from "react"
+
+import { FilePicker } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
@@ -12,9 +12,7 @@ export function ImageUpload({ onAdded }: { onAdded: (id: string) => void }) {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  async function upload(files: FileList | null) {
-    const file = files?.[0]
-    if (!file) return
+  async function upload(file: File) {
     setPending(true)
     setFailed(false)
     try {
@@ -30,11 +28,10 @@ export function ImageUpload({ onAdded }: { onAdded: (id: string) => void }) {
 
   return (
     <div>
-      <FileTrigger acceptedFileTypes={["image/*"]} onSelect={(files) => void upload(files)}>
-        <Button className="editor-image-upload" type="button" aria-label="이미지 추가" isDisabled={pending}>
-          <ImagePlus aria-hidden="true" />
-        </Button>
-      </FileTrigger>
+      <FilePicker accept={["image/*"]} className="editor-image-upload" label="이미지 추가" disabled={pending}
+        onPick={(file) => void upload(file)}>
+        <ImagePlus aria-hidden="true" />
+      </FilePicker>
       {failed && <p role="alert">이미지를 추가하지 못했습니다.</p>}
     </div>
   )
