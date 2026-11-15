@@ -4,6 +4,7 @@ import { useState } from "react"
 import { downloadBlob, downloadName } from "@/shared/download"
 
 import { usePrepareArchive } from "./archive-context"
+import { maxOriginals, OriginalCountExceeded } from "./model/limits"
 
 type Props = {
   title: string
@@ -12,7 +13,7 @@ type Props = {
 
 export function ProjectDownload({ title, beforeDownload }: Props) {
   const prepare = usePrepareArchive()
-  const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle")
+  const [status, setStatus] = useState<"idle" | "pending" | "failed" | "too-many-images">("idle")
 
   async function download() {
     setStatus("pending")
@@ -21,8 +22,8 @@ export function ProjectDownload({ title, beforeDownload }: Props) {
       const blob = await prepare()
       downloadBlob(blob, downloadName(title, "zip"))
       setStatus("idle")
-    } catch {
-      setStatus("failed")
+    } catch (error) {
+      setStatus(error instanceof OriginalCountExceeded ? "too-many-images" : "failed")
     }
   }
 
@@ -32,6 +33,7 @@ export function ProjectDownload({ title, beforeDownload }: Props) {
         {status === "pending" ? "편집 파일 준비 중" : "편집 파일 저장"}
       </Button>
       {status === "failed" && <p role="alert">편집 파일을 저장하지 못했습니다.</p>}
+      {status === "too-many-images" && <p role="alert">편집용 ZIP에는 원본 이미지를 최대 {maxOriginals}장까지 담을 수 있습니다.</p>}
     </div>
   )
 }

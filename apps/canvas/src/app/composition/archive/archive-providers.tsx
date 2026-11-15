@@ -2,7 +2,7 @@ import { useCallback, type PropsWithChildren } from "react"
 import { useNavigate } from "react-router"
 
 import type { ProjectDocument } from "@/entities/project"
-import { PrepareArchiveContext, ReadArchiveContext, RestoreArchiveContext } from "@/features/project-archive/composition"
+import { checkOriginalCount, PrepareArchiveContext, ReadArchiveContext, RestoreArchiveContext } from "@/features/project-archive/composition"
 
 import { projects } from "../storage/browser-projects"
 import { prepareArchive } from "./prepare-archive"
@@ -37,6 +37,7 @@ export function ArchiveDownloadProvider({ children, projectId }: PropsWithChildr
   const prepare = useCallback(async () => {
     const document = await projects.readDocument(projectId)
     if (!document) throw new Error("Project not found")
+    checkOriginalCount(document.assets.length)
     return prepareArchive(document)
   }, [projectId])
 

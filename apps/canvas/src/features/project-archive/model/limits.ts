@@ -6,6 +6,16 @@ const maxZipBytes = 32 * 1024 ** 2
 const maxExtractedBytes = 32 * 1024 ** 2
 const maxOriginalPixels = 20_736_000
 
+export class OriginalCountExceeded extends Error {
+  constructor() {
+    super("Original image count limit exceeded")
+  }
+}
+
+export function checkOriginalCount(count: number) {
+  if (count > maxOriginals) throw new OriginalCountExceeded()
+}
+
 export function checkZipSize(bytes: number) {
   if (bytes > maxZipBytes) throw new Error("ZIP size limit exceeded")
 }
@@ -15,7 +25,7 @@ export function checkExtractedSize(bytes: number) {
 }
 
 export function checkOriginals(assets: readonly Pick<Asset, "originalWidth" | "originalHeight">[]) {
-  if (assets.length > maxOriginals) throw new Error("Original image count limit exceeded")
+  checkOriginalCount(assets.length)
   let total = 0
   for (const { originalWidth, originalHeight } of assets) {
     if (!Number.isSafeInteger(originalWidth) || originalWidth < 1) throw new Error("Invalid original width")
