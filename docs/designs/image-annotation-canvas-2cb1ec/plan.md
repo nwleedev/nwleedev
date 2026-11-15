@@ -122,6 +122,8 @@ TDD를 적용한다. `tests/crop.test.ts`에서 네 꼭짓점을 안쪽으로 �
 
 #### 드래그 종료와 저장 완료 사이 표시 유지
 
+변경 전 데스크톱 Chromium 1,440×900 화면에서 같은 원점의 IndexedDB 쓰기 트랜잭션으로 저장을 약 1.2초 지연시켰다. 배치를 (24, 24)에서 (84, 59)로 끌었지만, 포인터를 놓고 100ms 뒤에는 다시 (24, 24)로 표시됐다. 저장과 재조회 뒤에는 (84, 59)로 돌아왔다. 같은 조건에서 포인터를 놓은 직후의 표시 위치와 저장된 위치를 비교한다.
+
 착수 전에는 위젯의 표시값과 편집 기능의 저장 완료 처리를 구분하고, 앱 Provider에는 연결 코드만 남는지 확인한다. 저장 상태로 새 UI가 필요할 때는 기존 오류 표시와 React Aria 조작을 먼저 확인한다.
 
 편집 화면에는 최종 좌표를 먼저 반영하는 낙관적 갱신을 적용한다. 저장된 문서와 현재 조작에만 필요한 표시값을 구분한다. `src/widgets/editor-canvas/model/pending-geometry.ts`를 추가해 진행 중 조작과 저장 완료의 적용 순서를 관리하고, `src/widgets/editor-canvas/ui/canvas-asset.tsx`에서 위치, 크기와 자르기의 표시값을 연결한다. `src/features/edit-project/model/use-placement-editing.ts`에서 배치와 메모 저장 성공 여부를 호출부에 전달한다. `src/features/edit-project/model/use-edit-writes.ts`의 저장 및 재조회 완료 처리와 `src/app/composition/storage/project-editor-provider.tsx`의 주입 지점을 사용한다. 실패한 쓰기와 완료된 쓰기가 다음 조작에 남는지 확인하고 필요한 완료 처리만 수정한다.
