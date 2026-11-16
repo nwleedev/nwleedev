@@ -1,6 +1,5 @@
 type Rect = { x: number; y: number; width: number; height: number }
 
-export const maximumExportMargin = 24
 export const maximumExportBytes = 64 * 1024 ** 2
 
 const maximumExportDimension = 12_288

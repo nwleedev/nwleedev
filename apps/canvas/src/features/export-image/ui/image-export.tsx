@@ -4,8 +4,8 @@ import { useMemo, useState } from "react"
 
 import type { ProjectDocument, Rect } from "@/entities/project"
 
-import { NumberInput, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
-import { fitsOutput, maximumExportBytes, maximumExportMargin } from "@/shared/export"
+import { PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
+import { fitsOutput, maximumExportBytes } from "@/shared/export"
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
 
@@ -26,18 +26,17 @@ type Props = {
 }
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
 const maximumQuality = 100
+const exportMargin = 32
 const mib = 1024 ** 2
 const byteCount = new Intl.NumberFormat("ko-KR")
 
 export function ImageExport({ document, region, updateRegion, selectScope, scope, close }: Props) {
   const [format, setFormat] = useState<ExportFormat>("png")
-  const [margin, setMargin] = useState(0)
   const [quality, setQuality] = useState(maximumQuality)
   const images = useMemo(() => exportImages(document), [document])
-  const sourceBounds = useMemo(() => requestBounds(images, 0), [images])
+  const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
   const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(region, sourceBounds), [region, sourceBounds])
-  const bounds = useMemo(() => scope === "all" ? requestBounds(images, margin) : selectedBounds,
-    [images, margin, scope, selectedBounds])
+  const bounds = scope === "all" ? sourceBounds : selectedBounds
   const settings = useMemo(() => {
     const theme = getComputedStyle(window.document.documentElement)
     return {
@@ -86,10 +85,6 @@ export function ImageExport({ document, region, updateRegion, selectScope, scope
           <Radio value="all">전체</Radio>
           <Radio value="region">선택 영역</Radio>
         </RadioChoices>
-        {scope === "all" && <NumberInput className="export-number" label="균일 여백" unit="px" minValue={0} maxValue={maximumExportMargin}
-          step={1} value={margin} onChange={(value) => {
-            if (Number.isInteger(value)) setMargin(value)
-          }} />}
         {format === "jpg" && <>
           <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>
           <PercentSlider label="전체 JPG 품질" minValue={1} value={quality} onChange={setQuality} />
