@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 export function useInspectorPanel(mobile: boolean) {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [desktopOpen, setDesktopOpen] = useState(true)
+  const [desktopOpen, setDesktopOpen] = useState(false)
   const workspace = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLElement>(null)

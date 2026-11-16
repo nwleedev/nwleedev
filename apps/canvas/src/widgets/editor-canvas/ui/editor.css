@@ -4,6 +4,9 @@
   --editor-work-light: #faf8fc;
   --editor-work-shade: #ded8e7;
   --editor-ink: #312238;
+  --editor-tool-surface: rgb(255 255 255 / 74%);
+  --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --editor-tool-radius: 0.75rem;
   --editor-header-size: 4rem;
   position: relative;
   color: var(--editor-ink);
@@ -80,8 +83,27 @@
   stroke-linejoin: round;
 }
 
-.editor-mode button[aria-pressed="true"] svg {
-  fill: var(--accent);
+.editor-mode,
+.editor-zoom {
+  gap: 0;
+  border-radius: var(--editor-tool-radius);
+  background: var(--editor-tool-surface);
+}
+
+.editor-mode button,
+.editor-zoom button:has(svg),
+.editor-tools .editor-image-upload,
+.editor-tools .image-export-trigger {
+  border-radius: var(--editor-tool-radius);
+}
+
+.editor-mode button[aria-pressed="true"] {
+  background: var(--editor-tool-selected);
+  color: var(--accent-ink);
+}
+
+.editor-tools button[data-hovered] {
+  background: var(--editor-tool-selected);
 }
 
 .editor-tooltip {
@@ -95,7 +117,13 @@
 .editor-zoom button:has(svg) {
   display: grid;
   place-items: center;
+  border: 0;
+  background: transparent;
   padding: 0;
+}
+
+.editor-zoom button[data-hovered]:has(svg) {
+  background: var(--editor-tool-selected);
 }
 
 .editor-zoom svg {
@@ -104,8 +132,10 @@
 }
 
 .editor-zoom output {
+  display: grid;
+  place-items: center;
   min-inline-size: 4ch;
-  text-align: center;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -273,13 +303,15 @@
   .editor-page {
     display: grid;
     reading-flow: grid-rows;
+    min-block-size: 100dvh;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(var(--control-touch), auto) minmax(0, 1fr) auto auto;
     grid-template-areas:
       "document document document export"
       "canvas canvas canvas canvas"
       "mode upload zoom zoom"
-      "archive archive archive archive";
-    --editor-header-size: 4.75rem;
+      "properties properties properties archive";
+    --editor-header-size: 3.75rem;
   }
 
   .editor-header,
@@ -330,7 +362,10 @@
 
   .editor-tools .image-export-trigger {
     grid-area: export;
+    justify-items: end;
     min-inline-size: var(--control-touch);
+    padding-inline-end: var(--space-3);
+    border-radius: 0;
     background: var(--editor-glass);
     color: var(--accent-ink);
   }
@@ -344,7 +379,7 @@
   }
 
   .editor-canvas {
-    min-block-size: 55svh;
+    min-block-size: min(24rem, 55svh);
   }
 
   .canvas-navigation {
@@ -367,28 +402,53 @@
 
   .editor-mode-slot { grid-area: mode; }
   .editor-upload-slot { grid-area: upload; }
-  .editor-zoom-slot { grid-area: zoom; }
+  .editor-zoom-slot {
+    grid-area: zoom;
+    justify-self: end;
+    margin-inline-end: var(--space-2);
+  }
+
+  .editor-mode-slot,
+  .editor-upload-slot,
+  .editor-zoom-slot {
+    margin-block: var(--space-2);
+    align-self: center;
+  }
+
+  .editor-mode-slot {
+    margin-inline: var(--space-2) var(--space-1);
+  }
 
   .editor-archive-slot {
     grid-area: archive;
     justify-self: end;
     padding-inline: var(--space-2);
+    padding-block-end: max(var(--space-2), env(safe-area-inset-bottom));
   }
 
   .editor-touch-tools {
+    grid-area: properties;
     display: flex;
-    justify-content: center;
-    padding: var(--space-2) var(--space-4);
-    border-block-start: 1px solid var(--line);
+    justify-content: start;
+    align-items: start;
+    padding-inline: var(--space-2);
+    padding-block-end: max(var(--space-2), env(safe-area-inset-bottom));
   }
 
-  .editor-touch-tools button {
+  .editor-touch-tools button,
+  .editor-archive-slot button {
     min-block-size: var(--control-touch);
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-2);
     border: 1px solid var(--line);
-    border-radius: var(--space-1);
+    border-radius: var(--editor-tool-radius);
     background: var(--surface);
     color: var(--text);
+  }
+
+  .editor-touch-tools button:disabled,
+  .editor-archive-slot button:disabled {
+    color: var(--muted);
+    background: var(--placeholder);
   }
 
   .editor-memo-field textarea {
@@ -418,7 +478,7 @@
 
 .editor-panel-heading h2 {
   margin: 0;
-  font-size: var(--text-section);
+  font-size: var(--text-item);
 }
 
 .editor-panel-heading button {

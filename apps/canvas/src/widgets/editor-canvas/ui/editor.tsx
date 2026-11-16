@@ -135,7 +135,7 @@ export function Editor({ document }: Props) {
           startDrawing={() => setDrawing(true)}
           close={drawing ? () => setDrawing(false) : output.close}
         /> : <Inspector
-          open={inspector.open}
+          open={inspector.open && (mobile || Boolean(placement))}
           closeRef={inspector.closeButton}
           panelRef={inspector.panel}
           close={inspector.close}

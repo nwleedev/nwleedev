@@ -14,20 +14,31 @@
 
 .project-card {
   display: block;
-  padding-block-end: var(--space-4);
-  border-block-end: 1px solid var(--line);
+  padding: var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--space-3);
+  background: var(--surface);
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
+.project-card[data-hovered] {
+  border-color: var(--line-strong);
+}
+
+.project-card :is(h2, time) {
+  margin-inline: var(--space-2);
+}
+
 .project-card h2 {
-  margin: var(--space-3) 0 var(--space-1);
+  margin-block: var(--space-3) var(--space-1);
   font-size: var(--text-item);
   font-weight: 600;
 }
 
 .project-card time {
+  display: block;
   font-size: var(--text-meta);
 }
 

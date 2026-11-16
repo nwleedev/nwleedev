@@ -1,7 +1,7 @@
 import { Hand, Minus, MousePointer2, Plus } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Button } from "react-aria-components/Button"
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -45,6 +45,22 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
   const memoRect = currentPlacement && editingMemo ? attachedMemoRect(currentPlacement, editingMemo) : undefined
   const { view } = viewport
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
+
+  const keepImageVisible = useEffectEvent(() => {
+    if (!currentPlacement || !container.current || !navigation.current) return
+    const panel = bottomOverlay?.current
+    if (!panel) return
+    const canvasTop = container.current.getBoundingClientRect().top
+    const visibleBottom = panel.getBoundingClientRect().top - canvasTop
+    const imageTop = view.y + currentPlacement.y * view.scale
+    if (imageTop < visibleBottom) return
+    const topInset = navigation.current.getBoundingClientRect().bottom - canvasTop
+    viewport.fit(Math.max(0, topInset), visibleBottom)
+  })
+
+  useEffect(() => {
+    if (bottomOverlay) keepImageVisible()
+  }, [bottomOverlay])
 
   useEffect(() => {
     if (!container.current) return

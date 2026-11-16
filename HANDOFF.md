@@ -513,6 +513,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 ## 후속 설계에서 확인할 항목
 
+다음 캔버스 디자인 검토에는 [편집 화면의 디자인 사례](docs/designs/image-annotation-canvas-2cb1ec/references/editor-visual-research.md)와 [기기별 화면 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-도구와-작업면-정비)을 사용한다. 모바일 터치와 화면 키보드 검증은 모바일 브라우저 실기기 검증 항목으로 남아 있다.
+
 [캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
 
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)의 이미지 배치, 메모 부착과 편집 조작 항목에서 한 쌍으로 선택하는 기준과 크기 조절 방법을 확인한다. [변경된 요구사항 우선 적용](docs/designs/image-annotation-canvas-2cb1ec/plan.md#변경된-요구사항-우선-적용)에서 배치와 저장 호환, 편집 조작, 출력 검증과 기기별 UI 적용 순서를 확인한다. 아이콘은 [Lucide 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/icon-library.md)을 따른다. 자르기 토글, 미리보기와 드래그 종료 시 저장 조건은 위 요구사항의 이미지 배치 항목을 따른다.
