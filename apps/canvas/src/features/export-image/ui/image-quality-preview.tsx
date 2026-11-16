@@ -28,9 +28,11 @@ export function ImageQualityPreview({ original, width, height, quality }: Props)
       paper: theme.getPropertyValue("--surface").trim(),
     }
   }, [original, width, height, quality])
-  const preview = usePreview(request)
-  if (preview && "failed" in preview) return <p role="alert">품질 미리보기를 만들지 못했습니다.</p>
-  return preview && "url" in preview && preview.url
-    ? <img className="image-quality-preview" src={preview.url} alt="선택한 이미지의 JPG 품질 미리보기" />
-    : <p role="status">품질 미리보기를 만드는 중입니다.</p>
+  const { current, imageUrl } = usePreview(request)
+  const failed = current && "failed" in current
+  return <>
+    {imageUrl && <img className="image-quality-preview" src={imageUrl} alt="선택한 이미지의 JPG 품질 미리보기" />}
+    {failed && <p role="alert">품질 미리보기를 만들지 못했습니다.</p>}
+    {!imageUrl && !failed && <p role="status">품질 미리보기를 만드는 중입니다.</p>}
+  </>
 }

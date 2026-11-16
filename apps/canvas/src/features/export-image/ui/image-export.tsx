@@ -28,7 +28,9 @@ const byteCount = new Intl.NumberFormat("ko-KR")
 export function ImageExport({ document, close }: Props) {
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
-  const [region, setRegion] = useState<Rect>()
+  const [selection, setSelection] = useState<{ revision: number; region: Rect }>()
+  const { revision } = document.project
+  const region = selection?.revision === revision ? selection.region : undefined
   const images = useMemo(() => exportImages(document), [document])
   const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
   const bounds = useMemo(() => sourceBounds && selectionInBounds(region, sourceBounds), [region, sourceBounds])
@@ -47,8 +49,8 @@ export function ImageExport({ document, close }: Props) {
     if (sourceBounds) return { ...settings, bounds: sourceBounds, previewOnly: true }
   }, [settings, sourceBounds])
   const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds), [images, bounds])
-  const current = usePreview(request, { showImage: false })
-  const source = usePreview(sourceRequest)
+  const { current } = usePreview(request, { showImage: false })
+  const { current: source, imageUrl } = usePreview(sourceRequest)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob
   const filename = downloadName(document.project.title, format)
@@ -59,12 +61,13 @@ export function ImageExport({ document, close }: Props) {
       <PanelHeading title="이미지 내보내기" close={close} autoFocus />
       <div className="image-export-settings">
         {sourceBounds && bounds && (
-          <ExportPreview url={source && "url" in source ? source.url : undefined}
-            loading={!source} aspectRatio={sourceBounds.width / sourceBounds.height}>
-            <PreviewSelection source={sourceBounds} region={bounds} onChange={setRegion} />
+          <ExportPreview url={imageUrl} loading={!source && !imageUrl}
+            aspectRatio={sourceBounds.width / sourceBounds.height} revision={revision}>
+            <PreviewSelection key={revision} source={sourceBounds} region={bounds}
+              onChange={(region) => setSelection({ revision, region })} />
           </ExportPreview>
         )}
-        {sourceBounds && <Button type="button" className="control-button" onPress={() => setRegion(undefined)}>
+        {sourceBounds && <Button type="button" className="control-button" onPress={() => setSelection(undefined)}>
           범위 초기화
         </Button>}
         <RadioChoices label="파일 형식" value={format} onChange={(value) => {
@@ -88,6 +91,7 @@ export function ImageExport({ document, close }: Props) {
           <p className="image-export-filename">{filename}</p>
           <div className="image-export-metadata">
             {bounds && <span>{bounds.width} × {bounds.height}px</span>}
+            {request && !current && <span role="status">용량 계산 중</span>}
             {output && <span>예상 용량 {byteCount.format(output.size)}바이트{output.size >= mib && (
               <span className="image-export-mib"> ({(output.size / mib).toFixed(2)} MiB)</span>
             )}</span>}

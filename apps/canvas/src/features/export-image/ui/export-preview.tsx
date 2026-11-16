@@ -1,5 +1,5 @@
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react"
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
@@ -22,13 +22,24 @@ type Props = {
   url?: string
   loading: boolean
   aspectRatio: number
+  revision: number
   children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, aspectRatio, children }: Props) {
-  const [zoom, setZoom] = useState(fitZoom)
+export function ExportPreview({ url, loading, aspectRatio, revision, children }: Props) {
+  const [scale, setScale] = useState({ revision, zoom: fitZoom })
+  const zoom = scale.revision === revision ? scale.zoom : fitZoom
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
+
+  useLayoutEffect(() => {
+    drag.current = null
+    viewport.current?.scrollTo(0, 0)
+  }, [revision])
+
+  function setZoom(zoom: number) {
+    setScale({ revision, zoom })
+  }
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || zoom === fitZoom) return

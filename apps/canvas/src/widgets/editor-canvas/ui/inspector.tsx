@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 
 import { type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
 import { ImageName, ImageSize, MemoAttachment } from "@/features/edit-project"
@@ -25,14 +25,7 @@ export function Inspector({ children, original, placement, memo, open, cropping,
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-mobile-open={open}>
       <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
-      {original && (
-        <div className="editor-selection">
-          <BlobImage original={original.original} alt="선택한 이미지" />
-          <div>
-            <ImageName key={original.id} asset={original} />
-          </div>
-        </div>
-      )}
+      {original && <SelectionSummary key={original.id} asset={original} />}
       {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
       {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
       {placement && original && <ImageSize key={placement.id} original={original} placement={placement} cropping={cropping} save={editPlacement} />}
@@ -49,4 +42,12 @@ export function Inspector({ children, original, placement, memo, open, cropping,
       )}
     </aside>
   )
+}
+
+function SelectionSummary({ asset }: { asset: Asset }) {
+  const [original] = useState(() => asset.original)
+  return <div className="editor-selection">
+    <BlobImage original={original} alt="선택한 이미지" />
+    <div><ImageName asset={asset} /></div>
+  </div>
 }
