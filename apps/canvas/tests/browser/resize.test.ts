@@ -1,0 +1,140 @@
+import assert from "node:assert/strict"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { test } from "node:test"
+import { fileURLToPath } from "node:url"
+import { chromium, type Page } from "playwright"
+
+const original = { width: 320, height: 240 }
+const color = [18, 131, 41] as const
+const origin = "http://127.0.0.1:5173"
+const temporaryRoot = new URL("../../../../temps/", import.meta.url)
+
+async function upload(page: Page) {
+  const png = await page.evaluate(({ original, color }) => {
+    const sample = document.createElement("canvas")
+    Object.assign(sample, original)
+    const context = sample.getContext("2d")
+    if (!context) throw new Error("Canvas 2D is unavailable")
+    context.fillStyle = `rgb(${color.join(", ")})`
+    context.fillRect(0, 0, sample.width, sample.height)
+    return sample.toDataURL().split(",")[1]
+  }, { original, color })
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "resize.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  })
+}
+
+async function renderedObject(page: Page) {
+  return page.locator(".editor-stage canvas").first().evaluate(async (node, color) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    if (!(node instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
+    const context = node.getContext("2d")
+    if (!context) throw new Error("Canvas 2D is unavailable")
+    const { width, height } = node
+    const { data } = context.getImageData(0, 0, width, height)
+    const rect = node.getBoundingClientRect()
+    let left = width
+    let right = 0
+    let top = height
+    let bottom = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const index = (y * width + x) * 4
+        if (!color.every((value, channel) => data[index + channel] === value)) continue
+        left = Math.min(left, x)
+        right = Math.max(right, x)
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y)
+      }
+    }
+    if (left >= right || top >= bottom) throw new Error("Uploaded image has not been drawn")
+    const middle = Math.round((left + right) / 2)
+    let memoBottom = bottom
+    while (memoBottom + 1 < height && data[((memoBottom + 1) * width + middle) * 4 + 3] > 0) memoBottom++
+    return {
+      left: left + rect.left,
+      right: right + rect.left,
+      top: top + rect.top,
+      bottom: bottom + rect.top,
+      memoBottom: memoBottom + rect.top,
+    }
+  }, color)
+}
+
+async function fittedObject(page: Page) {
+  const fit = page.getByRole("button", { name: "전체 보기", exact: true })
+  await fit.click()
+  for (const delay of [0, 25, 50, 100, 200, 400]) {
+    if (delay) await page.waitForTimeout(delay)
+    try {
+      return await renderedObject(page)
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("has not been drawn")) throw error
+    }
+  }
+  throw new Error("Uploaded image has not been drawn")
+}
+
+async function drag(page: Page, x: number, y: number, dx: number, dy: number, cancel = false) {
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y + dy, { steps: 10 })
+  const during = await renderedObject(page)
+  if (cancel) {
+    await page.locator(".editor-stage canvas").first().evaluate((node) => {
+      node.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1, pointerType: "mouse" }))
+    })
+  }
+  await page.mouse.up()
+  return during
+}
+
+test("resize handles keep the last preview outside the square and discard cancelled changes", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-resize-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, {
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+  })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    await upload(page)
+    await page.getByRole("img", { name: "선택한 이미지", exact: true }).waitFor()
+
+    const start = await fittedObject(page)
+    const edge = await drag(page, start.right + 1, (start.top + start.bottom) / 2, 64, 25)
+    assert.ok(edge.right - edge.left > start.right - start.left)
+    assert.deepEqual(await renderedObject(page), edge)
+
+    const corner = await drag(page, edge.right + 1, edge.top - 1, 44, -35)
+    assert.ok(corner.right - corner.left > edge.right - edge.left)
+    assert.ok(corner.top < edge.top)
+    assert.deepEqual(await renderedObject(page), corner)
+
+    const memo = await drag(page, (corner.left + corner.right) / 2, corner.memoBottom - 4, 30, 48)
+    assert.ok(memo.memoBottom > corner.memoBottom)
+    assert.equal(memo.bottom, corner.bottom)
+    assert.deepEqual(await renderedObject(page), memo)
+
+    const cancelled = await drag(page, memo.right + 1, (memo.top + memo.bottom) / 2, 60, 25, true)
+    assert.ok(cancelled.right - cancelled.left > memo.right - memo.left)
+    assert.deepEqual(await renderedObject(page), memo)
+
+    await page.reload()
+    const saved = await fittedObject(page)
+    await page.mouse.click((saved.left + saved.right) / 2, (saved.top + saved.bottom) / 2)
+    const restored = await renderedObject(page)
+    assert.ok(Math.abs((restored.right - restored.left) - (memo.right - memo.left)) <= 2)
+    assert.ok(Math.abs((restored.bottom - restored.top) - (memo.bottom - memo.top)) <= 2)
+    assert.ok(Math.abs((restored.memoBottom - restored.bottom) - (memo.memoBottom - memo.bottom)) <= 2)
+  } finally {
+    await context.close()
+  }
+})
