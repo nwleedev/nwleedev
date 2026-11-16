@@ -570,4 +570,4 @@ AI 이미지 생성에 쓸 합성본의 식별자 표시는 검증 후 정한다
 
 브라우저별 내보내기 조작과 1080p PNG 열 장의 JPG 전환 중 캔버스 응답 측정은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
 
-최신 Safari 일반 창의 PNG 다운로드와 편집용 ZIP 복원 확인은 [배포 전 필수 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#배포-전-필수-확인)에 있다.
+Safari 일반 창과 Chromium 오프라인 세션의 PNG 다운로드 및 편집용 ZIP 복원 결과는 [배포 전 필수 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#배포-전-필수-확인)에 있다.
