@@ -11,9 +11,10 @@
 
 .export-preview-viewport {
   --preview-height: 18rem;
+  --preview-inset: 12px;
   --preview-check-light: #fff;
   --preview-check-dark: #e4e4e7;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   max-block-size: var(--preview-height);
   background: repeating-conic-gradient(var(--preview-check-light) 0% 25%, var(--preview-check-dark) 0% 50%) 0 / 1rem 1rem;
@@ -32,8 +33,12 @@
 .export-preview-image {
   position: relative;
   margin-inline: auto;
-  inline-size: calc(min(100%, var(--preview-height) * var(--preview-aspect)) * var(--preview-scale));
+  inline-size: calc(min(100%, (var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect)) * var(--preview-scale));
   aspect-ratio: var(--preview-aspect);
+}
+
+.export-preview-inset {
+  padding: var(--preview-inset);
 }
 
 .export-preview-selection {
@@ -44,8 +49,16 @@
 
 .export-selection-outline {
   position: absolute;
-  box-sizing: border-box;
-  border: 1px solid var(--accent);
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--accent);
+}
+
+.export-selection-outline rect {
+  pointer-events: stroke;
 }
 
 .export-selection-shade {
@@ -58,8 +71,8 @@
   position: absolute;
   display: grid;
   place-items: center;
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: calc(2 * var(--preview-inset));
+  block-size: calc(2 * var(--preview-inset));
   padding: 0;
   border: 0;
   background: transparent;

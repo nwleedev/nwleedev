@@ -581,6 +581,7 @@
   .image-export-settings {
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-width: none;
   }
 
   .image-export-footer {

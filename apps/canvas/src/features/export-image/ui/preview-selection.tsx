@@ -76,15 +76,16 @@ export function PreviewSelection({ source, region, onChange }: Props) {
       <div className="export-selection-shade" style={{
         clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${leftPercent} ${topPercent}, ${rightPercent} ${topPercent}, ${rightPercent} ${bottomPercent}, ${leftPercent} ${bottomPercent}, ${leftPercent} ${topPercent})`,
       }} />
-      <div className="export-selection-outline" style={{
-        left: leftPercent, top: topPercent,
-        width: percent(rect.width, source.width), height: percent(rect.height, source.height),
-      }} />
+      <svg className="export-selection-outline" aria-hidden="true">
+        <rect data-export-selection-control x={leftPercent} y={topPercent}
+          width={percent(rect.width, source.width)} height={percent(rect.height, source.height)} />
+      </svg>
       {handles.map(([label, horizontal, vertical]) => (
-        <button key={label} type="button" className="export-selection-handle" aria-label={`내보내기 범위 ${label} 조절`}
+        <button key={label} type="button" className="export-selection-handle" data-export-selection-control
+          aria-label={`내보내기 범위 ${label} 조절`}
           style={{
-            left: `clamp(12px, ${percent(left + rect.width * ((horizontal + 1) / 2), source.width)}, calc(100% - 12px))`,
-            top: `clamp(12px, ${percent(top + rect.height * ((vertical + 1) / 2), source.height)}, calc(100% - 12px))`,
+            left: percent(left + rect.width * ((horizontal + 1) / 2), source.width),
+            top: percent(top + rect.height * ((vertical + 1) / 2), source.height),
           }}
           onPointerDown={(event) => start(event, [horizontal, vertical])}
           onPointerMove={(event) => { const next = draggedRect(event); if (next) setDraft(next) }}

@@ -1,7 +1,4 @@
 import { useRef, useState } from "react"
-import type { Rect } from "@/entities/project"
-
-export type ExportScope = "all" | "region"
 
 export function useExportSession(revision: number, readReadyRevision: () => Promise<number>) {
   const exportTrigger = useRef<HTMLButtonElement>(null)
@@ -9,8 +6,6 @@ export function useExportSession(revision: number, readReadyRevision: () => Prom
   const exporting = exportRevision !== undefined && revision >= exportRevision
   const [openingExport, setOpeningExport] = useState(false)
   const [exportOpenFailed, setExportOpenFailed] = useState(false)
-  const [scope, setScope] = useState<ExportScope>("all")
-  const [region, setRegion] = useState<Rect>()
   function closeExport() {
     setExportRevision(undefined)
     exportTrigger.current?.focus()
@@ -37,10 +32,6 @@ export function useExportSession(revision: number, readReadyRevision: () => Prom
     active: exporting,
     pending: openingExport || (exportRevision !== undefined && !exporting),
     failed: exportOpenFailed,
-    scope,
-    region,
-    setRegion,
-    selectScope: setScope,
     close: closeExport,
     toggle: toggleExport,
   }

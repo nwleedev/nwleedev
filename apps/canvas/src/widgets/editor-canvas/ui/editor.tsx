@@ -123,10 +123,6 @@ export function Editor({ document }: Props) {
         </div>}
         {output.active ? <ImageExport
           document={document}
-          scope={output.scope}
-          region={output.region}
-          selectScope={output.selectScope}
-          updateRegion={output.setRegion}
           close={output.close}
         /> : <Inspector
           open={inspector.open && (mobile || Boolean(placement))}

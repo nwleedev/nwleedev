@@ -568,4 +568,4 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 AI 이미지 생성에 쓸 합성본의 식별자 표시는 검증 후 정한다. 같은 이미지, 메모, 배치와 생성 프롬프트로 식별자 없이 밀착한 안과 식별자를 추가한 안을 대상 모델별로 반복 비교한다. 비전 모델이 이미지별 메모를 올바르게 읽는지, 이미지 생성 결과가 각 참조의 지침을 따르는지, 메모 글자나 식별자가 결과에 나타나는지를 각각 기록한다. 유사한 이미지가 나란히 있거나 메모가 옆 이미지에 가까운 경우도 포함한다. [Set-of-Mark 연구](https://arxiv.org/abs/2310.11441)는 대상 식별의 근거다. [OpenAI 비전 가이드](https://developers.openai.com/api/docs/guides/images-vision#limitations)와 [이미지 프롬프트 가이드](https://developers.openai.com/api/docs/guides/image-prompting)는 글자 판독과 참조 반영의 한계를 판단할 때 참고한다.
 
-내보내기 범위 UI와 미리보기 시점 이동 변경 및 검증 기준은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
+내보내기 범위 조절과 미리보기 시점 이동의 브라우저 검증 결과는 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.

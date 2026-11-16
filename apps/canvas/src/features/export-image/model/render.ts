@@ -1,6 +1,6 @@
 import type { Rect } from "@/entities/project"
 import type { ExportRequest, ExportResult } from "./request"
-import { fitsOutput, maximumExportBytes, overlapsOutput } from "@/shared/export"
+import { fitsOutput, overlapsOutput } from "@/shared/export"
 
 import { layoutMemo, memoFont, memoLineHeight } from "./memo-layout"
 import { clipShape } from "./selection-mask"
@@ -162,25 +162,10 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const start = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${width} ${height}">`
     const mask = clip ? `<defs><clipPath id="selection">${clip.svg}</clipPath></defs><g clip-path="url(#selection)">` : ""
     const blob = new Blob([start, mask, ...markup, clip ? "</g></svg>" : "</svg>"], { type: "image/svg+xml" })
-    if (Math.max(width, height) <= previewDimension) return { blob, clippedMemo }
-    const scale = previewDimension / Math.max(width, height)
-    const preview = await render({ ...request, format: "png" }, scale)
-    return { blob, previewBlob: preview.blob, clippedMemo }
+    return { blob, clippedMemo }
   }
   const type = format === "jpg" ? "image/jpeg" : "image/png"
   const blob = await canvas.convertToBlob({ type, quality })
   if (blob.type !== type) throw new Error("Output image format unavailable")
-  const longestSide = Math.max(canvas.width, canvas.height)
-  if (format === "png" && longestSide > previewDimension && blob.size <= maximumExportBytes) {
-    const scale = previewDimension / longestSide
-    const preview = new OffscreenCanvas(Math.ceil(width * scale), Math.ceil(height * scale))
-    const previewContext = preview.getContext("2d", { colorSpace: "srgb" })
-    if (previewContext) {
-      previewContext.imageSmoothingQuality = "high"
-      previewContext.drawImage(canvas, 0, 0, preview.width, preview.height)
-      const previewBlob = await preview.convertToBlob({ type })
-      return { blob, previewBlob, clippedMemo }
-    }
-  }
   return { blob, clippedMemo }
 }

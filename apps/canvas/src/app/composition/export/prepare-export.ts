@@ -7,8 +7,7 @@ function decode(value: unknown): ExportResult | undefined {
   if (!value || typeof value !== "object") return undefined
   if (!("clippedMemo" in value) || typeof value.clippedMemo !== "boolean") return undefined
   if (!("blob" in value) || !(value.blob instanceof Blob)) return undefined
-  const previewBlob = "previewBlob" in value && value.previewBlob instanceof Blob ? value.previewBlob : undefined
-  return { blob: value.blob, previewBlob, clippedMemo: value.clippedMemo }
+  return { blob: value.blob, clippedMemo: value.clippedMemo }
 }
 
 export const prepareExport: RenderExport = (request, signal) =>

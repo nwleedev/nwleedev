@@ -32,6 +32,7 @@ export function ExportPreview({ url, loading, aspectRatio, children }: Props) {
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0 || zoom === fitZoom) return
+    if (event.target instanceof Element && event.target.closest("[data-export-selection-control]")) return
     const target = event.currentTarget
     target.setPointerCapture(event.pointerId)
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: target.scrollLeft, top: target.scrollTop }
@@ -64,10 +65,12 @@ export function ExportPreview({ url, loading, aspectRatio, children }: Props) {
       <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
         tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDown={start}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-        <div className="export-preview-image"
-          style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
-          {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
-          {url && children}
+        <div className="export-preview-inset">
+          <div className="export-preview-image"
+            style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
+            {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
+            {url && children}
+          </div>
         </div>
       </div>
       {loading && <div className="export-preview-loading" role="status">미리보기를 만드는 중입니다.</div>}
