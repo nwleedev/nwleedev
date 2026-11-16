@@ -1,6 +1,6 @@
-import { ZoomIn, ZoomOut } from "lucide-react"
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
-import { Button } from "react-aria-components/Button"
+import { Maximize, ZoomIn, ZoomOut } from "lucide-react"
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
 import "./export-preview.css"
@@ -22,9 +22,10 @@ type Props = {
   url?: string
   loading: boolean
   aspectRatio: number
+  children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, aspectRatio }: Props) {
+export function ExportPreview({ url, loading, aspectRatio, children }: Props) {
   const [zoom, setZoom] = useState(fitZoom)
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
@@ -66,6 +67,7 @@ export function ExportPreview({ url, loading, aspectRatio }: Props) {
         <div className="export-preview-image"
           style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
           {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
+          {url && children}
         </div>
       </div>
       {loading && <div className="export-preview-loading" role="status">미리보기를 만드는 중입니다.</div>}
@@ -82,7 +84,12 @@ export function ExportPreview({ url, loading, aspectRatio }: Props) {
         <ZoomIn aria-hidden="true" />
       </IconButton>
       <output aria-label="현재 미리보기 배율">{zoom}%</output>
-      <Button type="button" className="control-button" onPress={fit}>전체 보기</Button>
+      <TooltipTrigger>
+        <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 전체 보기" onPress={fit}>
+          <Maximize aria-hidden="true" />
+        </IconButton>
+        <Tooltip className="control-tooltip">미리보기 전체 보기</Tooltip>
+      </TooltipTrigger>
     </div>
   </div>
 }

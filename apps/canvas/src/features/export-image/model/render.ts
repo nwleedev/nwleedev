@@ -76,6 +76,12 @@ async function compressImage(bitmap: ImageBitmap, quality: number) {
 }
 
 export async function render(request: ExportRequest, previewScale = 1): Promise<ExportResult> {
+  if (request.previewOnly) {
+    const { width, height } = request.bounds
+    const scale = Math.min(1, previewDimension / Math.max(width, height))
+    const format = request.format === "svg" ? "png" : request.format
+    return render({ ...request, format, previewOnly: false }, scale)
+  }
   const { bounds, region, format, quality, images, paper, ink } = request
   if (!fitsOutput({ ...bounds, width: Math.ceil(bounds.width * previewScale), height: Math.ceil(bounds.height * previewScale) })) throw new Error("Export dimensions exceed limits")
   const svg = format === "svg"

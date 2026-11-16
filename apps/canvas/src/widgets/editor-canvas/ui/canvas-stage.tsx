@@ -1,16 +1,15 @@
-import { Hand, Minus, MousePointer2, Plus } from "lucide-react"
+import { Hand, Maximize, Minus, MousePointer2, Plus } from "lucide-react"
 import type { Selection } from "../model/selection"
 import { Button } from "react-aria-components/Button"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
 
-import { Choice, IconButton } from "@/shared/ui"
+import { IconButton } from "@/shared/ui"
 
-import type { Region } from "@/features/export-image"
-import { RegionPicker } from "./region-picker"
 import { useViewport } from "../model/use-viewport"
 import { MemoField } from "@/features/edit-project"
 import { CanvasAsset } from "./canvas-asset"
@@ -19,9 +18,8 @@ type Props = {
   document: ProjectDocument
   zoomHost: HTMLDivElement | null
   toolsHost: HTMLDivElement | null
+  topOverlay: RefObject<HTMLDivElement | null>
   bottomOverlay?: RefObject<HTMLElement | null>
-  selection?: Region["kind"]
-  onRegion: (region: Region) => void
   selected?: Selection
   cropping: boolean
   onSelect: (target: Selection | undefined) => void
@@ -29,14 +27,11 @@ type Props = {
   onResizeMemo: (id: string, size: Size) => Promise<number | false>
 }
 
-const inputOptions = { mouse: "마우스", trackpad: "터치패드" }
-
-export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, selection, onRegion, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
-  const viewport = useViewport(selected, onSelect)
+export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomOverlay, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
   const container = useRef<HTMLDivElement>(null)
-  const navigation = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
+  const viewport = useViewport(selected, onSelect, size !== undefined)
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const currentPlacement = document.placements.find(({ id }) => id === selected)
@@ -46,16 +41,24 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
   const { view } = viewport
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
-  const keepImageVisible = useEffectEvent(() => {
-    if (!currentPlacement || !container.current || !navigation.current) return
-    const panel = bottomOverlay?.current
-    if (!panel) return
+  function fitVisibleCanvas(onlyIfCovered = false) {
+    if (!container.current || !topOverlay.current) return
     const canvasTop = container.current.getBoundingClientRect().top
-    const visibleBottom = panel.getBoundingClientRect().top - canvasTop
-    const imageTop = view.y + currentPlacement.y * view.scale
-    if (imageTop < visibleBottom) return
-    const topInset = navigation.current.getBoundingClientRect().bottom - canvasTop
+    const panelTop = bottomOverlay?.current?.getBoundingClientRect().top
+    const visibleBottom = panelTop === undefined ? undefined : panelTop - canvasTop
+    if (onlyIfCovered) {
+      if (!currentPlacement || visibleBottom === undefined) return
+      const imageTop = view.y + currentPlacement.y * view.scale
+      if (imageTop < visibleBottom) return
+    }
+    const titleBottom = topOverlay.current.getBoundingClientRect().bottom
+    const headerBottom = topOverlay.current.parentElement?.getBoundingClientRect().bottom ?? titleBottom
+    const topInset = Math.max(headerBottom, titleBottom) - canvasTop
     viewport.fit(Math.max(0, topInset), visibleBottom)
+  }
+
+  const keepImageVisible = useEffectEvent(() => {
+    fitVisibleCanvas(true)
   })
 
   useEffect(() => {
@@ -75,17 +78,6 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
-      <div ref={navigation} className="canvas-navigation" role="group" aria-label="캔버스 화면 조작">
-        <Button className="control-button" type="button" onPress={() => {
-          if (!container.current || !navigation.current) return
-          const canvasTop = container.current.getBoundingClientRect().top
-          const navigationBottom = navigation.current.getBoundingClientRect().bottom
-          const overlayTop = bottomOverlay?.current?.getBoundingClientRect().top
-          viewport.fit(Math.max(0, navigationBottom - canvasTop), overlayTop === undefined ? undefined : overlayTop - canvasTop)
-        }}>전체 보기</Button>
-        <Choice label="캔버스 입력 방식" hideLabel value={viewport.input}
-          options={inputOptions} onChange={viewport.setInput} />
-      </div>
       {toolsHost && createPortal(
         <div className="editor-mode">
           <Button type="button" aria-label="선택" aria-pressed={!viewport.hand} onPress={() => viewport.setHand(false)}>
@@ -102,6 +94,12 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
           <IconButton type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></IconButton>
           <output aria-label="확대율">{Math.round(viewport.view.scale * 100)}%</output>
           <IconButton type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></IconButton>
+          <TooltipTrigger>
+            <IconButton type="button" aria-label="전체 보기" onPress={() => fitVisibleCanvas()}>
+              <Maximize aria-hidden="true" />
+            </IconButton>
+            <Tooltip className="control-tooltip">전체 보기</Tooltip>
+          </TooltipTrigger>
         </div>,
         zoomHost,
       )}
@@ -145,7 +143,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
                         revision={document.project.revision}
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
-                        editMemo={memo && !viewport.hand && !cropping && !selection ? () => setEditingMemoId(memo.id) : undefined}
+                        editMemo={memo && !viewport.hand && !cropping ? () => setEditingMemoId(memo.id) : undefined}
                         selected={selected === placement.id}
                         cropping={cropping && selected === placement.id}
                         movable={!viewport.hand}
@@ -175,7 +173,6 @@ export function CanvasStage({ document, zoomHost, toolsHost, bottomOverlay, sele
             }} />
         </div>
       )}
-      {selection && <RegionPicker key={selection} kind={selection} view={viewport.view} choose={onRegion} />}
     </div>
   )
 }

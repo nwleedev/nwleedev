@@ -18,3 +18,10 @@ Atmos Gallery의 옅은 배경과 도구 묶음을 시각 기준으로 적용했
 - Milanote 데스크톱은 이미지 카드를 클릭하면 왼쪽 도구에 캡션 표시, 크기 조절, 자르기, 고정과 원본 다운로드를 제공한다. 이미지 모서리를 끌어 크기를 바꾸고 오른쪽 위 내보내기 메뉴에서 ZIP을 요청한다. 모바일은 항목을 길게 누른 뒤 끌어서 위치를 바꾼다. 항목을 선택한 뒤 하단 더 보기에서 삭제할 수 있다. 데스크톱과 모바일의 Milanote 동작은 공식 안내에서 확인했다. [Milanote 이미지 편집](https://help.milanote.com/en/articles/359381-images), [Milanote 모바일 앱](https://help.milanote.com/en/articles/2966365-milanote-iphone-android-apps)
 
 캔버스에는 선택한 이미지의 상세 설정만 표시하고, 모바일에서는 자주 쓰는 작업 도구를 화면 아래에 둔다. 이미지와 메모를 함께 선택하는 방식, 메모 입력과 저장 절차는 [편집 조작](../requirements.md#편집-조작)을 따른다.
+
+## 내보내기 조작 비교
+
+- Figma 데스크톱에서는 선택한 개체의 내보내기 설정을 오른쪽 패널에서 연다. 더하기 버튼으로 설정을 추가하면 파일 형식과 옵션을 지정할 수 있다. 단일 개체에서는 미리보기 버튼을 눌러 결과를 확인한 뒤 내보내기를 실행한다. 웹에서는 브라우저의 다운로드 위치에 파일이 저장된다. [Figma 내보내기](https://help.figma.com/hc/en-us/articles/360040028114-Export-static-designs-from-Figma)
+- Procreate for iPad에서는 상단의 Actions를 터치하고 Share를 선택하면 이미지와 레이어별 형식 목록이 열린다. PNG나 JPEG 항목을 터치하면 파일을 보낼 곳을 선택한다. PDF는 내보내기 전에 품질 선택을 표시한다. 조작은 공식 안내에서 확인했다. [Procreate 내보내기](https://help.procreate.com/articles/Soki2B-export-save-and-print), [Procreate Share](https://help.procreate.com/procreate/handbook/5.0/actions/actions-share)
+
+캔버스에서는 형식을 바꾼 뒤 미리보기와 예상 용량을 확인하고 저장한다. 모바일 패널에서는 설정을 스크롤하는 동안 파일명과 저장 버튼을 하단에서 확인할 수 있다. 미리보기 배율 도구는 한 줄에 모으고, 편집기와 같은 전체 보기 아이콘에 ‘미리보기 전체 보기’라는 이름을 붙인다.

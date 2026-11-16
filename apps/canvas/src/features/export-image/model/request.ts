@@ -13,6 +13,7 @@ export type ExportImage = {
   memo?: { rect: Rect; body: string }
 }
 export type ExportRequest = {
+  previewOnly?: boolean
   bounds: Rect
   region?: Region
   format: ExportFormat

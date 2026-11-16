@@ -30,8 +30,52 @@
 }
 
 .export-preview-image {
+  position: relative;
+  margin-inline: auto;
   inline-size: calc(min(100%, var(--preview-height) * var(--preview-aspect)) * var(--preview-scale));
   aspect-ratio: var(--preview-aspect);
+}
+
+.export-preview-selection {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.export-selection-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+}
+
+.export-selection-shade {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 38%);
+}
+
+.export-selection-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.export-selection-handle::before {
+  content: "";
+  inline-size: 10px;
+  block-size: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--accent-ink);
+  background: var(--surface);
 }
 
 .export-preview-image img {
@@ -42,7 +86,7 @@
 
 .export-preview-tools {
   display: grid;
-  grid-template-columns: auto minmax(3rem, 1fr) repeat(3, auto);
+  grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
   align-items: center;
   gap: var(--space-1);
 }
@@ -86,17 +130,6 @@
   }
 }
 
-@media (max-width: 25rem) {
-  .export-preview-tools {
-    grid-template-columns: auto minmax(3rem, 1fr) auto auto;
-  }
-
-  .export-preview-tools > .control-button {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
-}
-
 .export-preview-loading {
   position: absolute;
   inset: 0;
@@ -104,14 +137,4 @@
   place-items: center;
   background: var(--placeholder);
   color: var(--muted);
-}
-
-@media (max-width: 22rem) {
-  .export-preview-tools {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .export-preview-tools output {
-    grid-column: 1 / -1;
-  }
 }

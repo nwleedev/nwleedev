@@ -100,6 +100,14 @@ body {
   stroke-linejoin: round;
 }
 
+.control-tooltip {
+  z-index: 5;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--text);
+  color: var(--surface);
+}
+
 .control-button[aria-pressed="true"] {
   border-color: var(--accent-ink);
   color: var(--accent-ink);
@@ -187,6 +195,7 @@ body {
 
 .percent-thumb {
   top: 50%;
+  box-sizing: border-box;
   width: 1rem;
   height: 1rem;
   border: 1px solid var(--accent-ink);

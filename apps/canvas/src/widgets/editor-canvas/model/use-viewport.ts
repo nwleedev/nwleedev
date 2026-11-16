@@ -11,9 +11,17 @@ const fitPadding = 24
 const minimumZoom = 0.01
 const maximumZoom = 16
 const linePixels = 16
+const wheelPixelSteps = [40, 100, 120]
 
-type Input = "mouse" | "trackpad"
 type Contact = { point: Point; origin: Point; hit?: Selection; pan: boolean; moved: boolean }
+
+function isWheelZoom(event: WheelEvent, deltaMode: number) {
+  if (event.deltaY === 0) return false
+  if (event.ctrlKey || event.metaKey) return true
+  if (event.deltaX !== 0) return false
+  if (deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  return wheelPixelSteps.some((step) => event.deltaY % step === 0)
+}
 
 function center(a: Point, b: Point) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -28,7 +36,7 @@ function scaled(current: Viewport, point: Point, factor: number) {
   return zoomAt(current, point, scale)
 }
 
-export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void) {
+export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void, stageReady: boolean) {
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
@@ -38,7 +46,6 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const nativePinchScale = useRef<number | undefined>(undefined)
   const [view, setView] = useState<Viewport>(initialViewport)
   const [hand, setHand] = useState(false)
-  const [input, setInput] = useState<Input>("mouse")
 
   useEffect(() => {
     const clear = () => { space.current = false }
@@ -64,7 +71,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   useEffect(() => {
     const canvas = stage.current
-    if (input !== "trackpad" || !canvas) return
+    if (!stageReady || !canvas) return
     const surface = canvas.container()
     function start(event: Event) {
       event.preventDefault()
@@ -96,7 +103,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       surface.removeEventListener("gesturechange", change)
       surface.removeEventListener("gestureend", end)
     }
-  }, [input])
+  }, [stageReady])
 
   function local(event: { clientX: number; clientY: number }) {
     const rect = stage.current?.container().getBoundingClientRect()
@@ -200,9 +207,10 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   function wheel(event: WheelEvent) {
     event.preventDefault()
     if (nativePinchScale.current !== undefined && (event.ctrlKey || event.metaKey)) return
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? linePixels :
-      event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.current?.height() ?? 1 : 1
-    if (input === "trackpad" && !event.ctrlKey && !event.metaKey) {
+    const { deltaMode } = event
+    const unit = deltaMode === WheelEvent.DOM_DELTA_LINE ? linePixels :
+      deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.current?.height() ?? 1 : 1
+    if (!isWheelZoom(event, deltaMode)) {
       setView((current) => ({ ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit }))
       return
     }
@@ -238,7 +246,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   return {
-    stage, scene, view, hand, setHand, input, setInput, down, move, end, wheel, zoom, fit,
+    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, fit,
     dragCancelled: () => cancelled.current,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }

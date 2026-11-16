@@ -2,7 +2,7 @@ import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Download } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useState, useSyncExternalStore } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -33,6 +33,7 @@ type Props = { document: ProjectDocument }
 
 export function Editor({ document }: Props) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
+  const titleArea = useRef<HTMLDivElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null)
   const inspector = useInspectorPanel(mobile)
@@ -42,7 +43,6 @@ export function Editor({ document }: Props) {
   } = usePlacementEditing(document)
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
-  const [drawing, setDrawing] = useState(false)
   const output = useExportSession(document.project.revision, readReadyRevision)
 
   async function readReadyRevision() {
@@ -60,19 +60,18 @@ export function Editor({ document }: Props) {
         aria-expanded={output.active}
         isDisabled={output.pending}
         onPress={() => {
-          setDrawing(false)
           void output.toggle()
         }}
       >
         <Download aria-hidden="true" />
       </IconButton>
-      <Tooltip className="editor-tooltip">이미지 내보내기</Tooltip>
+      <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>
   )
 
   return (
     <>
-      <EditorHeader title={document.project.title}>
+      <EditorHeader title={document.project.title} titleAreaRef={titleArea}>
         <div className="editor-tools" role="group" aria-label="편집 도구">
           {mobile && exportTrigger}
           <div ref={setToolsHost} className="editor-mode-slot" />
@@ -96,14 +95,10 @@ export function Editor({ document }: Props) {
         <MemoSession value={{ preserve, registerFlush, trackClose }}>
           <CanvasStage
             document={document}
+            topOverlay={titleArea}
             bottomOverlay={inspector.mobileOpen && !output.active ? inspector.panel : undefined}
             zoomHost={zoomHost}
             toolsHost={toolsHost}
-            selection={output.active && drawing && output.scope !== "all" ? output.scope : undefined}
-            onRegion={(region) => {
-              output.setRegion(region)
-              setDrawing(false)
-            }}
             selected={selectedId}
             cropping={cropActive}
             onSelect={(next) => {
@@ -131,9 +126,8 @@ export function Editor({ document }: Props) {
           scope={output.scope}
           region={output.region}
           selectScope={output.selectScope}
-          drawing={drawing}
-          startDrawing={() => setDrawing(true)}
-          close={drawing ? () => setDrawing(false) : output.close}
+          updateRegion={output.setRegion}
+          close={output.close}
         /> : <Inspector
           open={inspector.open && (mobile || Boolean(placement))}
           closeRef={inspector.closeButton}
