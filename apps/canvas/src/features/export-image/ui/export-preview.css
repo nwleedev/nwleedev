@@ -151,3 +151,9 @@
   background: var(--placeholder);
   color: var(--muted);
 }
+
+@media (max-width: 48rem) {
+  .export-preview-viewport {
+    --preview-height: min(18rem, 26dvh);
+  }
+}

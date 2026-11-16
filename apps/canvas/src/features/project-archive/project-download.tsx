@@ -30,7 +30,8 @@ export function ProjectDownload({ title, beforeDownload }: Props) {
   return (
     <div>
       <Button type="button" isDisabled={status === "pending"} onPress={() => void download()}>
-        {status === "pending" ? "편집 파일 준비 중" : "편집 파일 저장"}
+        <span className="archive-download-label">{status === "pending" ? "편집 파일 준비 중" : "편집 파일 저장"}</span>
+        <span className="archive-download-compact">{status === "pending" ? "준비 중" : "ZIP 저장"}</span>
       </Button>
       {status === "failed" && <p role="alert">편집 파일을 저장하지 못했습니다.</p>}
       {status === "too-many-images" && <p role="alert">편집용 ZIP에는 원본 이미지를 최대 {maxOriginals}장까지 담을 수 있습니다.</p>}

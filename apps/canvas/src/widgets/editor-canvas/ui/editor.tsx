@@ -1,6 +1,5 @@
 import { ToggleButton } from "react-aria-components/ToggleButton"
-import { Download } from "lucide-react"
-import { Button } from "react-aria-components/Button"
+import { Download, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useRef, useState, useSyncExternalStore } from "react"
 
@@ -72,55 +71,50 @@ export function Editor({ document }: Props) {
   return (
     <>
       <EditorHeader title={document.project.title} titleAreaRef={titleArea}>
-        <div className="editor-tools" role="group" aria-label="편집 도구">
-          {mobile && exportTrigger}
-          <div ref={setToolsHost} className="editor-mode-slot" />
-          <div className="editor-upload-slot">
-            <ImageUpload onAdded={(placementId) => {
-              selectPlacement(placementId)
-              inspector.revealOnDesktop()
-            }} />
-          </div>
-          {!mobile && exportTrigger}
-        </div>
-        <div className="editor-file-actions">
+        <div className="editor-file-actions" role="group" aria-label="파일 작업">
           <div className="editor-archive-slot">
             <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
           </div>
-          <div ref={setZoomHost} className="editor-zoom-slot" />
+          {exportTrigger}
         </div>
       </EditorHeader>
       {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
       <div className="editor-workspace" ref={inspector.workspace}>
-        <MemoSession value={{ preserve, registerFlush, trackClose }}>
-          <CanvasStage
-            document={document}
-            topOverlay={titleArea}
-            bottomOverlay={inspector.mobileOpen && !output.active ? inspector.panel : undefined}
-            zoomHost={zoomHost}
-            toolsHost={toolsHost}
-            selected={selectedId}
-            cropping={cropActive}
-            onSelect={(next) => {
-              selectPlacement(next)
-              if (next) inspector.revealOnDesktop()
-            }}
-            onEdit={editPlacement}
-            onResizeMemo={resizeMemo}
-          />
-        </MemoSession>
-        {(!output.active && !inspector.mobileOpen) && <div className="editor-touch-tools">
-          <Button
-            type="button"
-            ref={inspector.trigger}
-            aria-expanded={false}
-            aria-controls="editor-inspector"
-            isDisabled={!selectedId}
-            onPress={inspector.openOnMobile}
-          >
-            이미지 속성
-          </Button>
-        </div>}
+        <div className="editor-workbench">
+          <MemoSession value={{ preserve, registerFlush, trackClose }}>
+            <CanvasStage
+              document={document}
+              topOverlay={titleArea}
+              bottomOverlay={inspector.mobileOpen && !output.active ? inspector.panel : undefined}
+              zoomHost={zoomHost}
+              toolsHost={toolsHost}
+              selected={selectedId}
+              cropping={cropActive}
+              onSelect={(next) => {
+                selectPlacement(next)
+                if (next) inspector.revealOnDesktop()
+              }}
+              onEdit={editPlacement}
+              onResizeMemo={resizeMemo}
+            />
+          </MemoSession>
+          <div className="editor-dock">
+            <div className="editor-tools" role="group" aria-label="편집 도구">
+              <div ref={setToolsHost} />
+              <ImageUpload onAdded={(placementId) => {
+                selectPlacement(placementId)
+                inspector.revealOnDesktop()
+              }} />
+            </div>
+            <div ref={setZoomHost} className="editor-zoom-slot" />
+            {mobile && selectedId && !output.active && !inspector.mobileOpen && (
+              <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
+                aria-label="이미지 속성" aria-expanded={false} aria-controls="editor-inspector" onPress={inspector.openOnMobile}>
+                <SlidersHorizontal aria-hidden="true" />
+              </IconButton>
+            )}
+          </div>
+        </div>
         {output.active ? <ImageExport
           document={document}
           close={output.close}
