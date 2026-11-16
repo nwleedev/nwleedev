@@ -10,6 +10,15 @@
 
 [이미지 배치](requirements.md#이미지-배치), [메모 부착](requirements.md#이미지에-붙이는-메모), [기기별 UI](requirements.md#기기별-ui), [편집 조작](requirements.md#편집-조작), [사용 환경](requirements.md#사용-환경), [이미지 파일로 저장](requirements.md#이미지-파일로-저장)과 [편집용 파일로 저장](requirements.md#편집용-파일로-저장)을 적용한다. 아래 기존 절차의 실행 기록은 이전 동작의 증거로 사용한다. 객체별 선택, 원본 크기 상한, 독립적인 메모 너비와 높이, 한 번 눌러 편집하는 방식의 검증은 새 절차로 대체한다.
 
+### 속성 패널 표시 유지와 내보내기 초기화
+
+[편집 조작](requirements.md#편집-조작)과 [이미지 파일로 저장](requirements.md#이미지-파일로-저장)의 패널 표시, 문서 변경 시 초기화 및 드래그 중 시점 유지 기준을 적용한다. 착수 전에 요구사항 전체를 확인하고 FSD 계층과 기존 React Aria 공용 UI의 재사용 여부를 점검한다.
+
+1. `widgets/editor-canvas/ui/editor.tsx`와 `widgets/editor-canvas/ui/inspector.tsx`에서 선택한 객체의 이동, 크기 조절, 속성 변경과 메모 자동 저장 중 패널이 사라지거나 다시 만들어지는지 확인한다. 화면에서 계속 사용할 패널과 변경되는 객체 데이터를 구분한다. 데스크톱과 모바일 너비에서 드래그 시작부터 저장된 값이 표시될 때까지 화면을 확인한다. 메모는 연속 입력과 자동 저장을 모두 포함한다.
+2. `features/export-image/ui/image-export.tsx`, `features/export-image/ui/export-preview.tsx`와 `features/export-image/model/use-preview.ts`에서 패널 표시와 합성 요청의 수명을 확인한다. 범위 조절 중에는 미리보기를 유지하고 최신 요청의 파일만 저장할 수 있는지 확인한다. 새 출력 계산이 끝나기 전에 다시 범위를 바꾸는 경우도 검사한다.
+3. `features/export-image/model/use-export-session.ts`와 내보내기 화면의 임시 상태를 살핀다. 이미지와 메모가 실제로 변경되는 시점에 한해 범위와 배율을 초기화한다. 필요하면 변경 판정을 내보내기 모델에 분리하고 TypeScript 테스트를 추가한다. 범위를 줄이고 확대해 둔 다음 이미지 이동과 크기 조절, 메모 입력과 표시 변경을 각각 적용해 32px 여백의 현재 전체 범위와 100% 배율을 확인한다. 편집 캔버스의 시점 이동, 확대 및 선택 변경만 했을 때는 초기화하지 않는지 확인한다.
+4. 깜빡임과 드래그는 브라우저에서 확인한다. `features/export-image/ui/preview-selection.tsx`와 `export-preview.tsx`의 조절점 및 테두리를 기본 배율과 확대 후 이동한 상태에서 각각 끈다. 변 가운데와 꼭짓점, 미리보기 안에서 놓기와 바깥에서 놓기를 비교한다. 320px와 390px 모바일 너비에서는 JPG 품질 조절이 표시된 상태도 확인한다. 저장 결과의 치수는 조절점이 변경한 범위와 대조한다. 대단원 검토에서는 패널 수명, 초기화 판단 및 기존 드래그 처리 코드를 비교해 중복을 확인한다.
+
 ### 남은 기능 작업 전 FSD 배치 정리
 
 이미지 합성을 `features/export-image/model/render.ts`로 옮겼다. 앱의 Worker 진입점은 내보내기 기능의 조립용 API를 호출한다. Chromium에서 실제 Worker가 저장된 자르기 영역을 100×50px PNG, JPG, SVG와 50×25px 카드용 PNG에 반영하는지 출력 픽셀로 확인했다. ESLint, 앱 및 테스트 타입 검사, 테스트 25개와 운영 빌드가 통과했다.
