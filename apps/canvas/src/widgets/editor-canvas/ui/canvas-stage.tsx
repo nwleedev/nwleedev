@@ -166,7 +166,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
           height: memoRect.height,
           scale: view.scale,
         }}>
-          <MemoField key={editingMemo.id} memoId={editingMemo.id}
+          <MemoField key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize}
             updates={document.memoUpdates.filter(({ memoId }) => memoId === editingMemo.id)}
             onClose={() => {
               setEditingMemoId(undefined)

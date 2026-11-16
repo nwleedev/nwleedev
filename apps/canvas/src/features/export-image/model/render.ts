@@ -2,7 +2,7 @@ import type { Rect } from "@/entities/project"
 import type { ExportRequest, ExportResult } from "./request"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
-import { layoutMemo, memoFont, memoLineHeight } from "./memo-layout"
+import { layoutMemo } from "./memo-layout"
 import { clipShape } from "./selection-mask"
 const jpegBackground = "#ffffff"
 const alphaOffset = 3
@@ -92,7 +92,6 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
   const context = canvas.getContext("2d", { colorSpace: "srgb" })
   if (!context) throw new Error("Image export context unavailable")
   context.imageSmoothingQuality = "high"
-  context.font = memoFont
   context.textBaseline = "top"
   if (format === "jpg") {
     context.fillStyle = jpegBackground
@@ -138,13 +137,13 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     }
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
-    const { textBox, lines, clipped } = layoutMemo(context, memo)
+    const { textBox, lines, clipped, fontSize, lineHeight } = layoutMemo(context, memo)
     clippedMemo ||= clipped
     if (svg) {
       const id = `memo-${markup.length}`
       markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
-      markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="Arial,sans-serif" font-size="12" dominant-baseline="hanging">`)
-      lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * memoLineHeight}" xml:space="preserve">${xml(line)}</text>`))
+      markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="Arial,sans-serif" font-size="${fontSize}" dominant-baseline="hanging">`)
+      lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
       context.save()
@@ -154,7 +153,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
       context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
       context.clip()
       context.fillStyle = ink
-      lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * memoLineHeight))
+      lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * lineHeight))
       context.restore()
     }
   }

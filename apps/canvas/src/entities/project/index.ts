@@ -1,6 +1,6 @@
 import type { Asset, Memo, Placement } from "./model/records"
 
-export { attachMemo, placeOriginal, validateImageName } from "./model/records"
+export { attachMemo, defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, placeOriginal, validateImageName, validateMemoFontSize } from "./model/records"
 export type { Asset, Memo, Placement } from "./model/records"
 export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
 export type { PlacementGeometry, Rect, Size } from "./model/geometry"

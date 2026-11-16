@@ -28,9 +28,20 @@ export type Memo = {
   id: string
   placementId: string
   hidden?: boolean
+  fontSize?: number
   side: "top" | "right" | "bottom" | "left"
   width: number
   height: number
+}
+
+export const defaultMemoFontSize = 16
+export const minimumMemoFontSize = 12
+export const maximumMemoFontSize = 48
+
+export function validateMemoFontSize(size: number) {
+  if (!Number.isInteger(size) || size < minimumMemoFontSize || size > maximumMemoFontSize) {
+    throw new Error("Invalid memo font size")
+  }
 }
 
 const initialPlacementInset = 24

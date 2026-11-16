@@ -4,7 +4,7 @@ import { NumberField, type NumberFieldProps } from "react-aria-components/Number
 
 import "./number-input.css"
 
-type Props = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange"> & {
+type Props = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled"> & {
   label: string
   unit?: string
 }

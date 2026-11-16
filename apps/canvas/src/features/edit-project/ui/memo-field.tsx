@@ -2,7 +2,7 @@ import { TextArea } from "react-aria-components/TextArea"
 import { Button } from "react-aria-components/Button"
 import { useLayoutEffect, useRef, useState } from "react"
 
-import type { MemoUpdate } from "@/entities/project"
+import { defaultMemoFontSize, type MemoUpdate } from "@/entities/project"
 
 import { useSaveMemo } from "../operations"
 
@@ -13,11 +13,12 @@ import "./memo-field.css"
 
 type Props = {
   memoId: string
+  fontSize?: number
   updates: readonly MemoUpdate[]
   onClose: () => void
 }
 
-export function MemoField({ memoId, updates, onClose }: Props) {
+export function MemoField({ memoId, fontSize = defaultMemoFontSize, updates, onClose }: Props) {
   const { preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
   const element = useRef<HTMLTextAreaElement>(null)
@@ -50,7 +51,7 @@ export function MemoField({ memoId, updates, onClose }: Props) {
 
   return (
     <div className="editor-memo-field">
-      <TextArea aria-label="메모" ref={element}
+      <TextArea aria-label="메모" ref={element} style={{ fontSize }}
         onBlur={() => void binding.current?.persist()}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose()

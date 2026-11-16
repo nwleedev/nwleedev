@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -256,7 +256,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()}
                 fontFamily={theme.getPropertyValue("--memo-font-family").trim()}
-                fontSize={Number.parseFloat(theme.getPropertyValue("--memo-font-size"))}
+                fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
                 lineHeight={Number(theme.getPropertyValue("--memo-line-height"))}
                 listening={false} />
             )}

@@ -1,4 +1,4 @@
-import { attachMemo, memoSides, resizeMemo, validateMemoUpdate, type Memo, type MemoUpdate, type Size } from "@/entities/project"
+import { attachMemo, memoSides, resizeMemo, validateMemoFontSize, validateMemoUpdate, type Memo, type MemoUpdate, type Size } from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
 
@@ -11,6 +11,16 @@ async function readProjectMemo(tx: WriteTransaction, projectId: string, memoId: 
 
 export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
+    async updateMemoFontSize(projectId: string, memoId: string, fontSize: number) {
+      validateMemoFontSize(fontSize)
+      await commitEdit(projectId, async (tx) => {
+        const memo = await readProjectMemo(tx, projectId, memoId)
+        if (memo.fontSize === fontSize) return false
+        await tx.objectStore("memos").put({ ...memo, fontSize })
+        return true
+      })
+    },
+
     async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]) {
       if (!memoSides.includes(side)) throw new Error("Invalid memo side")
       await commitEdit(projectId, async (tx) => {

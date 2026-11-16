@@ -1,4 +1,4 @@
-import { memoSides } from "@/entities/project"
+import { memoSides, validateMemoFontSize } from "@/entities/project"
 import { legacyVersion, type Manifest } from "./manifest"
 
 function fields(value: unknown): Record<string, unknown> {
@@ -60,6 +60,8 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
   const memos = records(root.memos).map((memo) => {
     const side = memoSides.find((candidate) => candidate === memo.side)
     if (!side) throw new Error("Invalid memo side")
+    const fontSize = memo.fontSize === undefined ? undefined : number(memo.fontSize)
+    if (fontSize !== undefined) validateMemoFontSize(fontSize)
     const { hidden } = memo
     if (hidden !== undefined && typeof hidden !== "boolean") throw new Error("Invalid memo visibility")
     return {
@@ -69,6 +71,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
       height: number(memo.height),
       body: string(memo.body),
       hidden,
+      ...(fontSize === undefined ? {} : { fontSize }),
       side,
     }
   })

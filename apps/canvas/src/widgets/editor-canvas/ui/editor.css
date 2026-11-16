@@ -273,6 +273,15 @@
   touch-action: none;
 }
 
+.editor-stage:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.editor-stage:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 .editor-workbench {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;

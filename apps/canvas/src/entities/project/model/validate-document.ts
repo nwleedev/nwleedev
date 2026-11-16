@@ -1,5 +1,5 @@
 import { validatePlacementGeometry, validateSize } from "./geometry"
-import type { Asset } from "./records"
+import { validateMemoFontSize, type Asset } from "./records"
 import type { MemoUpdate, ProjectDocument } from "../index"
 
 const minimumQuality = 0
@@ -34,6 +34,7 @@ export function validateDocument(document: ProjectDocument) {
       (memo.hidden !== undefined && typeof memo.hidden !== "boolean")
     ) throw new Error("Invalid memo")
     validateSize(memo)
+    if (memo.fontSize !== undefined) validateMemoFontSize(memo.fontSize)
   }
   const memoIds = new Set(memos.map(({ id }) => id))
   for (const update of memoUpdates) {

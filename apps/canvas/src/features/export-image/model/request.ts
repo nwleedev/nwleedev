@@ -10,7 +10,7 @@ export type ExportImage = {
   original: Blob
   quality: number
   crop?: { source: Rect; originalSize: Size }
-  memo?: { rect: Rect; body: string }
+  memo?: { rect: Rect; body: string; fontSize?: number }
 }
 export type ExportRequest = {
   previewOnly?: boolean
@@ -41,7 +41,7 @@ export function exportImages(document: ProjectDocument, options = { includeMemos
     }
     const item = { id, rect, original: asset.original, quality: quality / 100, crop }
     if (!memo) return [item]
-    return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies?.get(memo.id) ?? "" } }]
+    return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies?.get(memo.id) ?? "", fontSize: memo.fontSize } }]
   })
 }
 
