@@ -109,6 +109,18 @@ test("resize handles keep the last preview outside the square and discard cancel
     await page.getByRole("img", { name: "선택한 이미지", exact: true }).waitFor()
 
     const start = await fittedObject(page)
+    const nameButton = page.getByRole("button", { name: "이름 수정", exact: true })
+    const scrollPosition = () => page.getByRole("complementary", { name: "이미지 속성" })
+      .evaluate((panel) => [window.scrollY, panel.scrollTop])
+    const beforeSelection = await scrollPosition()
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await page.mouse.click(start.left - 20, (start.top + start.bottom) / 2)
+      assert.equal(await nameButton.count(), 0)
+      await page.mouse.click((start.left + start.right) / 2, (start.top + start.bottom) / 2)
+      assert.equal(await nameButton.count(), 1)
+      assert.deepEqual(await scrollPosition(), beforeSelection)
+    }
+
     const edge = await drag(page, start.right + 1, (start.top + start.bottom) / 2, 64, 25)
     assert.ok(edge.right - edge.left > start.right - start.left)
     assert.deepEqual(await renderedObject(page), edge)

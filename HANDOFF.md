@@ -576,6 +576,8 @@ Safari 일반 창과 Chromium 오프라인 세션의 PNG 다운로드 및 편집
 
 내보내기 조절점과 테두리에서 시작한 드래그의 시점 유지 기준은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
 
+이미지 속성에서 썸네일과 이름 수정 항목이 누적되고 페이지가 밀리는 증상은 [객체 선택 시 이미지 속성 중복과 스크롤 방지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#객체-선택-시-이미지-속성-중복과-스크롤-방지)에 원인과 브라우저 회귀 검증을 기록했다.
+
 메모 편집 시 모양과 스크롤 유지, 조절점 밖에서 놓았을 때의 저장, 패널 값 변경 중 화면 표시는 [메모 편집, 크기 조절 종료와 패널 표시 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#메모-편집-크기-조절-종료와-패널-표시-확인)에서 검증할 항목이다. 이전 실행 기록은 새 재현 조건의 통과 근거로 사용하지 않는다.
 
 속성 패널과 내보내기 패널의 표시 유지 및 문서 변경 시 초기화 검증은 [속성 패널 표시 유지와 내보내기 초기화](docs/designs/image-annotation-canvas-2cb1ec/plan.md#속성-패널-표시-유지와-내보내기-초기화)에 있다.
