@@ -9,5 +9,9 @@
   block-size: 100%;
   min-block-size: 0;
   resize: none;
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 12px/1 Arial, sans-serif;
 }

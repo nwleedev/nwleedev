@@ -44,11 +44,13 @@ export function MemoField({ memoId, updates, onClose }: Props) {
     binding.current?.merge(updates)
   }, [memoId, save, updates])
 
-  useLayoutEffect(() => { element.current?.focus() }, [])
+  useLayoutEffect(() => {
+    element.current?.focus({ preventScroll: !window.matchMedia("(pointer: coarse)").matches })
+  }, [])
 
   return (
     <div className="editor-memo-field">
-      <TextArea aria-label="메모" className="control-field" ref={element}
+      <TextArea aria-label="메모" ref={element}
         onBlur={() => void binding.current?.persist()}
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose()

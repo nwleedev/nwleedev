@@ -641,4 +641,5 @@
 .canvas-memo-editor {
   position: absolute;
   z-index: 1;
+  transform-origin: top left;
 }

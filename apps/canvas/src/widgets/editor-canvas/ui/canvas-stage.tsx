@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } 
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
 
 import { IconButton } from "@/shared/ui"
 
@@ -37,7 +37,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
   const currentPlacement = document.placements.find(({ id }) => id === selected)
   const currentMemo = selected ? memos.get(selected) : undefined
   const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
-  const memoRect = currentPlacement && editingMemo ? attachedMemoRect(currentPlacement, editingMemo) : undefined
+  const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
   const { view } = viewport
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
@@ -162,8 +162,9 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
         <div className="canvas-memo-editor" style={{
           left: view.x + memoRect.x * view.scale,
           top: view.y + memoRect.y * view.scale,
-          width: memoRect.width * view.scale,
-          height: memoRect.height * view.scale,
+          width: memoRect.width,
+          height: memoRect.height,
+          scale: view.scale,
         }}>
           <MemoField key={editingMemo.id} memoId={editingMemo.id}
             updates={document.memoUpdates.filter(({ memoId }) => memoId === editingMemo.id)}
