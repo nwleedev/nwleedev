@@ -31,6 +31,7 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
+  const [pointerFocused, setPointerFocused] = useState(false)
   const viewport = useViewport(selected, onSelect, size !== undefined)
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
@@ -108,7 +109,9 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
           className="editor-stage"
           tabIndex={0}
           aria-label="캔버스 작업 영역"
+          data-pointer-focused={pointerFocused || undefined}
           onPointerDownCapture={(event) => {
+            setPointerFocused(true)
             setEditingMemoId(undefined)
             event.currentTarget.focus({ preventScroll: true })
             viewport.down(event)
@@ -117,7 +120,10 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
           onPointerUpCapture={viewport.end}
           onPointerCancelCapture={viewport.end}
           onLostPointerCapture={viewport.end}
-          onBlur={() => viewport.setSpace(false)}
+          onBlur={() => {
+            setPointerFocused(false)
+            viewport.setSpace(false)
+          }}
           onKeyDown={(event) => {
             if (event.code === "Space") {
               event.preventDefault()
