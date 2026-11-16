@@ -577,3 +577,5 @@ Safari 일반 창과 Chromium 오프라인 세션의 PNG 다운로드 및 편집
 내보내기 조절점과 테두리에서 시작한 드래그의 시점 유지 기준은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
 
 속성 패널과 내보내기 패널의 표시 유지 및 문서 변경 시 초기화 검증은 [속성 패널 표시 유지와 내보내기 초기화](docs/designs/image-annotation-canvas-2cb1ec/plan.md#속성-패널-표시-유지와-내보내기-초기화)에 있다.
+
+편집기 도구와 패널 재배치는 [편집기 도구와 패널의 시각적 위계 개선](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집기-도구와-패널의-시각적-위계-개선)을 따른다.
