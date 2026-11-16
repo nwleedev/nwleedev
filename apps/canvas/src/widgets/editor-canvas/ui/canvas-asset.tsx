@@ -254,7 +254,11 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
           <>
             <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()} listening={false} />
+              <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()}
+                fontFamily={theme.getPropertyValue("--memo-font-family").trim()}
+                fontSize={Number.parseFloat(theme.getPropertyValue("--memo-font-size"))}
+                lineHeight={Number(theme.getPropertyValue("--memo-line-height"))}
+                listening={false} />
             )}
           </>
         )}
