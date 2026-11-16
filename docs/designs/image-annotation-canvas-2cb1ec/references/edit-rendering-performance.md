@@ -8,7 +8,7 @@ Chromium에서 1080p 이미지 10장을 배치한 뒤 너비를 입력해 저장
 
 ## 선택한 방법과 대안
 
-원본 식별자를 이미지 로딩의 기준으로 삼았다. 같은 식별자로 다시 조회하면 이미 디코딩한 이미지를 사용하고, 다른 원본으로 바뀌면 새로 로드한다. 저장 코드에서는 원본을 추가할 때 새 식별자를 부여하므로 배치 저장과 이미지 로딩을 분리할 수 있다. `useEffectEvent`는 로딩을 시작할 때 최신 Blob을 읽는 데 사용한다. [이미지 표시 코드](../../../../apps/canvas/src/pages/editor/ui/canvas-asset.tsx) [React Effect Event](https://react.dev/reference/react/useEffectEvent)
+원본 식별자를 이미지 로딩의 기준으로 삼았다. 같은 식별자로 다시 조회하면 이미 디코딩한 이미지를 사용하고, 다른 원본으로 바뀌면 새로 로드한다. 저장 코드에서는 원본을 추가할 때 새 식별자를 부여하므로 배치 저장과 이미지 로딩을 분리할 수 있다. `useEffectEvent`는 로딩을 시작할 때 최신 Blob을 읽는 데 사용한다. [이미지 표시 코드](../../../../apps/canvas/src/widgets/editor-canvas/ui/canvas-asset.tsx) [React Effect Event](https://react.dev/reference/react/useEffectEvent)
 
 아래 대안은 변경 내용을 설명하기 위해 사후에 비교했다. 각각의 성능은 측정하지 않았다.
 
