@@ -557,6 +557,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+[캔버스 객체 선택선 제거](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-객체-선택선-제거)는 브라우저 포커스 스타일 외에 Konva가 그리는 두 선에도 적용한다. 현재 코드에는 바깥 테두리와 이미지 및 메모 사이의 구분선이 남아 있다.
+
 [앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)의 검증 기록을 기준으로 남은 배포 전 확인을 이어간다.
 
 캔버스 테스트 실행과 타입 검사 기준은 [테스트의 TypeScript 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-테스트의-typescript-전환)에 있다.
