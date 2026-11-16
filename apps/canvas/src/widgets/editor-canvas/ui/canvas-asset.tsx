@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react"
-import { Group, Image, Rect, Text } from "react-konva"
+import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
 
@@ -20,6 +20,9 @@ type PlacementPatch = Partial<Pick<Placement, "x" | "y" | "width" | "height" | "
 type MemoPatch = { memoId: string } & Size
 type Preview<T> = { id: symbol; value: T }
 
+const selectionStroke = 2
+const seamStroke = 1
+
 function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top" | "bottom") {
   return {
     x: horizontal === "left" ? frame.x : frame.x + frame.width,
@@ -36,6 +39,22 @@ function edgePoint(frame: Frame, side: Side) {
     case "top": return { x: middleX, y: frame.y }
     case "bottom": return { x: middleX, y: frame.y + frame.height }
   }
+}
+
+function seamPoints(frame: Frame, side: Side) {
+  const { x, y } = edgePoint(frame, side)
+  return side === "left" || side === "right"
+    ? [x, frame.y, x, frame.y + frame.height]
+    : [frame.x, y, frame.x + frame.width, y]
+}
+
+function outline(image: Frame, note?: Frame) {
+  if (!note) return image
+  const x = Math.min(image.x, note.x)
+  const y = Math.min(image.y, note.y)
+  const right = Math.max(image.x + image.width, note.x + note.width)
+  const bottom = Math.max(image.y + image.height, note.y + note.height)
+  return { x, y, width: right - x, height: bottom - y }
 }
 
 type Props = {
@@ -244,6 +263,9 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
           </>
         )}
         {selected && <>
+          <Rect {...outline(imageRect, note)} fillEnabled={false} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
+          {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={accent} strokeWidth={seamStroke}
+            strokeScaleEnabled={false} listening={false} />}
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
