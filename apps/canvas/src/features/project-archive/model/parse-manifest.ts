@@ -1,4 +1,4 @@
-import { memoSides, validateMemoFontSize } from "@/entities/project"
+import { memoSides, validateMemoFontSize, validatePlacementTimestamp } from "@/entities/project"
 import { legacyVersion, type Manifest } from "./manifest"
 
 function fields(value: unknown): Record<string, unknown> {
@@ -14,6 +14,12 @@ function string(value: unknown) {
 function number(value: unknown) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Invalid manifest number")
   return value
+}
+
+function timestamp(value: unknown) {
+  const result = number(value)
+  validatePlacementTimestamp(result)
+  return result
 }
 
 function records(value: unknown) {
@@ -44,6 +50,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
     const keepRatio = root.version === version ? placement.keepRatio : undefined
     if (keepRatio !== undefined && typeof keepRatio !== "boolean") throw new Error("Invalid ratio lock")
     const crop = root.version === version && placement.crop !== undefined ? fields(placement.crop) : undefined
+    const updatedAt = Object.hasOwn(placement, "updatedAt") ? timestamp(placement.updatedAt) : undefined
     return {
       id: string(placement.id),
       assetId: string(placement.assetId),
@@ -55,6 +62,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
       quality: number(placement.quality),
       keepRatio,
       crop: crop && { x: number(crop.x), y: number(crop.y), width: number(crop.width), height: number(crop.height) },
+      ...(updatedAt === undefined ? {} : { updatedAt }),
     }
   })
   const memos = records(root.memos).map((memo) => {

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react"
 
 import { BlobImage } from "@/shared/ui"
 
-import { useReadPreview } from "./preview-context"
+import { useReadPreview, type PreviewImage } from "./preview-context"
 
 type Props = { id: string }
 
 export function CardPreview({ id }: Props) {
   const read = useReadPreview()
   const container = useRef<HTMLDivElement>(null)
-  const [preview, setPreview] = useState<Blob>()
+  const [previews, setPreviews] = useState<readonly PreviewImage[]>()
 
   useEffect(() => {
     const element = container.current
@@ -18,8 +18,8 @@ export function CardPreview({ id }: Props) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return
       observer.disconnect()
-      void read(id, controller.signal).then((image) => {
-        if (!controller.signal.aborted) setPreview(image)
+      void read(id, controller.signal).then((images) => {
+        if (!controller.signal.aborted && images) setPreviews(images)
       }).catch(() => undefined)
     })
     observer.observe(element)
@@ -29,7 +29,7 @@ export function CardPreview({ id }: Props) {
     }
   }, [id, read])
 
-  return <div ref={container} className="project-preview">
-    {preview && <BlobImage original={preview} alt="" />}
+  return <div ref={container} className="project-preview project-card-preview">
+    {previews?.map(({ id: imageId, blob }) => <BlobImage key={imageId} original={blob} alt="" />)}
   </div>
 }

@@ -38,7 +38,7 @@ export function createCommitEdit(
 ) {
   return async function commitEdit(
     projectId: string,
-    edit: (tx: WriteTransaction) => Promise<boolean>,
+    edit: (tx: WriteTransaction, updatedAt: number) => Promise<boolean>,
     missingProject: "reject" | "skip" = "reject",
   ) {
     const db = await database()
@@ -51,9 +51,10 @@ export function createCommitEdit(
         throw new Error("Project no longer exists")
       }
       const project = validateProject(record)
-      if (!await edit(tx)) return undefined
+      const updatedAt = Date.now()
+      if (!await edit(tx, updatedAt)) return undefined
 
-      const next = recordProjectEdit(project, Date.now())
+      const next = recordProjectEdit(project, updatedAt)
       await projects.put(next)
       return next
     })

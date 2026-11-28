@@ -14,6 +14,7 @@ export type Placement = {
   id: string
   projectId: string
   assetId: string
+  updatedAt?: number
   x: number
   y: number
   width: number

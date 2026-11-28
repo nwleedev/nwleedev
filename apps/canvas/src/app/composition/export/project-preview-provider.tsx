@@ -9,23 +9,32 @@ import { prepareThumbnail } from "./prepare-export"
 const cardPreviewSize = 320
 
 async function readCardPreview(id: string, signal: AbortSignal) {
+  signal.throwIfAborted()
   const saved = await projects.readDocument(id)
   if (!saved) return undefined
-  const images = exportImages(saved, { includeMemos: false })
-  const bounds = requestBounds(images, 0)
-  if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return undefined
-
-  const scale = Math.min(1, cardPreviewSize / Math.max(bounds.width, bounds.height))
+  signal.throwIfAborted()
+  const images = exportImages(saved, { includeMemos: false }).reverse()
   const theme = getComputedStyle(document.documentElement)
-  const { blob } = await prepareThumbnail({
-    bounds,
-    images,
-    format: "png",
-    quality: 1,
-    ink: theme.getPropertyValue("--text").trim(),
-    paper: theme.getPropertyValue("--surface").trim(),
-  }, scale, signal)
-  return blob
+  const previews = []
+
+  for (const image of images) {
+    signal.throwIfAborted()
+    const bounds = requestBounds([image], 0)
+    if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) continue
+
+    const scale = Math.min(1, cardPreviewSize / Math.max(bounds.width, bounds.height))
+    const { blob } = await prepareThumbnail({
+      bounds,
+      images: [image],
+      format: "png",
+      quality: 1,
+      ink: theme.getPropertyValue("--text").trim(),
+      paper: theme.getPropertyValue("--surface").trim(),
+    }, scale, signal)
+    previews.push({ id: image.id, blob })
+  }
+
+  return previews
 }
 
 export function ProjectPreviewProvider({ children }: PropsWithChildren) {

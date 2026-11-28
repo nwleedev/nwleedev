@@ -1,4 +1,4 @@
-import { applyPlacementGeometry, attachMemo, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementGeometry, attachMemo, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
@@ -7,11 +7,11 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
   return {
     async addImage(projectId: string, asset: Asset, memoVisible: boolean) {
       validateAsset(asset, projectId)
-      await commitEdit(projectId, async (tx) => {
+      await commitEdit(projectId, async (tx, updatedAt) => {
         const placements = tx.objectStore("placements")
         const previous = await placements.index("projectOrder").openCursor(keyPrefix(projectId), "prev")
         await tx.objectStore("assets").add(asset)
-        const placement = placeOriginal(asset, previous?.value.zIndex, maximumQuality)
+        const placement = { ...placeOriginal(asset, previous?.value.zIndex, maximumQuality), updatedAt }
         await placements.add(placement)
         const memo = attachMemo(crypto.randomUUID(), placement)
         await tx.objectStore("memos").add(memoVisible ? memo : { ...memo, hidden: true })
@@ -33,18 +33,18 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
 
     async updateQuality(projectId: string, placementId: string, quality: number) {
       validateQuality(quality)
-      await commitEdit(projectId, async (tx) => {
+      await commitEdit(projectId, async (tx, updatedAt) => {
         const placements = tx.objectStore("placements")
         const placement = await placements.get(placementId)
         if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
         if (placement.quality === quality) return false
-        await placements.put({ ...placement, quality })
+        await placements.put({ ...placement, quality, updatedAt })
         return true
       })
     },
 
     async updatePlacement(projectId: string, placementId: string, change: PlacementGeometry) {
-      return commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx, updatedAt) => {
         const placements = tx.objectStore("placements")
         const placement = await placements.get(placementId)
         if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
@@ -53,7 +53,8 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
 
         const next = applyPlacementGeometry(placement, change)
         validatePlacementGeometry(next, asset)
-        await placements.put(next)
+        if (samePlacementGeometry(placement, next)) return false
+        await placements.put({ ...next, updatedAt })
         return true
       })
     },
@@ -74,4 +75,14 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       return revision !== undefined
     },
   }
+}
+
+function samePlacementGeometry(left: Placement, right: Placement) {
+  const cropMatches = left.crop === right.crop || (
+    left.crop !== undefined && right.crop !== undefined &&
+    left.crop.x === right.crop.x && left.crop.y === right.crop.y &&
+    left.crop.width === right.crop.width && left.crop.height === right.crop.height
+  )
+  return left.x === right.x && left.y === right.y && left.width === right.width &&
+    left.height === right.height && left.keepRatio === right.keepRatio && cropMatches
 }

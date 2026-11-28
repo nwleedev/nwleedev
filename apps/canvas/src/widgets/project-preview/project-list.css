@@ -42,7 +42,42 @@
   font-size: var(--text-meta);
 }
 
+.project-card-preview {
+  aspect-ratio: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, var(--space-16));
+  grid-auto-rows: var(--space-16);
+  gap: var(--space-1);
+  place-items: stretch;
+}
+
+.project-card-preview:empty,
+.project-card-preview:has(> img:only-child) {
+  aspect-ratio: 5 / 4;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: auto;
+}
+
+.project-card-preview img {
+  background: var(--placeholder);
+}
+
+.project-card-preview img:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.project-card-preview img:only-child {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
 @media (max-width: 36rem) {
+  .project-card-preview:empty,
+  .project-card-preview:has(> img:only-child) {
+    aspect-ratio: 4 / 3;
+  }
+
   .project-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);

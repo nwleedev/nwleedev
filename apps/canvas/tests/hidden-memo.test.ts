@@ -12,6 +12,7 @@ after(() => server.close())
 const { exportImages, requestBounds } = await server.ssrLoadModule("/src/features/export-image/model/request.ts") as typeof import("../src/features/export-image/model/request.ts")
 const { buildManifest, format, version } = await server.ssrLoadModule("/src/features/project-archive/model/manifest.ts") as typeof import("../src/features/project-archive/model/manifest.ts")
 const { parseManifest } = await server.ssrLoadModule("/src/features/project-archive/model/parse-manifest.ts") as typeof import("../src/features/project-archive/model/parse-manifest.ts")
+const { restoreDocument } = await server.ssrLoadModule("/src/features/project-archive/model/restore-document.ts") as typeof import("../src/features/project-archive/model/restore-document.ts")
 const { createMemoText } = await server.ssrLoadModule("/src/entities/project/index.ts") as typeof import("../src/entities/project/index.ts")
 
 const original = new Uint8Array([1])
@@ -58,6 +59,37 @@ test("editable manifests retain saved crop and accept version 1 placements", () 
   assert.equal(restored.placements[0].keepRatio, false)
   const legacy = { ...buildManifest(document), version: 1 }
   assert.equal(parseManifest(legacy, format, version).placements[0].crop, undefined)
+})
+
+test("editable manifests retain each committed image timestamp through import", async () => {
+  const updatedAt = 1_783_000_000_123
+  const saved = buildManifest({ ...document, placements: [{ ...placement, updatedAt }] })
+  assert.equal(saved.placements[0].updatedAt, updatedAt)
+
+  const parsed = parseManifest(JSON.parse(JSON.stringify(saved)), format, version)
+  assert.equal(parsed.placements[0].updatedAt, updatedAt)
+
+  const restored = await restoreDocument(parsed, async () => asset.original)
+  assert.equal(restored.placements[0].updatedAt, updatedAt)
+})
+
+test("older editable manifests do not invent image timestamps", async () => {
+  const saved = buildManifest(document)
+  assert.equal(Object.hasOwn(saved.placements[0], "updatedAt"), false)
+
+  const parsed = parseManifest(JSON.parse(JSON.stringify(saved)), format, version)
+  assert.equal(Object.hasOwn(parsed.placements[0], "updatedAt"), false)
+
+  const restored = await restoreDocument(parsed, async () => asset.original)
+  assert.equal(Object.hasOwn(restored.placements[0], "updatedAt"), false)
+})
+
+test("editable manifests reject invalid included image timestamps", () => {
+  const saved = buildManifest(document)
+  for (const updatedAt of ["2026-01-01", -1, 1.5, Number.MAX_SAFE_INTEGER + 1, null]) {
+    const invalid = { ...saved, placements: [{ ...saved.placements[0], updatedAt }] }
+    assert.throws(() => parseManifest(invalid, format, version), `accepted ${String(updatedAt)}`)
+  }
 })
 
 test("a tap at fractional canvas coordinates does not select an export area", () => {

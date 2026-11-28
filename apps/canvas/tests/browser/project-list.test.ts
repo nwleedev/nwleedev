@@ -1,0 +1,264 @@
+import assert from "node:assert/strict"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { test } from "node:test"
+import { fileURLToPath } from "node:url"
+import { chromium, type Page } from "playwright"
+
+const origin = "http://127.0.0.1:5173"
+const temporaryRoot = new URL("../../../../temps/", import.meta.url)
+
+type Color = readonly [number, number, number]
+type Image = { name: string; color: Color }
+type Placement = { id: string; projectId: string; zIndex: number; quality: number; width: number; updatedAt?: number }
+
+async function imageFiles(page: Page, images: readonly Image[]) {
+  const encoded = await page.evaluate((items) => items.map(({ name, color }) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 80
+    canvas.height = 60
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Canvas 2D is unavailable")
+    context.fillStyle = `rgb(${color.join(", ")})`
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    return { name, data: canvas.toDataURL("image/png").split(",")[1] }
+  }), images)
+  return encoded.map(({ name, data }) => ({ name, mimeType: "image/png", buffer: Buffer.from(data, "base64") }))
+}
+
+async function upload(page: Page, images: readonly Image[]) {
+  const files = await imageFiles(page, images)
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
+  await (await chooser).setFiles(files)
+  await page.getByRole("img", { name: "선택한 이미지", exact: true }).waitFor()
+}
+
+async function placements(page: Page): Promise<Placement[]> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<Placement[]>((resolve, reject) => {
+        const request = database.transaction("placements").objectStore("placements").getAll()
+        request.onsuccess = () => resolve(request.result as Placement[])
+        request.onerror = () => reject(request.error)
+      })
+    } finally {
+      database.close()
+    }
+  })
+}
+
+async function waitForPlacements(page: Page, projectId: string, count: number) {
+  await page.waitForFunction(async ({ projectId, count }) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const records = await new Promise<Placement[]>((resolve, reject) => {
+        const request = database.transaction("placements").objectStore("placements").getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return records.filter((placement) => placement.projectId === projectId).length === count
+    } finally {
+      database.close()
+    }
+  }, { projectId, count })
+}
+
+async function waitForSavedValue(page: Page, placementId: string, field: "quality" | "width", value: number) {
+  await page.waitForFunction(async ({ placementId, field, value }) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const saved = await new Promise<Placement | undefined>((resolve, reject) => {
+        const request = database.transaction("placements").objectStore("placements").get(placementId)
+        request.onsuccess = () => resolve(request.result as Placement | undefined)
+        request.onerror = () => reject(request.error)
+      })
+      return saved?.[field] === value
+    } finally {
+      database.close()
+    }
+  }, { placementId, field, value })
+  const saved = (await placements(page)).find(({ id }) => id === placementId)
+  assert.ok(saved)
+  return saved
+}
+
+async function makeBackmostImageMostRecentlyEdited(page: Page, projectId: string) {
+  await page.evaluate(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const transaction = database.transaction("placements", "readwrite")
+      const store = transaction.objectStore("placements")
+      const records = await new Promise<Placement[]>((resolve, reject) => {
+        const request = store.getAll()
+        request.onsuccess = () => resolve(request.result as Placement[])
+        request.onerror = () => reject(request.error)
+      })
+      const backmost = records.filter(({ projectId }) => projectId === id)
+        .sort((left, right) => left.zIndex - right.zIndex)[0]
+      if (!backmost) throw new Error("Backmost image is unavailable")
+      store.put({ ...backmost, updatedAt: Date.now() + 60_000 })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error)
+        transaction.onerror = () => reject(transaction.error)
+      })
+    } finally {
+      database.close()
+    }
+  }, projectId)
+}
+
+async function createProject(page: Page) {
+  await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+  await page.waitForURL("**/projects/*")
+  return new URL(page.url()).pathname.split("/").at(-1) ?? ""
+}
+
+async function returnToList(page: Page) {
+  await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
+  await page.waitForURL(origin + "/")
+}
+
+async function cardImages(page: Page, expectedColors: readonly Color[]) {
+  const card = page.getByRole("link", { name: /제목 없는 프로젝트/ }).first()
+  const images = card.locator("img")
+  await images.nth(expectedColors.length - 1).waitFor()
+  const observed = await images.evaluateAll(async (nodes) => Promise.all(nodes.map(async (node) => {
+    if (!(node instanceof HTMLImageElement)) throw new Error("Card image is unavailable")
+    await node.decode()
+    const pixel = document.createElement("canvas")
+    pixel.width = 1
+    pixel.height = 1
+    const context = pixel.getContext("2d")
+    if (!context) throw new Error("Canvas 2D is unavailable")
+    context.drawImage(node, 0, 0, 1, 1)
+    const color = Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
+    const { width, height } = node.getBoundingClientRect()
+    return { color, area: width * height }
+  })))
+  assert.deepEqual(observed.map(({ color }) => color), expectedColors)
+  assert.ok(observed.slice(1).every(({ area }) => observed[0].area > area), "frontmost image occupies the largest card cell")
+  assert.equal(await card.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
+}
+
+test("upload commits a millisecond timestamp for each image placement", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-upload-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const projectId = await createProject(page)
+    const before = Date.now()
+    await upload(page, [
+      { name: "red.png", color: [220, 30, 40] },
+      { name: "green.png", color: [30, 180, 60] },
+    ])
+    await waitForPlacements(page, projectId, 2)
+    const saved = (await placements(page)).filter((placement) => placement.projectId === projectId)
+    assert.deepEqual(saved.map(({ zIndex }) => zIndex).sort(), [0, 1])
+    assert.ok(saved.every(({ updatedAt }) => Number.isSafeInteger(updatedAt) && updatedAt! >= before && updatedAt! <= Date.now()))
+  } finally {
+    await context.close()
+  }
+})
+
+test("image quality and geometry saves update that image timestamp", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-edits-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const projectId = await createProject(page)
+    await upload(page, [{ name: "edit.png", color: [80, 120, 160] }])
+    await waitForPlacements(page, projectId, 1)
+    const initial = (await placements(page)).find(({ projectId: id }) => id === projectId)
+    assert.ok(initial)
+
+    const beforeQuality = Date.now()
+    const quality = page.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+    await quality.focus()
+    await quality.press("ArrowLeft")
+    const qualitySaved = await waitForSavedValue(page, initial.id, "quality", 99)
+    assert.ok(Number.isSafeInteger(qualitySaved.updatedAt))
+    assert.ok(qualitySaved.updatedAt! >= beforeQuality)
+
+    const beforeGeometry = Date.now()
+    const width = page.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+    await width.fill("90")
+    await width.press("Enter")
+    const geometrySaved = await waitForSavedValue(page, initial.id, "width", 90)
+    assert.ok(Number.isSafeInteger(geometrySaved.updatedAt))
+    assert.ok(geometrySaved.updatedAt! >= beforeGeometry)
+    assert.ok(geometrySaved.updatedAt! > qualitySaved.updatedAt!)
+  } finally {
+    await context.close()
+  }
+})
+
+test("desktop and mobile project cards follow canvas stack order and show the newest project first", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-cards-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const firstId = await createProject(page)
+    await upload(page, [
+      { name: "red.png", color: [220, 30, 40] },
+      { name: "green.png", color: [30, 180, 60] },
+      { name: "blue.png", color: [35, 70, 220] },
+    ])
+    await waitForPlacements(page, firstId, 3)
+    await returnToList(page)
+    const secondId = await createProject(page)
+    await returnToList(page)
+
+    const cards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
+    assert.equal(await cards.count(), 2)
+    assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
+    await cards.nth(1).click()
+    await upload(page, [{ name: "purple.png", color: [140, 50, 190] }])
+    await waitForPlacements(page, firstId, 4)
+    await makeBackmostImageMostRecentlyEdited(page, firstId)
+    await returnToList(page)
+
+    const orderedCards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
+    assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
+    const colors: Color[] = [[140, 50, 190], [35, 70, 220], [30, 180, 60], [220, 30, 40]]
+    await cardImages(page, colors)
+    assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await cardImages(page, colors)
+    assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
+    assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
+    assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
+  } finally {
+    await context.close()
+  }
+})

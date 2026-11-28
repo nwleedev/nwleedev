@@ -6,6 +6,12 @@ const minimumQuality = 0
 export const maximumQuality = 100
 export const memoSides = ["top", "right", "bottom", "left"] as const
 
+export function validatePlacementTimestamp(timestamp: number) {
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || !Number.isFinite(new Date(timestamp).getTime())) {
+    throw new Error("Invalid placement timestamp")
+  }
+}
+
 export function validateQuality(quality: number) {
   if (!Number.isInteger(quality) || quality < minimumQuality || quality > maximumQuality) {
     throw new Error("Invalid placement quality")
@@ -23,6 +29,7 @@ export function validateDocument(document: ProjectDocument) {
     const asset = originals.get(placement.assetId)
     if (!asset || placement.projectId !== project.id) throw new Error("Invalid placement reference")
     validatePlacementGeometry(placement, asset)
+    if (placement.updatedAt !== undefined) validatePlacementTimestamp(placement.updatedAt)
     if (!Number.isSafeInteger(placement.zIndex)) throw new Error("Invalid placement order")
     validateQuality(placement.quality)
   }
