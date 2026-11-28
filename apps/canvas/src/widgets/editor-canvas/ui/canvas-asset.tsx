@@ -1,10 +1,11 @@
-import { memo, useEffect, useEffectEvent, useState } from "react"
+import { memo, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
+import { useOriginal } from "../model/use-original"
 import { ResizeHandle } from "./resize-handle"
 
 const sides = ["left", "right", "top", "bottom"] as const
@@ -72,24 +73,6 @@ type Props = {
   revision: number
   onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
   onResizeMemo: (id: string, size: ChangedSize) => Promise<number | false>
-}
-
-function useOriginal({ id, original }: Asset) {
-  const readOriginal = useEffectEvent(() => original)
-  const [decoded, setDecoded] = useState<HTMLImageElement>()
-
-  useEffect(() => {
-    const url = URL.createObjectURL(readOriginal())
-    const image = new window.Image()
-    image.onload = () => setDecoded(image)
-    image.src = url
-    return () => {
-      image.onload = null
-      URL.revokeObjectURL(url)
-    }
-  }, [id])
-
-  return decoded
 }
 
 type CropGuideProps = { asset: Asset; placement: Placement }
