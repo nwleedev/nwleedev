@@ -134,6 +134,18 @@ async function fitImage(page: Page) {
   return imageBounds(page)
 }
 
+async function openMemo(page: Page) {
+  const bounds = await fitImage(page)
+  const x = (bounds.left + bounds.right) / 2
+  const y = bounds.bottom + 24
+  await page.touchscreen.tap(x, (bounds.top + bounds.bottom) / 2)
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  await memo.waitFor({ state: "visible" })
+  return memo
+}
+
 const viewports = [
   { width: 320, height: 480 },
   { width: 390, height: 844 },
@@ -321,14 +333,7 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   await first.sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
   await first.sheet.waitFor({ state: "hidden" })
 
-  const bounds = await fitImage(page)
-  const x = (bounds.left + bounds.right) / 2
-  const y = bounds.bottom + 24
-  await page.touchscreen.tap(x, (bounds.top + bounds.bottom) / 2)
-  await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
-  const memo = page.getByRole("textbox", { name: "메모", exact: true })
-  await memo.waitFor({ state: "visible" })
+  const memo = await openMemo(page)
   await memo.fill("새로 입력한 메모")
   assert.equal(await memo.inputValue(), "새로 입력한 메모")
 
@@ -338,26 +343,35 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   assert.notDeepEqual(latest.bytes, baseline.bytes)
   assert.equal(latest.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
   await page.reload()
-  const savedBounds = await fitImage(page)
-  const savedX = (savedBounds.left + savedBounds.right) / 2
-  const savedY = savedBounds.bottom + 24
-  await page.touchscreen.tap(savedX, (savedBounds.top + savedBounds.bottom) / 2)
-  await page.touchscreen.tap(savedX, savedY)
-  await page.touchscreen.tap(savedX, savedY)
-  await memo.waitFor({ state: "visible" })
-  assert.equal(await memo.inputValue(), "새로 입력한 메모")
+  assert.equal(await (await openMemo(page)).inputValue(), "새로 입력한 메모")
+})
+
+test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장하고 원본 메모를 다시 열 수 있다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const memo = await openMemo(page)
+  const control = String.fromCodePoint(0x0c)
+  const body = `A${control}<&😀`
+  await memo.fill(body)
+  assert.equal(await memo.inputValue(), body)
+
+  const { sheet } = await openSheet(page)
+  await sheet.getByText("SVG", { exact: true }).tap()
+  const svg = await downloadImage(page)
+  assert.match(svg.name, /\.nwlee\.svg$/)
+  const content = await page.evaluate((source) => {
+    const document = new DOMParser().parseFromString(source, "image/svg+xml")
+    return { error: document.querySelector("parsererror")?.textContent, body: document.querySelector("text")?.textContent }
+  }, svg.bytes.toString())
+  assert.equal(content.error, undefined)
+  assert.equal(content.body, "A\uFFFD<&😀")
+
+  await page.reload()
+  assert.equal(await (await openMemo(page)).inputValue(), body)
 })
 
 test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시트를 열지 않으며 재시도할 수 있다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
-  const bounds = await fitImage(page)
-  const x = (bounds.left + bounds.right) / 2
-  const y = bounds.bottom + 24
-  await page.touchscreen.tap(x, (bounds.top + bounds.bottom) / 2)
-  await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
-  const memo = page.getByRole("textbox", { name: "메모", exact: true })
-  await memo.waitFor({ state: "visible" })
+  const memo = await openMemo(page)
 
   const restore = await page.evaluateHandle(() => {
     const transaction = IDBDatabase.prototype.transaction
@@ -385,14 +399,7 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   assert.equal(saved.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
   await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
   await page.reload()
-  const reopened = await fitImage(page)
-  const reopenedX = (reopened.left + reopened.right) / 2
-  const reopenedY = reopened.bottom + 24
-  await page.touchscreen.tap(reopenedX, (reopened.top + reopened.bottom) / 2)
-  await page.touchscreen.tap(reopenedX, reopenedY)
-  await page.touchscreen.tap(reopenedX, reopenedY)
-  await memo.waitFor({ state: "visible" })
-  assert.equal(await memo.inputValue(), "저장 실패 후 남아야 하는 메모")
+  assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
 
 test("모바일 미리보기 배율은 시트를 다시 열어도 유지되고 다른 탭에서 이미지를 편집하면 초기화된다", async (t) => {

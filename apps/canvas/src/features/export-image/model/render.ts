@@ -137,7 +137,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     }
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
-    const { textBox, lines, clipped, fontSize, lineHeight } = layoutMemo(context, memo)
+    const { textBox, lines, clipped, fontSize, lineHeight } = layoutMemo(context, memo, format)
     clippedMemo ||= clipped
     if (svg) {
       const id = `memo-${markup.length}`

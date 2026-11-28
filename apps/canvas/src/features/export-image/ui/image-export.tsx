@@ -121,7 +121,7 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
   const request = useMemo<ExportRequest | undefined>(() => {
     if (bounds && fitsOutput(bounds)) return { ...settings, bounds }
   }, [bounds, settings])
-  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds), [images, bounds])
+  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds, format), [images, bounds, format])
   const { current, imageUrl: outputUrl } = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob
