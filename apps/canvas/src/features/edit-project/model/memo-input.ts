@@ -4,6 +4,21 @@ import { memoSave } from "./memo-save"
 
 const idleDelay = 500
 
+type InputSelection = { value: string; start: number; end: number }
+
+function changeAtSelection(before: InputSelection, after: string, caret: number) {
+  const delta = after.length - before.value.length
+  const deletesFromCaret = before.start === before.end && delta < 0
+  const start = deletesFromCaret ? caret : before.start
+  const end = deletesFromCaret ? caret - delta : before.end
+  const insertedEnd = end + delta
+  if (end > before.value.length || insertedEnd < start) return undefined
+  if (before.value.slice(0, start) !== after.slice(0, start)) return undefined
+  if (before.value.slice(end) !== after.slice(insertedEnd)) return undefined
+
+  return { index: start, length: end - start, value: after.slice(start, insertedEnd) }
+}
+
 function changedRange(before: string, after: string) {
   const previous = Array.from(before)
   const current = Array.from(after)
@@ -30,6 +45,7 @@ export function bindMemoInput(
   const text = createMemoText()
   const writer = memoSave(memoId, text.takeUpdate, save)
   const merged = new Set<string>()
+  let selection: InputSelection | undefined
   let composing = false
   let deferred: readonly MemoUpdate[] = []
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -68,15 +84,26 @@ export function bindMemoInput(
     timeout = setTimeout(() => void persist(), idleDelay)
   }
 
+  function rememberSelection() {
+    if (composing) return
+    selection = { value: input.value, start: input.selectionStart, end: input.selectionEnd }
+  }
+
   function accept() {
+    if (composing) return
+    const before = selection
+    selection = undefined
     const previous = text.read()
-    if (composing || input.value === previous) return
-    const { index, length, value } = changedRange(previous, input.value)
+    const next = input.value
+    if (next === previous) return
+    const selectedChange = before?.value === previous ? changeAtSelection(before, next, input.selectionStart) : undefined
+    const { index, length, value } = selectedChange ?? changedRange(previous, next)
     text.replace(index, length, value)
     scheduleSave()
   }
 
   function startComposition() {
+    rememberSelection()
     composing = true
     clearTimeout(timeout)
   }
@@ -89,6 +116,7 @@ export function bindMemoInput(
     if (text.hasPending() || writer.hasPending()) scheduleSave()
   }
 
+  input.addEventListener("beforeinput", rememberSelection)
   input.addEventListener("input", accept)
   input.addEventListener("compositionstart", startComposition)
   input.addEventListener("compositionend", endComposition)
@@ -108,6 +136,7 @@ export function bindMemoInput(
     dispose() {
       disposed = true
       clearTimeout(timeout)
+      input.removeEventListener("beforeinput", rememberSelection)
       input.removeEventListener("input", accept)
       input.removeEventListener("compositionstart", startComposition)
       input.removeEventListener("compositionend", endComposition)

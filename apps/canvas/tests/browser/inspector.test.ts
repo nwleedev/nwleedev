@@ -228,6 +228,49 @@ test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하�
   assert.equal(await memo.inputValue(), "그림의 자세를 참고")
 })
 
+test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면 두 삭제가 모두 저장된다", async (t) => {
+  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+  const color: Color = [30, 150, 75]
+  await upload(page, [{ name: "memo.png", color }])
+
+  async function waitForBody(tab: Page, body: string) {
+    await tab.waitForFunction((value) => (
+      document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메모"]')?.value === value
+    ), body)
+  }
+
+  async function openMemo(tab: Page) {
+    const bounds = await fitImage(tab, color)
+    await tab.mouse.dblclick(center(bounds).x, bounds.bottom + 24)
+    const memo = tab.getByRole("textbox", { name: "메모", exact: true })
+    await memo.waitFor()
+    return memo
+  }
+
+  const first = await openMemo(page)
+  const repeated = "가가가가"
+  await first.fill(repeated)
+  await waitForMemoSave(page)
+
+  const other = await context.newPage()
+  other.setDefaultTimeout(5000)
+  await other.goto(page.url())
+  const second = await openMemo(other)
+  await waitForBody(other, repeated)
+
+  await Promise.all([
+    first.evaluate((memo: HTMLTextAreaElement) => memo.setSelectionRange(0, 0)),
+    second.evaluate((memo: HTMLTextAreaElement) => memo.setSelectionRange(memo.value.length - 1, memo.value.length)),
+  ])
+  await Promise.all([first.press("Delete"), second.press("Backspace")])
+
+  const expected = repeated.slice(1, -1)
+  await Promise.all([waitForBody(page, expected), waitForBody(other, expected)])
+  await other.reload()
+  await openMemo(other)
+  await waitForBody(other, expected)
+})
+
 test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하고 스크롤을 유지한다", async (t) => {
   const { page } = await openEditor(t, { width: 1024, height: 480 })
   const red: Color = [220, 30, 40]
