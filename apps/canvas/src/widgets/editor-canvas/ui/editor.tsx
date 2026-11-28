@@ -63,6 +63,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 export function Editor({ document }: Props) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const titleArea = useRef<HTMLDivElement>(null)
+  const inspectorPanel = useRef<HTMLElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
   const [scaleHost, setScaleHost] = useState<HTMLDivElement | null>(null)
@@ -105,6 +106,7 @@ export function Editor({ document }: Props) {
               document={document}
               mobile={mobile}
               topOverlay={titleArea}
+              inspectorPanel={inspectorPanel}
               zoomHost={zoomHost}
               scaleHost={scaleHost}
               modeHost={modeHost}
@@ -144,6 +146,7 @@ export function Editor({ document }: Props) {
           desktop={!mobile}
         />
         {!output.active && <Inspector
+          panelRef={inspectorPanel}
           mobile={mobile}
           open={inspector.open && Boolean(placement)}
           closeRef={inspector.closeButton}

@@ -27,17 +27,17 @@ async function openEditor(t: TestContext, viewport: { width: number; height: num
   return { context, page }
 }
 
-async function upload(page: Page, images: readonly Image[]) {
-  const encoded = await page.evaluate((items) => items.map(({ name, color }) => {
+async function upload(page: Page, images: readonly Image[], size = { width: 120, height: 90 }) {
+  const encoded = await page.evaluate(({ items, size }) => items.map(({ name, color }) => {
     const canvas = document.createElement("canvas")
-    canvas.width = 120
-    canvas.height = 90
+    canvas.width = size.width
+    canvas.height = size.height
     const context = canvas.getContext("2d")
     if (!context) throw new Error("Canvas 2D is unavailable")
     context.fillStyle = `rgb(${color.join(", ")})`
     context.fillRect(0, 0, canvas.width, canvas.height)
     return { name, data: canvas.toDataURL("image/png").split(",")[1] }
-  }), images)
+  }), { items: images, size })
   const files = encoded.map(({ name, data }) => ({
     name,
     mimeType: "image/png",
@@ -442,6 +442,56 @@ test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하�
   assert.equal(await panel.getByText("same.png", { exact: true }).count(), 1)
   assert.deepEqual(await panel.evaluate((element) => ({ page: window.scrollY, panel: element.scrollTop })), scrollBefore)
 })
+
+for (const { viewport, size, touch } of [
+  { viewport: { width: 1440, height: 900 }, size: { width: 1040, height: 500 }, touch: false },
+  { viewport: { width: 390, height: 844 }, size: { width: 320, height: 280 }, touch: true },
+  { viewport: { width: 320, height: 480 }, size: { width: 320, height: 280 }, touch: true },
+]) {
+  test(`${viewport.width}px에서 전체 보기를 누르면 열린 속성 패널이 이미지와 메모를 가리지 않는다`, async (t) => {
+    const { page } = await openEditor(t, viewport, touch)
+    const color: Color = [220, 30, 40]
+    await upload(page, [{ name: "fit.png", color }], size)
+    const initial = await fitImage(page, color)
+
+    if (touch) await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+    else await page.mouse.dblclick(center(initial).x, center(initial).y)
+    const panel = page.getByRole("complementary", { name: "이미지 속성", exact: true })
+    await panel.waitFor()
+    assert.deepEqual(await imageBounds(page, color), initial)
+
+    await fitImage(page, color)
+    const content = await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
+      const context = node.getContext("2d")
+      if (!context) throw new Error("Canvas 2D is unavailable")
+      const { width, height } = node
+      const { data } = context.getImageData(0, 0, width, height)
+      const canvas = node.getBoundingClientRect()
+      const bounds = { left: width, top: height, right: 0, bottom: 0 }
+      for (let index = 3; index < data.length; index += 4) {
+        if (data[index] === 0) continue
+        const pixel = (index - 3) / 4
+        const x = pixel % width
+        const y = Math.floor(pixel / width)
+        bounds.left = Math.min(bounds.left, x)
+        bounds.top = Math.min(bounds.top, y)
+        bounds.right = Math.max(bounds.right, x + 1)
+        bounds.bottom = Math.max(bounds.bottom, y + 1)
+      }
+      return {
+        left: canvas.left + bounds.left, top: canvas.top + bounds.top,
+        right: canvas.left + bounds.right, bottom: canvas.top + bounds.bottom,
+      }
+    })
+    const position = await panel.boundingBox()
+    assert.ok(position)
+    assert.ok(content.right > content.left && content.bottom > content.top)
+    assert.ok(content.right <= position.x || content.bottom <= position.y ||
+      content.left >= position.x + position.width || content.top >= position.y + position.height,
+    `그려진 작업 범위 ${JSON.stringify(content)}가 속성 패널 ${JSON.stringify(position)}에 겹쳤다`)
+  })
+}
 
 test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메모를 두 번 탭해 편집한다", async (t) => {
   const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)

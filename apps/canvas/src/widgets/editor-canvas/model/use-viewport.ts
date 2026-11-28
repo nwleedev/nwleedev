@@ -1,13 +1,13 @@
 import type { Selection } from "./selection"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
+import type { Rect } from "@/entities/project"
 
-import { classifyPointerStart, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
+import { classifyPointerStart, fitViewport, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
 
 const wheelRate = 0.002
 const zoomStep = 1.25
 const tapSlop = 6
-const fitPadding = 24
 const linePixels = 16
 const wheelPixelSteps = [40, 100, 120]
 
@@ -234,7 +234,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
-  function fit(topInset: number) {
+  function fit(topInset: number, panel?: Rect) {
     const canvas = stage.current
     const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
     if (!canvas || !bounds?.width || !bounds.height) {
@@ -242,15 +242,8 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       return
     }
     const { width, height } = canvas.size()
-    const availableHeight = Math.max(0, height - topInset)
-    const scale = Math.min(1, Math.max(Number.EPSILON, Math.min(
-      (width - 2 * fitPadding) / bounds.width, (availableHeight - 2 * fitPadding) / bounds.height,
-    )))
-    setView({
-      scale,
-      x: (width - bounds.width * scale) / 2 - bounds.x * scale,
-      y: topInset + (availableHeight - bounds.height * scale) / 2 - bounds.y * scale,
-    })
+    const area = { x: 0, y: topInset, width, height: Math.max(0, height - topInset) }
+    setView(fitViewport(bounds, area, panel))
   }
 
   return {

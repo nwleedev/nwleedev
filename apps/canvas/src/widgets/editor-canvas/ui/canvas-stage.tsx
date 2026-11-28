@@ -24,6 +24,7 @@ type Props = {
   scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLDivElement | null>
+  inspectorPanel: RefObject<HTMLElement | null>
   selected?: Selection
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
@@ -44,7 +45,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo, children }: PropsWithChildren<Props>) {
+export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo, children }: PropsWithChildren<Props>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -64,11 +65,18 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
 
   function fitVisibleCanvas() {
     if (!container.current || !topOverlay.current) return
-    const canvasTop = container.current.getBoundingClientRect().top
+    const canvas = container.current.getBoundingClientRect()
     const titleBottom = topOverlay.current.getBoundingClientRect().bottom
     const headerBottom = topOverlay.current.parentElement?.getBoundingClientRect().bottom ?? titleBottom
-    const topInset = Math.max(headerBottom, titleBottom) - canvasTop
-    viewport.fit(Math.max(0, topInset))
+    const topInset = Math.max(headerBottom, titleBottom) - canvas.top
+    const panel = inspectorPanel.current?.getBoundingClientRect()
+    const obstruction = panel && {
+      x: panel.left - canvas.left,
+      y: panel.top - canvas.top,
+      width: panel.width,
+      height: panel.height,
+    }
+    viewport.fit(Math.max(0, topInset), obstruction)
   }
 
   useEffect(() => {

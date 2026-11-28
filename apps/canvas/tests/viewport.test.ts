@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { classifyPointerStart, shouldCancelGesture, zoomAt, zoomTo } from "../src/widgets/editor-canvas/model/viewport.ts"
+import { classifyPointerStart, fitViewport, shouldCancelGesture, zoomAt, zoomTo } from "../src/widgets/editor-canvas/model/viewport.ts"
 
 test("zoom keeps the document point under the pointer fixed after the view moves", () => {
   const view = { x: 60, y: -30, scale: 2 }
@@ -62,6 +62,29 @@ test("absolute zoom applies an in-range scale around the supplied anchor", () =>
   assert.deepEqual(zoomed, { x: 90, y: 0, scale: 1.5 })
   assert.equal((anchor.x - zoomed.x) / zoomed.scale, 60)
   assert.equal((anchor.y - zoomed.y) / zoomed.scale, 60)
+})
+
+test("fitting a wide composition below the open inspector preserves its full scale", () => {
+  const area = { x: 0, y: 0, width: 400, height: 600 }
+  const panel = { x: 260, y: 0, width: 120, height: 400 }
+  const content = { x: -23, y: 45, width: 330, height: 40 }
+  const fitted = fitViewport(content, area, panel)
+
+  assert.equal(fitted.scale, 1)
+  assert.equal(fitted.x + content.x, (area.width - content.width) / 2)
+  assert.ok(fitted.y + content.y >= panel.y + panel.height)
+  assert.ok(fitted.y + content.y + content.height <= area.height)
+})
+
+test("fitting keeps a small composition centered when the inspector is clear of it", () => {
+  const area = { x: 0, y: 60, width: 900, height: 600 }
+  const panel = { x: 650, y: 75, width: 220, height: 540 }
+  const content = { x: -30, y: 70, width: 200, height: 160 }
+  const fitted = fitViewport(content, area, panel)
+
+  assert.equal(fitted.scale, 1)
+  assert.equal(fitted.x + content.x, (area.width - content.width) / 2)
+  assert.equal(fitted.y + content.y, area.y + (area.height - content.height) / 2)
 })
 
 test("a mouse press on an image selects it and starts a move", () => {

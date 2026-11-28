@@ -20,6 +20,7 @@ type InspectorProps = {
   onResizeModeChange: (mode: PlacementResizeMode) => void
   close: () => void
   closeRef: Ref<HTMLButtonElement>
+  panelRef: Ref<HTMLElement>
   editPlacement: (id: string, change: PlacementGeometry) => Promise<number | false>
 }
 
@@ -44,11 +45,11 @@ type MemoSettingsProps = {
 
 type SelectionSummaryProps = { asset: Asset }
 
-export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, editPlacement }: InspectorProps) {
+export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, panelRef, editPlacement }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
-    <aside id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-open={open}>
+    <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-open={open}>
       {mobile ? (
         <Tabs className="editor-inspector-tabs" selectedKey={section}
           onSelectionChange={(key) => {
