@@ -7,6 +7,9 @@ export type Viewport = Point & {
   scale: number
 }
 
+export const minimumZoom = 0.01
+export const maximumZoom = 16
+
 export const initialViewport: Viewport = {
   x: 0,
   y: 0,
@@ -22,6 +25,11 @@ export function zoomAt(view: Viewport, point: Point, scale: number): Viewport {
     y: point.y - documentY * scale,
     scale,
   }
+}
+
+export function zoomTo(view: Viewport, point: Point, scale: number): Viewport {
+  const boundedScale = Math.max(minimumZoom, Math.min(maximumZoom, scale))
+  return zoomAt(view, point, boundedScale)
 }
 
 export function classifyPointerStart(input: {

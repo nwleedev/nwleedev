@@ -1,3 +1,4 @@
+import { FileArchive } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { useState } from "react"
 
@@ -30,6 +31,7 @@ export function ProjectDownload({ title, beforeDownload }: Props) {
   return (
     <div>
       <Button type="button" isDisabled={status === "pending"} onPress={() => void download()}>
+        <FileArchive aria-hidden="true" />
         <span className="archive-download-label">{status === "pending" ? "편집 파일 준비 중" : "편집 파일 저장"}</span>
         <span className="archive-download-compact">{status === "pending" ? "준비 중" : "ZIP 저장"}</span>
       </Button>

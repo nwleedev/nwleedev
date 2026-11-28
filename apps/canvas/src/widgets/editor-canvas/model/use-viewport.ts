@@ -2,14 +2,12 @@ import type { Selection } from "./selection"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 
-import { classifyPointerStart, initialViewport, shouldCancelGesture, zoomAt, type Point, type Viewport } from "./viewport"
+import { classifyPointerStart, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
 
 const wheelRate = 0.002
 const zoomStep = 1.25
 const tapSlop = 6
 const fitPadding = 24
-const minimumZoom = 0.01
-const maximumZoom = 16
 const linePixels = 16
 const wheelPixelSteps = [40, 100, 120]
 
@@ -32,8 +30,7 @@ function distance(a: Point, b: Point) {
 }
 
 function scaled(current: Viewport, point: Point, factor: number) {
-  const scale = Math.max(minimumZoom, Math.min(maximumZoom, current.scale * factor))
-  return zoomAt(current, point, scale)
+  return zoomTo(current, point, current.scale * factor)
 }
 
 export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void, stageReady: boolean) {
@@ -219,11 +216,22 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     setView((current) => scaled(current, point, factor))
   }
 
-  function zoom(inward: boolean) {
+  function canvasCenter() {
     const canvas = stage.current
-    if (!canvas) return
-    const point = { x: canvas.width() / 2, y: canvas.height() / 2 }
-    setView((current) => scaled(current, point, inward ? zoomStep : 1 / zoomStep))
+    if (!canvas) return undefined
+    return { x: canvas.width() / 2, y: canvas.height() / 2 }
+  }
+
+  function setZoom(scale: number) {
+    const point = canvasCenter()
+    if (!point) return
+    setView((current) => zoomTo(current, point, scale))
+  }
+
+  function zoom(inward: boolean) {
+    const point = canvasCenter()
+    if (!point) return
+    setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
   function fit(topInset: number, visibleBottom?: number) {
@@ -246,7 +254,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   return {
-    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, fit,
+    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, setZoom, fit,
     dragCancelled: () => cancelled.current,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }

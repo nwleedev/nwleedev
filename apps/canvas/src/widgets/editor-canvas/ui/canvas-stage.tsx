@@ -1,6 +1,7 @@
 import { Hand, Maximize, Minus, MousePointer2, Plus } from "lucide-react"
 import type { Selection } from "../model/selection"
-import { Button } from "react-aria-components/Button"
+import { ToggleButton } from "react-aria-components/ToggleButton"
+import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
@@ -8,16 +9,18 @@ import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
 
-import { IconButton } from "@/shared/ui"
+import { IconButton, PercentSlider } from "@/shared/ui"
 
 import { useViewport } from "../model/use-viewport"
+import { maximumZoom, minimumZoom } from "../model/viewport"
 import { MemoField } from "@/features/edit-project"
 import { CanvasAsset } from "./canvas-asset"
 
 type Props = {
   document: ProjectDocument
   zoomHost: HTMLDivElement | null
-  toolsHost: HTMLDivElement | null
+  scaleHost: HTMLDivElement | null
+  modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLDivElement | null>
   bottomOverlay?: RefObject<HTMLElement | null>
   selected?: Selection
@@ -27,7 +30,19 @@ type Props = {
   onResizeMemo: (id: string, size: Size) => Promise<number | false>
 }
 
-export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomOverlay, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
+function sliderValue(scale: number) {
+  const percentage = Math.round(scale * 100)
+  return Math.max(minimumZoom * 100, Math.min(maximumZoom * 100, percentage))
+}
+
+function zoomLabel(scale: number) {
+  const percentage = scale * 100
+  if (percentage < 0.1) return "<0.1%"
+  if (percentage < 10) return `${percentage.toFixed(1)}%`
+  return `${Math.round(percentage)}%`
+}
+
+export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, bottomOverlay, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
@@ -79,21 +94,28 @@ export function CanvasStage({ document, zoomHost, toolsHost, topOverlay, bottomO
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
-      {toolsHost && createPortal(
-        <div className="editor-mode">
-          <Button type="button" aria-label="선택" aria-pressed={!viewport.hand} onPress={() => viewport.setHand(false)}>
+      {modeHost && createPortal(
+        <ToggleButtonGroup className="editor-mode" aria-label="캔버스 조작 도구" selectionMode="single" disallowEmptySelection
+          selectedKeys={viewport.hand ? ["hand"] : ["select"]}
+          onSelectionChange={(keys) => viewport.setHand(keys.has("hand"))}>
+          <ToggleButton id="select" aria-label="선택">
             <MousePointer2 aria-hidden="true" />
-          </Button>
-          <Button type="button" aria-label="화면 이동" aria-pressed={viewport.hand} onPress={() => viewport.setHand(true)}>
+          </ToggleButton>
+          <ToggleButton id="hand" aria-label="화면 이동">
             <Hand aria-hidden="true" />
-          </Button>
-        </div>,
-        toolsHost,
+          </ToggleButton>
+        </ToggleButtonGroup>,
+        modeHost,
+      )}
+      {scaleHost && createPortal(
+        <PercentSlider label="캔버스 배율" hideValue minValue={minimumZoom * 100} maxValue={maximumZoom * 100} step={1}
+          value={sliderValue(viewport.view.scale)} onChange={(percentage) => viewport.setZoom(percentage / 100)} />,
+        scaleHost,
       )}
       {zoomHost && createPortal(
         <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
           <IconButton type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></IconButton>
-          <output aria-label="확대율">{Math.round(viewport.view.scale * 100)}%</output>
+          <output aria-label="확대율">{zoomLabel(viewport.view.scale)}</output>
           <IconButton type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></IconButton>
           <TooltipTrigger>
             <IconButton type="button" aria-label="전체 보기" onPress={() => fitVisibleCanvas()}>

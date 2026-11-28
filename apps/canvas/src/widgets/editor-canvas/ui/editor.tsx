@@ -1,6 +1,7 @@
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Download, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
+import type { Ref } from "react"
 import { useRef, useState, useSyncExternalStore } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
@@ -30,11 +31,38 @@ function isMobileLayout() {
 
 type Props = { document: ProjectDocument }
 
+type ImageExportTriggerProps = {
+  active: boolean
+  isDisabled: boolean
+  triggerRef: Ref<HTMLButtonElement>
+  onPress: () => void
+}
+
+function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
+  return (
+    <TooltipTrigger>
+      <IconButton
+        ref={triggerRef}
+        className="image-export-trigger"
+        type="button"
+        aria-label="이미지 내보내기"
+        aria-expanded={active}
+        isDisabled={isDisabled}
+        onPress={onPress}
+      >
+        <Download aria-hidden="true" />
+      </IconButton>
+      <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
+    </TooltipTrigger>
+  )
+}
+
 export function Editor({ document }: Props) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const titleArea = useRef<HTMLDivElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
-  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null)
+  const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
+  const [scaleHost, setScaleHost] = useState<HTMLDivElement | null>(null)
   const inspector = useInspectorPanel(mobile)
   const {
     placement, selectedId, original, memo, cropActive, selectPlacement,
@@ -49,33 +77,24 @@ export function Editor({ document }: Props) {
     return readSavedRevision()
   }
 
-  const exportTrigger = (
-    <TooltipTrigger>
-      <IconButton
-        ref={output.trigger}
-        className="image-export-trigger"
-        type="button"
-        aria-label="이미지 내보내기"
-        aria-expanded={output.active}
-        isDisabled={output.pending}
-        onPress={() => {
-          void output.toggle()
-        }}
-      >
-        <Download aria-hidden="true" />
-      </IconButton>
-      <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
-    </TooltipTrigger>
-  )
-
   return (
     <>
-      <EditorHeader title={document.project.title} titleAreaRef={titleArea}>
-        <div className="editor-file-actions" role="group" aria-label="파일 작업">
-          <div className="editor-archive-slot">
-            <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
-          </div>
-          {exportTrigger}
+      <EditorHeader title={document.project.title} titleAreaRef={titleArea}
+        toolbar={
+          <>
+            <ImageUpload onAdded={(placementId) => {
+              selectPlacement(placementId)
+              inspector.revealOnDesktop()
+            }} />
+            <div className="editor-mode-slot" ref={setModeHost} />
+            <div className="editor-export-slot">
+              <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
+                onPress={() => { void output.toggle() }} />
+            </div>
+          </>
+        }>
+        <div className="editor-archive-slot">
+          <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
         </div>
       </EditorHeader>
       {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
@@ -87,7 +106,8 @@ export function Editor({ document }: Props) {
               topOverlay={titleArea}
               bottomOverlay={inspector.mobileOpen && !output.active ? inspector.panel : undefined}
               zoomHost={zoomHost}
-              toolsHost={toolsHost}
+              scaleHost={scaleHost}
+              modeHost={modeHost}
               selected={selectedId}
               cropping={cropActive}
               onSelect={(next) => {
@@ -99,13 +119,7 @@ export function Editor({ document }: Props) {
             />
           </MemoSession>
           <div className="editor-dock">
-            <div className="editor-tools" role="group" aria-label="편집 도구">
-              <div ref={setToolsHost} />
-              <ImageUpload onAdded={(placementId) => {
-                selectPlacement(placementId)
-                inspector.revealOnDesktop()
-              }} />
-            </div>
+            <div ref={setScaleHost} className="editor-scale-slot" />
             <div ref={setZoomHost} className="editor-zoom-slot" />
             {mobile && selectedId && !output.active && !inspector.mobileOpen && (
               <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { classifyPointerStart, shouldCancelGesture, zoomAt } from "../src/widgets/editor-canvas/model/viewport.ts"
+import { classifyPointerStart, shouldCancelGesture, zoomAt, zoomTo } from "../src/widgets/editor-canvas/model/viewport.ts"
 
 test("zoom keeps the document point under the pointer fixed after the view moves", () => {
   const view = { x: 60, y: -30, scale: 2 }
@@ -28,6 +28,40 @@ test("zoom uses the requested absolute scale when zooming out around an off-cent
   assert.deepEqual(zoomed, { x: -35, y: 5, scale: 0.25 })
   assert.equal((pointer.x - zoomed.x) / zoomed.scale, -200)
   assert.equal((pointer.y - zoomed.y) / zoomed.scale, 100)
+})
+
+test("absolute zoom clamps below the interactive minimum and keeps the anchor fixed", () => {
+  const view = { x: 15, y: -20, scale: 0.5 }
+  const anchor = { x: -85, y: 30 }
+
+  const zoomed = zoomTo(view, anchor, 0.001)
+
+  assert.deepEqual(zoomed, { x: -83, y: 29, scale: 0.01 })
+  assert.equal((anchor.x - zoomed.x) / zoomed.scale, -200)
+  assert.equal((anchor.y - zoomed.y) / zoomed.scale, 100)
+  assert.deepEqual(view, { x: 15, y: -20, scale: 0.5 })
+})
+
+test("absolute zoom clamps above the interactive maximum and keeps the anchor fixed", () => {
+  const view = { x: 60, y: -30, scale: 2 }
+  const anchor = { x: 180, y: 90 }
+
+  const zoomed = zoomTo(view, anchor, 32)
+
+  assert.deepEqual(zoomed, { x: -780, y: -870, scale: 16 })
+  assert.equal((anchor.x - zoomed.x) / zoomed.scale, 60)
+  assert.equal((anchor.y - zoomed.y) / zoomed.scale, 60)
+})
+
+test("absolute zoom applies an in-range scale around the supplied anchor", () => {
+  const view = { x: 60, y: -30, scale: 2 }
+  const anchor = { x: 180, y: 90 }
+
+  const zoomed = zoomTo(view, anchor, 1.5)
+
+  assert.deepEqual(zoomed, { x: 90, y: 0, scale: 1.5 })
+  assert.equal((anchor.x - zoomed.x) / zoomed.scale, 60)
+  assert.equal((anchor.y - zoomed.y) / zoomed.scale, 60)
 })
 
 test("a mouse press on an image selects it and starts a move", () => {
