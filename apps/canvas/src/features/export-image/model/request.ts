@@ -3,6 +3,7 @@ import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect } fro
 import { exportBounds } from "@/shared/export"
 
 export type ExportFormat = "png" | "jpg" | "svg"
+export type MemoTypography = { fontFamily: string; lineHeightRatio: number }
 export type Region = { kind: "rectangle" | "ellipse" | "freehand"; points: readonly { x: number; y: number }[] }
 export type ExportImage = {
   id: string
@@ -21,6 +22,7 @@ export type ExportRequest = {
   images: readonly ExportImage[]
   ink: string
   paper: string
+  memoTypography?: MemoTypography
 }
 export type ExportResult = { blob: Blob; clippedMemo: boolean }
 export type RenderExport = (request: ExportRequest, signal: AbortSignal) => Promise<ExportResult>

@@ -116,12 +116,19 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
       ...exportRequestFormat(format, quality), images,
       ink: theme.getPropertyValue("--text").trim(),
       paper: theme.getPropertyValue("--surface").trim(),
+      memoTypography: {
+        fontFamily: theme.getPropertyValue("--memo-font-family").trim(),
+        lineHeightRatio: Number(theme.getPropertyValue("--memo-line-height")),
+      },
     }
   }, [format, images, quality])
   const request = useMemo<ExportRequest | undefined>(() => {
     if (bounds && fitsOutput(bounds)) return { ...settings, bounds }
   }, [bounds, settings])
-  const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds, format), [images, bounds, format])
+  const { fontFamily, lineHeightRatio } = settings.memoTypography
+  const clippedMemo = useMemo(() => {
+    if (bounds && fitsOutput(bounds)) return hasClippedMemo(images, bounds, format, { fontFamily, lineHeightRatio })
+  }, [images, bounds, format, fontFamily, lineHeightRatio])
   const { current, imageUrl: outputUrl } = usePreview(request)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob

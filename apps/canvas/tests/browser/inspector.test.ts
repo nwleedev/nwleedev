@@ -228,6 +228,44 @@ test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하�
   assert.equal(await memo.inputValue(), "그림의 자세를 참고")
 })
 
+test("SVG 메모가 단어 사이에서 줄을 바꾸고 편집기에서 보이는 세 번째 줄까지 담는다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const color: Color = [30, 150, 75]
+  await upload(page, [{ name: "memo.png", color }])
+  const bounds = await fitImage(page, color)
+  await page.mouse.dblclick(center(bounds).x, bounds.bottom + 24)
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  const words = ["LABEL", "REPORT", "THIRD"]
+  const body = `${words[0]} ${words[1]}\n${words[2]}`
+  await memo.fill(body)
+  const editorLineHeight = await memo.evaluate((field) => parseFloat(getComputedStyle(field).lineHeight))
+
+  const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  await trigger.click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  await panel.getByText("SVG", { exact: true }).click()
+  const ready = page.waitForEvent("download")
+  await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
+  const download = await ready
+  const chunks = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const lines = await page.evaluate((source) => {
+    const svg = new DOMParser().parseFromString(source, "image/svg+xml")
+    return Array.from(svg.querySelectorAll("text"), (line) => ({ text: line.textContent, y: Number(line.getAttribute("y")) }))
+  }, Buffer.concat(chunks).toString())
+  assert.deepEqual(lines.map(({ text }) => text), words)
+  assert.deepEqual(lines.slice(1).map(({ y }, index) => y - lines[index].y), [editorLineHeight, editorLineHeight])
+  const warning = panel.getByRole("alert").filter({ hasText: "일부 잘립니다" })
+  assert.equal(await warning.count(), 0)
+
+  await panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
+  await panel.waitFor({ state: "hidden" })
+  await memo.fill(`${body}\nFOURTH`)
+  await trigger.click()
+  await panel.getByText("SVG", { exact: true }).click()
+  await warning.waitFor()
+})
+
 test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면 두 삭제가 모두 저장된다", async (t) => {
   const { context, page } = await openEditor(t, { width: 1440, height: 900 })
   const color: Color = [30, 150, 75]
