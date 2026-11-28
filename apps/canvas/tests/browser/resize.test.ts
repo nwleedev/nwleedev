@@ -68,7 +68,6 @@ async function renderedObject(page: Page) {
 
 async function fittedObject(page: Page) {
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
-  await fit.click()
   await page.waitForFunction((target) => {
     const node = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
     if (!(node instanceof HTMLCanvasElement)) return false
@@ -80,6 +79,7 @@ async function fittedObject(page: Page) {
     }
     return false
   }, color)
+  await fit.click()
   return renderedObject(page)
 }
 
