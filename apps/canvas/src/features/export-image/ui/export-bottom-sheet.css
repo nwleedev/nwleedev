@@ -91,7 +91,7 @@
   font-size: var(--text-meta);
 }
 
-.export-bottom-sheet-dialog .radio-choices .react-aria-Radio {
+.export-bottom-sheet-dialog .image-export-settings .radio-choices .react-aria-Radio {
   min-block-size: var(--control-touch);
 }
 
@@ -266,7 +266,6 @@
   }
 
   .export-bottom-sheet-dialog .image-export-settings .radio-choices-options .react-aria-Radio {
-    min-block-size: var(--control-touch);
     padding-inline: 0;
   }
 
