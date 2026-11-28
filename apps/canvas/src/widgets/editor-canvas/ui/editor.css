@@ -143,6 +143,11 @@
   inset: 100% 0 auto auto;
   inline-size: min(14rem, 72vw);
   margin: var(--space-2) 0 0;
+}
+
+.editor-archive-slot [role="alert"],
+.editor-tools > div:has(.editor-image-upload) [role="alert"],
+.editor-write-notices [role="alert"] {
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--editor-tool-radius);
@@ -241,10 +246,6 @@
   inset-inline-start: 0;
   inline-size: min(18rem, 80vw);
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--editor-tool-radius);
-  background: var(--surface);
   overflow-wrap: anywhere;
 }
 
@@ -408,6 +409,21 @@
   grid-template-rows: minmax(0, 1fr) auto;
   min-inline-size: 0;
   min-block-size: 0;
+}
+
+.editor-write-notices {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: min(24rem, calc(100% - 2 * var(--space-2)));
+  pointer-events: none;
+}
+
+.editor-write-notices [role="alert"] {
+  margin: 0;
 }
 
 .editor-dock {

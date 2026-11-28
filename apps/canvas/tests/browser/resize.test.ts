@@ -274,6 +274,65 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
   }
 })
 
+test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에서 알리고 다시 조절한 값을 내보낸다", async (t) => {
+  const context = await launchResizeContext(t)
+  try {
+    const page = context.pages()[0]
+    await createResizeProject(page)
+    const start = await fittedObject(page)
+    await waitForSelection(page, true)
+    const baseline = await savedGeometry(page)
+    const restore = await page.evaluateHandle(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, key) {
+        const request = put.call(this, value, key)
+        if (this.name === "placements") {
+          request.addEventListener("success", () => this.transaction.abort(), { once: true })
+        }
+        return request
+      }
+      return () => { IDBObjectStore.prototype.put = put }
+    })
+
+    const label = "이미지 배치를 저장하지 못했습니다."
+    const failure = page.getByRole("alert").filter({ hasText: label })
+    const resize = () => drag(page, start.right + 1, (start.top + start.bottom) / 2, 32, 0)
+    try {
+      const preview = await resize()
+      assert.ok(preview.right > start.right)
+      assert.equal(await page.getByRole("complementary", { name: "이미지 속성" }).isVisible(), false)
+      await failure.waitFor()
+      assert.deepEqual(await renderedObject(page), start)
+      assert.deepEqual(await savedGeometry(page), baseline)
+    } finally {
+      await restore.evaluate((restorePut) => restorePut())
+      await restore.dispose()
+    }
+
+    await resize()
+    await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+    const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      panel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
+    ])
+    assert.match(download.suggestedFilename(), /\.nwlee\.png$/)
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    const png = Buffer.concat(chunks)
+    const width = original.width + 32
+    assert.equal(png.readUInt32BE(16), width + 64)
+    await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
+    await failure.waitFor({ state: "hidden" })
+    const { placements, memos } = await savedGeometry(page)
+    assert.deepEqual(memos, baseline.memos)
+    assert.ok(Array.isArray(placements))
+    assert.equal(placements[0].width, width)
+  } finally {
+    await context.close()
+  }
+})
+
 test("free resizing the right edge preserves a height edit saved from another tab", async (t) => {
   const context = await launchResizeContext(t)
   try {

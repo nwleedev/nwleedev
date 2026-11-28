@@ -74,6 +74,7 @@ export function Editor({ document }: Props) {
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
+  const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
 
   async function readReadyRevision() {
     await flushMemos()
@@ -97,7 +98,6 @@ export function Editor({ document }: Props) {
           <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
         </div>
       </EditorHeader>
-      {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
       <div className="editor-workspace" ref={inspector.workspace}>
         <div className="editor-workbench">
           <MemoSession value={{ preserve, registerFlush, trackClose }}>
@@ -117,7 +117,13 @@ export function Editor({ document }: Props) {
               onOpenInspector={inspector.openOnDesktop}
               onEdit={editPlacement}
               onResizeMemo={resizeMemo}
-            />
+            >
+              {hasWriteNotice && <div className="editor-write-notices">
+                {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
+                {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
+                {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
+              </div>}
+            </CanvasStage>
           </MemoSession>
           <div className="editor-dock">
             <div ref={setScaleHost} className="editor-scale-slot" />
@@ -145,8 +151,6 @@ export function Editor({ document }: Props) {
           original={original}
           placement={placement}
           memo={memo}
-          placementFailed={placementFailed}
-          memoResizeFailed={memoResizeFailed}
           editPlacement={editPlacement}
           resizeMode={resizeMode}
           onResizeModeChange={selectResizeMode}

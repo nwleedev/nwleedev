@@ -20,8 +20,6 @@ type InspectorProps = {
   onResizeModeChange: (mode: PlacementResizeMode) => void
   close: () => void
   closeRef: Ref<HTMLButtonElement>
-  placementFailed: boolean
-  memoResizeFailed: boolean
   editPlacement: (id: string, change: PlacementGeometry) => Promise<number | false>
 }
 
@@ -36,19 +34,17 @@ type ImageSettingsProps = {
   placement?: Placement
   resizeMode: PlacementResizeMode
   onResizeModeChange: (mode: PlacementResizeMode) => void
-  placementFailed: boolean
   editPlacement: InspectorProps["editPlacement"]
 }
 
 type MemoSettingsProps = {
   memo?: Memo
   placement?: Placement
-  memoResizeFailed: boolean
 }
 
 type SelectionSummaryProps = { asset: Asset }
 
-export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: InspectorProps) {
+export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, editPlacement }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
@@ -80,14 +76,13 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
                     placement={placement}
                     resizeMode={resizeMode}
                     onResizeModeChange={onResizeModeChange}
-                    placementFailed={placementFailed}
                     editPlacement={editPlacement}
                   />
                 </InspectorGroup>
               </TabPanel>
               <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
                 <InspectorGroup title="메모" label="메모 설정">
-                  <MemoSettings memo={memo} placement={placement} memoResizeFailed={memoResizeFailed} />
+                  <MemoSettings memo={memo} placement={placement} />
                 </InspectorGroup>
               </TabPanel>
             </TabPanels>
@@ -103,12 +98,11 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
               placement={placement}
               resizeMode={resizeMode}
               onResizeModeChange={onResizeModeChange}
-              placementFailed={placementFailed}
               editPlacement={editPlacement}
             />
           </InspectorGroup>
           <InspectorGroup title="메모" label="메모 설정">
-            <MemoSettings memo={memo} placement={placement} memoResizeFailed={memoResizeFailed} />
+            <MemoSettings memo={memo} placement={placement} />
           </InspectorGroup>
         </>
       )}
@@ -125,30 +119,19 @@ function InspectorGroup({ title, label, children }: InspectorGroupProps) {
   )
 }
 
-function ImageSettings({ original, placement, resizeMode, onResizeModeChange, placementFailed, editPlacement }: ImageSettingsProps) {
+function ImageSettings({ original, placement, resizeMode, onResizeModeChange, editPlacement }: ImageSettingsProps) {
+  if (!placement || !original) return null
   return (
     <>
-      {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
-      {placement && original && (
-        <ImageSize key={"size:" + placement.id} original={original} placement={placement}
-          mode={resizeMode} save={editPlacement} onModeChange={onResizeModeChange} />
-      )}
-      {placement && original && (
-        <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
-      )}
+      <ImageSize key={"size:" + placement.id} original={original} placement={placement}
+        mode={resizeMode} save={editPlacement} onModeChange={onResizeModeChange} />
+      <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
     </>
   )
 }
 
-function MemoSettings({ memo, placement, memoResizeFailed }: MemoSettingsProps) {
-  return (
-    <>
-      {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
-      {placement && (
-        <MemoAttachment key={"attachment:" + placement.id} memo={memo} placementId={placement.id} />
-      )}
-    </>
-  )
+function MemoSettings({ memo, placement }: MemoSettingsProps) {
+  return placement && <MemoAttachment key={"attachment:" + placement.id} memo={memo} placementId={placement.id} />
 }
 
 function SelectionSummary({ asset }: SelectionSummaryProps) {

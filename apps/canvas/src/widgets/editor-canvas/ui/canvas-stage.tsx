@@ -3,7 +3,7 @@ import type { Selection } from "../model/selection"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -44,7 +44,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo, children }: PropsWithChildren<Props>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -198,6 +198,7 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
             }} />
         </div>
       )}
+      {children}
     </div>
   )
 }
