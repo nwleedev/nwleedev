@@ -1,15 +1,28 @@
-import { useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 export function useExportSession(revision: number, readReadyRevision: () => Promise<number>) {
   const exportTrigger = useRef<HTMLButtonElement>(null)
   const [exportRevision, setExportRevision] = useState<number>()
   const exporting = exportRevision !== undefined && revision >= exportRevision
+  const wasExporting = useRef(false)
   const [openingExport, setOpeningExport] = useState(false)
   const [exportOpenFailed, setExportOpenFailed] = useState(false)
-  function closeExport() {
+
+  useEffect(() => {
+    if (exporting) {
+      wasExporting.current = true
+      return
+    }
+    if (!wasExporting.current) return
+    wasExporting.current = false
+
+    const frame = window.requestAnimationFrame(() => exportTrigger.current?.focus({ preventScroll: true }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [exporting])
+
+  const closeExport = useCallback(() => {
     setExportRevision(undefined)
-    exportTrigger.current?.focus()
-  }
+  }, [])
 
   async function toggleExport() {
     if (exporting) {

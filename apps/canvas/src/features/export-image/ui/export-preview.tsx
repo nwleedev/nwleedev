@@ -1,5 +1,6 @@
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
@@ -16,42 +17,54 @@ const direction = {
   ArrowDown: [0, panStep],
 } as const
 
-type Drag = { id: number; x: number; y: number; left: number; top: number }
+type Drag = { id: number; x: number; y: number; left: number; top: number; captured: boolean }
 
 type Props = {
   url?: string
   loading: boolean
   aspectRatio: number
-  revision: number
+  contentKey: string
+  onOpenRange?: () => void
   children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, aspectRatio, revision, children }: Props) {
-  const [scale, setScale] = useState({ revision, zoom: fitZoom })
-  const zoom = scale.revision === revision ? scale.zoom : fitZoom
+export function ExportPreview({ url, loading, aspectRatio, contentKey, onOpenRange, children }: Props) {
+  const [scale, setScale] = useState({ contentKey, zoom: fitZoom })
+  const zoom = scale.contentKey === contentKey ? scale.zoom : fitZoom
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
+  const suppressPointerActivation = useRef(false)
 
   useLayoutEffect(() => {
     drag.current = null
     viewport.current?.scrollTo(0, 0)
-  }, [revision])
+  }, [contentKey])
 
   function setZoom(zoom: number) {
-    setScale({ revision, zoom })
+    setScale({ contentKey, zoom })
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || zoom === fitZoom) return
+    if (!event.isPrimary || event.button !== 0) return
+    suppressPointerActivation.current = false
+    if (zoom === fitZoom) return
     if (event.target instanceof Element && event.target.closest("[data-export-selection-control]")) return
     const target = event.currentTarget
-    target.setPointerCapture(event.pointerId)
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: target.scrollLeft, top: target.scrollTop }
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: target.scrollLeft, top: target.scrollTop, captured: false }
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
-    const origin = drag.current
+    let origin = drag.current
     if (origin?.id !== event.pointerId) return
+    if (!origin.captured) {
+      const distanceX = event.clientX - origin.x
+      const distanceY = event.clientY - origin.y
+      if (Math.hypot(distanceX, distanceY) < 3) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      origin = { ...origin, captured: true }
+      drag.current = origin
+      suppressPointerActivation.current = true
+    }
     event.currentTarget.scrollTo(origin.left + origin.x - event.clientX, origin.top + origin.y - event.clientY)
   }
 
@@ -74,17 +87,23 @@ export function ExportPreview({ url, loading, aspectRatio, revision, children }:
   return <div className="export-preview" hidden={!loading && !url}>
     <div className="export-preview-frame">
       <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
-        tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDown={start}
-        onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+        tabIndex={0} data-zoomed={zoom > fitZoom} onKeyDown={pan} onPointerDownCapture={start}
+        onPointerMoveCapture={move} onPointerUpCapture={end} onPointerCancelCapture={end}
+        onLostPointerCaptureCapture={end}>
         <div className="export-preview-inset">
           <div className="export-preview-image"
             style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
-            {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
+            {url && (onOpenRange ? <Button className="export-preview-open" aria-label="내보내기 범위 편집" onPress={(event) => {
+              if (event.pointerType !== "keyboard" && event.pointerType !== "virtual" && suppressPointerActivation.current) return
+              onOpenRange()
+            }}>
+              <img src={url} alt="내보내기 미리보기" draggable={false} />
+            </Button> : <img src={url} alt="내보내기 미리보기" draggable={false} />)}
             {url && children}
           </div>
         </div>
       </div>
-      {loading && <div className="export-preview-loading" role="status">미리보기를 만드는 중입니다.</div>}
+      {loading && <div className="export-preview-loading" role="status">미리보기를 생성하는 중입니다.</div>}
     </div>
     <div className="export-preview-tools">
       <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 축소"
@@ -99,10 +118,10 @@ export function ExportPreview({ url, loading, aspectRatio, revision, children }:
       </IconButton>
       <output aria-label="현재 미리보기 배율">{zoom}%</output>
       <TooltipTrigger>
-        <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 전체 보기" onPress={fit}>
+        <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 맞춤" onPress={fit}>
           <Maximize aria-hidden="true" />
         </IconButton>
-        <Tooltip className="control-tooltip">미리보기 전체 보기</Tooltip>
+        <Tooltip className="control-tooltip">미리보기 맞춤</Tooltip>
       </TooltipTrigger>
     </div>
   </div>

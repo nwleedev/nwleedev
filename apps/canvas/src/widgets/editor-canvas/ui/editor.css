@@ -441,6 +441,79 @@
   border-inline-start: 1px solid var(--line);
 }
 
+.image-export-overlay {
+  --export-panel-top: 4rem;
+  position: fixed;
+  inset: var(--export-panel-top) 0 0;
+  z-index: 4;
+  background: transparent;
+}
+
+.image-export-modal {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: min(var(--export-panel-width), 100vw);
+  max-inline-size: 100vw;
+  transition: transform 180ms ease;
+}
+
+.image-export-modal[data-entering],
+.image-export-modal[data-exiting] {
+  transform: translateX(100%);
+}
+
+.image-export-dialog {
+  block-size: 100%;
+  outline: none;
+}
+
+.image-export-pane {
+  position: relative;
+  block-size: 100%;
+}
+
+.image-export-separator {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--space-2));
+  inline-size: var(--space-4);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.image-export-separator::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - 1px);
+  inline-size: 2px;
+  background: var(--line);
+  content: "";
+}
+
+.image-export-separator:hover::before,
+.image-export-separator:focus-visible::before {
+  background: var(--accent);
+}
+
+.image-export-separator:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.image-export-panel {
+  block-size: 100%;
+}
+
+.image-export-modal .image-export {
+  box-sizing: border-box;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .image-export-file {
   display: grid;
   gap: var(--space-1);
@@ -476,6 +549,142 @@
   border-color: var(--line);
   background: var(--placeholder);
   color: var(--muted);
+}
+
+.image-export-preview-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.image-export-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.image-export-preview-heading h3 {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+.image-export-range-reset {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.image-export-range-reset svg,
+.export-range-reset svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.image-export-modal .image-export-content:not([hidden]) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+}
+
+.image-export-modal .image-export-settings {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.export-range-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  background: var(--surface);
+}
+
+.export-range-modal {
+  position: absolute;
+  inset: 0;
+}
+
+.export-range-dialog {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  block-size: 100%;
+  padding: var(--space-4);
+  color: var(--text);
+  outline: none;
+}
+
+.export-range-heading {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.export-range-heading h2 {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 600;
+}
+
+.export-range-reset {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.export-range-actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+.export-range-actions button {
+  min-block-size: var(--control-touch);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--space-1);
+  background: var(--surface);
+  color: inherit;
+}
+
+.export-range-actions button:last-child {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink);
+  color: var(--on-accent);
+}
+
+.export-range-dialog .export-preview:not([hidden]) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+.export-range-dialog .export-preview-frame {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.export-range-dialog .export-preview-viewport {
+  --preview-height: calc(100dvh - 10rem);
+  block-size: 100%;
+  max-block-size: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-export-modal {
+    transition: none;
+  }
 }
 
 @media (max-width: 48rem) {
@@ -823,9 +1032,6 @@
     background: var(--surface);
   }
 
-  .editor-workspace:has(.image-export) {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, min(33vw, 27rem));
-  }
 }
 
 @media (max-width: 48rem) {

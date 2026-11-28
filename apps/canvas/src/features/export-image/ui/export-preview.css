@@ -97,6 +97,21 @@
   block-size: 100%;
 }
 
+.export-preview-open {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.export-preview-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 .export-preview-tools {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);

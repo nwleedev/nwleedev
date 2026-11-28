@@ -164,7 +164,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     return { blob, clippedMemo }
   }
   const type = format === "jpg" ? "image/jpeg" : "image/png"
-  const blob = await canvas.convertToBlob({ type, quality })
+  const blob = format === "jpg" ? await canvas.convertToBlob({ type, quality }) : await canvas.convertToBlob({ type })
   if (blob.type !== type) throw new Error("Output image format unavailable")
   return { blob, clippedMemo }
 }

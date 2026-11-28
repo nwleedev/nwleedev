@@ -129,6 +129,7 @@ export function Editor({ document }: Props) {
         {output.active ? <ImageExport
           document={document}
           close={output.close}
+          desktop={!mobile}
         /> : <Inspector
           mobile={mobile}
           open={inspector.open && Boolean(placement)}
