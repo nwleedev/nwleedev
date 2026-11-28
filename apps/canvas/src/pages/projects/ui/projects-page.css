@@ -11,10 +11,10 @@
   border-bottom: 1px solid var(--line);
 }
 
-.projects-logo {
-  width: 3.5rem;
-  height: 1.375rem;
-  background: var(--placeholder);
+@media (max-width: 48rem) {
+  .projects-header {
+    justify-content: flex-end;
+  }
 }
 
 .projects-actions {

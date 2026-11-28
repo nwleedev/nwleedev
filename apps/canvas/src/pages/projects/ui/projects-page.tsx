@@ -17,7 +17,6 @@ export function ProjectsPage({ projects = [], onCreate, createFailed }: Props) {
   return (
     <>
       <header className="projects-header">
-        <span className="projects-logo" aria-hidden="true" />
         <div className="projects-actions">
           <IconButton type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
             <Plus aria-hidden="true" />
