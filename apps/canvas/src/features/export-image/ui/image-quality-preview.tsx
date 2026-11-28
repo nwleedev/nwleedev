@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 
-import type { ExportRequest } from "../model/request"
+import type { ExportImage, ExportRequest } from "../model/request"
 import { usePreview } from "../model/use-preview"
 
 const previewWidth = 320
@@ -12,9 +12,11 @@ type Props = {
   width: number
   height: number
   quality: number
+  crop?: ExportImage["crop"]
 }
 
-export function ImageQualityPreview({ original, width, height, quality }: Props) {
+export function ImageQualityPreview({ original, width, height, quality, crop }: Props) {
+  const { x: cropX, y: cropY = 0, width: cropWidth = 0, height: cropHeight = 0 } = crop ?? {}
   const request = useMemo<ExportRequest>(() => {
     const scale = Math.min(fullQuality, previewWidth / width, previewHeight / height)
     const bounds = { x: 0, y: 0, width: Math.ceil(width * scale), height: Math.ceil(height * scale) }
@@ -23,11 +25,14 @@ export function ImageQualityPreview({ original, width, height, quality }: Props)
       bounds,
       format: "jpg",
       quality: fullQuality,
-      images: [{ id: "preview", rect: bounds, original, quality }],
+      images: [{
+        id: "preview", rect: bounds, original, quality,
+        crop: cropX === undefined ? undefined : { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
+      }],
       ink: theme.getPropertyValue("--text").trim(),
       paper: theme.getPropertyValue("--surface").trim(),
     }
-  }, [original, width, height, quality])
+  }, [original, width, height, quality, cropX, cropY, cropWidth, cropHeight])
   const { current, imageUrl } = usePreview(request)
   const failed = current && "failed" in current
   return <>

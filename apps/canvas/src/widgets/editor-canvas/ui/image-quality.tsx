@@ -39,7 +39,7 @@ export function ImageQuality({ placement, original }: Props) {
         onChange={setDraft} onChangeEnd={(quality) => void save(quality)} />
       {preview !== undefined && (
         <ImageQualityPreview original={source} width={placement.width}
-          height={placement.height} quality={preview / maximumQuality} />
+          height={placement.height} quality={preview / maximumQuality} crop={placement.crop} />
       )}
       {failed && <p role="alert">이미지 품질을 저장하지 못했습니다. 값을 다시 조절해 주세요.</p>}
     </div>

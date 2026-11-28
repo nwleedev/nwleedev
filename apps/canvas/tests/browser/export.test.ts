@@ -280,25 +280,100 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   assert.equal(await resetRange.count(), 0)
 })
 
-test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async (t) => {
-  const page = await openEditor(t)
+async function openPhotoProperties(page: Page) {
   const photo = await fitPhoto(page)
   await page.mouse.dblclick(photo.x, photo.y)
-  const inspector = page.getByRole("complementary", { name: "이미지 속성" })
+  return page.getByRole("complementary", { name: "이미지 속성" })
+}
+
+async function cropRightHalf(inspector: Locator) {
   await inspector.getByLabel("자르기", { exact: true }).click()
   const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue())
-  const originalWidth = Number(await width.inputValue())
-  const croppedWidth = originalWidth / 2
+  const croppedWidth = Number(await width.inputValue()) / 2
   await width.fill(String(croppedWidth))
   await width.press("Enter")
   await inspector.getByText(`현재 ${croppedWidth} × ${height} px`, { exact: true }).waitFor()
+  return { width: croppedWidth, height }
+}
+
+test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async (t) => {
+  const page = await openEditor(t)
+  const frame = await cropRightHalf(await openPhotoProperties(page))
 
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   await panel.getByText("SVG", { exact: true }).click()
   const { images } = await readSvgExport(page, panel)
-  assert.deepEqual(images, [{ width: croppedWidth, height, containsBlue: false, containsInk: false }])
+  assert.deepEqual(images, [{ ...frame, containsBlue: false, containsInk: false }])
+})
+
+test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영역을 제외한다", async (t) => {
+  const page = await openEditor(t)
+  const inspector = await openPhotoProperties(page)
+  const label = "선택한 이미지의 JPG 품질 미리보기"
+  const preview = inspector.getByRole("img", { name: label, exact: true })
+  const sampleRight = () => preview.evaluate(async (image) => {
+    if (!(image instanceof HTMLImageElement)) throw new Error("Image preview is unavailable")
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Canvas context is unavailable")
+    context.drawImage(image, 0, 0)
+    const pixel = context.getImageData(Math.floor(canvas.width * 0.75), Math.floor(canvas.height / 2), 1, 1)
+    return { source: image.src, color: Array.from(pixel.data) }
+  })
+  const original = await sampleRight()
+  assert.ok(original.color[2] > original.color[0])
+
+  const frame = await cropRightHalf(inspector)
+  await page.waitForFunction(({ label, source, width }) => {
+    const image = Array.from(document.images).find(({ alt }) => alt === label)
+    return image?.complete && image.src !== source && image.naturalWidth === width
+  }, { label, source: original.source, width: frame.width })
+  const cropped = await sampleRight()
+  assert.ok(cropped.color[0] > cropped.color[2], JSON.stringify(cropped.color))
+
+  const quality = inspector.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+  await quality.press("Home")
+  assert.equal(await quality.inputValue(), "0")
+  await page.waitForFunction(({ label, source }) => {
+    const image = Array.from(document.images).find(({ alt }) => alt === label)
+    return image?.complete && image.src !== source
+  }, { label, source: cropped.source })
+  const compressed = await sampleRight()
+  assert.ok(compressed.color[0] > compressed.color[2], JSON.stringify(compressed.color))
+  assert.notDeepEqual(compressed.color, cropped.color)
+
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  await panel.getByText("JPG", { exact: true }).click()
+  assert.equal(await panel.getByRole("slider", { name: "전체 JPG 품질" }).inputValue(), "100")
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    panel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
+  ])
+  assert.match(download.suggestedFilename(), /\.nwlee\.jpg$/)
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const result = await page.evaluate(async ({ bytes, frame }) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }))
+    try {
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext("2d")
+      if (!context) throw new Error("Canvas context is unavailable")
+      context.drawImage(image, 0, 0)
+      const x = 32 + Math.floor(frame.width * 0.75)
+      const y = 32 + Math.floor(frame.height / 2)
+      return { width: image.width, color: Array.from(context.getImageData(x, y, 1, 1).data) }
+    } finally {
+      image.close()
+    }
+  }, { bytes: Array.from(Buffer.concat(chunks)), frame })
+  assert.equal(result.width, frame.width + 64)
+  assert.deepEqual(result.color, compressed.color)
 })
 
 test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async (t) => {
