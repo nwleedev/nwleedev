@@ -103,6 +103,7 @@ export function Editor({ document }: Props) {
           <MemoSession value={{ preserve, registerFlush, trackClose }}>
             <CanvasStage
               document={document}
+              mobile={mobile}
               topOverlay={titleArea}
               zoomHost={zoomHost}
               scaleHost={scaleHost}

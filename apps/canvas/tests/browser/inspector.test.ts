@@ -493,6 +493,50 @@ test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
 
+test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스와 함께 올리고 닫을 때 복귀한다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "memo.png", color }])
+  const before = await fitImage(page, color)
+  const x = center(before).x
+  const y = before.bottom + 24
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  const openBox = await memo.boundingBox()
+  assert.ok(openBox)
+  const visibleHeight = Math.floor(openBox.y - 24)
+  await page.evaluate((height) => {
+    if (!window.visualViewport) throw new Error("Visual viewport is unavailable")
+    Object.defineProperty(window.visualViewport, "height", { configurable: true, value: height })
+    window.visualViewport.dispatchEvent(new Event("resize"))
+  }, visibleHeight)
+
+  await page.waitForFunction((height) => {
+    const active = document.activeElement
+    return active instanceof HTMLTextAreaElement && active.getBoundingClientRect().bottom <= height + 1
+  }, visibleHeight)
+  const revealed = await memo.boundingBox()
+  assert.ok(revealed)
+  assert.equal(revealed.height, openBox.height)
+  await paintedFrame(page)
+  const moved = await imageBounds(page, color)
+  assert.ok(Math.abs((moved.top - before.top) - (revealed.y - openBox.y)) <= 1)
+  await page.keyboard.type("키보드 위에서 편집")
+  assert.equal(await memo.inputValue(), "키보드 위에서 편집")
+
+  await page.evaluate(() => {
+    if (!window.visualViewport) throw new Error("Visual viewport is unavailable")
+    Reflect.deleteProperty(window.visualViewport, "height")
+    window.visualViewport.dispatchEvent(new Event("resize"))
+  })
+  await paintedFrame(page)
+  assert.deepEqual(await memo.boundingBox(), openBox)
+  assert.deepEqual(await imageBounds(page, color), before)
+  assert.equal(await memo.inputValue(), "키보드 위에서 편집")
+})
+
 test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편집할 수 있다", async (t) => {
   const viewport = { width: 320, height: 280 }
   const { page } = await openEditor(t, viewport, true)

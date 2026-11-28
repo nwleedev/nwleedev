@@ -11,6 +11,7 @@ import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry,
 
 import { IconButton, PercentSlider } from "@/shared/ui"
 
+import { useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { maximumZoom, minimumZoom } from "../model/viewport"
 import { MemoField } from "@/features/edit-project"
@@ -18,6 +19,7 @@ import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
 
 type Props = {
   document: ProjectDocument
+  mobile: boolean
   zoomHost: HTMLDivElement | null
   scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
@@ -42,7 +44,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -56,7 +58,8 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
   const currentMemo = selected ? memos.get(selected) : undefined
   const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
-  const { view } = viewport
+  const editingOffset = useMemoViewportOffset(container, mobile ? memoRect : undefined, viewport.view)
+  const view = { ...viewport.view, y: viewport.view.y + editingOffset }
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
   function fitVisibleCanvas() {
@@ -146,11 +149,11 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
           <Stage ref={viewport.stage} {...size} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
               {cropping && currentPlacement && currentAsset && (
-                <Group x={viewport.view.x} y={viewport.view.y} scaleX={viewport.view.scale} scaleY={viewport.view.scale}>
+                <Group x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                   <CanvasCropGuide asset={currentAsset} placement={currentPlacement} />
                 </Group>
               )}
-              <Group ref={viewport.scene} x={viewport.view.x} y={viewport.view.y} scaleX={viewport.view.scale} scaleY={viewport.view.scale}>
+              <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                   {document.placements.map((placement) => {
                     const asset = assets.get(placement.assetId)
                     const memo = memos.get(placement.id)
