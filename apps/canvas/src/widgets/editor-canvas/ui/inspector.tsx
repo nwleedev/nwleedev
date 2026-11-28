@@ -68,26 +68,28 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
               <X aria-hidden="true" />
             </IconButton>
           </header>
-          {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
-          <TabPanels className="editor-inspector-tab-panels">
-            <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
-              <InspectorGroup title="이미지" label="이미지 설정">
-                <ImageSettings
-                  original={original}
-                  placement={placement}
-                  resizeMode={resizeMode}
-                  onResizeModeChange={onResizeModeChange}
-                  placementFailed={placementFailed}
-                  editPlacement={editPlacement}
-                />
-              </InspectorGroup>
-            </TabPanel>
-            <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
-              <InspectorGroup title="메모" label="메모 설정">
-                <MemoSettings memo={memo} placement={placement} memoResizeFailed={memoResizeFailed} />
-              </InspectorGroup>
-            </TabPanel>
-          </TabPanels>
+          <div className="editor-inspector-body">
+            {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
+            <TabPanels className="editor-inspector-tab-panels">
+              <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
+                <InspectorGroup title="이미지" label="이미지 설정">
+                  <ImageSettings
+                    original={original}
+                    placement={placement}
+                    resizeMode={resizeMode}
+                    onResizeModeChange={onResizeModeChange}
+                    placementFailed={placementFailed}
+                    editPlacement={editPlacement}
+                  />
+                </InspectorGroup>
+              </TabPanel>
+              <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
+                <InspectorGroup title="메모" label="메모 설정">
+                  <MemoSettings memo={memo} placement={placement} memoResizeFailed={memoResizeFailed} />
+                </InspectorGroup>
+              </TabPanel>
+            </TabPanels>
+          </div>
         </Tabs>
       ) : (
         <>

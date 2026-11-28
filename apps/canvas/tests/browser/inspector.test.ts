@@ -352,3 +352,32 @@ test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메
   await memo.fill("모바일 메모")
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
+
+test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편집할 수 있다", async (t) => {
+  const viewport = { width: 320, height: 280 }
+  const { page } = await openEditor(t, viewport, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "mobile.png", color }])
+  const point = center(await fitImage(page, color))
+  await page.touchscreen.tap(point.x, point.y)
+  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
+  const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)" })
+  await height.scrollIntoViewIfNeeded()
+  const [panelBox, closeBox, fieldBox] = await Promise.all([panel.boundingBox(), close.boundingBox(), height.boundingBox()])
+  assert.ok(panelBox && closeBox && fieldBox)
+  assert.ok(fieldBox.y >= closeBox.y + closeBox.height, "이미지 높이 입력란은 고정 제목보다 아래에 표시된다")
+  assert.ok(fieldBox.y + fieldBox.height <= panelBox.y + panelBox.height, "이미지 높이 입력란 전체가 패널 안에 표시된다")
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), 0)
+
+  await height.tap()
+  const next = Number(await height.inputValue()) - 10
+  await height.fill(String(next))
+  await height.press("Enter")
+  await panel.getByText(new RegExp(`^현재 .+ × ${next} px$`)).waitFor()
+  assert.equal(await close.isVisible(), true)
+  await close.tap()
+  await panel.waitFor({ state: "hidden" })
+})

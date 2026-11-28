@@ -692,6 +692,8 @@
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
     --editor-header-size: 3.75rem;
+    --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
+    --editor-inspector-top: calc(var(--editor-header-size) + var(--space-2) + env(safe-area-inset-top));
   }
 
   .editor-header {
@@ -780,7 +782,7 @@
 
   .editor-dock {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto var(--control-touch);
+    grid-template-rows: repeat(2, var(--control-touch));
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
@@ -899,12 +901,16 @@
 }
 
 .editor-inspector-tabs {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-4);
+  min-block-size: 0;
   min-inline-size: 0;
 }
 
 .editor-inspector-heading {
+  flex: none;
   justify-content: initial;
 }
 
@@ -922,6 +928,7 @@
 .editor-inspector-tab-list [role="tab"] {
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   min-inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
   padding: var(--space-1);
@@ -947,6 +954,12 @@
 
 .editor-inspector-tab-panels {
   min-inline-size: 0;
+}
+
+.editor-inspector-body {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .editor-inspector-tab-panel[data-inert] {
@@ -1047,19 +1060,18 @@
   }
 
   .editor-workspace > .editor-inspector[data-open="true"] {
-    inset-block-start: calc(var(--editor-header-size) + var(--space-2) + env(safe-area-inset-top));
+    display: flex;
+    inset-block-start: var(--editor-inspector-top);
     inset-block-end: auto;
     inset-inline-end: var(--space-2);
     inline-size: min(20rem, calc(100vw - var(--control-touch) - 2 * var(--space-2)));
-    max-block-size: min(66dvh, calc(100dvh - var(--editor-header-size) - var(--editor-dock-block-size) - var(--control-touch) - 4 * var(--space-2)));
+    max-block-size: min(66dvh, calc(100dvh - var(--editor-inspector-top) - var(--editor-dock-block-size) + var(--space-1)));
     padding: var(--space-3);
+    overflow: clip;
   }
 
   .editor-workspace > .editor-inspector[data-open="true"] .editor-panel-heading {
-    position: sticky;
-    inset-block-start: calc(-1 * var(--space-3));
-    z-index: 1;
-    background: var(--surface);
+    position: static;
   }
 
   .editor-image-width {
@@ -1070,6 +1082,36 @@
     margin-block-end: 0;
   }
 
+  .editor-inspector-body :is(.control-field, .control-button, .choice-trigger),
+  .editor-image-modes button {
+    min-block-size: var(--control-touch);
+  }
+
+  .editor-image-modes button {
+    inline-size: var(--control-touch);
+  }
+
+  @media (max-height: 22rem) {
+    .editor-page {
+      block-size: 100dvh;
+    }
+
+    .editor-workspace {
+      block-size: auto;
+    }
+
+    .editor-workbench > .editor-canvas {
+      min-block-size: 0;
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"] {
+      padding-block: var(--space-1);
+    }
+
+    .editor-inspector-tabs {
+      gap: var(--space-1);
+    }
+  }
 }
 
 @media (max-width: 22rem) {
@@ -1087,11 +1129,4 @@
   position: absolute;
   z-index: 1;
   transform-origin: top left;
-}
-
-@media (pointer: coarse) {
-  .editor-image-modes button {
-    inline-size: var(--control-touch);
-    min-block-size: var(--control-touch);
-  }
 }
