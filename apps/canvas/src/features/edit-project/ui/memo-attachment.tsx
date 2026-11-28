@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Radio } from "react-aria-components/RadioGroup"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, type Memo } from "@/entities/project"
 import { NumberInput, RadioChoices, Switch } from "@/shared/ui"
@@ -18,34 +18,42 @@ type Props = {
 
 export function MemoAttachment({ memo, placementId }: Props) {
   const { setMemoVisibility, updateMemoFontSize, updateMemoSide } = useEditMemo()
-  const [pending, setPending] = useState(false)
+  const writing = useRef(false)
+  const [pending, setPending] = useState<{ fontSize?: number }>()
   const [failed, setFailed] = useState(false)
+  const disabled = pending !== undefined
+  const fontSize = pending?.fontSize ?? memo?.fontSize ?? defaultMemoFontSize
 
-  async function commit(operation: () => Promise<void>) {
-    setPending(true)
+  async function commit(operation: () => Promise<void>, fontSize?: number) {
+    if (writing.current) return
+    writing.current = true
+    setPending({ fontSize })
     setFailed(false)
     try {
       await operation()
     } catch {
       setFailed(true)
     } finally {
-      setPending(false)
+      writing.current = false
+      setPending(undefined)
     }
   }
 
   return (
     <div>
       <div className="memo-attachment-settings">
-        <Switch isSelected={!!memo && !memo.hidden} isDisabled={pending}
+        <Switch isSelected={!!memo && !memo.hidden} isDisabled={disabled}
           onChange={(visible) => void commit(() => setMemoVisibility(placementId, visible))}>
           메모 표시
         </Switch>
         {memo && <NumberInput label="메모 글자 크기" unit="px"
           minValue={minimumMemoFontSize} maxValue={maximumMemoFontSize} step={1}
-          value={memo.fontSize ?? defaultMemoFontSize} isDisabled={pending}
-          onChange={(size) => void commit(() => updateMemoFontSize(memo.id, size))} />}
+          value={fontSize} isDisabled={disabled}
+          onChange={(size) => {
+            if (size !== fontSize) void commit(() => updateMemoFontSize(memo.id, size), size)
+          }} />}
         {memo && (
-          <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={pending}
+          <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={disabled}
             onChange={(value) => {
               const side = directions.find((direction) => direction === value)
               if (side) void commit(() => updateMemoSide(memo.id, side))

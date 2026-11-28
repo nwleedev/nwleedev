@@ -399,6 +399,41 @@ test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저
   }
 })
 
+test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편집과 ZIP에 반영한다", async (t) => {
+  const context = await launchResizeContext(t)
+  try {
+    const page = context.pages()[0]
+    await createResizeProject(page)
+    const photo = await fittedObject(page)
+    const center = (photo.left + photo.right) / 2
+    await page.mouse.dblclick(center, (photo.top + photo.bottom) / 2)
+    const panel = page.getByRole("complementary", { name: "이미지 속성", exact: true })
+    const input = panel.getByLabel("메모 글자 크기 (px)", { exact: true })
+    assert.equal(await input.inputValue(), "16")
+
+    for (const { value, key, expected } of [
+      { value: "8", key: "Enter", expected: 12 },
+      { value: "12", key: "ArrowUp", expected: 13 },
+      { value: "57", key: "Tab", expected: 48 },
+    ]) {
+      await input.fill(value)
+      await input.press(key)
+      const stored = await savedGeometry(page)
+      assert.ok(Array.isArray(stored.memos) && stored.memos.length === 1)
+      assert.equal(stored.memos[0].fontSize, expected)
+      assert.equal(await input.inputValue(), String(expected))
+    }
+
+    await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).click()
+    const fitted = await fittedObject(page)
+    await page.mouse.dblclick((fitted.left + fitted.right) / 2, fitted.bottom + 24)
+    const memo = page.getByRole("textbox", { name: "메모", exact: true })
+    assert.equal(await memo.evaluate((field) => getComputedStyle(field).fontSize), "48px")
+  } finally {
+    await context.close()
+  }
+})
+
 test("free resizing the right edge preserves a height edit saved from another tab", async (t) => {
   const context = await launchResizeContext(t)
   try {
