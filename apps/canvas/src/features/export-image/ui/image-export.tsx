@@ -40,8 +40,15 @@ type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
 const maximumQuality = 100
 const exportMargin = 32
-const mib = 1024 ** 2
+const kib = 1024
+const mib = kib ** 2
 const byteCount = new Intl.NumberFormat("ko-KR")
+
+function compactCapacity(bytes: number) {
+  if (bytes >= mib) return `${(bytes / mib).toFixed(1)} MiB`
+  if (bytes >= kib) return `${(bytes / kib).toFixed(1)} KiB`
+  return `${bytes} B`
+}
 
 function sameRect(left: Rect, right: Rect) {
   return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
@@ -167,34 +174,42 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
           }}>
             {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
           </RadioChoices>
-          {format === "jpg" && <p className="image-export-jpg-note">JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>}
+          {format === "jpg" && <p className="image-export-jpg-note">흰 배경. 압축 시 화질이 낮아질 수 있습니다.</p>}
           <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality}
             isDisabled={format !== "jpg"} onChange={setQuality} />
-          <div className="image-export-notices">
-            {!bounds && <p>내보낼 이미지를 추가해 주세요.</p>}
-            {bounds && !request && <p role="alert">{desktop
-              ? "출력 크기 한도를 넘었습니다. 내보내기 범위나 배치를 조정해 주세요."
-              : "출력 크기 한도를 넘었습니다. 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
-            {((current && "failed" in current) || (source && "failed" in source)) && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
-            {clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
-            {tooLarge && <p role="alert">{desktop
-              ? "64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요."
-              : "파일 크기가 64 MiB를 초과했습니다. 형식을 바꾸거나, 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
+          <div className="image-export-output">
+            <div className="image-export-notices">
+              {!bounds && <p>내보낼 이미지를 추가해 주세요.</p>}
+              {bounds && !request && <p role="alert">{desktop
+                ? "출력 크기 한도를 넘었습니다. 내보내기 범위나 배치를 조정해 주세요."
+                : "출력 크기 한도를 넘었습니다. 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
+              {((current && "failed" in current) || (source && "failed" in source)) && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
+              {clippedMemo && <p role="alert">메모가 일부 잘립니다.</p>}
+              {tooLarge && <p role="alert">{desktop
+                ? "64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요."
+                : "파일 크기가 64 MiB를 초과했습니다. 형식을 바꾸거나, 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
+            </div>
+            {sourceBounds && bounds && !desktop && (
+              <ExportPreview url={outputUrl ?? sourceUrl} loading={!outputUrl && !sourceUrl && !source}
+                aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey} zoomControl={zoomControl} />
+            )}
           </div>
-          {sourceBounds && bounds && !desktop && (
-            <ExportPreview url={outputUrl ?? sourceUrl} loading={!outputUrl && !sourceUrl && !source}
-              aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey} zoomControl={zoomControl} />
-          )}
         </div>
         <footer className="image-export-footer">
           <div className="image-export-file">
             <p className="image-export-filename">{filename}</p>
             <div className="image-export-metadata">
-              {bounds && <span>{bounds.width} × {bounds.height}px</span>}
+              {bounds && <>
+                <span className="image-export-detailed-metadata">{bounds.width} × {bounds.height}px</span>
+                <span className="image-export-compact-metadata" aria-hidden="true">{bounds.width}×{bounds.height}px</span>
+              </>}
               {request && !current && <span role="status">용량 계산 중</span>}
-              {output && <span>예상 용량 {byteCount.format(output.size)}바이트{output.size >= mib && (
-                <span className="image-export-mib"> ({(output.size / mib).toFixed(2)} MiB)</span>
-              )}</span>}
+              {output && <>
+                <span className="image-export-detailed-metadata">예상 용량 {byteCount.format(output.size)}바이트{output.size >= mib && (
+                  <span className="image-export-mib"> ({(output.size / mib).toFixed(2)} MiB)</span>
+                )}</span>
+                <span className="image-export-compact-metadata" aria-hidden="true">{compactCapacity(output.size)}</span>
+              </>}
             </div>
           </div>
           <Button className="image-export-save" type="button" isDisabled={!output || !!tooLarge} onPress={() => {

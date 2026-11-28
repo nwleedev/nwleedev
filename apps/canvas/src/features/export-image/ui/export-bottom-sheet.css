@@ -6,6 +6,7 @@
   background: rgb(49 34 56 / 40%);
 }
 
+.image-export-output,
 .image-export-notices {
   display: contents;
 }
@@ -17,6 +18,7 @@
   inline-size: 100%;
   block-size: min(82dvh, 42rem);
   max-block-size: 100dvh;
+  container: export-sheet / size;
   transition: transform 180ms ease;
 }
 
@@ -77,7 +79,7 @@
   grid-row: 3;
 }
 
-.export-bottom-sheet-dialog .image-export-settings > .image-export-notices {
+.export-bottom-sheet-dialog .image-export-output > .image-export-notices {
   grid-row: 4;
 }
 
@@ -97,7 +99,7 @@
   min-block-size: var(--control-touch);
 }
 
-.export-bottom-sheet-dialog .image-export-settings > .export-preview:not([hidden]) {
+.export-bottom-sheet-dialog .image-export-output > .export-preview:not([hidden]) {
   grid-row: 5;
   grid-column: 1;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -132,11 +134,11 @@
   .export-bottom-sheet-dialog .image-export-settings > .radio-choices,
   .export-bottom-sheet-dialog .image-export-settings > .image-export-jpg-note,
   .export-bottom-sheet-dialog .image-export-settings > .percent-slider,
-  .export-bottom-sheet-dialog .image-export-settings > .image-export-notices {
+  .export-bottom-sheet-dialog .image-export-output > .image-export-notices {
     grid-column: 1;
   }
 
-  .export-bottom-sheet-dialog .image-export-settings > .export-preview:not([hidden]) {
+  .export-bottom-sheet-dialog .image-export-output > .export-preview:not([hidden]) {
     grid-row: 1 / -1;
     grid-column: 2;
   }
@@ -182,6 +184,7 @@
   white-space: nowrap;
 }
 
+.image-export-compact-metadata,
 .export-bottom-sheet-dialog .image-export-mib {
   display: none;
 }
@@ -218,6 +221,130 @@
 
   .export-bottom-sheet-dialog .image-export-file {
     display: grid;
+  }
+}
+
+@container export-sheet (width <= 15rem) or (height <= 16rem) {
+  .export-bottom-sheet-dialog {
+    --sheet-gap: 4px;
+    --sheet-padding: 8px;
+    --sheet-icon-size: 24px;
+    padding-block-start: 0;
+    padding-inline-start: max(var(--sheet-padding), env(safe-area-inset-left));
+    padding-inline-end: max(var(--sheet-padding), env(safe-area-inset-right));
+    line-height: 1.2;
+  }
+
+  .export-bottom-sheet-dialog .image-export {
+    padding-block: var(--sheet-gap) max(var(--sheet-gap), env(safe-area-inset-bottom));
+    padding-inline: var(--sheet-padding);
+  }
+
+  .export-bottom-sheet-dialog :is(.image-export-content:not([hidden]), .image-export-settings, .editor-panel-heading, .export-preview:not([hidden]), .export-preview-tools) {
+    gap: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog :is(.editor-panel-heading button, .export-preview-zoom) {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+
+  .export-bottom-sheet-dialog :is(.editor-panel-heading svg, .export-preview-zoom svg) {
+    inline-size: var(--sheet-icon-size);
+    block-size: var(--sheet-icon-size);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .radio-choices {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings .radio-choices-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings .radio-choices-options .react-aria-Radio {
+    min-block-size: var(--control-touch);
+    padding-inline: 0;
+  }
+
+  .export-bottom-sheet-dialog :is(.radio-choices, .image-export-jpg-note, .percent-slider, .export-preview-tools, .image-export-save) {
+    font-size: var(--text-meta);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .percent-slider {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, 0.7fr) auto;
+    align-items: center;
+    gap: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .percent-slider > span {
+    grid-column: 3;
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .percent-slider .percent-track {
+    grid-area: 1 / 2;
+    margin-inline: 0;
+  }
+
+  .export-bottom-sheet-dialog .percent-track {
+    min-block-size: var(--control-touch);
+    margin-inline: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-footer {
+    gap: var(--sheet-gap);
+    padding-block-start: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-save {
+    min-block-size: var(--control-touch);
+    padding-inline: var(--sheet-padding);
+    white-space: nowrap;
+  }
+
+  .export-bottom-sheet-dialog .image-export-filename {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .export-bottom-sheet-dialog .image-export-metadata {
+    column-gap: var(--sheet-gap);
+  }
+
+  .export-bottom-sheet-dialog .image-export-detailed-metadata {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .export-bottom-sheet-dialog .image-export-compact-metadata {
+    display: inline;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 32rem) {
+  @container export-sheet (height <= 16rem) {
+    .export-bottom-sheet-dialog .image-export-output {
+      display: grid;
+      grid-area: 1 / 2 / -1;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: var(--sheet-gap);
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    .export-bottom-sheet-dialog .image-export-output > .image-export-notices {
+      grid-area: 1 / 1;
+    }
+
+    .export-bottom-sheet-dialog .image-export-output > .export-preview:not([hidden]) {
+      grid-area: 2 / 1;
+    }
   }
 }
 

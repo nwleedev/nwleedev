@@ -691,13 +691,14 @@
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
-    --editor-header-size: 3.75rem;
+    --editor-header-size: min(3.75rem, 60px);
+    container: mobile-editor / inline-size;
     --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
     --editor-inspector-top: calc(var(--editor-header-size) + var(--space-2) + env(safe-area-inset-top));
   }
 
   .editor-header {
-    --editor-header-side-size: 6.25rem;
+    --editor-header-side-size: min(6.25rem, 30vw);
     position: sticky;
     inset-block-start: 0;
     gap: var(--space-2);
@@ -769,6 +770,22 @@
 
   .archive-download-compact {
     display: inline;
+  }
+
+  @container mobile-editor (width <= 15rem) {
+    .editor-archive-slot button {
+      display: grid;
+      inline-size: var(--control-touch);
+      padding-inline: 0;
+    }
+
+    .editor-archive-slot .archive-download-label {
+      display: inline;
+    }
+
+    .editor-archive-slot .archive-download-compact {
+      display: none;
+    }
   }
 
   .editor-workspace {

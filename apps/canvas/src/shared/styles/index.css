@@ -30,7 +30,7 @@
   --space-8: 2rem;
   --space-12: 3rem;
   --space-16: 4rem;
-  --control-touch: 2.75rem;
+  --control-touch: 44px;
   font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);

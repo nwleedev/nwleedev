@@ -243,6 +243,65 @@ for (const viewport of viewports) {
   })
 }
 
+for (const viewport of viewports) {
+  test(`${viewport.width}×${viewport.height}에서 글자를 확대해도 JPG 설정, 미리보기와 저장을 스크롤 없이 사용한다`, async (t) => {
+    const title = "길게 기록한 프로젝트 제목 ".repeat(8).trim()
+    const page = await openEditor(t, viewport, title)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%"
+    })
+    const { sheet, trigger } = await openSheet(page)
+    const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+    await formats.getByText("JPG", { exact: true }).tap()
+    assert.equal(await formats.getByRole("radio", { name: "JPG" }).isChecked(), true)
+
+    const quality = sheet.getByRole("slider", { name: "전체 JPG 품질" })
+    const track = sheet.locator(".percent-track").filter({
+      has: page.getByRole("slider", { name: "전체 JPG 품질" }),
+    })
+    await track.tap()
+    assert.ok(Number(await quality.inputValue()) < Number(await quality.getAttribute("max")))
+
+    const preview = sheet.getByRole("img", { name: "내보내기 미리보기" })
+    await preview.waitFor()
+    const zoomIn = sheet.getByRole("button", { name: "미리보기 확대" })
+    const fit = sheet.getByRole("button", { name: "미리보기 맞춤" })
+    const previewBox = await preview.boundingBox()
+    const fitBox = await fit.boundingBox()
+    assert.ok(previewBox && fitBox && previewBox.height >= fitBox.height)
+    await zoomIn.tap()
+    await fit.tap()
+    assert.equal(await sheet.getByRole("status", { name: "현재 미리보기 배율" }).textContent(), "100%")
+
+    const dimensions = sheet.getByText(/^\d+×\d+px$/)
+    const capacity = sheet.getByText(/^\d+(?:\.\d+)? (?:B|KiB|MiB)$/)
+    await capacity.waitFor()
+    const fileGeometry = await Promise.all([dimensions.boundingBox(), capacity.boundingBox()])
+    const [dimensionsBox, capacityBox] = fileGeometry
+    assert.ok(dimensionsBox && capacityBox)
+    assert.ok(Math.abs(dimensionsBox.y - capacityBox.y) <= 1)
+    assert.ok(capacityBox.x + capacityBox.width <= viewport.width)
+
+    const overflow = await sheet.evaluate((element) => ({
+      sheetWidth: element.scrollWidth - element.clientWidth,
+      sheetHeight: element.scrollHeight - element.clientHeight,
+      pageWidth: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      pageHeight: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }))
+    assert.ok(Object.values(overflow).every((distance) => distance <= 1), JSON.stringify(overflow))
+
+    const filename = await sheet.getByText(/\.nwlee\.jpg$/).textContent()
+    const download = await downloadImage(page)
+    assert.ok(filename)
+    assert.equal(download.name.normalize(), filename.normalize())
+    assert.deepEqual([...download.bytes.subarray(0, 2)], [0xff, 0xd8])
+    await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+    await sheet.waitFor({ state: "hidden" })
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "이미지 내보내기")
+    assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+  })
+}
+
 test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거쳐 복원되고 양 끝값을 고를 수 있다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
