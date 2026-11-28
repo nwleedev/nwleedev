@@ -225,6 +225,7 @@
 
 .editor-tools > div:has(.editor-image-upload) [role="alert"] {
   position: absolute;
+  box-sizing: border-box;
   inset-block-start: calc(100% + var(--space-2));
   inset-inline-start: 0;
   inline-size: min(18rem, 80vw);
@@ -233,6 +234,7 @@
   border: 1px solid var(--line);
   border-radius: var(--editor-tool-radius);
   background: var(--surface);
+  overflow-wrap: anywhere;
 }
 
 .editor-mode-slot {
@@ -465,9 +467,15 @@
     transform: none;
   }
 
+  .editor-tools > div:has(.editor-image-upload) {
+    position: static;
+  }
+
   .editor-tools > div:has(.editor-image-upload) [role="alert"] {
     inset-block-start: auto;
-    inset-block-end: calc(100% + var(--space-2));
+    inset-block-end: calc(100% + var(--control-touch) + var(--space-2));
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
   }
 
   .editor-document {
