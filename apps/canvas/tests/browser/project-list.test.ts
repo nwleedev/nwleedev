@@ -174,6 +174,16 @@ async function returnToList(page: Page) {
   await page.waitForURL(origin + "/")
 }
 
+async function downloadArchive(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "편집 파일 저장", exact: true }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
+}
+
 async function cardImages(page: Page, expectedColors: readonly Color[]) {
   const card = page.getByRole("link", { name: /제목 없는 프로젝트/ }).first()
   const images = card.locator("img")
@@ -268,6 +278,88 @@ test("image quality and geometry saves update that image timestamp", async (t) =
     assert.ok(Number.isSafeInteger(geometrySaved.updatedAt))
     assert.ok(geometrySaved.updatedAt! >= beforeGeometry)
     assert.ok(geometrySaved.updatedAt! > qualitySaved.updatedAt!)
+  } finally {
+    await context.close()
+  }
+})
+
+test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존하고 같은 파일을 복원한다", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-import-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    await createProject(page)
+    const existing = page.url()
+    const color: Color = [50, 120, 170]
+    await upload(page, [{ name: "original.png", color }])
+    const archive = await downloadArchive(page)
+    await returnToList(page)
+
+    const open = page.getByRole("button", { name: "불러오기", exact: true })
+    const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
+    const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
+    const representative = dialog.getByRole("img", { name: "프로젝트 대표 이미지" })
+    async function chooseArchive() {
+      const chooser = page.waitForEvent("filechooser")
+      await open.click()
+      await (await chooser).setFiles(archive)
+      await dialog.getByText(archive.name, { exact: true }).waitFor()
+      await representative.waitFor()
+    }
+
+    await chooseArchive()
+    await dialog.getByRole("button", { name: "취소", exact: true }).click()
+    await dialog.waitFor({ state: "hidden" })
+    await open.and(page.locator(":focus")).waitFor()
+    const cards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
+    assert.deepEqual(await cards.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href)), [existing])
+
+    const interrupted = await page.evaluateHandle(() => {
+      const result = { projectId: "" }
+      const add = IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
+        const request = add.call(this, value, key)
+        if (this.name === "assets" && value && typeof value === "object" &&
+          "projectId" in value && typeof value.projectId === "string") {
+          result.projectId = value.projectId
+          IDBObjectStore.prototype.add = add
+          request.addEventListener("success", () => this.transaction.abort(), { once: true })
+        }
+        return request
+      }
+      return result
+    })
+    await chooseArchive()
+    await confirm.click()
+    await dialog.getByRole("alert").filter({ hasText: "프로젝트를 저장하지 못했습니다." }).waitFor()
+    assert.equal(await confirm.isEnabled(), true)
+    const { projectId } = await interrupted.jsonValue()
+    assert.ok(projectId)
+
+    const observer = await context.newPage()
+    await observer.goto(`${origin}/projects/${projectId}`)
+    await observer.getByRole("heading", { name: "프로젝트를 찾을 수 없습니다." }).waitFor()
+    await observer.goto(existing)
+    await imagePoint(observer, color)
+    await returnToList(observer)
+    assert.equal(await observer.getByRole("link", { name: /제목 없는 프로젝트/ }).count(), 1)
+
+    await confirm.click()
+    await page.waitForURL("**/projects/*")
+    const restored = page.url()
+    assert.notEqual(restored, existing)
+    await imagePoint(page, color)
+    const otherCards = observer.getByRole("link", { name: /제목 없는 프로젝트/ })
+    await otherCards.nth(1).waitFor()
+    assert.deepEqual(new Set(await otherCards.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href))),
+      new Set([existing, restored]))
+    await returnToList(page)
+    assert.deepEqual(new Set(await cards.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href))),
+      new Set([existing, restored]))
   } finally {
     await context.close()
   }
