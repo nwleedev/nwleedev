@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, initialCrop, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -22,6 +22,7 @@ type Preview<T> = { id: symbol; value: T }
 
 const selectionStroke = 2
 const seamStroke = 1
+const cropGuideOpacity = 0.35
 
 function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top" | "bottom") {
   return {
@@ -65,7 +66,7 @@ type Props = {
   editMemo?: () => void
   onOpenInspector: () => void
   selected: boolean
-  cropping: boolean
+  resizeMode?: PlacementResizeMode
   movable: boolean
   dragCancelled: () => boolean
   revision: number
@@ -91,15 +92,38 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpenInspector, selected, cropping, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
+type CropGuideProps = { asset: Asset; placement: Placement }
+
+export function CanvasCropGuide({ asset, placement }: CropGuideProps) {
   const image = useOriginal(asset)
+  if (!image) return null
+
+  const source = placement.crop ?? {
+    x: 0,
+    y: 0,
+    width: asset.originalWidth,
+    height: asset.originalHeight,
+  }
+  const scale = Math.max(placement.width / source.width, placement.height / source.height)
+  const width = source.width * scale
+  const height = source.height * scale
+
+  return <Image image={image} x={placement.x + (placement.width - width) / 2}
+    y={placement.y + (placement.height - height) / 2} width={width} height={height}
+    crop={placement.crop} opacity={cropGuideOpacity} listening={false} />
+}
+
+export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpenInspector, selected, resizeMode, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
+  const image = useOriginal(asset)
+  const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
   const [memoPreview, setMemoPreview] = useState<Preview<Size>>()
   const [cropPreview, setCropPreview] = useState<Preview<ReturnType<typeof cropEdge>>>()
   const [pending, setPending] = useState<PendingGeometry<PlacementPatch>>([])
   const [pendingMemo, setPendingMemo] = useState<PendingGeometry<MemoPatch>>([])
   const pendingPlacementChanges = visibleGeometry(pending, revision)
-  const displayedPlacement = Object.assign({ ...placement }, ...pendingPlacementChanges)
+  const keepRatio = resizeMode === undefined || cropping ? placement.keepRatio : resizeMode === "ratio"
+  const displayedPlacement = Object.assign({ ...placement, keepRatio }, ...pendingPlacementChanges)
   const pendingMemoChanges = visibleGeometry(pendingMemo, revision)
     .filter(({ memoId }) => memoId === memo?.id)
     .map(({ width, height }) => ({ width, height }))
@@ -111,15 +135,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
   const imageRect = (cropping && cropFrame) || { x: preview?.value.dx ?? 0, y: preview?.value.dy ?? 0, width, height }
   const baseRect = { x: 0, y: 0, width: displayedPlacement.width, height: displayedPlacement.height }
   const savedCrop = displayedPlacement.crop
-  const sourceBounds = savedCrop
-    ? { originalWidth: savedCrop.width, originalHeight: savedCrop.height }
-    : asset
-  const fittedSource = cropping ? initialCrop(baseRect, sourceBounds) : undefined
-  const cropSource = fittedSource && {
-    ...fittedSource,
-    x: fittedSource.x + (savedCrop?.x ?? 0),
-    y: fittedSource.y + (savedCrop?.y ?? 0),
-  }
+  const cropSource = cropping ? cropSourceAtFrame(baseRect, asset, savedCrop) : undefined
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)

@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import type { PlacementGeometry, ProjectDocument, Size } from "@/entities/project"
+import type { PlacementGeometry, PlacementResizeMode, ProjectDocument, Size } from "@/entities/project"
 
 import { useEditMemo, useEditPlacement } from "../operations"
 
@@ -9,23 +9,36 @@ export function usePlacementEditing(document: ProjectDocument) {
   const { updateMemoSize } = useEditMemo()
   const [selected, select] = useState<string>()
   const [cropTarget, setCropTarget] = useState<string>()
+  const [resizeModeWrite, setResizeModeWrite] = useState<{
+    placementId: string
+    mode: Exclude<PlacementResizeMode, "crop">
+    revision?: number
+  }>()
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
   const placement = document.placements.find(({ id }) => id === selected)
   const selectedId = placement?.id
-  const cropActive = !!placement && placement.keepRatio === false && cropTarget === selectedId
+  const cropActive = !!placement && cropTarget === selectedId
+  const savedResizeMode = placement?.keepRatio === false ? "free" : "ratio"
+  const pendingMode = resizeModeWrite && resizeModeWrite.placementId === selectedId &&
+    (resizeModeWrite.revision === undefined || document.project.revision < resizeModeWrite.revision)
+    ? resizeModeWrite.mode
+    : undefined
+  const resizeMode: PlacementResizeMode = cropActive ? "crop" : pendingMode ?? savedResizeMode
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
 
   function selectPlacement(next: string | undefined) {
-    if (next !== selected) setCropTarget(undefined)
+    if (next !== selected) {
+      setCropTarget(undefined)
+      setResizeModeWrite(undefined)
+    }
     select(next)
   }
 
   async function editPlacement(id: string, change: PlacementGeometry) {
     try {
       const revision = await updatePlacement(id, change)
-      if (change.kind === "ratio" && change.keepRatio) setCropTarget(undefined)
       setPlacementFailed(false)
       return revision ?? false
     } catch {
@@ -45,9 +58,22 @@ export function usePlacementEditing(document: ProjectDocument) {
     }
   }
 
-  function toggleCrop(enabled: boolean) {
-    setCropTarget(enabled ? selectedId : undefined)
+  async function selectResizeMode(mode: PlacementResizeMode) {
+    if (!selectedId) return
+    if (mode === "crop") {
+      setResizeModeWrite(undefined)
+      setCropTarget(selectedId)
+      return
+    }
+
+    setCropTarget(undefined)
+    const write = { placementId: selectedId, mode }
+    setResizeModeWrite(write)
+    const revision = await editPlacement(selectedId, { kind: "ratio", keepRatio: mode === "ratio" })
+    setResizeModeWrite((current) => current === write
+      ? revision === false ? undefined : { ...write, revision }
+      : current)
   }
 
-  return { placement, selectedId, original, memo, cropActive, selectPlacement, editPlacement, resizeMemo, toggleCrop, placementFailed, memoResizeFailed }
+  return { placement, selectedId, original, memo, resizeMode, selectPlacement, editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed }
 }

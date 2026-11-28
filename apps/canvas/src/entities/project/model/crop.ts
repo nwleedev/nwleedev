@@ -46,6 +46,18 @@ export function initialCrop(frame: Rect, original: OriginalSize): SourceRect {
   return source
 }
 
+export function cropSourceAtFrame(frame: Rect, original: OriginalSize, saved?: SourceRect): SourceRect {
+  const bounds = saved
+    ? { originalWidth: saved.width, originalHeight: saved.height }
+    : original
+  const fitted = initialCrop(frame, bounds)
+  return {
+    ...fitted,
+    x: fitted.x + (saved?.x ?? 0),
+    y: fitted.y + (saved?.y ?? 0),
+  }
+}
+
 export function cropEdge(frame: Rect, source: SourceRect, edge: CropEdge, delta: number) {
   validateRect(frame)
   validateRect(source)
@@ -100,4 +112,20 @@ export function cropCorner(
 ) {
   const horizontalCrop = cropEdge(frame, source, horizontalEdge, delta.x)
   return cropEdge(horizontalCrop.frame, horizontalCrop.source, verticalEdge, delta.y)
+}
+
+export function cropToDimension(
+  frame: Rect,
+  source: SourceRect,
+  dimension: "width" | "height",
+  value: number,
+) {
+  if ((dimension !== "width" && dimension !== "height") || !Number.isFinite(value)) {
+    throw new Error("Invalid crop dimension")
+  }
+
+  const current = frame[dimension]
+  const next = Math.min(current, Math.max(minimumFrameSize, value))
+  const edge = dimension === "width" ? "right" : "bottom"
+  return cropEdge(frame, source, edge, next - current)
 }

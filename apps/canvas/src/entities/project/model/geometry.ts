@@ -4,6 +4,7 @@ const cropTolerance = 1e-9
 
 export type Size = Pick<Placement, "width" | "height">
 export type Rect = Pick<Placement, "x" | "y"> & Size
+export type PlacementResizeMode = "ratio" | "free" | "crop"
 
 export type PlacementGeometry =
   | ({ kind: "position" } & Pick<Placement, "x" | "y">)
@@ -11,6 +12,16 @@ export type PlacementGeometry =
   | ({ kind: "crop"; crop: NonNullable<Placement["crop"]>; dx?: number; dy?: number } & Size)
   | { kind: "ratio"; keepRatio: boolean }
   | { kind: "restore"; size: Size }
+  | PlacementDimensionChange
+
+export type PlacementDimensionChange = {
+  kind: "dimension"
+  dimension: "width" | "height"
+  value: number
+  mode: PlacementResizeMode
+}
+
+export type StoredPlacementGeometry = Exclude<PlacementGeometry, PlacementDimensionChange>
 
 export function validateSize({ width, height }: Size) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
@@ -35,9 +46,22 @@ export function validatePlacementGeometry(placement: Placement, asset: Asset) {
 }
 
 export function resizePlacementAtWidth(placement: Size & Pick<Placement, "keepRatio">, width: number): Size {
+  return resizePlacementDimension(placement, "width", width)
+}
+
+export function resizePlacementDimension(
+  placement: Size & Pick<Placement, "keepRatio">,
+  dimension: "width" | "height",
+  value: number,
+): Size {
   validateSize(placement)
-  const height = placement.keepRatio === false ? placement.height : (width / placement.width) * placement.height
-  const size = { width, height }
+  if ((dimension !== "width" && dimension !== "height") || !Number.isFinite(value) || value <= 0) {
+    throw new Error("Invalid placement dimension")
+  }
+
+  const size = dimension === "width"
+    ? { width: value, height: placement.keepRatio === false ? placement.height : (value / placement.width) * placement.height }
+    : { width: placement.keepRatio === false ? placement.width : (value / placement.height) * placement.width, height: value }
   validateSize(size)
   return size
 }
@@ -64,7 +88,7 @@ export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): 
   }
 }
 
-export function applyPlacementGeometry(placement: Placement, change: PlacementGeometry): Placement {
+export function applyPlacementGeometry(placement: Placement, change: StoredPlacementGeometry): Placement {
   if (change.kind === "position") return { ...placement, x: change.x, y: change.y }
   if (change.kind === "ratio") return { ...placement, keepRatio: change.keepRatio }
   if (change.kind === "restore") return { ...placement, ...change.size, crop: undefined }

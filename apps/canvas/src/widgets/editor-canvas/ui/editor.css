@@ -35,6 +35,7 @@
 .editor-header-tools,
 .editor-tools,
 .editor-mode,
+.editor-image-modes,
 .editor-file-actions,
 .editor-zoom {
   display: flex;
@@ -174,6 +175,7 @@
 
 .editor-tools,
 .editor-mode,
+.editor-image-modes,
 .editor-zoom {
   flex-wrap: nowrap;
   gap: var(--space-1);
@@ -191,6 +193,7 @@
 }
 
 .editor-mode button,
+.editor-image-modes button,
 .editor-zoom button {
   border-radius: var(--editor-tool-radius);
 }
@@ -200,8 +203,14 @@
   color: var(--accent-ink);
 }
 
+.editor-image-modes button[data-selected] {
+  background: var(--editor-tool-selected);
+  color: var(--accent-ink);
+}
+
 .editor-tools button[data-hovered],
-.editor-mode button[data-hovered] {
+.editor-mode button[data-hovered],
+.editor-image-modes button[data-hovered] {
   background: var(--editor-tool-selected);
 }
 
@@ -316,6 +325,57 @@
 .editor-image-width .react-aria-TextField {
   display: grid;
   gap: 0.375rem;
+}
+
+.editor-image-size-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-image-size-heading h4 {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+.editor-image-reset {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--space-8);
+  padding: 0;
+}
+
+.editor-image-reset svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.editor-image-modes {
+  justify-content: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--editor-tool-radius);
+  background: var(--editor-tool-surface);
+}
+
+.editor-image-modes button {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  min-block-size: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--space-1);
+  background: transparent;
+  color: inherit;
+}
+
+.editor-image-modes svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
 }
 
 .editor-image-quality {
@@ -857,13 +917,15 @@
   }
 }
 
-.editor-crop-toggle[data-selected] {
-  border-color: var(--accent-ink);
-  color: var(--accent-ink);
-}
-
 .canvas-memo-editor {
   position: absolute;
   z-index: 1;
   transform-origin: top left;
+}
+
+@media (pointer: coarse) {
+  .editor-image-modes button {
+    inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
 }

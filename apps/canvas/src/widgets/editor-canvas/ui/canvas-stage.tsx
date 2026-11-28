@@ -7,14 +7,14 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 
 import { IconButton, PercentSlider } from "@/shared/ui"
 
 import { useViewport } from "../model/use-viewport"
 import { maximumZoom, minimumZoom } from "../model/viewport"
 import { MemoField } from "@/features/edit-project"
-import { CanvasAsset } from "./canvas-asset"
+import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
 
 type Props = {
   document: ProjectDocument
@@ -23,7 +23,7 @@ type Props = {
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLDivElement | null>
   selected?: Selection
-  cropping: boolean
+  resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
   onOpenInspector: () => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
@@ -42,7 +42,8 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, selected, cropping, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
+  const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
@@ -51,6 +52,7 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const currentPlacement = document.placements.find(({ id }) => id === selected)
+  const currentAsset = currentPlacement && assets.get(currentPlacement.assetId)
   const currentMemo = selected ? memos.get(selected) : undefined
   const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
@@ -143,6 +145,11 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
         >
           <Stage ref={viewport.stage} {...size} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
+              {cropping && currentPlacement && currentAsset && (
+                <Group x={viewport.view.x} y={viewport.view.y} scaleX={viewport.view.scale} scaleY={viewport.view.scale}>
+                  <CanvasCropGuide asset={currentAsset} placement={currentPlacement} />
+                </Group>
+              )}
               <Group ref={viewport.scene} x={viewport.view.x} y={viewport.view.y} scaleX={viewport.view.scale} scaleY={viewport.view.scale}>
                   {document.placements.map((placement) => {
                     const asset = assets.get(placement.assetId)
@@ -159,7 +166,7 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
                         editMemo={memo && !viewport.hand && !cropping ? () => setEditingMemoId(memo.id) : undefined}
                         onOpenInspector={onOpenInspector}
                         selected={selected === placement.id}
-                        cropping={cropping && selected === placement.id}
+                        resizeMode={selected === placement.id ? resizeMode : undefined}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
                         onEdit={onEdit}

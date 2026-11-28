@@ -171,6 +171,29 @@ test("resize handles keep the last preview outside the square and discard cancel
     assert.ok(Math.abs((restored.right - restored.left) - (memo.right - memo.left)) <= 2)
     assert.ok(Math.abs((restored.bottom - restored.top) - (memo.bottom - memo.top)) <= 2)
     assert.ok(Math.abs((restored.memoBottom - restored.bottom) - (memo.memoBottom - memo.bottom)) <= 2)
+
+    const originalProject = page.url()
+    const downloadReady = page.waitForEvent("download")
+    await page.getByRole("button", { name: "편집 파일 저장", exact: true }).click()
+    const download = await downloadReady
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+
+    await page.getByRole("link", { name: "프로젝트 목록" }).click()
+    await page.waitForURL(origin + "/")
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByRole("button", { name: "불러오기", exact: true }).click()
+    await (await chooser).setFiles({ name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) })
+    await page.getByRole("dialog", { name: "프로젝트 불러오기" }).getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    assert.notEqual(page.url(), originalProject)
+
+    const fittedImport = await fittedObject(page)
+    await page.mouse.click((fittedImport.left + fittedImport.right) / 2, (fittedImport.top + fittedImport.bottom) / 2)
+    const imported = await renderedObject(page)
+    assert.ok(Math.abs((imported.right - imported.left) - (restored.right - restored.left)) <= 2)
+    assert.ok(Math.abs((imported.bottom - imported.top) - (restored.bottom - restored.top)) <= 2)
+    assert.ok(Math.abs((imported.memoBottom - imported.bottom) - (restored.memoBottom - restored.bottom)) <= 2, JSON.stringify({ imported, restored }))
   } finally {
     await context.close()
   }

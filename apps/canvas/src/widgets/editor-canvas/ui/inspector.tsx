@@ -2,7 +2,7 @@ import { Image as ImageIcon, StickyNote, X } from "lucide-react"
 import { useState, type ReactNode, type Ref } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
-import { type Asset, type Memo, type Placement, type PlacementGeometry } from "@/entities/project"
+import { type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
 import { ImageSize, MemoAttachment } from "@/features/edit-project"
 import { BlobImage, IconButton, PanelHeading } from "@/shared/ui"
 
@@ -11,13 +11,13 @@ import { ImageQuality } from "./image-quality"
 type InspectorSection = "image" | "memo"
 
 type InspectorProps = {
-  children: ReactNode
   mobile: boolean
   original?: Asset
   placement?: Placement
   memo?: Memo
   open: boolean
-  cropping: boolean
+  resizeMode: PlacementResizeMode
+  onResizeModeChange: (mode: PlacementResizeMode) => void
   close: () => void
   closeRef: Ref<HTMLButtonElement>
   placementFailed: boolean
@@ -32,10 +32,10 @@ type InspectorGroupProps = {
 }
 
 type ImageSettingsProps = {
-  children: ReactNode
   original?: Asset
   placement?: Placement
-  cropping: boolean
+  resizeMode: PlacementResizeMode
+  onResizeModeChange: (mode: PlacementResizeMode) => void
   placementFailed: boolean
   editPlacement: InspectorProps["editPlacement"]
 }
@@ -48,7 +48,7 @@ type MemoSettingsProps = {
 
 type SelectionSummaryProps = { asset: Asset }
 
-export function Inspector({ children, mobile, original, placement, memo, open, cropping, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: InspectorProps) {
+export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, placementFailed, memoResizeFailed, editPlacement }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
@@ -75,12 +75,11 @@ export function Inspector({ children, mobile, original, placement, memo, open, c
                 <ImageSettings
                   original={original}
                   placement={placement}
-                  cropping={cropping}
+                  resizeMode={resizeMode}
+                  onResizeModeChange={onResizeModeChange}
                   placementFailed={placementFailed}
                   editPlacement={editPlacement}
-                >
-                  {children}
-                </ImageSettings>
+                />
               </InspectorGroup>
             </TabPanel>
             <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
@@ -98,12 +97,11 @@ export function Inspector({ children, mobile, original, placement, memo, open, c
             <ImageSettings
               original={original}
               placement={placement}
-              cropping={cropping}
+              resizeMode={resizeMode}
+              onResizeModeChange={onResizeModeChange}
               placementFailed={placementFailed}
               editPlacement={editPlacement}
-            >
-              {children}
-            </ImageSettings>
+            />
           </InspectorGroup>
           <InspectorGroup title="메모" label="메모 설정">
             <MemoSettings memo={memo} placement={placement} memoResizeFailed={memoResizeFailed} />
@@ -123,14 +121,14 @@ function InspectorGroup({ title, label, children }: InspectorGroupProps) {
   )
 }
 
-function ImageSettings({ children, original, placement, cropping, placementFailed, editPlacement }: ImageSettingsProps) {
+function ImageSettings({ original, placement, resizeMode, onResizeModeChange, placementFailed, editPlacement }: ImageSettingsProps) {
   return (
     <>
       {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
       {placement && original && (
-        <ImageSize key={"size:" + placement.id} original={original} placement={placement} cropping={cropping} save={editPlacement} />
+        <ImageSize key={"size:" + placement.id} original={original} placement={placement}
+          mode={resizeMode} save={editPlacement} onModeChange={onResizeModeChange} />
       )}
-      {children}
       {placement && original && (
         <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
       )}

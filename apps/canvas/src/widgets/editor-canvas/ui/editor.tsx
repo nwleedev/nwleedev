@@ -1,4 +1,3 @@
-import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Download, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import type { Ref } from "react"
@@ -65,8 +64,8 @@ export function Editor({ document }: Props) {
   const [scaleHost, setScaleHost] = useState<HTMLDivElement | null>(null)
   const inspector = useInspectorPanel(mobile)
   const {
-    placement, selectedId, original, memo, cropActive, selectPlacement,
-    editPlacement, resizeMemo, toggleCrop, placementFailed, memoResizeFailed,
+    placement, selectedId, original, memo, resizeMode, selectPlacement,
+    editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed,
   } = usePlacementEditing(document)
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
@@ -105,7 +104,7 @@ export function Editor({ document }: Props) {
               scaleHost={scaleHost}
               modeHost={modeHost}
               selected={selectedId}
-              cropping={cropActive}
+              resizeMode={resizeMode}
               onSelect={(next) => {
                 selectPlacement(next)
                 if (!next) inspector.closeForEmptySelection()
@@ -141,15 +140,9 @@ export function Editor({ document }: Props) {
           placementFailed={placementFailed}
           memoResizeFailed={memoResizeFailed}
           editPlacement={editPlacement}
-          cropping={cropActive}
-        >
-          {placement && <ToggleButton className="control-button editor-crop-toggle"
-            isDisabled={placement.keepRatio !== false}
-            isSelected={cropActive}
-            onChange={toggleCrop}>
-            자르기
-          </ToggleButton>}
-        </Inspector>}
+          resizeMode={resizeMode}
+          onResizeModeChange={selectResizeMode}
+        />}
       </div>
       <UnsavedMemos values={unsaved} />
     </>

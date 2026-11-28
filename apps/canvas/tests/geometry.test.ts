@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { attachedMemoRect, resizePlacementAtWidth } from "../src/entities/project/model/geometry.ts"
+import { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension } from "../src/entities/project/model/geometry.ts"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
@@ -10,6 +10,31 @@ test("placement width can exceed the original and keeps the current ratio when l
   assert.deepEqual(resizePlacementAtWidth({ ...stretched, keepRatio: false }, 640), { width: 640, height: 90 })
   assert.throws(() => resizePlacementAtWidth(stretched, Infinity))
   assert.throws(() => resizePlacementAtWidth(stretched, 0))
+})
+
+test("dimension input resizes from the upper-left corner using the current placement ratio", () => {
+  const placement = { id: "image", projectId: "project", assetId: "asset", x: -24, y: 31, width: 160, height: 90, keepRatio: true, zIndex: 0, quality: 100 }
+
+  const fromWidth = applyPlacementGeometry(placement, { kind: "size", ...resizePlacementDimension(placement, "width", 240) })
+  const fromHeight = applyPlacementGeometry(placement, { kind: "size", ...resizePlacementDimension(placement, "height", 180) })
+  const unlocked = resizePlacementDimension({ ...placement, keepRatio: false }, "height", 150)
+
+  assert.deepEqual({ x: fromWidth.x, y: fromWidth.y, width: fromWidth.width, height: fromWidth.height }, { x: -24, y: 31, width: 240, height: 135 })
+  assert.deepEqual({ x: fromHeight.x, y: fromHeight.y, width: fromHeight.width, height: fromHeight.height }, { x: -24, y: 31, width: 320, height: 180 })
+  assert.deepEqual(unlocked, { width: 160, height: 150 })
+  assert.throws(() => resizePlacementDimension(placement, "height", 0))
+})
+
+test("leaving crop mode preserves saved source pixels until restoring the original", () => {
+  const crop = { x: 50, y: 25, width: 300, height: 225 }
+  const placement = { id: "image", projectId: "project", assetId: "asset", x: -24, y: 31, width: 120, height: 90, keepRatio: false, crop, zIndex: 0, quality: 100 }
+  const ratioChanged = applyPlacementGeometry(placement, { kind: "ratio", keepRatio: true })
+  const resized = applyPlacementGeometry(ratioChanged, { kind: "size", width: 240, height: 180 })
+  const restored = applyPlacementGeometry(resized, { kind: "restore", size: { width: 400, height: 300 } })
+
+  assert.deepEqual(ratioChanged.crop, crop)
+  assert.deepEqual(resized.crop, crop)
+  assert.deepEqual({ x: restored.x, y: restored.y, width: restored.width, height: restored.height, crop: restored.crop }, { x: -24, y: 31, width: 400, height: 300, crop: undefined })
 })
 
 test("a diagonal memo drag changes only its outward thickness and keeps the image fixed", () => {

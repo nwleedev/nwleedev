@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { cropCorner, cropEdge, initialCrop } from "../src/entities/project/model/crop.ts"
+import { cropCorner, cropEdge, cropToDimension, initialCrop } from "../src/entities/project/model/crop.ts"
 
 test("covering a stretched frame keeps the original aspect ratio and centers the source", () => {
   const original = { originalWidth: 400, originalHeight: 300 }
@@ -24,6 +24,25 @@ test("covering a stretched frame keeps the original aspect ratio and centers the
     width: 400,
     height: 300,
   })
+})
+
+test("dimension input crops the right and bottom of a stretched frame without moving its upper-left corner", () => {
+  const frame = { x: 20, y: 30, width: 160, height: 90 }
+  const source = initialCrop(frame, { originalWidth: 400, originalHeight: 300 })
+  const fromWidth = cropToDimension(frame, source, "width", 120)
+  const fromHeight = cropToDimension(fromWidth.frame, fromWidth.source, "height", 60)
+
+  assert.deepEqual(fromWidth, {
+    frame: { x: 20, y: 30, width: 120, height: 90 },
+    source: { x: 0, y: 37.5, width: 300, height: 225 },
+  })
+  assert.deepEqual(fromHeight, {
+    frame: { x: 20, y: 30, width: 120, height: 60 },
+    source: { x: 0, y: 37.5, width: 300, height: 150 },
+  })
+  assert.deepEqual(cropToDimension(fromHeight.frame, fromHeight.source, "width", 200), fromHeight)
+  assert.deepEqual(cropToDimension(fromHeight.frame, fromHeight.source, "height", 60), fromHeight)
+  assert.deepEqual(cropToDimension(frame, source, "width", 0).frame.width, 1)
 })
 
 test("dragging each edge inward clips only the source pixels beside that edge", () => {

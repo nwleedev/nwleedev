@@ -2,8 +2,9 @@ import type { Asset, Memo, Placement } from "./model/records"
 
 export { attachMemo, defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, placeOriginal, validateImageName, validateMemoFontSize } from "./model/records"
 export type { Asset, Memo, Placement } from "./model/records"
-export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
-export type { PlacementGeometry, Rect, Size } from "./model/geometry"
+export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
+export type { PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
+export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
 
 export type Project = {
@@ -36,7 +37,7 @@ export type ProjectDocument = {
   memoUpdates: readonly MemoUpdate[]
 }
 
-export { cropCorner, cropEdge, initialCrop } from "./model/crop"
+export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop } from "./model/crop"
 export { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoUpdate, validatePlacementTimestamp, validateQuality } from "./model/validate-document"
 
 export { recordProjectEdit, validateProject } from "./model/project"

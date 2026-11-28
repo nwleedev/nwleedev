@@ -1,4 +1,4 @@
-import { applyPlacementGeometry, attachMemo, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementDimension, applyPlacementGeometry, attachMemo, maximumQuality, placeOriginal, validateAsset, validateImageName, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
@@ -51,7 +51,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         const asset = await tx.objectStore("assets").get([projectId, placement.assetId])
         if (!asset) throw new Error("Invalid placement reference")
 
-        const next = applyPlacementGeometry(placement, change)
+        const next = change.kind === "dimension"
+          ? applyPlacementDimension(placement, asset, change)
+          : applyPlacementGeometry(placement, change)
         validatePlacementGeometry(next, asset)
         if (samePlacementGeometry(placement, next)) return false
         await placements.put({ ...next, updatedAt })
