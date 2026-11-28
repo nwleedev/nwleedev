@@ -28,33 +28,33 @@ async function openEditor(t: TestContext) {
   return page
 }
 
-async function upload(page: Page) {
-  const data = await page.evaluate(() => {
+async function upload(page: Page, red = 220) {
+  const data = await page.evaluate((redChannel) => {
     const canvas = document.createElement("canvas")
     canvas.width = 160
     canvas.height = 100
     const context = canvas.getContext("2d")
     if (!context) throw new Error("Canvas 2D is unavailable")
-    context.fillStyle = "rgb(220, 30, 40)"
+    context.fillStyle = `rgb(${redChannel}, 30, 40)`
     context.fillRect(0, 0, 80, 100)
     context.fillStyle = "rgb(35, 70, 220)"
     context.fillRect(80, 0, 80, 100)
     return canvas.toDataURL("image/png").split(",")[1]
-  })
+  }, red)
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })
-  await page.waitForFunction(() => {
+  await page.waitForFunction((redChannel) => {
     const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
     if (!(canvas instanceof HTMLCanvasElement)) return false
     const context = canvas.getContext("2d")
     if (!context) return false
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
     for (let index = 0; index < data.length; index += 4) {
-      if (data[index] === 220 && data[index + 1] === 30 && data[index + 2] === 40) return true
+      if (data[index] === redChannel && data[index + 1] === 30 && data[index + 2] === 40) return true
     }
     return false
-  })
+  }, red)
 }
 
 function center(box: { x: number; y: number; width: number; height: number }) {
@@ -168,6 +168,53 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
   await panel.waitFor({ state: "hidden" })
   await waitForFocus(page, "이미지 내보내기")
+})
+
+test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async (t) => {
+  const page = await openEditor(t)
+  const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const outputSize = panel.getByText(/^\d+ × \d+px$/)
+  const previewZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
+  const resetRange = panel.getByRole("button", { name: "범위 초기화", exact: true })
+  const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
+  await trigger.click()
+  const originalSize = await outputSize.textContent()
+  assert.ok(originalSize)
+  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
+  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  await range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" }).press("Shift+ArrowLeft")
+  await range.getByRole("button", { name: "적용", exact: true }).click()
+  await range.waitFor({ state: "hidden" })
+  const appliedSize = await outputSize.textContent()
+  assert.ok(appliedSize)
+  assert.notEqual(appliedSize, originalSize)
+  await panel.getByRole("button", { name: "미리보기 확대" }).click()
+  assert.equal(await previewZoom.textContent(), "125%")
+  await close.click()
+  await panel.waitFor({ state: "hidden" })
+
+  const canvasZoom = page.getByLabel("확대율", { exact: true })
+  const originalCanvasZoom = await canvasZoom.textContent()
+  await page.getByRole("button", { name: "확대", exact: true }).click()
+  assert.notEqual(await canvasZoom.textContent(), originalCanvasZoom)
+  const canvas = page.getByRole("region", { name: "캔버스", exact: true })
+  await canvas.click()
+
+  await trigger.click()
+  assert.equal(await outputSize.textContent(), appliedSize)
+  assert.equal(await previewZoom.textContent(), "125%")
+  await resetRange.waitFor()
+  await close.click()
+  await panel.waitFor({ state: "hidden" })
+
+  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+  await upload(page, 120)
+  await trigger.click()
+  await panel.getByRole("img", { name: "내보내기 미리보기" }).waitFor()
+  assert.notEqual(await outputSize.textContent(), originalSize)
+  assert.equal(await previewZoom.textContent(), "100%")
+  assert.equal(await resetRange.count(), 0)
 })
 
 test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG 값은 복원한다", async (t) => {

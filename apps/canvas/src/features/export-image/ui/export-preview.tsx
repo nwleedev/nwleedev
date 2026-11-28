@@ -4,9 +4,9 @@ import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
+import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import "./export-preview.css"
 
-const fitZoom = 100
 const maximumZoom = 400
 const zoomStep = 25
 const panStep = 32
@@ -19,21 +19,24 @@ const direction = {
 
 type Drag = { id: number; x: number; y: number; left: number; top: number; captured: boolean }
 
-type Props = {
+type ExportPreviewProps = {
   url?: string
   loading: boolean
   aspectRatio: number
   contentKey: string
+  zoomControl?: { value: number; onChange: (value: number) => void }
   onOpenRange?: () => void
   children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, aspectRatio, contentKey, onOpenRange, children }: Props) {
+export function ExportPreview({ url, loading, aspectRatio, contentKey, zoomControl, onOpenRange, children }: ExportPreviewProps) {
   const [scale, setScale] = useState({ contentKey, zoom: fitZoom })
-  const zoom = scale.contentKey === contentKey ? scale.zoom : fitZoom
   const viewport = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
   const suppressPointerActivation = useRef(false)
+  const contentChanged = scale.contentKey !== contentKey
+  if (!zoomControl && contentChanged) setScale({ contentKey, zoom: fitZoom })
+  const zoom = zoomControl?.value ?? (contentChanged ? fitZoom : scale.zoom)
 
   useLayoutEffect(() => {
     drag.current = null
@@ -41,6 +44,10 @@ export function ExportPreview({ url, loading, aspectRatio, contentKey, onOpenRan
   }, [contentKey])
 
   function setZoom(zoom: number) {
+    if (zoomControl) {
+      zoomControl.onChange(zoom)
+      return
+    }
     setScale({ contentKey, zoom })
   }
 

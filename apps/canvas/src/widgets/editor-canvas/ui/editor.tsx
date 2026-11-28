@@ -130,11 +130,13 @@ export function Editor({ document }: Props) {
             )}
           </div>
         </div>
-        {output.active ? <ImageExport
+        <ImageExport key={document.project.id}
+          active={output.active}
           document={document}
           close={output.close}
           desktop={!mobile}
-        /> : <Inspector
+        />
+        {!output.active && <Inspector
           mobile={mobile}
           open={inspector.open && Boolean(placement)}
           closeRef={inspector.closeButton}

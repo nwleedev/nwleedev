@@ -12,7 +12,10 @@ import { downloadBlob, downloadName } from "@/shared/download"
 
 import { hasClippedMemo } from "../model/memo-layout"
 import { selectionInBounds } from "../model/resize-selection"
-import { exportContentKey, selectionForContent, updateExportSelection, type ExportSelectionState } from "../model/export-selection-state"
+import {
+  defaultPreviewZoom, exportContentKey, selectionForContent, updateExportSelection,
+  type ExportSelectionAction, type ExportSelectionState,
+} from "../model/export-selection-state"
 import { exportRequestFormat } from "../model/export-quality"
 import { usePreview } from "../model/use-preview"
 import { ExportBottomSheet } from "./export-bottom-sheet"
@@ -20,11 +23,20 @@ import { ExportOffcanvas } from "./export-offcanvas"
 import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
 
-type Props = {
+type ImageExportProps = {
   document: ProjectDocument
   close: () => void
-  desktop?: boolean
+  desktop: boolean
+  active: boolean
 }
+
+type ExportView = ExportSelectionState & { previewZoom: number }
+type ExportViewAction = ExportSelectionAction | { type: "zoom"; value: number }
+type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
+  view: ExportView
+  updateView: (action: ExportViewAction) => void
+}
+
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
 const maximumQuality = 100
 const exportMargin = 32
@@ -35,43 +47,67 @@ function sameRect(left: Rect, right: Rect) {
   return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
 }
 
-export function ImageExport({ document, close, desktop = false }: Props) {
+export function ImageExport({ document, close, desktop, active }: ImageExportProps) {
+  const [view, setView] = useState<ExportView>()
+  const tracksContent = active || view !== undefined
+  const memoBodies = useMemo(() => (
+    tracksContent ? readMemoBodies(document.memoUpdates) : undefined
+  ), [document.memoUpdates, tracksContent])
+  const contentKey = useMemo(() => (
+    memoBodies && exportContentKey(document, memoBodies)
+  ), [document, memoBodies])
+  const current = view?.contentKey === contentKey ? view : undefined
+  if (view && !current) setView(undefined)
+  if (!active || contentKey === undefined) return null
+
+  const currentView = current ?? { contentKey, previewZoom: defaultPreviewZoom }
+
+  function updateView(action: ExportViewAction) {
+    setView((previous) => {
+      const { contentKey } = currentView
+      const stored = previous?.contentKey === contentKey ? previous : undefined
+      const selection = action.type === "zoom"
+        ? selectionForContent(stored, contentKey)
+        : updateExportSelection(stored, contentKey, action)
+      const previewZoom = action.type === "zoom" ? action.value : (stored?.previewZoom ?? defaultPreviewZoom)
+      if (!selection.applied && !selection.draft && previewZoom === defaultPreviewZoom) return undefined
+      return { ...selection, previewZoom }
+    })
+  }
+
+  return <ImageExportDialog document={document} desktop={desktop} close={close} view={currentView} updateView={updateView} />
+}
+
+function ImageExportDialog({ document, close, desktop, view, updateView }: ImageExportDialogProps) {
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
-  const [selection, setSelection] = useState<ExportSelectionState>()
   const [rangeOpen, setRangeOpen] = useState(false)
-  const memoBodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
-  const contentKey = useMemo(() => exportContentKey(document, memoBodies), [document, memoBodies])
-  const currentSelection = selectionForContent(selection, contentKey)
-  if (selection && currentSelection !== selection) setSelection(currentSelection)
+  const { contentKey, applied, draft, previewZoom } = view
   const images = useMemo(() => exportImages(document), [document])
   const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
-  const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(currentSelection.applied, sourceBounds), [currentSelection.applied, sourceBounds])
+  const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(applied, sourceBounds), [applied, sourceBounds])
   const bounds = desktop ? selectedBounds : sourceBounds
-  const selectionRegion = desktop && sourceBounds && selectionInBounds(currentSelection.draft ?? currentSelection.applied, sourceBounds)
-
-  function updateSelection(action: Parameters<typeof updateExportSelection>[2]) {
-    setSelection((previous) => updateExportSelection(previous, contentKey, action))
-  }
+  const selectionRegion = (desktop && sourceBounds) && selectionInBounds(draft ?? applied, sourceBounds)
+  const zoomControl = { value: previewZoom, onChange: (value: number) => updateView({ type: "zoom", value }) }
 
   function openRangeEditor() {
-    updateSelection({ type: "open" })
+    updateView({ type: "open" })
     setRangeOpen(true)
   }
 
   function cancelRangeEditor() {
-    updateSelection({ type: "cancel" })
+    updateView({ type: "cancel" })
     setRangeOpen(false)
   }
 
   function applyRangeEditor() {
-    if (sourceBounds) updateSelection({ type: "apply", bounds: sourceBounds })
+    if (sourceBounds) updateView({ type: "apply", bounds: sourceBounds })
     setRangeOpen(false)
   }
 
   function resetRangeEditor() {
-    if (sourceBounds) updateSelection({ type: "change", region: sourceBounds })
+    if (sourceBounds) updateView({ type: "change", region: sourceBounds })
   }
 
   const settings = useMemo(() => {
@@ -109,13 +145,13 @@ export function ImageExport({ document, close, desktop = false }: Props) {
               <div className="image-export-preview-heading">
                 <h3>미리보기</h3>
                 {!sameRect(bounds, sourceBounds) && <IconButton className="image-export-range-reset"
-                  aria-label="범위 초기화" onPress={() => updateSelection({ type: "reset" })}>
+                  aria-label="범위 초기화" onPress={() => updateView({ type: "reset" })}>
                   <RotateCcw aria-hidden="true" />
                 </IconButton>}
               </div>
               <ExportPreview url={outputUrl ?? sourceUrl} loading={!current && !source && !outputUrl && !sourceUrl}
                 aspectRatio={outputUrl ? bounds.width / bounds.height : sourceBounds.width / sourceBounds.height}
-                contentKey={contentKey} onOpenRange={openRangeEditor} />
+                contentKey={contentKey} zoomControl={zoomControl} onOpenRange={openRangeEditor} />
             </div>
           )}
           <RadioChoices label="파일 형식" value={format} onChange={(value) => {
@@ -140,7 +176,7 @@ export function ImageExport({ document, close, desktop = false }: Props) {
           </div>
           {sourceBounds && bounds && !desktop && (
             <ExportPreview url={outputUrl ?? sourceUrl} loading={!outputUrl && !sourceUrl && !source}
-              aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey} />
+              aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey} zoomControl={zoomControl} />
           )}
         </div>
         <footer className="image-export-footer">
@@ -162,7 +198,7 @@ export function ImageExport({ document, close, desktop = false }: Props) {
     </section>
     {desktop && sourceBounds && selectionRegion && <ExportRangeDialog open={rangeOpen} contentKey={contentKey}
       source={sourceBounds} region={selectionRegion} url={sourceUrl} loading={!source && !sourceUrl}
-      onChange={(region) => updateSelection({ type: "change", region })} onCancel={cancelRangeEditor}
+      onChange={(region) => updateView({ type: "change", region })} onCancel={cancelRangeEditor}
       onApply={applyRangeEditor} onReset={resetRangeEditor} />}
     </>
   }

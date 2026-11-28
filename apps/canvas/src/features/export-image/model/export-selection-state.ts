@@ -1,5 +1,7 @@
 import type { ProjectDocument, Rect } from "@/entities/project"
 
+export const defaultPreviewZoom = 100
+
 export type ExportSelectionState = {
   contentKey: string
   applied?: Rect
