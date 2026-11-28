@@ -193,6 +193,22 @@ async function cardImages(page: Page, expectedColors: readonly Color[]) {
   })))
   assert.deepEqual(observed.map(({ color }) => color), expectedColors)
   assert.ok(observed.slice(1).every(({ area }) => observed[0].area > area), "frontmost image occupies the largest card cell")
+  const layout = await images.evaluateAll((nodes) => {
+    const preview = nodes[0]?.parentElement?.getBoundingClientRect()
+    if (!preview) throw new Error("Project preview is unavailable")
+    const cells = nodes.map((node) => node.getBoundingClientRect())
+    const right = preview.right - 1
+    return {
+      rowsFillRightEdge: [preview.top + 1, preview.bottom - 1].every((edge) => cells.some((cell) => (
+        cell.left <= right && right <= cell.right && cell.top <= edge && edge <= cell.bottom
+      ))),
+      thumbnailsFit: cells.every((cell) => cell.top >= preview.top && cell.bottom <= preview.bottom + 1),
+    }
+  })
+  assert.equal(layout.thumbnailsFit, true, "the card shows all thumbnail rows in full")
+  if (expectedColors.length <= 5) {
+    assert.equal(layout.rowsFillRightEdge, true, "both rows of the preview reach the right edge")
+  }
   assert.equal(await card.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
 }
 
@@ -267,13 +283,25 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const firstId = await createProject(page)
+    const red: Color = [220, 30, 40]
+    const green: Color = [30, 180, 60]
+    const blue: Color = [35, 70, 220]
+    const purple: Color = [140, 50, 190]
     await upload(page, [
-      { name: "red.png", color: [220, 30, 40] },
-      { name: "green.png", color: [30, 180, 60] },
-      { name: "blue.png", color: [35, 70, 220] },
+      { name: "red.png", color: red },
+      { name: "green.png", color: green },
     ])
+    await waitForPlacements(page, firstId, 2)
+    await returnToList(page)
+    await cardImages(page, [green, red])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await cardImages(page, [green, red])
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByRole("link", { name: /제목 없는 프로젝트/ }).click()
+    await upload(page, [{ name: "blue.png", color: blue }])
     await waitForPlacements(page, firstId, 3)
     await returnToList(page)
+    await cardImages(page, [blue, green, red])
     const secondId = await createProject(page)
     await returnToList(page)
 
@@ -281,14 +309,14 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     assert.equal(await cards.count(), 2)
     assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
     await cards.nth(1).click()
-    await upload(page, [{ name: "purple.png", color: [140, 50, 190] }])
+    await upload(page, [{ name: "purple.png", color: purple }])
     await waitForPlacements(page, firstId, 4)
     await makeBackmostImageMostRecentlyEdited(page, firstId)
     await returnToList(page)
 
     const orderedCards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
     assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
-    const colors: Color[] = [[140, 50, 190], [35, 70, 220], [30, 180, 60], [220, 30, 40]]
+    const colors = [purple, blue, green, red]
     await cardImages(page, colors)
     assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
 
@@ -297,6 +325,20 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
     assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
     assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await orderedCards.first().click()
+    const extraImages = Array.from({ length: 8 }, (_, index) => ({
+      name: `reference-${index}.png`,
+      color: [100 + index * 10, 125, 95] satisfies Color,
+    }))
+    await upload(page, extraImages)
+    const allColors = [...extraImages.map(({ color }) => color).reverse(), ...colors]
+    await waitForPlacements(page, firstId, allColors.length)
+    await returnToList(page)
+    await cardImages(page, allColors)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await cardImages(page, allColors)
   } finally {
     await context.close()
   }
