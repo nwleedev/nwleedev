@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
+import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
 import { chromium, type Page } from "playwright"
 
 const original = { width: 320, height: 240 }
@@ -119,12 +120,13 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, ca
   return during
 }
 
-async function launchResizeContext(t: TestContext) {
+async function launchResizeContext(t: TestContext, touch = false) {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-resize-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
   return chromium.launchPersistentContext(profile, {
-    viewport: { width: 1440, height: 900 },
+    viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    hasTouch: touch,
     deviceScaleFactor: 1,
   })
 }
@@ -135,6 +137,29 @@ async function createResizeProject(page: Page) {
   await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
   await page.waitForURL("**/projects/*")
   await upload(page)
+}
+
+async function downloadProject(page: Page) {
+  const save = page.getByRole("button", { name: /^(편집 파일 저장|ZIP 저장)$/ })
+  const [download] = await Promise.all([page.waitForEvent("download"), save.click()])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
+}
+
+async function savedGeometry(page: Page) {
+  const { bytes } = await downloadProject(page)
+  const archive = new ZipReader(new BlobReader(new Blob([new Uint8Array(bytes)])))
+  try {
+    const entries = await archive.getEntries()
+    const manifest = entries.find((entry) => entry.filename === "manifest.json")
+    assert.ok(manifest && !manifest.directory)
+    const parsed: unknown = JSON.parse(await manifest.getData(new TextWriter()))
+    assert.ok(parsed && typeof parsed === "object" && "placements" in parsed && "memos" in parsed)
+    return { placements: parsed.placements, memos: parsed.memos }
+  } finally {
+    await archive.close()
+  }
 }
 
 test("resize handles keep the last preview outside the square and discard cancelled changes", async (t) => {
@@ -181,17 +206,13 @@ test("resize handles keep the last preview outside the square and discard cancel
     assert.ok(Math.abs((restored.memoBottom - restored.bottom) - (memo.memoBottom - memo.bottom)) <= 2)
 
     const originalProject = page.url()
-    const downloadReady = page.waitForEvent("download")
-    await page.getByRole("button", { name: "편집 파일 저장", exact: true }).click()
-    const download = await downloadReady
-    const chunks: Buffer[] = []
-    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    const { name, bytes } = await downloadProject(page)
 
     await page.getByRole("link", { name: "프로젝트 목록" }).click()
     await page.waitForURL(origin + "/")
     const chooser = page.waitForEvent("filechooser")
     await page.getByRole("button", { name: "불러오기", exact: true }).click()
-    await (await chooser).setFiles({ name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) })
+    await (await chooser).setFiles({ name, mimeType: "application/zip", buffer: bytes })
     await page.getByRole("dialog", { name: "프로젝트 불러오기" }).getByRole("button", { name: "불러오기", exact: true }).click()
     await page.waitForURL("**/projects/*")
     assert.notEqual(page.url(), originalProject)
@@ -202,6 +223,52 @@ test("resize handles keep the last preview outside the square and discard cancel
     assert.ok(Math.abs((imported.right - imported.left) - (restored.right - restored.left)) <= 2)
     assert.ok(Math.abs((imported.bottom - imported.top) - (restored.bottom - restored.top)) <= 2)
     assert.ok(Math.abs((imported.memoBottom - imported.bottom) - (restored.memoBottom - restored.bottom)) <= 2, JSON.stringify({ imported, restored }))
+  } finally {
+    await context.close()
+  }
+})
+
+test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스만 확대하고 배치는 저장하지 않는다", async (t) => {
+  const context = await launchResizeContext(t, true)
+  try {
+    const page = context.pages()[0]
+    await createResizeProject(page)
+    const originalFrame = await fittedObject(page)
+    await waitForSelection(page, true)
+    await page.getByRole("button", { name: "축소", exact: true }).tap()
+    const image = await renderedObject(page)
+    const saved = await savedGeometry(page)
+    const zoom = page.getByLabel("확대율", { exact: true })
+    const beforeZoom = Number.parseInt(await zoom.textContent() ?? "", 10)
+    const x = image.right + 1
+    const y = Math.round((image.top + image.bottom) / 2)
+    const first = { x, y, id: 1 }
+    const dragged = { ...first, x: x + 24 }
+    const second = { x: x - 72, y, id: 2 }
+    const session = await context.newCDPSession(page)
+    try {
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] })
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...first, x: x + 10 }] })
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [dragged] })
+      const preview = await renderedObject(page)
+      assert.ok(preview.right > image.right + 15)
+
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [dragged, second] })
+      const spread = [{ ...dragged, x: dragged.x + 8 }, { ...second, x: second.x - 30 }]
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: spread })
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    } finally {
+      await session.detach()
+    }
+    await renderedObject(page)
+    assert.ok(Number.parseInt(await zoom.textContent() ?? "", 10) > beforeZoom)
+    await waitForSelection(page, true)
+    assert.deepEqual(await savedGeometry(page), saved)
+    assert.deepEqual(await fittedObject(page), originalFrame)
+
+    await page.reload()
+    await fittedObject(page)
+    assert.deepEqual(await savedGeometry(page), saved)
   } finally {
     await context.close()
   }
