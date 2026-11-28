@@ -2,7 +2,6 @@ export { useEditMemo, useEditPlacement, useReadRevision, useSaveMemo } from "./o
 export { MemoSession, UnsavedMemos } from "./ui/memo-session"
 export { useMemoSession } from "./model/use-memo-session"
 export { MemoField } from "./ui/memo-field"
-export { ImageName } from "./ui/image-name"
 export { ImageSize } from "./ui/image-size"
 export { MemoAttachment } from "./ui/memo-attachment"
 export { ImageUpload } from "./ui/image-upload"

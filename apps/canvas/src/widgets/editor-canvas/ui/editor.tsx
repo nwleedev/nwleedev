@@ -82,10 +82,7 @@ export function Editor({ document }: Props) {
       <EditorHeader title={document.project.title} titleAreaRef={titleArea}
         toolbar={
           <>
-            <ImageUpload onAdded={(placementId) => {
-              selectPlacement(placementId)
-              inspector.revealOnDesktop()
-            }} />
+            <ImageUpload onAdded={selectPlacement} />
             <div className="editor-mode-slot" ref={setModeHost} />
             <div className="editor-export-slot">
               <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
@@ -104,7 +101,6 @@ export function Editor({ document }: Props) {
             <CanvasStage
               document={document}
               topOverlay={titleArea}
-              bottomOverlay={inspector.mobileOpen && !output.active ? inspector.panel : undefined}
               zoomHost={zoomHost}
               scaleHost={scaleHost}
               modeHost={modeHost}
@@ -112,8 +108,9 @@ export function Editor({ document }: Props) {
               cropping={cropActive}
               onSelect={(next) => {
                 selectPlacement(next)
-                if (next) inspector.revealOnDesktop()
+                if (!next) inspector.closeForEmptySelection()
               }}
+              onOpenInspector={inspector.openOnDesktop}
               onEdit={editPlacement}
               onResizeMemo={resizeMemo}
             />
@@ -121,9 +118,10 @@ export function Editor({ document }: Props) {
           <div className="editor-dock">
             <div ref={setScaleHost} className="editor-scale-slot" />
             <div ref={setZoomHost} className="editor-zoom-slot" />
-            {mobile && selectedId && !output.active && !inspector.mobileOpen && (
+            {mobile && selectedId && !output.active && (
               <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
-                aria-label="이미지 속성" aria-expanded={false} aria-controls="editor-inspector" onPress={inspector.openOnMobile}>
+                aria-label="이미지 속성" aria-expanded={inspector.mobileOpen} aria-controls="editor-inspector"
+                onPress={inspector.mobileOpen ? inspector.close : inspector.openOnMobile}>
                 <SlidersHorizontal aria-hidden="true" />
               </IconButton>
             )}
@@ -133,9 +131,9 @@ export function Editor({ document }: Props) {
           document={document}
           close={output.close}
         /> : <Inspector
-          open={inspector.open && (mobile || Boolean(placement))}
+          mobile={mobile}
+          open={inspector.open && Boolean(placement)}
           closeRef={inspector.closeButton}
-          panelRef={inspector.panel}
           close={inspector.close}
           original={original}
           placement={placement}

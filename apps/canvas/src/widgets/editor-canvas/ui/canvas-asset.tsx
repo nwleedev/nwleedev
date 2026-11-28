@@ -63,6 +63,7 @@ type Props = {
   memo?: Memo
   memoBody: string
   editMemo?: () => void
+  onOpenInspector: () => void
   selected: boolean
   cropping: boolean
   movable: boolean
@@ -90,7 +91,7 @@ function useOriginal({ id, original }: Asset) {
   return decoded
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, selected, cropping, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
+export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpenInspector, selected, cropping, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
   const [memoPreview, setMemoPreview] = useState<Preview<Size>>()
@@ -142,6 +143,11 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
       (savedRevision) => setPendingMemo((current) => settleGeometry(current, editId, savedRevision)),
       () => setPendingMemo((current) => settleGeometry(current, editId, false)),
     )
+  }
+
+  function openInspector() {
+    if (!movable || !selected || cropping) return
+    onOpenInspector()
   }
 
   type Point = { x: number; y: number }
@@ -249,7 +255,8 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, select
           setDragOrigin(undefined)
         }}
       >
-        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop} />
+        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
+          onDblClick={openInspector} />
         {note && (
           <>
             <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} />

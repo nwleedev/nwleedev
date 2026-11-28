@@ -3,7 +3,7 @@ import type { Selection } from "../model/selection"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -22,10 +22,10 @@ type Props = {
   scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLDivElement | null>
-  bottomOverlay?: RefObject<HTMLElement | null>
   selected?: Selection
   cropping: boolean
   onSelect: (target: Selection | undefined) => void
+  onOpenInspector: () => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
   onResizeMemo: (id: string, size: Size) => Promise<number | false>
 }
@@ -42,7 +42,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, bottomOverlay, selected, cropping, onSelect, onEdit, onResizeMemo }: Props) {
+export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverlay, selected, cropping, onSelect, onOpenInspector, onEdit, onResizeMemo }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
@@ -57,29 +57,14 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
   const { view } = viewport
   const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
 
-  function fitVisibleCanvas(onlyIfCovered = false) {
+  function fitVisibleCanvas() {
     if (!container.current || !topOverlay.current) return
     const canvasTop = container.current.getBoundingClientRect().top
-    const panelTop = bottomOverlay?.current?.getBoundingClientRect().top
-    const visibleBottom = panelTop === undefined ? undefined : panelTop - canvasTop
-    if (onlyIfCovered) {
-      if (!currentPlacement || visibleBottom === undefined) return
-      const imageTop = view.y + currentPlacement.y * view.scale
-      if (imageTop < visibleBottom) return
-    }
     const titleBottom = topOverlay.current.getBoundingClientRect().bottom
     const headerBottom = topOverlay.current.parentElement?.getBoundingClientRect().bottom ?? titleBottom
     const topInset = Math.max(headerBottom, titleBottom) - canvasTop
-    viewport.fit(Math.max(0, topInset), visibleBottom)
+    viewport.fit(Math.max(0, topInset))
   }
-
-  const keepImageVisible = useEffectEvent(() => {
-    fitVisibleCanvas(true)
-  })
-
-  useEffect(() => {
-    if (bottomOverlay) keepImageVisible()
-  }, [bottomOverlay])
 
   useEffect(() => {
     if (!container.current) return
@@ -172,6 +157,7 @@ export function CanvasStage({ document, zoomHost, scaleHost, modeHost, topOverla
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
                         editMemo={memo && !viewport.hand && !cropping ? () => setEditingMemoId(memo.id) : undefined}
+                        onOpenInspector={onOpenInspector}
                         selected={selected === placement.id}
                         cropping={cropping && selected === placement.id}
                         movable={!viewport.hand}

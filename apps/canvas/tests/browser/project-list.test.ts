@@ -30,7 +30,45 @@ async function upload(page: Page, images: readonly Image[]) {
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles(files)
-  await page.getByRole("img", { name: "선택한 이미지", exact: true }).waitFor()
+  const lastImage = images.at(-1)
+  if (!lastImage) throw new Error("No image was provided")
+  await imagePoint(page, lastImage.color)
+}
+
+async function imagePoint(page: Page, color: Color) {
+  const point = await page.waitForFunction((target) => {
+    const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const context = canvas.getContext("2d")
+    if (!context) return false
+    const { width, height } = canvas
+    const { data } = context.getImageData(0, 0, width, height)
+    let left = width
+    let right = -1
+    let top = height
+    let bottom = -1
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const index = (y * width + x) * 4
+        if (target.every((value, channel) => data[index + channel] === value)) {
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y)
+        }
+      }
+    }
+    if (right < left || bottom < top) return false
+    const rect = canvas.getBoundingClientRect()
+    return { x: rect.left + (left + right) / 2, y: rect.top + (top + bottom) / 2 }
+  }, color)
+  return point.jsonValue() as Promise<{ x: number; y: number }>
+}
+
+async function openInspector(page: Page, color: Color) {
+  const point = await imagePoint(page, color)
+  await page.mouse.dblclick(point.x, point.y)
+  await page.getByRole("complementary", { name: "이미지 속성" }).waitFor({ state: "visible" })
 }
 
 async function placements(page: Page): Promise<Placement[]> {
@@ -196,6 +234,7 @@ test("image quality and geometry saves update that image timestamp", async (t) =
     await waitForPlacements(page, projectId, 1)
     const initial = (await placements(page)).find(({ projectId: id }) => id === projectId)
     assert.ok(initial)
+    await openInspector(page, [80, 120, 160])
 
     const beforeQuality = Date.now()
     const quality = page.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })

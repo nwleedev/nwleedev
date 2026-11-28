@@ -19,7 +19,9 @@ async function upload(page: Page) {
     context.fillRect(0, 0, sample.width, sample.height)
     return sample.toDataURL().split(",")[1]
   }, { original, color })
-  await page.locator('input[type="file"]').setInputFiles({
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
+  await (await chooser).setFiles({
     name: "resize.png",
     mimeType: "image/png",
     buffer: Buffer.from(png, "base64"),
@@ -66,15 +68,41 @@ async function renderedObject(page: Page) {
 async function fittedObject(page: Page) {
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
   await fit.click()
-  for (const delay of [0, 25, 50, 100, 200, 400]) {
-    if (delay) await page.waitForTimeout(delay)
-    try {
-      return await renderedObject(page)
-    } catch (error) {
-      if (!(error instanceof Error) || !error.message.includes("has not been drawn")) throw error
+  await page.waitForFunction((target) => {
+    const node = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
+    if (!(node instanceof HTMLCanvasElement)) return false
+    const context = node.getContext("2d")
+    if (!context) return false
+    const { data } = context.getImageData(0, 0, node.width, node.height)
+    for (let index = 0; index < data.length; index += 4) {
+      if (target.every((value, channel) => data[index + channel] === value)) return true
     }
-  }
-  throw new Error("Uploaded image has not been drawn")
+    return false
+  }, color)
+  return renderedObject(page)
+}
+
+async function waitForSelection(page: Page, selected: boolean) {
+  await page.waitForFunction((expected) => {
+    const node = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
+    if (!(node instanceof HTMLCanvasElement)) return false
+    const context = node.getContext("2d")
+    if (!context) return false
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
+    const sample = document.createElement("canvas")
+    sample.width = 1
+    sample.height = 1
+    const sampleContext = sample.getContext("2d")
+    if (!sampleContext) return false
+    sampleContext.fillStyle = accent
+    sampleContext.fillRect(0, 0, 1, 1)
+    const target = sampleContext.getImageData(0, 0, 1, 1).data
+    const { data } = context.getImageData(0, 0, node.width, node.height)
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index] === target[0] && data[index + 1] === target[1] && data[index + 2] === target[2]) return expected
+    }
+    return !expected
+  }, selected)
 }
 
 async function drag(page: Page, x: number, y: number, dx: number, dy: number, cancel = false) {
@@ -106,19 +134,16 @@ test("resize handles keep the last preview outside the square and discard cancel
     await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
     await page.waitForURL("**/projects/*")
     await upload(page)
-    await page.getByRole("img", { name: "선택한 이미지", exact: true }).waitFor()
 
-    const start = await fittedObject(page)
-    const nameButton = page.getByRole("button", { name: "이름 수정", exact: true })
-    const scrollPosition = () => page.getByRole("complementary", { name: "이미지 속성" })
-      .evaluate((panel) => [window.scrollY, panel.scrollTop])
-    const beforeSelection = await scrollPosition()
+    let start = await fittedObject(page)
+    await waitForSelection(page, true)
     for (let attempt = 0; attempt < 4; attempt++) {
       await page.mouse.click(start.left - 20, (start.top + start.bottom) / 2)
-      assert.equal(await nameButton.count(), 0)
+      await waitForSelection(page, false)
+      start = await renderedObject(page)
       await page.mouse.click((start.left + start.right) / 2, (start.top + start.bottom) / 2)
-      assert.equal(await nameButton.count(), 1)
-      assert.deepEqual(await scrollPosition(), beforeSelection)
+      await waitForSelection(page, true)
+      start = await renderedObject(page)
     }
 
     const edge = await drag(page, start.right + 1, (start.top + start.bottom) / 2, 64, 25)
