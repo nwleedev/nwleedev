@@ -692,7 +692,8 @@
   .editor-page {
     --editor-header-size: min(3.75rem, 60px);
     container: mobile-editor / inline-size;
-    --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
+    --editor-dock-spacing: var(--space-2);
+    --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--editor-dock-spacing) + max(var(--editor-dock-spacing), env(safe-area-inset-bottom)) + 1px);
     --editor-inspector-top: calc(var(--editor-header-size) + var(--space-2) + env(safe-area-inset-top));
     --editor-inspector-max-width: 14rem;
   }
@@ -707,7 +708,7 @@
 
   .editor-header-tools > .editor-tools {
     position: fixed;
-    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
+    inset-block-end: max(var(--editor-dock-spacing), env(safe-area-inset-bottom));
     inset-inline-start: 50%;
     z-index: 5;
     transform: translateX(-50%);
@@ -801,8 +802,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: repeat(2, var(--control-touch));
     justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
+    gap: var(--editor-dock-spacing);
+    padding: var(--editor-dock-spacing) var(--space-2) max(var(--editor-dock-spacing), env(safe-area-inset-bottom));
     background: var(--surface);
   }
 
@@ -823,7 +824,7 @@
   .editor-properties-trigger {
     position: fixed;
     inset-inline-end: var(--space-2);
-    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
+    inset-block-end: max(var(--editor-dock-spacing), env(safe-area-inset-bottom));
     z-index: 5;
     border: 1px solid var(--line);
     border-radius: var(--editor-tool-radius);
@@ -1136,6 +1137,58 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  @media (max-height: 26rem) {
+    .editor-page {
+      --editor-compact-gap: 3px;
+      --editor-dock-spacing: var(--editor-compact-gap);
+      --editor-inspector-top: calc(var(--editor-header-size) + var(--editor-compact-gap) + env(safe-area-inset-top));
+    }
+
+    .editor-header-tools > .editor-tools,
+    .editor-tools .editor-mode {
+      padding: 0;
+    }
+
+    .editor-tools .editor-mode {
+      border: 0;
+    }
+
+    .editor-tools .image-export-trigger {
+      inline-size: var(--control-touch);
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"] {
+      max-block-size: min(66dvh, calc(100dvh - var(--editor-inspector-top) - var(--editor-dock-block-size)));
+      padding: var(--editor-compact-gap) var(--space-1);
+    }
+
+    :is(.editor-inspector-tabs, .editor-inspector-heading, .editor-inspector-actions, .editor-inspector-tab-list) {
+      gap: var(--editor-compact-gap);
+    }
+
+    .editor-inspector-heading {
+      flex-wrap: nowrap;
+    }
+
+    .editor-inspector-heading h2 {
+      flex-shrink: 1;
+    }
+
+    .editor-inspector-actions :is([role="tab"], button) {
+      inline-size: var(--control-touch);
+      padding: 0;
+    }
+
+    .editor-inspector-actions svg {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .editor-inspector .control-field {
+      padding-block: var(--editor-compact-gap);
+    }
+  }
+
   @media (max-height: 22rem) {
     .editor-page {
       block-size: 100dvh;
@@ -1147,14 +1200,6 @@
 
     .editor-workbench > .editor-canvas {
       min-block-size: 0;
-    }
-
-    .editor-workspace > .editor-inspector[data-open="true"] {
-      padding-block: var(--space-1);
-    }
-
-    .editor-inspector-tabs {
-      gap: var(--space-1);
     }
   }
 }

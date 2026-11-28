@@ -522,7 +522,7 @@ test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편�
   await panel.waitFor({ state: "hidden" })
 })
 
-test("320px 모바일 화면에서 글자를 두 배로 키워도 메모의 네 방향을 가로 스크롤 없이 고를 수 있다", async (t) => {
+test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄여도 속성을 조작할 수 있다", async (t) => {
   const { page } = await openEditor(t, { width: 320, height: 600 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "canvas-reference.png", color }])
@@ -548,6 +548,31 @@ test("320px 모바일 화면에서 글자를 두 배로 키워도 메모의 네 
   }
   assert.equal(await memoSettings.evaluate((element) => element.scrollWidth - element.clientWidth), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+
+  await page.setViewportSize({ width: 320, height: 280 })
+  await panel.getByRole("tab", { name: "이미지", exact: true }).tap()
+  const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
+  await height.scrollIntoViewIfNeeded()
+  const [field, panelBox] = await Promise.all([height.boundingBox(), panel.boundingBox()])
+  assert.ok(field && panelBox)
+  assert.ok(field.y + field.height <= panelBox.y + panelBox.height, "이미지 높이 입력란 전체가 패널 안에 표시된다")
+  await height.tap()
+  const nextHeight = Number(await height.inputValue()) - 10
+  await height.fill(String(nextHeight))
+  await height.press("Enter")
+  await panel.getByText(new RegExp(`^현재 .+ × ${nextHeight} px$`)).waitFor()
+  await panel.getByRole("tab", { name: "메모", exact: true }).tap()
+  assert.equal(await directions.getByRole("radio", { name: "왼쪽", exact: true }).isChecked(), true)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0)
+
+  const zoom = page.getByRole("status", { name: "확대율", exact: true })
+  const scaleBefore = Number.parseInt((await zoom.textContent()) ?? "", 10)
+  await page.getByRole("button", { name: "확대", exact: true }).tap()
+  const scaleAfter = Number.parseInt((await zoom.textContent()) ?? "", 10)
+  assert.ok(scaleAfter > scaleBefore)
+  await page.getByRole("button", { name: "축소", exact: true }).tap()
+  assert.ok(Number.parseInt((await zoom.textContent()) ?? "", 10) < scaleAfter)
+
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
   assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
