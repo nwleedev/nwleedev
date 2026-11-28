@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension } from "../src/entities/project/model/geometry.ts"
+import { applyPlacementGeometry, attachedMemoRect, resizeMemo, resizePlacementAtWidth, resizePlacementDimension } from "../src/entities/project/model/geometry.ts"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
@@ -47,9 +47,13 @@ test("a diagonal memo drag changes only its outward thickness and keeps the imag
   ] as const
 
   for (const [side, point, expected] of cases) {
+    const memo = { id: "memo", placementId: "image", side, width: 42, height: 71 }
     const size = memoSizeAtEdge(image, side, point)
-    assert.deepEqual(size, { width: expected.width, height: expected.height }, side)
-    assert.deepEqual(attachedMemoRect(image, { ...size, side }), expected, side)
+    const changed = side === "left" || side === "right" ? { width: expected.width } : { height: expected.height }
+    assert.deepEqual(size, changed, side)
+    const resized = resizeMemo(memo, size)
+    assert.deepEqual(resized, { ...memo, ...changed }, side)
+    assert.deepEqual(attachedMemoRect(image, resized), expected, side)
   }
 })
 

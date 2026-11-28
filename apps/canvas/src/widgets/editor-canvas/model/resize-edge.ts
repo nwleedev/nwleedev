@@ -1,16 +1,14 @@
-import type { Memo, Rect } from "@/entities/project"
+import type { ChangedSize, Memo, Rect } from "@/entities/project"
 
 const minimumSize = 1
 
-export function memoSizeAtEdge(image: Rect, side: Memo["side"], point: { x: number; y: number }) {
-  const horizontal = side === "left" || side === "right"
-  const width = horizontal
-    ? side === "left" ? image.x - point.x : point.x - (image.x + image.width)
-    : image.width
-  const height = horizontal
-    ? image.height
-    : side === "top" ? image.y - point.y : point.y - (image.y + image.height)
-  return { width: Math.max(minimumSize, width), height: Math.max(minimumSize, height) }
+export function memoSizeAtEdge(image: Rect, side: Memo["side"], point: { x: number; y: number }): ChangedSize {
+  switch (side) {
+    case "left": return { width: Math.max(minimumSize, image.x - point.x) }
+    case "right": return { width: Math.max(minimumSize, point.x - (image.x + image.width)) }
+    case "top": return { height: Math.max(minimumSize, image.y - point.y) }
+    case "bottom": return { height: Math.max(minimumSize, point.y - (image.y + image.height)) }
+  }
 }
 
 export function resizeImageCorner(

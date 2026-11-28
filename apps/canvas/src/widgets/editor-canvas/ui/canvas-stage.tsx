@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefO
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementGeometry, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, memoTextRect, readMemoBodies, type ChangedSize, type PlacementGeometry, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 
 import { IconButton, PercentSlider } from "@/shared/ui"
 
@@ -29,7 +29,7 @@ type Props = {
   onSelect: (target: Selection | undefined) => void
   onOpenInspector: () => void
   onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
-  onResizeMemo: (id: string, size: Size) => Promise<number | false>
+  onResizeMemo: (id: string, size: ChangedSize) => Promise<number | false>
 }
 
 function sliderValue(scale: number) {

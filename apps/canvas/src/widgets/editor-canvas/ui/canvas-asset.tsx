@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -17,7 +17,7 @@ const corners = [
 
 type Side = Memo["side"]
 type PlacementPatch = Partial<Pick<Placement, "x" | "y" | "width" | "height" | "crop">>
-type MemoPatch = { memoId: string } & Size
+type MemoPatch = { memoId: string; size: ChangedSize }
 type Preview<T> = { id: symbol; value: T }
 
 const selectionStroke = 2
@@ -71,7 +71,7 @@ type Props = {
   dragCancelled: () => boolean
   revision: number
   onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
-  onResizeMemo: (id: string, size: Size) => Promise<number | false>
+  onResizeMemo: (id: string, size: ChangedSize) => Promise<number | false>
 }
 
 function useOriginal({ id, original }: Asset) {
@@ -117,7 +117,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
-  const [memoPreview, setMemoPreview] = useState<Preview<Size>>()
+  const [memoPreview, setMemoPreview] = useState<Preview<ChangedSize>>()
   const [cropPreview, setCropPreview] = useState<Preview<ReturnType<typeof cropEdge>>>()
   const [pending, setPending] = useState<PendingGeometry<PlacementPatch>>([])
   const [pendingMemo, setPendingMemo] = useState<PendingGeometry<MemoPatch>>([])
@@ -126,7 +126,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
   const displayedPlacement = Object.assign({ ...placement, keepRatio }, ...pendingPlacementChanges)
   const pendingMemoChanges = visibleGeometry(pendingMemo, revision)
     .filter(({ memoId }) => memoId === memo?.id)
-    .map(({ width, height }) => ({ width, height }))
+    .map(({ size }) => size)
   const displayedMemo = memo && Object.assign({ ...memo }, ...pendingMemoChanges)
   const { id, x, y } = displayedPlacement
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number }>()
@@ -152,9 +152,9 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
     )
   }
 
-  function saveMemoSize(memoId: string, size: Size) {
+  function saveMemoSize(memoId: string, size: ChangedSize) {
     const editId = Symbol()
-    setPendingMemo((current) => queueGeometry(current, editId, { memoId, ...size }, revision))
+    setPendingMemo((current) => queueGeometry(current, editId, { memoId, size }, revision))
     void onResizeMemo(memoId, size).then(
       (savedRevision) => setPendingMemo((current) => settleGeometry(current, editId, savedRevision)),
       () => setPendingMemo((current) => settleGeometry(current, editId, false)),
@@ -246,7 +246,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
       onPreview: (delta: Point) => {
         const next = resize(delta)
         setMemoPreview({ id: memoGestureId, value: next })
-        return edgePoint(attachedMemoRect(baseRect, { ...next, side }), side)
+        return edgePoint(attachedMemoRect(baseRect, { ...memo, ...next }), side)
       },
       onCommit: (delta: Point) => {
         clear()

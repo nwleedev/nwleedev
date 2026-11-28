@@ -1,4 +1,4 @@
-import { attachMemo, memoSides, resizeMemo, validateMemoFontSize, validateMemoUpdate, type Memo, type MemoUpdate, type Size } from "@/entities/project"
+import { attachMemo, memoSides, resizeMemo, validateMemoFontSize, validateMemoUpdate, type ChangedSize, type Memo, type MemoUpdate } from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
 
@@ -51,12 +51,14 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateMemoSize(projectId: string, memoId: string, size: Size) {
+    async updateMemoSize(projectId: string, memoId: string, size: ChangedSize) {
       return commitEdit(projectId, async (tx) => {
         const memos = tx.objectStore("memos")
         const memo = await readProjectMemo(tx, projectId, memoId)
 
-        await memos.put(resizeMemo(memo, size))
+        const resized = resizeMemo(memo, size)
+        if (resized.width === memo.width && resized.height === memo.height) return false
+        await memos.put(resized)
         return true
       })
     },

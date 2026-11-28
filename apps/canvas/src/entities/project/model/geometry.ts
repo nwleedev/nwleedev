@@ -6,7 +6,7 @@ export type Size = Pick<Placement, "width" | "height">
 export type Rect = Pick<Placement, "x" | "y"> & Size
 export type PlacementResizeMode = "ratio" | "free" | "crop"
 
-type ChangedSize = { width: number; height?: number } | { width?: number; height: number }
+export type ChangedSize = { width: number; height?: number } | { width?: number; height: number }
 
 export type PlacementGeometry =
   | ({ kind: "position" } & Pick<Placement, "x" | "y">)
@@ -104,7 +104,8 @@ export function applyPlacementGeometry(placement: Placement, change: StoredPlace
   return { ...placement, ...frame }
 }
 
-export function resizeMemo(memo: Memo, size: Size): Memo {
-  validateSize(size)
-  return { ...memo, width: size.width, height: size.height }
+export function resizeMemo(memo: Memo, size: ChangedSize): Memo {
+  const resized = { ...memo, ...size }
+  validateSize(resized)
+  return resized
 }

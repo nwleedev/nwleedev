@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import type { PlacementGeometry, PlacementResizeMode, ProjectDocument, Size } from "@/entities/project"
+import type { ChangedSize, PlacementGeometry, PlacementResizeMode, ProjectDocument } from "@/entities/project"
 
 import { useEditMemo, useEditPlacement } from "../operations"
 
@@ -47,7 +47,7 @@ export function usePlacementEditing(document: ProjectDocument) {
     }
   }
 
-  async function resizeMemo(id: string, size: Size) {
+  async function resizeMemo(id: string, size: ChangedSize) {
     try {
       const revision = await updateMemoSize(id, size)
       setMemoResizeFailed(false)

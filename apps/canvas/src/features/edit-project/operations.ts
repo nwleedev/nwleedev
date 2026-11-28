@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react"
 
-import type { Memo, MemoUpdate, PlacementGeometry, Size } from "@/entities/project"
+import type { ChangedSize, Memo, MemoUpdate, PlacementGeometry } from "@/entities/project"
 
 import type { uploadImages } from "./model/upload-images"
 
@@ -15,7 +15,7 @@ export type EditMemo = {
   updateMemoFontSize: (memoId: string, fontSize: number) => Promise<void>
   updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
   setMemoVisibility: (placementId: string, visible: boolean) => Promise<void>
-  updateMemoSize: (memoId: string, size: Size) => Promise<number | undefined>
+  updateMemoSize: (memoId: string, size: ChangedSize) => Promise<number | undefined>
 }
 export type ReadRevision = () => Promise<number>
 

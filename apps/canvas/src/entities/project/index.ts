@@ -3,7 +3,7 @@ import type { Asset, Memo, Placement } from "./model/records"
 export { attachMemo, defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, placeOriginal, validateImageName, validateMemoFontSize } from "./model/records"
 export type { Asset, Memo, Placement } from "./model/records"
 export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
-export type { PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
+export type { ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
 export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
 

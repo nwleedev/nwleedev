@@ -333,6 +333,72 @@ test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에�
   }
 })
 
+test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저장한다", async (t) => {
+  const context = await launchResizeContext(t)
+  try {
+    const page = context.pages()[0]
+    await createResizeProject(page)
+    await fittedObject(page)
+    const baseline = await savedGeometry(page)
+    assert.ok(Array.isArray(baseline.memos) && baseline.memos.length === 1)
+    const initialMemo: unknown = baseline.memos[0]
+    assert.ok(initialMemo && typeof initialMemo === "object")
+    assert.ok("width" in initialMemo && typeof initialMemo.width === "number")
+    assert.ok("height" in initialMemo && typeof initialMemo.height === "number")
+    const memoSize = { width: initialMemo.width, height: initialMemo.height }
+    const imageGeometry = (placements: unknown) => {
+      assert.ok(Array.isArray(placements) && placements.length === 1)
+      const { x, y, width, height } = placements[0]
+      return { x, y, width, height }
+    }
+    const initialImage = imageGeometry(baseline.placements)
+    const inspector = page.getByRole("complementary", { name: "이미지 속성" })
+    const distance = 32
+
+    for (const side of ["right", "bottom", "left", "top"] as const) {
+      const photo = await fittedObject(page)
+      const middleX = (photo.left + photo.right) / 2
+      const middleY = (photo.top + photo.bottom) / 2
+      await page.mouse.dblclick(middleX, middleY)
+      const label = { right: "오른쪽", bottom: "아래", left: "왼쪽", top: "위" }[side]
+      const direction = inspector.getByRole("radio", { name: label, exact: true })
+      await direction.press("Space")
+      await inspector.getByRole("radio", { name: label, exact: true, checked: true }).waitFor()
+      await inspector.getByRole("button", { name: "이미지 속성 닫기" }).click()
+
+      const image = await fittedObject(page)
+      assert.equal(await page.getByLabel("확대율", { exact: true }).textContent(), "100%")
+      const x = (image.left + image.right) / 2
+      const y = (image.top + image.bottom) / 2
+      const handles = {
+        right: [image.right + 1 + memoSize.width, y, distance, 18],
+        bottom: [x, image.bottom + 1 + memoSize.height, 18, distance],
+        left: [image.left - memoSize.width, y, -distance, 18],
+        top: [x, image.top - memoSize.height, 18, -distance],
+      } as const
+      const [handleX, handleY, dx, dy] = handles[side]
+      const preview = await drag(page, handleX, handleY, dx, dy)
+      assert.equal(preview.left, image.left)
+      assert.equal(preview.right, image.right)
+      assert.equal(preview.top, image.top)
+      assert.equal(preview.bottom, image.bottom)
+
+      const dimension = side === "left" || side === "right" ? "width" : "height"
+      memoSize[dimension] += distance
+      const saved = await savedGeometry(page)
+      assert.deepEqual(imageGeometry(saved.placements), initialImage)
+      assert.deepEqual(saved.memos, [{ ...initialMemo, ...memoSize, side }])
+    }
+
+    await page.reload()
+    const restored = await savedGeometry(page)
+    assert.deepEqual(imageGeometry(restored.placements), initialImage)
+    assert.deepEqual(restored.memos, [{ ...initialMemo, ...memoSize, side: "top" }])
+  } finally {
+    await context.close()
+  }
+})
+
 test("free resizing the right edge preserves a height edit saved from another tab", async (t) => {
   const context = await launchResizeContext(t)
   try {
