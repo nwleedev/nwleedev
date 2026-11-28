@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import type { Asset, Placement } from "@/entities/project"
 import { useEditPlacement } from "@/features/edit-project"
@@ -16,6 +16,7 @@ export function ImageQuality({ placement, original }: Props) {
   const [draft, setDraft] = useState<number>()
   const [preview, setPreview] = useState<number>()
   const [failed, setFailed] = useState(false)
+  const latestChange = useRef<symbol>(undefined)
   const value = draft ?? placement.quality
 
   useEffect(() => {
@@ -23,20 +24,29 @@ export function ImageQuality({ placement, original }: Props) {
     return () => clearTimeout(timeout)
   }, [value])
 
-  async function save(quality: number) {
+  function showQuality(quality: number) {
+    const change = Symbol()
+    latestChange.current = change
+    setDraft(quality)
     setFailed(false)
+    return change
+  }
+
+  async function save(quality: number) {
+    const change = showQuality(quality)
     try {
       await updateQuality(placement.id, quality)
-      setDraft((current) => current === quality ? undefined : current)
     } catch {
-      setFailed(true)
+      if (latestChange.current === change) setFailed(true)
+    } finally {
+      if (latestChange.current === change) setDraft(undefined)
     }
   }
 
   return (
     <div className="editor-image-quality">
       <PercentSlider label="이 이미지의 JPG 품질" minValue={0} value={value}
-        onChange={setDraft} onChangeEnd={(quality) => void save(quality)} />
+        onChange={showQuality} onChangeEnd={(quality) => void save(quality)} />
       {preview !== undefined && (
         <ImageQualityPreview original={source} width={placement.width}
           height={placement.height} quality={preview / maximumQuality} crop={placement.crop} />

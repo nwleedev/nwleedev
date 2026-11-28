@@ -376,6 +376,54 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   assert.deepEqual(result.color, compressed.color)
 })
 
+test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async (t) => {
+  const page = await openEditor(t)
+  const inspector = await openPhotoProperties(page)
+  const quality = inspector.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+  const originalQuality = await quality.inputValue()
+  const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+
+  async function downloadJpg() {
+    await trigger.click()
+    await panel.getByText("JPG", { exact: true }).click()
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      panel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
+    ])
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    await panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
+    await panel.waitFor({ state: "hidden" })
+    return Buffer.concat(chunks)
+  }
+
+  const original = await downloadJpg()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (record: unknown, key?: IDBValidKey) {
+      const request = put.call(this, record, key)
+      if (this.name === "placements" && record && typeof record === "object" && "quality" in record && record.quality === 0) {
+        IDBObjectStore.prototype.put = put
+        request.addEventListener("success", () => this.transaction.abort(), { once: true })
+      }
+      return request
+    }
+  })
+  await quality.press("Home")
+  await inspector.getByRole("alert").filter({ hasText: "이미지 품질을 저장하지 못했습니다." }).waitFor()
+  assert.equal(await quality.inputValue(), originalQuality)
+  assert.deepEqual(await downloadJpg(), original)
+
+  await quality.press("Home")
+  await quality.press("ArrowRight")
+  await quality.press("Home")
+  assert.equal(await quality.inputValue(), "0")
+  const next = await downloadJpg()
+  assert.notDeepEqual(next, original)
+  assert.equal(await quality.inputValue(), "0")
+})
+
 test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async (t) => {
   const page = await openEditor(t)
   const photo = await fitPhoto(page)
