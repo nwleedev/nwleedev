@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test } from "node:test"
+import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type Page } from "playwright"
 
@@ -119,21 +119,29 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, ca
   return during
 }
 
-test("resize handles keep the last preview outside the square and discard cancelled changes", async (t) => {
+async function launchResizeContext(t: TestContext) {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-resize-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, {
+  return chromium.launchPersistentContext(profile, {
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
   })
+}
+
+async function createResizeProject(page: Page) {
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+  await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+  await page.waitForURL("**/projects/*")
+  await upload(page)
+}
+
+test("resize handles keep the last preview outside the square and discard cancelled changes", async (t) => {
+  const context = await launchResizeContext(t)
   try {
     const page = context.pages()[0]
-    page.setDefaultTimeout(5000)
-    await page.goto(origin)
-    await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
-    await page.waitForURL("**/projects/*")
-    await upload(page)
+    await createResizeProject(page)
 
     let start = await fittedObject(page)
     await waitForSelection(page, true)
@@ -194,6 +202,57 @@ test("resize handles keep the last preview outside the square and discard cancel
     assert.ok(Math.abs((imported.right - imported.left) - (restored.right - restored.left)) <= 2)
     assert.ok(Math.abs((imported.bottom - imported.top) - (restored.bottom - restored.top)) <= 2)
     assert.ok(Math.abs((imported.memoBottom - imported.bottom) - (restored.memoBottom - restored.bottom)) <= 2, JSON.stringify({ imported, restored }))
+  } finally {
+    await context.close()
+  }
+})
+
+test("free resizing the right edge preserves a height edit saved from another tab", async (t) => {
+  const context = await launchResizeContext(t)
+  try {
+    const page = context.pages()[0]
+    await createResizeProject(page)
+    const inspector = page.getByRole("complementary", { name: "이미지 속성" })
+    const first = await fittedObject(page)
+    await page.mouse.dblclick((first.left + first.right) / 2, (first.top + first.bottom) / 2)
+    await inspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).click()
+
+    const secondTab = await context.newPage()
+    secondTab.setDefaultTimeout(5000)
+    await secondTab.goto(page.url())
+    const second = await fittedObject(secondTab)
+    await secondTab.mouse.dblclick((second.left + second.right) / 2, (second.top + second.bottom) / 2)
+    const remoteInspector = secondTab.getByRole("complementary", { name: "이미지 속성" })
+    await remoteInspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true, checked: true }).waitFor()
+
+    const dragDistance = 64
+    const updatedHeight = original.height + 70
+    const endWidth = original.width + dragDistance
+    const edgeX = first.right + 1
+    const edgeY = (first.top + first.bottom) / 2
+    await page.mouse.move(edgeX, edgeY)
+    await page.mouse.down()
+    await page.mouse.move(edgeX + dragDistance, edgeY, { steps: 6 })
+    const resized = await renderedObject(page)
+    assert.ok(resized.right - resized.left > first.right - first.left)
+
+    const height = remoteInspector.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
+    await height.fill(String(updatedHeight))
+    await height.press("Enter")
+    await inspector.getByText(`현재 ${original.width} × ${updatedHeight} px`, { exact: true }).waitFor()
+    await page.mouse.up()
+
+    const expectedDimensions = `현재 ${endWidth} × ${updatedHeight} px`
+    const width = remoteInspector.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+    await inspector.getByText(expectedDimensions, { exact: true }).waitFor()
+    await remoteInspector.getByText(expectedDimensions, { exact: true }).waitFor()
+    assert.equal(await width.inputValue(), String(endWidth))
+    assert.equal(await height.inputValue(), String(updatedHeight))
+
+    await page.reload()
+    const saved = await fittedObject(page)
+    await page.mouse.dblclick((saved.left + saved.right) / 2, (saved.top + saved.bottom) / 2)
+    await inspector.getByText(expectedDimensions, { exact: true }).waitFor()
   } finally {
     await context.close()
   }

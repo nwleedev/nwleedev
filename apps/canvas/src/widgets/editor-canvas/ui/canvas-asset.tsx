@@ -213,14 +213,20 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
       onCommit: (delta: Point) => {
         const next = move(delta)
         setPreview((current) => current?.id === gestureId ? undefined : current)
-        const change: PlacementGeometry = { kind: "size", ...next }
+        const { width, height, dx, dy } = next
+        const widthChanged = width !== baseRect.width
+        const heightChanged = height !== baseRect.height
+        if (!widthChanged && !heightChanged) return
+
+        const size = widthChanged
+          ? (heightChanged ? { width, height } : { width })
+          : { height }
         const value: PlacementPatch = {
-          ...(next.dx !== undefined && next.dx !== 0 ? { x: displayedPlacement.x + next.dx } : {}),
-          ...(next.dy !== undefined && next.dy !== 0 ? { y: displayedPlacement.y + next.dy } : {}),
-          width: next.width,
-          height: next.height,
+          ...size,
+          ...(dx !== 0 ? { x: displayedPlacement.x + dx } : {}),
+          ...(dy !== 0 ? { y: displayedPlacement.y + dy } : {}),
         }
-        savePlacement(change, value)
+        savePlacement({ kind: "size", ...size, dx, dy }, value)
       },
     }
   }

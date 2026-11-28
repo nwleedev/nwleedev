@@ -6,9 +6,11 @@ export type Size = Pick<Placement, "width" | "height">
 export type Rect = Pick<Placement, "x" | "y"> & Size
 export type PlacementResizeMode = "ratio" | "free" | "crop"
 
+type ChangedSize = { width: number; height?: number } | { width?: number; height: number }
+
 export type PlacementGeometry =
   | ({ kind: "position" } & Pick<Placement, "x" | "y">)
-  | ({ kind: "size"; dx?: number; dy?: number } & Size)
+  | ({ kind: "size"; dx?: number; dy?: number } & ChangedSize)
   | ({ kind: "crop"; crop: NonNullable<Placement["crop"]>; dx?: number; dy?: number } & Size)
   | { kind: "ratio"; keepRatio: boolean }
   | { kind: "restore"; size: Size }
@@ -95,8 +97,8 @@ export function applyPlacementGeometry(placement: Placement, change: StoredPlace
   const frame = {
     x: placement.x + (change.dx ?? 0),
     y: placement.y + (change.dy ?? 0),
-    width: change.width,
-    height: change.height,
+    width: change.width ?? placement.width,
+    height: change.height ?? placement.height,
   }
   if (change.kind === "crop") return { ...placement, ...frame, crop: change.crop }
   return { ...placement, ...frame }
