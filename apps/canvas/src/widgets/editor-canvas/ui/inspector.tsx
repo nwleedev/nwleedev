@@ -60,13 +60,15 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
           }}>
           <header className="editor-panel-heading editor-inspector-heading">
             <h2>{section === "image" ? "이미지" : "메모"}</h2>
-            <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
-              <Tab id="image" aria-label="이미지"><ImageIcon aria-hidden="true" /></Tab>
-              <Tab id="memo" aria-label="메모"><StickyNote aria-hidden="true" /></Tab>
-            </TabList>
-            <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
-              <X aria-hidden="true" />
-            </IconButton>
+            <div className="editor-inspector-actions">
+              <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
+                <Tab id="image" aria-label="이미지"><ImageIcon aria-hidden="true" /></Tab>
+                <Tab id="memo" aria-label="메모"><StickyNote aria-hidden="true" /></Tab>
+              </TabList>
+              <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
+                <X aria-hidden="true" />
+              </IconButton>
+            </div>
           </header>
           <div className="editor-inspector-body">
             {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}

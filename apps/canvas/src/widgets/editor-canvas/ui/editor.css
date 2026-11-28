@@ -303,15 +303,14 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding-block-end: var(--space-4);
-  margin-block-end: var(--space-4);
-  border-block-end: 1px solid var(--line);
+  margin-block-end: var(--space-6);
   color: var(--muted);
 }
 
 .editor-selection img {
-  width: 4rem;
-  height: 3rem;
+  flex: none;
+  inline-size: min(4rem, 34%);
+  aspect-ratio: 4 / 3;
   object-fit: contain;
   background: var(--placeholder);
 }
@@ -695,6 +694,7 @@
     container: mobile-editor / inline-size;
     --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)) + 1px);
     --editor-inspector-top: calc(var(--editor-header-size) + var(--space-2) + env(safe-area-inset-top));
+    --editor-inspector-max-width: 14rem;
   }
 
   .editor-header {
@@ -845,6 +845,7 @@
 
 .memo-attachment-settings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -903,6 +904,7 @@
 
 .editor-inspector-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-inline-size: 0;
 }
@@ -917,6 +919,21 @@
   font-size: var(--text-meta);
 }
 
+.editor-inspector .control-field {
+  padding-inline: var(--space-1);
+  border: 0;
+  background: transparent;
+}
+
+.editor-inspector .control-field:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.editor-inspector .number-input-value .control-field {
+  flex: 1;
+}
+
 .editor-inspector-tabs {
   display: flex;
   flex: 1;
@@ -928,12 +945,18 @@
 
 .editor-inspector-heading {
   flex: none;
-  justify-content: initial;
+  flex-wrap: wrap;
 }
 
 .editor-inspector-heading h2 {
-  flex: 1;
+  flex: 1 0 auto;
   min-inline-size: 0;
+}
+
+.editor-inspector-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
 }
 
 .editor-inspector-tab-list {
@@ -1081,7 +1104,7 @@
     inset-block-start: var(--editor-inspector-top);
     inset-block-end: auto;
     inset-inline-end: var(--space-2);
-    inline-size: min(20rem, calc(100vw - var(--control-touch) - 2 * var(--space-2)));
+    inline-size: min(var(--editor-inspector-max-width), calc(100vw - var(--control-touch) - 2 * var(--space-2)));
     max-block-size: min(66dvh, calc(100dvh - var(--editor-inspector-top) - var(--editor-dock-block-size) + var(--space-1)));
     padding: var(--space-3);
     overflow: clip;
@@ -1106,6 +1129,11 @@
 
   .editor-image-modes button {
     inline-size: var(--control-touch);
+  }
+
+  .editor-inspector .radio-choices[data-layout="grid"] .radio-choices-options {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   @media (max-height: 22rem) {

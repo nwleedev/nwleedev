@@ -521,3 +521,34 @@ test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편�
   await close.tap()
   await panel.waitFor({ state: "hidden" })
 })
+
+test("320px 모바일 화면에서 글자를 두 배로 키워도 메모의 네 방향을 가로 스크롤 없이 고를 수 있다", async (t) => {
+  const { page } = await openEditor(t, { width: 320, height: 600 }, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "canvas-reference.png", color }])
+  const point = center(await fitImage(page, color))
+  await page.touchscreen.tap(point.x, point.y)
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  await trigger.tap()
+  await page.addStyleTag({ content: "html { font-size: 200%; }" })
+
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  await panel.getByRole("tab", { name: "메모", exact: true }).tap()
+  const memoSettings = panel.getByRole("tabpanel", { name: /메모 설정/ })
+  const directions = memoSettings.getByRole("radiogroup", { name: "부착 방향", exact: true })
+  for (const name of ["위", "아래", "오른쪽", "왼쪽"]) {
+    const direction = directions.getByRole("radio", { name, exact: true })
+    const touchTarget = direction.locator("xpath=ancestor::label")
+    await touchTarget.scrollIntoViewIfNeeded()
+    const [target, settings] = await Promise.all([touchTarget.boundingBox(), memoSettings.boundingBox()])
+    assert.ok(target && settings)
+    assert.ok(target.x >= settings.x && target.x + target.width <= settings.x + settings.width)
+    await touchTarget.tap()
+    await direction.and(directions.getByRole("radio", { checked: true })).waitFor()
+  }
+  assert.equal(await memoSettings.evaluate((element) => element.scrollWidth - element.clientWidth), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+  await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
+  await panel.waitFor({ state: "hidden" })
+  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+})
