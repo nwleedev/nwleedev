@@ -16,7 +16,7 @@ import { IconButton } from "@/shared/ui"
 
 import "./editor.css"
 
-const mobileLayout = "(max-width: 48rem)"
+const mobileLayout = "(max-width: 48rem), (pointer: coarse)"
 
 function subscribeToLayout(change: () => void) {
   const query = window.matchMedia(mobileLayout)

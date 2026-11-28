@@ -646,6 +646,7 @@
 
 .export-range-actions {
   display: flex;
+  grid-column: 3;
   justify-content: end;
   gap: var(--space-2);
 }
@@ -687,7 +688,7 @@
   }
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (pointer: coarse) {
   .editor-page {
     --editor-header-size: 3.75rem;
   }
@@ -1034,7 +1035,7 @@
 
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (pointer: coarse) {
   .archive-download-label {
     display: none;
   }
@@ -1050,49 +1051,6 @@
     inline-size: min(20rem, calc(100vw - var(--control-touch) - 2 * var(--space-2)));
     max-block-size: min(66dvh, calc(100dvh - var(--editor-header-size) - var(--editor-dock-block-size) - var(--control-touch) - 4 * var(--space-2)));
     padding: var(--space-3);
-  }
-
-  .editor-workspace > .image-export {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 4;
-    max-block-size: 78dvh;
-    overscroll-behavior: contain;
-    border-radius: var(--space-4) var(--space-4) 0 0;
-  }
-
-  .image-export {
-    --panel-block-size: 78dvh;
-  }
-
-  .image-export-content:not([hidden]) {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    max-block-size: calc(var(--panel-block-size) - 2 * var(--space-6) - 1px);
-  }
-
-  .image-export-settings {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-  }
-
-  .image-export-footer {
-    border-block-start: 1px solid var(--line);
-    justify-content: end;
-  }
-
-  .image-export-file {
-    flex: 1 0 100%;
-  }
-
-  .image-export-metadata {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--space-2);
-  }
-
-  .image-export-mib {
-    display: none;
   }
 
   .editor-workspace > .editor-inspector[data-open="true"] .editor-panel-heading {

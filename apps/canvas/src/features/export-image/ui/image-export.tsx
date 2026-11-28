@@ -1,7 +1,7 @@
 import { RotateCcw } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 
 import { readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
 
@@ -15,10 +15,10 @@ import { selectionInBounds } from "../model/resize-selection"
 import { exportContentKey, selectionForContent, updateExportSelection, type ExportSelectionState } from "../model/export-selection-state"
 import { exportRequestFormat } from "../model/export-quality"
 import { usePreview } from "../model/use-preview"
+import { ExportBottomSheet } from "./export-bottom-sheet"
 import { ExportOffcanvas } from "./export-offcanvas"
 import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
-import { PreviewSelection } from "./preview-selection"
 
 type Props = {
   document: ProjectDocument
@@ -36,6 +36,7 @@ function sameRect(left: Rect, right: Rect) {
 }
 
 export function ImageExport({ document, close, desktop = false }: Props) {
+  const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
   const [selection, setSelection] = useState<ExportSelectionState>()
@@ -46,19 +47,12 @@ export function ImageExport({ document, close, desktop = false }: Props) {
   if (selection && currentSelection !== selection) setSelection(currentSelection)
   const images = useMemo(() => exportImages(document), [document])
   const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
-  const bounds = useMemo(() => sourceBounds && selectionInBounds(currentSelection.applied, sourceBounds), [currentSelection.applied, sourceBounds])
-  const selectionRegion = sourceBounds && selectionInBounds(currentSelection.draft ?? currentSelection.applied, sourceBounds)
+  const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(currentSelection.applied, sourceBounds), [currentSelection.applied, sourceBounds])
+  const bounds = desktop ? selectedBounds : sourceBounds
+  const selectionRegion = desktop && sourceBounds && selectionInBounds(currentSelection.draft ?? currentSelection.applied, sourceBounds)
 
   function updateSelection(action: Parameters<typeof updateExportSelection>[2]) {
     setSelection((previous) => updateExportSelection(previous, contentKey, action))
-  }
-
-  function changeMobileSelection(region: Rect) {
-    setSelection((previous) => {
-      const opened = updateExportSelection(previous, contentKey, { type: "open" })
-      const changed = updateExportSelection(opened, contentKey, { type: "change", region })
-      return sourceBounds ? updateExportSelection(changed, contentKey, { type: "apply", bounds: sourceBounds }) : changed
-    })
   }
 
   function openRangeEditor() {
@@ -91,24 +85,24 @@ export function ImageExport({ document, close, desktop = false }: Props) {
   const request = useMemo<ExportRequest | undefined>(() => {
     if (bounds && fitsOutput(bounds)) return { ...settings, bounds }
   }, [bounds, settings])
-  const needsSource = !desktop || rangeOpen || !request
-  const sourceRequest = useMemo<ExportRequest | undefined>(() => {
-    if (sourceBounds && needsSource) {
-      return { ...settings, bounds: sourceBounds, previewOnly: true }
-    }
-  }, [needsSource, settings, sourceBounds])
   const clippedMemo = useMemo(() => bounds && fitsOutput(bounds) && hasClippedMemo(images, bounds), [images, bounds])
   const { current, imageUrl: outputUrl } = usePreview(request)
-  const { current: source, imageUrl: sourceUrl } = usePreview(sourceRequest)
   const result = current && "result" in current ? current.result : undefined
   const output = result?.blob
   const filename = downloadName(document.project.title, format)
   const tooLarge = output && output.size > maximumExportBytes
+  const needsSource = desktop
+    ? rangeOpen || !request
+    : !request || !!tooLarge || !!(current && "failed" in current)
+  const sourceRequest = useMemo<ExportRequest | undefined>(() => {
+    if (sourceBounds && needsSource) return { ...settings, bounds: sourceBounds, previewOnly: true }
+  }, [needsSource, settings, sourceBounds])
+  const { current: source, imageUrl: sourceUrl } = usePreview(sourceRequest)
   function content(onClose: () => void) {
     return <>
     <section id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
-        <PanelHeading title="이미지 내보내기" close={onClose} autoFocus />
+        <PanelHeading title="이미지 내보내기" titleId={titleId} close={onClose} autoFocus />
         <div className="image-export-settings">
           {sourceBounds && bounds && desktop && (
             <div className="image-export-preview-group">
@@ -124,29 +118,30 @@ export function ImageExport({ document, close, desktop = false }: Props) {
                 contentKey={contentKey} onOpenRange={openRangeEditor} />
             </div>
           )}
-          {sourceBounds && bounds && !desktop && (
-            <ExportPreview url={sourceUrl} loading={!source && !sourceUrl}
-              aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey}>
-              <PreviewSelection source={sourceBounds} region={bounds} onChange={changeMobileSelection} />
-            </ExportPreview>
-          )}
-          {sourceBounds && !desktop && <Button type="button" className="control-button" onPress={() => updateSelection({ type: "reset" })}>
-            범위 초기화
-          </Button>}
           <RadioChoices label="파일 형식" value={format} onChange={(value) => {
             const next = (Object.keys(formats) as ExportFormat[]).find((key) => key === value)
             if (next) setFormat(next)
           }}>
             {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
           </RadioChoices>
-          {format === "jpg" && <p>JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>}
+          {format === "jpg" && <p className="image-export-jpg-note">JPG는 흰색 배경으로 저장되며 손실 압축을 적용합니다.</p>}
           <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality}
             isDisabled={format !== "jpg"} onChange={setQuality} />
-          {!bounds && <p>내보낼 이미지를 추가해 주세요.</p>}
-          {bounds && !request && <p role="alert">출력 크기 한도를 넘었습니다. 내보내기 범위나 배치를 조정해 주세요.</p>}
-          {((current && "failed" in current) || (source && "failed" in source)) && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
-          {clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
-          {tooLarge && <p role="alert">64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요.</p>}
+          <div className="image-export-notices">
+            {!bounds && <p>내보낼 이미지를 추가해 주세요.</p>}
+            {bounds && !request && <p role="alert">{desktop
+              ? "출력 크기 한도를 넘었습니다. 내보내기 범위나 배치를 조정해 주세요."
+              : "출력 크기 한도를 넘었습니다. 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
+            {((current && "failed" in current) || (source && "failed" in source)) && <p role="alert">이미지를 내보낼 수 없습니다.</p>}
+            {clippedMemo && <p role="alert">표시 영역을 넘는 메모는 일부 잘립니다.</p>}
+            {tooLarge && <p role="alert">{desktop
+              ? "64 MiB를 초과했습니다. 영역이나 형식을 조정해 주세요."
+              : "파일 크기가 64 MiB를 초과했습니다. 형식을 바꾸거나, 시트를 닫고 캔버스 배치를 조정해 주세요."}</p>}
+          </div>
+          {sourceBounds && bounds && !desktop && (
+            <ExportPreview url={outputUrl ?? sourceUrl} loading={!outputUrl && !sourceUrl && !source}
+              aspectRatio={sourceBounds.width / sourceBounds.height} contentKey={contentKey} />
+          )}
         </div>
         <footer className="image-export-footer">
           <div className="image-export-file">
@@ -172,5 +167,7 @@ export function ImageExport({ document, close, desktop = false }: Props) {
     </>
   }
 
-  return desktop ? <ExportOffcanvas close={close}>{(requestClose) => content(requestClose)}</ExportOffcanvas> : content(close)
+  return desktop
+    ? <ExportOffcanvas close={close}>{(requestClose) => content(requestClose)}</ExportOffcanvas>
+    : <ExportBottomSheet close={close} labelledBy={titleId}>{content(close)}</ExportBottomSheet>
 }

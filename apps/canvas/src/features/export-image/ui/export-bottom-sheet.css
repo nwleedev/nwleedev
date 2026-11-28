@@ -1,0 +1,214 @@
+.export-bottom-sheet-overlay {
+  --export-bottom-sheet-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  background: rgb(49 34 56 / 40%);
+}
+
+.image-export-notices {
+  display: contents;
+}
+
+.export-bottom-sheet-modal {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  inline-size: 100%;
+  block-size: min(82dvh, 42rem);
+  max-block-size: 100dvh;
+  transition: transform 180ms ease;
+}
+
+.export-bottom-sheet-modal[data-entering] {
+  transform: translateY(100%);
+}
+
+.export-bottom-sheet-dialog {
+  box-sizing: border-box;
+  block-size: 100%;
+  padding-block-start: var(--space-2);
+  padding-inline-start: max(var(--space-4), env(safe-area-inset-left));
+  padding-inline-end: max(var(--space-4), env(safe-area-inset-right));
+  outline: none;
+}
+
+.export-bottom-sheet-dialog .image-export {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  block-size: 100%;
+  min-block-size: 0;
+  gap: 0;
+  padding: var(--space-3) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: var(--space-4) var(--space-4) 0 0;
+  overflow: visible;
+  background: var(--surface);
+  box-shadow: var(--export-bottom-sheet-shadow);
+}
+
+.export-bottom-sheet-dialog .image-export-content:not([hidden]) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  max-block-size: none;
+  gap: var(--space-2);
+}
+
+.export-bottom-sheet-dialog .image-export-settings {
+  grid-template-rows: auto auto auto min-content minmax(0, 1fr);
+  align-content: stretch;
+  min-block-size: 0;
+  gap: var(--space-2);
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+.export-bottom-sheet-dialog .image-export-settings > .radio-choices {
+  grid-row: 1;
+}
+
+.export-bottom-sheet-dialog .image-export-settings > .image-export-jpg-note {
+  grid-row: 2;
+}
+
+.export-bottom-sheet-dialog .image-export-settings > .percent-slider {
+  grid-row: 3;
+}
+
+.export-bottom-sheet-dialog .image-export-settings > .image-export-notices {
+  grid-row: 4;
+}
+
+.export-bottom-sheet-dialog .image-export-notices {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--space-1);
+  font-size: var(--text-meta);
+}
+
+.export-bottom-sheet-dialog .radio-choices .react-aria-Radio {
+  min-block-size: var(--control-touch);
+}
+
+.export-bottom-sheet-dialog .percent-track {
+  min-block-size: var(--control-touch);
+}
+
+.export-bottom-sheet-dialog .image-export-settings > .export-preview:not([hidden]) {
+  grid-row: 5;
+  grid-column: 1;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+.export-bottom-sheet-dialog .export-preview-frame {
+  container-type: size;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.export-bottom-sheet-dialog .export-preview-viewport {
+  --preview-height: 100dvh;
+  --preview-inset: clamp(2px, 3dvh, 12px);
+  block-size: 100%;
+  max-block-size: none;
+}
+
+@supports (height: 1cqh) {
+  .export-bottom-sheet-dialog .export-preview-viewport {
+    --preview-height: 100cqh;
+    --preview-inset: clamp(2px, 3cqh, 12px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 32rem) {
+  .export-bottom-sheet-dialog .image-export-settings {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .radio-choices,
+  .export-bottom-sheet-dialog .image-export-settings > .image-export-jpg-note,
+  .export-bottom-sheet-dialog .image-export-settings > .percent-slider,
+  .export-bottom-sheet-dialog .image-export-settings > .image-export-notices {
+    grid-column: 1;
+  }
+
+  .export-bottom-sheet-dialog .image-export-settings > .export-preview:not([hidden]) {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+}
+
+.export-bottom-sheet-dialog .image-export-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--line);
+}
+
+.export-bottom-sheet-dialog .image-export-file {
+  display: contents;
+}
+
+.export-bottom-sheet-dialog .image-export-filename {
+  display: -webkit-box;
+  grid-column: 1;
+  grid-row: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.export-bottom-sheet-dialog .image-export-save {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.export-bottom-sheet-dialog .image-export-metadata {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  column-gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.export-bottom-sheet-dialog .image-export-mib {
+  display: none;
+}
+
+@media (max-height: 32rem) {
+  .export-bottom-sheet-modal {
+    block-size: 100dvh;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 32rem) {
+  .export-bottom-sheet-dialog .image-export-settings > .radio-choices {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .export-bottom-sheet-dialog .image-export-jpg-note {
+    font-size: var(--text-meta);
+  }
+
+  .export-bottom-sheet-dialog .image-export-filename {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-bottom-sheet-modal {
+    transition: none;
+  }
+}
