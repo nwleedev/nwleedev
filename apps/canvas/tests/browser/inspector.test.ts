@@ -176,6 +176,42 @@ async function waitForMemoSave(page: Page) {
   })
 }
 
+async function openMemo(tab: Page, color: Color) {
+  const bounds = await fitImage(tab, color)
+  await tab.mouse.dblclick(center(bounds).x, bounds.bottom + 24)
+  const memo = tab.getByRole("textbox", { name: "메모", exact: true })
+  await memo.waitFor()
+  return memo
+}
+
+async function waitForBody(tab: Page, body: string) {
+  await tab.waitForFunction((value) => (
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메모"]')?.value === value
+  ), body)
+}
+
+type ProjectNotice = { projectId: string; revision: number }
+
+async function relayNotices(tab: Page, notices: readonly ProjectNotice[]) {
+  await tab.evaluate(async (messages) => {
+    const sender = new BroadcastChannel("canvas:projects")
+    const observer = new BroadcastChannel(sender.name)
+    try {
+      await new Promise<void>((resolve) => {
+        let received = 0
+        observer.onmessage = () => {
+          received += 1
+          if (received === messages.length) resolve()
+        }
+        for (const notice of messages) sender.postMessage(notice)
+      })
+    } finally {
+      observer.close()
+      sender.close()
+    }
+  }, notices)
+}
+
 test("데스크톱에서 이미지 선택만으로 속성을 열지 않고 더블클릭으로 연다", async (t) => {
   const { page } = await openEditor(t, { width: 1440, height: 900 })
   const color: Color = [220, 30, 40]
@@ -271,21 +307,7 @@ test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면
   const color: Color = [30, 150, 75]
   await upload(page, [{ name: "memo.png", color }])
 
-  async function waitForBody(tab: Page, body: string) {
-    await tab.waitForFunction((value) => (
-      document.querySelector<HTMLTextAreaElement>('textarea[aria-label="메모"]')?.value === value
-    ), body)
-  }
-
-  async function openMemo(tab: Page) {
-    const bounds = await fitImage(tab, color)
-    await tab.mouse.dblclick(center(bounds).x, bounds.bottom + 24)
-    const memo = tab.getByRole("textbox", { name: "메모", exact: true })
-    await memo.waitFor()
-    return memo
-  }
-
-  const first = await openMemo(page)
+  const first = await openMemo(page, color)
   const repeated = "가가가가"
   await first.fill(repeated)
   await waitForMemoSave(page)
@@ -293,7 +315,7 @@ test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면
   const other = await context.newPage()
   other.setDefaultTimeout(5000)
   await other.goto(page.url())
-  const second = await openMemo(other)
+  const second = await openMemo(other, color)
   await waitForBody(other, repeated)
 
   await Promise.all([
@@ -305,8 +327,88 @@ test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면
   const expected = repeated.slice(1, -1)
   await Promise.all([waitForBody(page, expected), waitForBody(other, expected)])
   await other.reload()
-  await openMemo(other)
+  await openMemo(other, color)
   await waitForBody(other, expected)
+})
+
+test("늦거나 중복된 알림을 받아도 최신 메모를 유지하고 놓친 편집과 저장 대기 중인 입력을 합친다", async (t) => {
+  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+  const color: Color = [30, 150, 75]
+  await upload(page, [{ name: "memo.png", color }])
+  const first = await openMemo(page, color)
+  const initial = "참고 이미지"
+  await first.fill(initial)
+  await waitForMemoSave(page)
+
+  const other = await context.newPage()
+  other.setDefaultTimeout(5000)
+  await other.goto(page.url())
+  const second = await openMemo(other, color)
+  await waitForBody(other, initial)
+
+  const heldNotices = await page.evaluateHandle(() => {
+    const notices: ProjectNotice[] = []
+    const postMessage = BroadcastChannel.prototype.postMessage
+    BroadcastChannel.prototype.postMessage = function (notice: ProjectNotice) {
+      if (this.name === "canvas:projects") notices.push(notice)
+      else postMessage.call(this, notice)
+    }
+    return notices
+  })
+
+  async function waitForNotice(index: number) {
+    const notice = await page.waitForFunction(({ notices, index }) => notices[index], { notices: heldNotices, index })
+    return notice.jsonValue()
+  }
+
+  await first.fill(`${initial} 설명`)
+  const earlier = await waitForNotice(0)
+  const latestBody = `${initial} 설명과 색상`
+  await first.fill(latestBody)
+  const latest = await waitForNotice(1)
+  assert.ok(latest.revision > earlier.revision)
+  assert.equal(await second.inputValue(), initial)
+  await relayNotices(other, [latest])
+  await waitForBody(other, latestBody)
+  await relayNotices(other, [latest, earlier, latest])
+  await paintedFrame(other)
+  assert.equal(await second.inputValue(), latestBody)
+
+  await other.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      const result = transaction.call(this, stores, mode, options)
+      const names = typeof stores === "string" ? [stores] : Array.from(stores)
+      if (mode === "readwrite" && names.includes("memoUpdates")) {
+        IDBDatabase.prototype.transaction = transaction
+        queueMicrotask(() => result.abort())
+      }
+      return result
+    }
+  })
+  const prefix = "내 수정 "
+  await second.evaluate((memo: HTMLTextAreaElement) => memo.setSelectionRange(0, 0))
+  await other.keyboard.insertText(prefix)
+  const retry = other.getByRole("button", { name: "메모 저장 다시 시도", exact: true })
+  await retry.waitFor()
+
+  const suffix = " 및 구도"
+  await first.evaluate((memo: HTMLTextAreaElement) => memo.setSelectionRange(memo.value.length, memo.value.length))
+  await page.keyboard.insertText(suffix)
+  await waitForNotice(2)
+  assert.equal(await second.inputValue(), prefix + latestBody)
+  await other.evaluate(() => {
+    if (document.visibilityState !== "visible") throw new Error("Expected a visible page")
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  const merged = prefix + latestBody + suffix
+  await waitForBody(other, merged)
+  assert.equal(await second.evaluate((element) => element === document.activeElement), true)
+  await retry.click()
+  await waitForBody(page, merged)
+  await other.reload()
+  await openMemo(other, color)
+  await waitForBody(other, merged)
 })
 
 test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하고 스크롤을 유지한다", async (t) => {
