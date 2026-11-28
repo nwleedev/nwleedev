@@ -207,6 +207,20 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 22rem) {
+  .export-bottom-sheet-dialog .image-export-settings {
+    row-gap: var(--space-1);
+  }
+
+  .export-bottom-sheet-dialog .image-export-jpg-note {
+    font-size: var(--text-meta);
+  }
+
+  .export-bottom-sheet-dialog .image-export-file {
+    display: grid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .export-bottom-sheet-modal {
     transition: none;

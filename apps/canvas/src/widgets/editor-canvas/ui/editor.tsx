@@ -16,7 +16,11 @@ import { IconButton } from "@/shared/ui"
 
 import "./editor.css"
 
-const mobileLayout = "(max-width: 48rem), (pointer: coarse)"
+const mobileLayout = [
+  "(max-width: 48rem)",
+  "(pointer: coarse)",
+  "(orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none)",
+].join(", ")
 
 function subscribeToLayout(change: () => void) {
   const query = window.matchMedia(mobileLayout)

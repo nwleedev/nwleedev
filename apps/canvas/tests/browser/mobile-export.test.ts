@@ -134,12 +134,22 @@ async function fitImage(page: Page) {
   return imageBounds(page)
 }
 
-for (const viewport of [{ width: 320, height: 480 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+const viewports = [
+  { width: 320, height: 480 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 853, height: 308 },
+]
+
+for (const viewport of viewports) {
   test(`${viewport.width}×${viewport.height} 터치 화면의 내보내기 시트는 스크롤 없이 모든 조작을 제공하고 닫으면 초점을 돌린다`, async (t) => {
     const title = viewport.width === 320 ? "긴 프로젝트 제목을 가진 이미지 ".repeat(16).trim() : undefined
     const page = await openEditor(t, viewport, title)
     const { sheet, trigger, address } = await openSheet(page)
     const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+    const qualityTrack = sheet.locator(".percent-track").filter({
+      has: page.getByRole("slider", { name: "전체 JPG 품질" }),
+    })
     if (title) {
       await formats.getByText("JPG", { exact: true }).tap()
       assert.equal(await formats.getByRole("radio", { name: "JPG" }).isChecked(), true)
@@ -153,6 +163,7 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 390, height: 844 }
       const controls = [
         formats,
         sheet.getByText("전체 JPG 품질", { exact: true }),
+        qualityTrack,
         sheet.getByRole("region", { name: "내보내기 미리보기 이동" }),
         sheet.getByRole("button", { name: "미리보기 축소" }),
         sheet.getByRole("button", { name: "미리보기 확대" }),
@@ -170,6 +181,14 @@ for (const viewport of [{ width: 320, height: 480 }, { width: 390, height: 844 }
           `${format} 조작 요소 ${index}가 화면 너비 밖에 있습니다: ${box.x}+${box.width}`)
         assert.ok(box.y >= 0 && box.y + box.height <= viewport.height,
           `${format} 조작 요소 ${index}가 화면 높이 밖에 있습니다: ${box.y}+${box.height}`)
+      }
+      if (format === "JPG") {
+        const canTouchTrack = await qualityTrack.evaluate((track) => {
+          const box = track.getBoundingClientRect()
+          const target = document.elementFromPoint(box.x + (box.width / 2), box.bottom - 2)
+          return track.contains(target)
+        })
+        assert.ok(canTouchTrack, "JPG 품질 조절 영역 하단에 터치할 수 있습니다")
       }
       const filenameBox = await filename.boundingBox()
       const resolutionBox = await resolution.boundingBox()
