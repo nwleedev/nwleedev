@@ -1,5 +1,5 @@
 import type { Rect } from "@/entities/project"
-import type { ExportRequest, ExportResult } from "./request"
+import type { ExportImage, ExportRequest, ExportResult } from "./request"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
 import { layoutMemo } from "./memo-layout"
@@ -31,6 +31,52 @@ function dataUrl(blob: Blob) {
 
 function svgRect({ x, y, width, height }: Rect) {
   return `x="${x}" y="${y}" width="${width}" height="${height}"`
+}
+
+async function svgImage(rect: Rect, original: Blob) {
+  const href = xml(await dataUrl(original))
+  return `<image ${svgRect(rect)} preserveAspectRatio="none" href="${href}"/>`
+}
+
+function outputContext(canvas: OffscreenCanvas) {
+  const context = canvas.getContext("2d", { colorSpace: "srgb" })
+  if (!context) throw new Error("Image export context unavailable")
+  context.imageSmoothingQuality = "high"
+  context.textBaseline = "top"
+  return context
+}
+
+function extendsOutside(rect: Rect, bounds: Rect) {
+  const horizontal = (rect.x < bounds.x) || (rect.x + rect.width > bounds.x + bounds.width)
+  const vertical = (rect.y < bounds.y) || (rect.y + rect.height > bounds.y + bounds.height)
+  return horizontal || vertical
+}
+
+async function rasterLayer(
+  rect: Rect,
+  bounds: Rect,
+  clip: Path2D | undefined,
+  draw: (context: OffscreenCanvasRenderingContext2D) => void | Promise<void>,
+) {
+  const x = rect.x - bounds.x
+  const y = rect.y - bounds.y
+  const left = Math.max(0, Math.floor(x))
+  const top = Math.max(0, Math.floor(y))
+  const right = Math.min(Math.ceil(bounds.width), Math.ceil(x + rect.width))
+  const bottom = Math.min(Math.ceil(bounds.height), Math.ceil(y + rect.height))
+  const layer = { x: bounds.x + left, y: bounds.y + top, width: right - left, height: bottom - top }
+  const canvas = new OffscreenCanvas(layer.width, layer.height)
+  let png: Blob
+  try {
+    const context = outputContext(canvas)
+    context.translate(-layer.x, -layer.y)
+    if (clip) context.clip(clip)
+    await draw(context)
+    png = await canvas.convertToBlob({ type: "image/png" })
+  } finally {
+    canvas.width = 0
+  }
+  return svgImage(layer, png)
 }
 
 async function compressImage(bitmap: ImageBitmap, quality: number) {
@@ -75,6 +121,44 @@ async function compressImage(bitmap: ImageBitmap, quality: number) {
   }
 }
 
+async function drawImage(context: OffscreenCanvasRenderingContext2D, image: ExportImage, format: ExportRequest["format"]) {
+  const { rect, original, quality, crop } = image
+  let bitmap = await createImageBitmap(original)
+  try {
+    if (format === "jpg" && quality < 1) {
+      const compressed = await compressImage(bitmap, quality)
+      bitmap.close()
+      bitmap = compressed
+    }
+    if (crop) {
+      context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, rect.x, rect.y, rect.width, rect.height)
+    } else {
+      context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
+    }
+  } finally {
+    bitmap.close()
+  }
+}
+
+function drawMemo(
+  context: OffscreenCanvasRenderingContext2D,
+  box: Rect,
+  layout: ReturnType<typeof layoutMemo>,
+  { paper, ink }: Pick<ExportRequest, "paper" | "ink">,
+) {
+  const { textBox, lines, lineHeight, font } = layout
+  context.save()
+  context.fillStyle = paper
+  context.fillRect(box.x, box.y, box.width, box.height)
+  context.beginPath()
+  context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
+  context.clip()
+  context.fillStyle = ink
+  context.font = font
+  lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * lineHeight))
+  context.restore()
+}
+
 export async function render(request: ExportRequest, previewScale = 1): Promise<ExportResult> {
   if (request.previewOnly) {
     const { width, height } = request.bounds
@@ -89,10 +173,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
   const canvas = svg
     ? new OffscreenCanvas(1, 1)
     : new OffscreenCanvas(Math.ceil(width * previewScale), Math.ceil(height * previewScale))
-  const context = canvas.getContext("2d", { colorSpace: "srgb" })
-  if (!context) throw new Error("Image export context unavailable")
-  context.imageSmoothingQuality = "high"
-  context.textBaseline = "top"
+  const context = outputContext(canvas)
   if (format === "jpg") {
     context.fillStyle = jpegBackground
     context.fillRect(0, 0, canvas.width, canvas.height)
@@ -100,67 +181,45 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
   context.scale(previewScale, previewScale)
   context.translate(-bounds.x, -bounds.y)
   const clip = clipShape(region, bounds)
-  if (clip) context.clip(clip.path)
+  if (clip) context.clip(clip)
   const markup: string[] = []
   let clippedMemo = false
 
-  for (const { rect, original, quality: imageQuality, crop, memo } of images) {
+  for (const image of images) {
+    const { rect, original, crop, memo } = image
     if (overlapsOutput(bounds, rect)) {
       if (svg) {
-        const data = await dataUrl(original)
-        const href = xml(data)
-        if (crop) {
-          const { x, y, width, height } = crop.source
-          const originalRect = { x: 0, y: 0, ...crop.originalSize }
-          markup.push(`<svg ${svgRect(rect)} viewBox="${x} ${y} ${width} ${height}" preserveAspectRatio="none" overflow="hidden"><image ${svgRect(originalRect)} href="${href}"/></svg>`)
-        } else {
-          markup.push(`<image ${svgRect(rect)} preserveAspectRatio="none" href="${href}"/>`)
-        }
+        const rasterize = Boolean(crop || clip) || extendsOutside(rect, bounds)
+        const layer = rasterize
+          ? await rasterLayer(rect, bounds, clip, (target) => drawImage(target, image, format))
+          : await svgImage(rect, original)
+        markup.push(layer)
       } else {
-        let bitmap = await createImageBitmap(original)
-        try {
-          if (format === "jpg" && imageQuality < 1) {
-            const compressed = await compressImage(bitmap, imageQuality)
-            bitmap.close()
-            bitmap = compressed
-          }
-          if (crop) {
-            const { x, y, width, height } = crop.source
-            context.drawImage(bitmap, x, y, width, height, rect.x, rect.y, rect.width, rect.height)
-          } else {
-            context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
-          }
-        } finally {
-          bitmap.close()
-        }
+        await drawImage(context, image, format)
       }
     }
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
-    const { textBox, lines, clipped, fontSize, lineHeight } = layoutMemo(context, memo, format)
+    const layout = layoutMemo(context, memo, format)
+    const { textBox, lines, clipped, fontSize, lineHeight } = layout
     clippedMemo ||= clipped
     if (svg) {
+      if (clip || extendsOutside(box, bounds)) {
+        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, request)))
+        continue
+      }
       const id = `memo-${markup.length}`
       markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
       markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="Arial,sans-serif" font-size="${fontSize}" dominant-baseline="hanging">`)
       lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
-      context.save()
-      context.fillStyle = paper
-      context.fillRect(box.x, box.y, box.width, box.height)
-      context.beginPath()
-      context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
-      context.clip()
-      context.fillStyle = ink
-      lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * lineHeight))
-      context.restore()
+      drawMemo(context, box, layout, request)
     }
   }
   if (svg) {
     const start = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${width} ${height}">`
-    const mask = clip ? `<defs><clipPath id="selection">${clip.svg}</clipPath></defs><g clip-path="url(#selection)">` : ""
-    const blob = new Blob([start, mask, ...markup, clip ? "</g></svg>" : "</svg>"], { type: "image/svg+xml" })
+    const blob = new Blob([start, ...markup, "</svg>"], { type: "image/svg+xml" })
     return { blob, clippedMemo }
   }
   const type = format === "jpg" ? "image/jpeg" : "image/png"

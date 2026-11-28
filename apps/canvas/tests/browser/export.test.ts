@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
-import { chromium, type Page } from "playwright"
+import { chromium, type Locator, type Page } from "playwright"
 
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
@@ -63,6 +63,69 @@ function center(box: { x: number; y: number; width: number; height: number }) {
 
 async function waitForFocus(page: Page, name: string) {
   await page.waitForFunction((label) => document.activeElement?.getAttribute("aria-label") === label, name)
+}
+
+async function fitPhoto(page: Page) {
+  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+  return page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().evaluate(async (canvas) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Canvas context is unavailable")
+    const { width, height } = canvas
+    const { data } = context.getImageData(0, 0, width, height)
+    let left = width
+    let top = height
+    let right = -1
+    let bottom = -1
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] !== 220 || data[i + 1] !== 30 || data[i + 2] !== 40) continue
+      const x = (i / 4) % width
+      const y = Math.floor(i / (4 * width))
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x)
+      bottom = Math.max(bottom, y)
+    }
+    if (right < left || bottom < top) throw new Error("Photo is unavailable")
+    const box = canvas.getBoundingClientRect()
+    return { x: box.left + (left + right) / 2, y: box.top + (top + bottom) / 2, bottom: box.top + bottom }
+  })
+}
+
+async function readSvgExport(page: Page, panel: Locator) {
+  const started = page.waitForEvent("download")
+  await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
+  const download = await started
+  assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
+  const buffers = []
+  for await (const chunk of await download.createReadStream()) buffers.push(Buffer.from(chunk))
+
+  return page.evaluate(async (source) => {
+    const svg = new DOMParser().parseFromString(source, "image/svg+xml")
+    const images = await Promise.all(Array.from(svg.querySelectorAll("image"), async (element) => {
+      const href = element.getAttribute("href")
+      if (!href) throw new Error("SVG image is unavailable")
+      const image = new Image()
+      image.src = href
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext("2d")
+      if (!context) throw new Error("Canvas context is unavailable")
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      const containsBlue = data.some((value, i) => (
+        (i % 4 === 0) && value === 35 && data[i + 1] === 70 && data[i + 2] === 220 && data[i + 3] > 0
+      ))
+      const containsInk = data.some((value, i) => (
+        (i % 4 === 0) && value < 150 && data[i + 1] < 150 && data[i + 2] < 150 && data[i + 3] > 0
+      ))
+      return { width: canvas.width, height: canvas.height, containsBlue, containsInk }
+    }))
+    return { images, text: Array.from(svg.querySelectorAll("text"), (node) => node.textContent).join(" ") }
+  }, Buffer.concat(buffers).toString())
 }
 
 test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 초점 복귀를 제공한다", async (t) => {
@@ -215,6 +278,57 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   assert.notEqual(await outputSize.textContent(), originalSize)
   assert.equal(await previewZoom.textContent(), "100%")
   assert.equal(await resetRange.count(), 0)
+})
+
+test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async (t) => {
+  const page = await openEditor(t)
+  const photo = await fitPhoto(page)
+  await page.mouse.dblclick(photo.x, photo.y)
+  const inspector = page.getByRole("complementary", { name: "이미지 속성" })
+  await inspector.getByLabel("자르기", { exact: true }).click()
+  const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)" })
+  const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue())
+  const originalWidth = Number(await width.inputValue())
+  const croppedWidth = originalWidth / 2
+  await width.fill(String(croppedWidth))
+  await width.press("Enter")
+  await inspector.getByText(`현재 ${croppedWidth} × ${height} px`, { exact: true }).waitFor()
+
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  await panel.getByText("SVG", { exact: true }).click()
+  const { images } = await readSvgExport(page, panel)
+  assert.deepEqual(images, [{ width: croppedWidth, height, containsBlue: false, containsInk: false }])
+})
+
+test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async (t) => {
+  const page = await openEditor(t)
+  const photo = await fitPhoto(page)
+  await page.mouse.dblclick(photo.x, photo.bottom + 24)
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  await memo.fill("KEEP\nOUTSIDE")
+
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  await panel.getByText("SVG", { exact: true }).click()
+  const full = await readSvgExport(page, panel)
+  assert.deepEqual(full.images, [{ width: 160, height: 100, containsBlue: true, containsInk: false }])
+  assert.equal(full.text, "KEEP OUTSIDE")
+
+  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
+  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  const corner = range.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절" })
+  for (let i = 0; i < 12; i++) await corner.press("Shift+ArrowLeft")
+  for (let i = 0; i < 8; i++) await corner.press("Shift+ArrowUp")
+  await range.getByRole("button", { name: "적용", exact: true }).click()
+  await range.waitFor({ state: "hidden" })
+
+  const clipped = await readSvgExport(page, panel)
+  assert.equal(clipped.text, "")
+  assert.deepEqual(clipped.images, [
+    { width: 72, height: 100, containsBlue: false, containsInk: false },
+    { width: 72, height: 24, containsBlue: false, containsInk: true },
+  ])
 })
 
 test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG 값은 복원한다", async (t) => {

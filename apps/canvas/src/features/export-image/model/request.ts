@@ -1,4 +1,4 @@
-import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect, type Size } from "@/entities/project"
+import { attachedMemoRect, readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
 
 import { exportBounds } from "@/shared/export"
 
@@ -9,7 +9,7 @@ export type ExportImage = {
   rect: Rect
   original: Blob
   quality: number
-  crop?: { source: Rect; originalSize: Size }
+  crop?: Rect
   memo?: { rect: Rect; body: string; fontSize?: number }
 }
 export type ExportRequest = {
@@ -32,13 +32,9 @@ export function exportImages(document: ProjectDocument, options = { includeMemos
   return [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
     const asset = assets.get(placement.assetId)
     if (!asset) return []
-    const { id, x, y, width, height, quality } = placement
+    const { id, x, y, width, height, quality, crop } = placement
     const rect = { x, y, width, height }
     const memo = memos?.get(id)
-    const crop = placement.crop && {
-      source: placement.crop,
-      originalSize: { width: asset.originalWidth, height: asset.originalHeight },
-    }
     const item = { id, rect, original: asset.original, quality: quality / 100, crop }
     if (!memo) return [item]
     return [{ ...item, memo: { rect: attachedMemoRect(rect, memo), body: bodies?.get(memo.id) ?? "", fontSize: memo.fontSize } }]

@@ -42,13 +42,14 @@ export function layoutMemo(
   const textBox = memoTextRect(memo.rect)
   const fontSize = memo.fontSize ?? defaultMemoFontSize
   const lineHeight = Math.round(fontSize * memoLineHeightRatio)
-  context.font = `${fontSize}px Arial, sans-serif`
+  const font = `${fontSize}px Arial, sans-serif`
+  context.font = font
   const body = format === "svg" ? svgMemoBody(memo.body) : memo.body
   const lines = textBox.width > 0 ? memoLines(context, body, textBox.width) : []
   const maxLines = Math.floor(textBox.height / lineHeight)
   const clipped = !!body && (textBox.width === 0 || lines.length > maxLines ||
     lines.some((line) => context.measureText(line).width > textBox.width))
-  return { textBox, lines: lines.slice(0, maxLines), clipped, fontSize, lineHeight }
+  return { textBox, lines: lines.slice(0, maxLines), clipped, font, fontSize, lineHeight }
 }
 
 export function hasClippedMemo(images: ExportRequest["images"], bounds: Rect, format: ExportRequest["format"], region?: Region) {

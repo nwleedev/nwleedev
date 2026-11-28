@@ -108,7 +108,7 @@ test("a moved and stretched crop keeps the same source pixels in image and card 
   const [image] = exportImages(cropped)
   const [card] = exportImages(cropped, { includeMemos: false })
   assert.deepEqual(image.rect, frame)
-  assert.deepEqual(image.crop, { source: crop, originalSize: { width: 100, height: 80 } })
+  assert.deepEqual(image.crop, crop)
   assert.deepEqual(card.crop, image.crop)
   assert.equal(card.memo, undefined)
 })

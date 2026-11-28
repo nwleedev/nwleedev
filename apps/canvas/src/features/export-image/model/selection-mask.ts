@@ -17,15 +17,14 @@ export function clipShape(region: Region | undefined, bounds: Rect) {
   if (region.kind === "ellipse") {
     const { cx, cy, rx, ry } = ellipseGeometry(bounds)
     path.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    return { path, svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>` }
+    return path
   }
   const [first, ...rest] = region.points
   if (!first) return undefined
   path.moveTo(first.x, first.y)
   for (const point of rest) path.lineTo(point.x, point.y)
   path.closePath()
-  const points = region.points.map(({ x, y }) => `${x},${y}`).join(" ")
-  return { path, svg: `<polygon points="${points}"/>` }
+  return path
 }
 
 function overlapsEllipse(bounds: Rect, rect: Rect) {
@@ -64,6 +63,6 @@ function overlapsPath(bounds: Rect, rect: Rect, path: Path2D) {
 
 export function selectionOverlap(bounds: Rect, region?: Region) {
   if (region?.kind === "ellipse") return (rect: Rect) => overlapsEllipse(bounds, rect)
-  const path = clipShape(region, bounds)?.path
+  const path = clipShape(region, bounds)
   return path ? (rect: Rect) => overlapsPath(bounds, rect, path) : () => true
 }
