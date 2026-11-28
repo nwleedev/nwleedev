@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react"
+import { memo, useEffect, useEffectEvent, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
@@ -63,7 +63,7 @@ type Props = {
   placement: Placement
   memo?: Memo
   memoBody: string
-  editMemo?: () => void
+  onEditMemo?: (id: string) => void
   onOpenInspector: () => void
   selected: boolean
   resizeMode?: PlacementResizeMode
@@ -113,7 +113,7 @@ export function CanvasCropGuide({ asset, placement }: CropGuideProps) {
     crop={placement.crop} opacity={cropGuideOpacity} listening={false} />
 }
 
-export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpenInspector, selected, resizeMode, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
+export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, onOpenInspector, selected, resizeMode, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
@@ -139,6 +139,7 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)
+  const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
   const surface = theme.getPropertyValue("--surface").trim()
@@ -315,4 +316,4 @@ export function CanvasAsset({ asset, placement, memo, memoBody, editMemo, onOpen
       </Group>
     </Group>
   )
-}
+})

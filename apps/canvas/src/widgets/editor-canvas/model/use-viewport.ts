@@ -1,5 +1,5 @@
 import type { Selection } from "./selection"
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 import type { Rect } from "@/entities/project"
 
@@ -43,6 +43,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const nativePinchScale = useRef<number | undefined>(undefined)
   const [view, setView] = useState<Viewport>(initialViewport)
   const [hand, setHand] = useState(false)
+  const dragCancelled = useCallback(() => cancelled.current, [])
 
   useEffect(() => {
     const clear = () => { space.current = false }
@@ -248,7 +249,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   return {
     stage, scene, view, hand, setHand, down, move, end, wheel, zoom, setZoom, fit,
-    dragCancelled: () => cancelled.current,
+    dragCancelled,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }
 }

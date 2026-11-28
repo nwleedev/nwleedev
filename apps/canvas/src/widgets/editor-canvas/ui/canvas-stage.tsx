@@ -174,7 +174,7 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
                         revision={document.project.revision}
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
-                        editMemo={memo && !viewport.hand && !cropping ? () => setEditingMemoId(memo.id) : undefined}
+                        onEditMemo={!viewport.hand && !cropping ? setEditingMemoId : undefined}
                         onOpenInspector={onOpenInspector}
                         selected={selected === placement.id}
                         resizeMode={selected === placement.id ? resizeMode : undefined}
