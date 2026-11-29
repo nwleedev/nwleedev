@@ -1,5 +1,6 @@
 .project-download .project-download-button,
-.project-download .project-download-menu-trigger {
+.project-download .project-download-menu-trigger,
+.project-download .project-download-retry {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -62,7 +63,8 @@
 }
 
 .project-download-pending:not(:empty),
-.project-download-status p {
+.project-download-status p,
+.project-download-error {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -72,16 +74,31 @@
   background: var(--surface);
 }
 
+.project-download-error {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
 .editor-archive-slot .project-download-status [role="alert"] {
   position: static;
   inline-size: auto;
   margin: 0;
+  padding: 0;
   border: 0;
   color: var(--error);
 }
 
+.project-download .project-download-retry {
+  margin-inline-start: auto;
+  pointer-events: auto;
+}
+
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .project-download .project-download-retry {
+    min-block-size: var(--control-touch);
+  }
+
   .editor-page:not(:has(.canvas-memo-editor, .editor-inspector[data-open="true"])) .project-download-toast {
     position: fixed;
     inset-inline-end: var(--space-4);
