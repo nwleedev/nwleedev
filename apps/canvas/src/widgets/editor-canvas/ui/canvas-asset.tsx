@@ -4,9 +4,9 @@ import { Group, Image, Line, Rect, Text } from "react-konva"
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
-import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { useOriginal } from "../model/use-original"
+import { usePendingGeometry } from "../model/use-pending-geometry"
 import { ResizeHandle } from "./resize-handle"
 
 const sides = ["left", "right", "top", "bottom"] as const
@@ -101,12 +101,11 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
   const [memoPreview, setMemoPreview] = useState<Preview<ChangedSize>>()
   const [cropPreview, setCropPreview] = useState<Preview<ReturnType<typeof cropEdge>>>()
-  const [pending, setPending] = useState<PendingGeometry<PlacementPatch>>([])
-  const [pendingMemo, setPendingMemo] = useState<PendingGeometry<MemoPatch>>([])
-  const pendingPlacementChanges = visibleGeometry(pending, revision)
+  const placementChanges = usePendingGeometry<PlacementPatch>(revision)
+  const memoChanges = usePendingGeometry<MemoPatch>(revision)
   const keepRatio = resizeMode === undefined || cropping ? placement.keepRatio : resizeMode === "ratio"
-  const displayedPlacement = Object.assign({ ...placement, keepRatio }, ...pendingPlacementChanges)
-  const pendingMemoChanges = visibleGeometry(pendingMemo, revision)
+  const displayedPlacement = Object.assign({ ...placement, keepRatio }, ...placementChanges.visible)
+  const pendingMemoChanges = memoChanges.visible
     .filter(({ memoId }) => memoId === memo?.id)
     .map(({ size }) => size)
   const displayedMemo = memo && Object.assign({ ...memo }, ...pendingMemoChanges)
@@ -127,21 +126,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const surface = theme.getPropertyValue("--surface").trim()
 
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
-    const editId = Symbol()
-    setPending((current) => queueGeometry(current, editId, value, revision))
-    void editPlacement(id, change).then(
-      (savedRevision) => setPending((current) => settleGeometry(current, editId, savedRevision)),
-      () => setPending((current) => settleGeometry(current, editId, false)),
-    )
-  }
-
-  function saveMemoSize(memoId: string, size: ChangedSize) {
-    const editId = Symbol()
-    setPendingMemo((current) => queueGeometry(current, editId, { memoId, size }, revision))
-    void resizeMemo(memoId, size).then(
-      (savedRevision) => setPendingMemo((current) => settleGeometry(current, editId, savedRevision)),
-      () => setPendingMemo((current) => settleGeometry(current, editId, false)),
-    )
+    placementChanges.commit(value, () => editPlacement(id, change))
   }
 
   function openInspector() {
@@ -233,7 +218,8 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
       },
       onCommit: (delta: Point) => {
         clear()
-        saveMemoSize(memo.id, resize(delta))
+        const size = resize(delta)
+        memoChanges.commit({ memoId: memo.id, size }, () => resizeMemo(memo.id, size))
       },
     }
   }
