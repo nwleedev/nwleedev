@@ -1,7 +1,7 @@
 import { RotateCcw } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
-import { useId, useMemo, useState } from "react"
+import { useId, useMemo, useState, type ReactNode } from "react"
 
 import { readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
 
@@ -35,6 +35,13 @@ type ExportViewAction = ExportSelectionAction | { type: "zoom"; value: number }
 type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
   view: ExportView
   updateView: (action: ExportViewAction) => void
+}
+
+type ExportPanelProps = {
+  desktop: boolean
+  close: () => void
+  titleId: string
+  children: ReactNode
 }
 
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
@@ -147,11 +154,10 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
     if (sourceBounds && needsSource) return { ...settings, bounds: sourceBounds, previewOnly: true }
   }, [needsSource, settings, sourceBounds])
   const { current: source, imageUrl: sourceUrl } = usePreview(sourceRequest)
-  function content(onClose: () => void) {
-    return <>
+  return <ExportPanel desktop={desktop} close={close} titleId={titleId}>
     <section id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
-        <PanelHeading title="이미지 내보내기" titleId={titleId} close={onClose} autoFocus />
+        <PanelHeading title="이미지 내보내기" titleId={titleId} close="dialog" autoFocus />
         <div className="image-export-settings">
           {sourceBounds && bounds && desktop && (
             <div className="image-export-preview-group">
@@ -221,10 +227,11 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
       source={sourceBounds} region={selectionRegion} url={sourceUrl} loading={!source && !sourceUrl}
       onChange={(region) => updateView({ type: "change", region })} onCancel={cancelRangeEditor}
       onApply={applyRangeEditor} onReset={resetRangeEditor} />}
-    </>
-  }
+  </ExportPanel>
+}
 
+function ExportPanel({ desktop, close, titleId, children }: ExportPanelProps) {
   return desktop
-    ? <ExportOffcanvas close={close}>{(requestClose) => content(requestClose)}</ExportOffcanvas>
-    : <ExportBottomSheet close={close} labelledBy={titleId}>{content(close)}</ExportBottomSheet>
+    ? <ExportOffcanvas close={close}>{children}</ExportOffcanvas>
+    : <ExportBottomSheet close={close} labelledBy={titleId}>{children}</ExportBottomSheet>
 }

@@ -12,7 +12,7 @@ const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as
 
 type ExportOffcanvasProps = {
   close: () => void
-  children: (requestClose: () => void) => ReactNode
+  children: ReactNode
 }
 
 type Resize = { pointerId: number; clientX: number; width: number }
@@ -99,7 +99,7 @@ export function ExportOffcanvas({ close, children }: ExportOffcanvasProps) {
               onPointerCancel={(event) => finishResize(event, false)}
               onLostPointerCapture={(event) => finishResize(event, false)} />
             <div id="image-export-panel" className="image-export-panel">
-              {children(requestClose)}
+              {children}
             </div>
           </div>
         </Dialog>
