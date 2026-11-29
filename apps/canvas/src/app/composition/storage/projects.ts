@@ -1,8 +1,9 @@
 import { openDB, type IDBPDatabase } from "idb"
 
-import { validateProject, type CreateProject, type ListProjects, type ReadProject } from "@/entities/project"
+import { recordProjectEdit, validateProject, type CreateProject, type ListProjects, type ReadProject } from "@/entities/project"
 
 import { projectChanges } from "./changes"
+import { commitWrite } from "./commit-edit"
 import { documentStorage } from "./document"
 import type { Schema } from "./schema"
 
@@ -77,6 +78,25 @@ export function composeProjects(name = "canvas") {
     const project = await db.get("projects", id)
     return project === undefined ? undefined : validateProject(project)
   }
+  const rename = async (id: string, title: string) => {
+    if (!title.trim()) throw new Error("Project title cannot be empty")
+
+    const db = await database()
+    const tx = db.transaction("projects", "readwrite")
+    const changed = await commitWrite(tx, async () => {
+      const projectStore = tx.objectStore("projects")
+      const record = await projectStore.get(id)
+      if (!record) throw new Error("Project no longer exists")
+
+      const project = validateProject(record)
+      if (project.title === title) return undefined
+
+      const next = recordProjectEdit({ ...project, title }, Date.now())
+      await projectStore.put(next)
+      return { projectId: id, revision: next.revision }
+    })
+    if (changed) changes.publish(changed)
+  }
   const create: CreateProject = async () => {
     const project = {
       id: crypto.randomUUID(),
@@ -97,5 +117,5 @@ export function composeProjects(name = "canvas") {
     connection = undefined
   }
 
-  return { list, read, create, close, subscribe: changes.subscribe, ...documents }
+  return { list, read, rename, create, close, subscribe: changes.subscribe, ...documents }
 }

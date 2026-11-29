@@ -2,6 +2,7 @@ import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFet
 
 import { EditorPage } from "@/pages/editor"
 import { ProjectsPage } from "@/pages/projects"
+import { Editor } from "@/widgets/editor-canvas"
 
 import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
 import { ProjectPreviewProvider } from "../composition/export/project-preview-provider"
@@ -48,7 +49,9 @@ function ProjectRoute() {
     <ImageExportProvider>
       <ArchiveDownloadProvider projectId={id}>
         <ProjectEditorProvider key={id} projectId={id}>
-          <EditorPage document={document} />
+          <EditorPage>
+            <Editor document={document} />
+          </EditorPage>
         </ProjectEditorProvider>
       </ArchiveDownloadProvider>
     </ImageExportProvider>

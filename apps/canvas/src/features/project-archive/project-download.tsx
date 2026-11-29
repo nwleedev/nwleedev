@@ -7,12 +7,11 @@ import { downloadBlob, downloadName } from "@/shared/download"
 import { usePrepareArchive } from "./archive-context"
 import { maxOriginals, OriginalCountExceeded } from "./model/limits"
 
-type Props = {
-  title: string
+type ProjectDownloadProps = {
   beforeDownload: () => Promise<void>
 }
 
-export function ProjectDownload({ title, beforeDownload }: Props) {
+export function ProjectDownload({ beforeDownload }: ProjectDownloadProps) {
   const prepare = usePrepareArchive()
   const [status, setStatus] = useState<"idle" | "pending" | "failed" | "too-many-images">("idle")
 
@@ -20,8 +19,8 @@ export function ProjectDownload({ title, beforeDownload }: Props) {
     setStatus("pending")
     try {
       await beforeDownload()
-      const blob = await prepare()
-      downloadBlob(blob, downloadName(title, "zip"))
+      const archive = await prepare()
+      downloadBlob(archive.blob, downloadName(archive.title, "zip"))
       setStatus("idle")
     } catch (error) {
       setStatus(error instanceof OriginalCountExceeded ? "too-many-images" : "failed")

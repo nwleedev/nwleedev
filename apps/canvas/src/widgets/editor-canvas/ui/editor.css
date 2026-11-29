@@ -101,6 +101,116 @@
   white-space: nowrap;
 }
 
+.project-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.project-title-action {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--editor-tool-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.project-title-action[hidden] {
+  display: none;
+}
+
+.project-title-action svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.project-title-action[data-hovered],
+.project-title-action[data-pressed] {
+  background: var(--editor-tool-selected);
+  color: var(--accent-ink);
+}
+
+.project-title-action[data-focus-visible],
+.project-title-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.project-title-edit-action {
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.project-title:hover .project-title-edit-action,
+.project-title:focus-within .project-title-edit-action {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.project-title-form {
+  position: relative;
+  inline-size: min(28ch, calc(100vw - 30rem));
+}
+
+.project-title-field {
+  inline-size: 100%;
+}
+
+.project-title-field label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.project-title-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.project-title-input:focus-visible {
+  border-radius: var(--editor-tool-radius);
+}
+
+.project-title-form .project-title-action {
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+
+.project-title-error {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-start: 50%;
+  inline-size: min(18rem, 72vw);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--editor-tool-radius);
+  background: var(--surface);
+  transform: translateX(-50%);
+}
+
 .editor-file-actions {
   grid-column: 3;
   justify-self: end;
@@ -758,6 +868,14 @@
 
   .editor-document {
     gap: var(--space-2);
+  }
+
+  .project-title-edit-action {
+    display: none;
+  }
+
+  .project-title-form {
+    inline-size: min(20ch, calc(100vw - 8rem));
   }
 
   .editor-header-tools > a,

@@ -5,10 +5,10 @@ import { useRef, useState, useSyncExternalStore } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { ImageUpload, MemoSession, UnsavedMemos, useMemoSession, usePlacementEditing, useReadRevision } from "@/features/edit-project"
+import { ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, useMemoSession, usePlacementEditing, useReadRevision } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
-import { EditorHeader } from "./editor-header"
+import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
@@ -32,7 +32,7 @@ function isMobileLayout() {
   return window.matchMedia(mobileLayout).matches
 }
 
-type Props = { document: ProjectDocument }
+type EditorProps = { document: ProjectDocument }
 
 type ImageExportTriggerProps = {
   active: boolean
@@ -60,7 +60,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
   )
 }
 
-export function Editor({ document }: Props) {
+export function Editor({ document }: EditorProps) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const titleArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
@@ -84,21 +84,24 @@ export function Editor({ document }: Props) {
 
   return (
     <>
-      <EditorHeader title={document.project.title} titleAreaRef={titleArea}
-        toolbar={
-          <>
-            <ImageUpload onAdded={selectPlacement} />
-            <div className="editor-mode-slot" ref={setModeHost} />
-            <div className="editor-export-slot">
-              <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
-                onPress={() => { void output.toggle() }} />
-            </div>
-          </>
-        }>
-        <div className="editor-archive-slot">
-          <ProjectDownload title={document.project.title} beforeDownload={async () => { await readReadyRevision() }} />
+      <header className="editor-header">
+        <EditorToolbar>
+          <ImageUpload onAdded={selectPlacement} />
+          <div className="editor-mode-slot" ref={setModeHost} />
+          <div className="editor-export-slot">
+            <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
+              onPress={() => { void output.toggle() }} />
+          </div>
+        </EditorToolbar>
+        <div className="editor-document" ref={titleArea}>
+          <ProjectTitle key={document.project.id} title={document.project.title} />
         </div>
-      </EditorHeader>
+        <div className="editor-file-actions" role="group" aria-label="파일 작업">
+          <div className="editor-archive-slot">
+            <ProjectDownload beforeDownload={async () => { await readReadyRevision() }} />
+          </div>
+        </div>
+      </header>
       <div className="editor-workspace" ref={inspector.workspace}>
         <div className="editor-workbench">
           <MemoSession value={{ preserve, registerFlush, trackClose }}>

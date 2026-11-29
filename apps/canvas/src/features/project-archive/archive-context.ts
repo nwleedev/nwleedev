@@ -6,7 +6,7 @@ type ReadArchive = (file: File, signal: AbortSignal) => Promise<
   { project: ProjectDocument } | { issue: "unsupported-version" }
 >
 type RestoreArchive = (project: ProjectDocument) => Promise<void>
-type PrepareArchive = () => Promise<Blob>
+type PrepareArchive = () => Promise<{ blob: Blob; title: string }>
 
 export const ReadArchiveContext = createContext<ReadArchive | null>(null)
 export const RestoreArchiveContext = createContext<RestoreArchive | null>(null)

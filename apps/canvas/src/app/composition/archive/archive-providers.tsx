@@ -38,7 +38,7 @@ export function ArchiveDownloadProvider({ children, projectId }: PropsWithChildr
     const document = await projects.readDocument(projectId)
     if (!document) throw new Error("Project not found")
     checkOriginalCount(document.assets.length)
-    return prepareArchive(document)
+    return { blob: await prepareArchive(document), title: document.project.title }
   }, [projectId])
 
   return <PrepareArchiveContext value={prepare}>{children}</PrepareArchiveContext>

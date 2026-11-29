@@ -1,4 +1,4 @@
-import type { IDBPDatabase, IDBPTransaction } from "idb"
+import type { IDBPDatabase, IDBPTransaction, StoreNames } from "idb"
 
 import { recordProjectEdit, validateProject, type ProjectChange } from "@/entities/project"
 
@@ -8,8 +8,8 @@ export const stores = ["projects", "assets", "placements", "memos", "memoUpdates
 
 export type WriteTransaction = IDBPTransaction<Schema, typeof stores, "readwrite">
 
-export async function commitWrite<Result>(
-  tx: WriteTransaction,
+export async function commitWrite<TransactionStores extends ArrayLike<StoreNames<Schema>>, Result>(
+  tx: IDBPTransaction<Schema, TransactionStores, "readwrite">,
   operation: () => Promise<Result>,
 ): Promise<Result> {
   const completion = tx.done

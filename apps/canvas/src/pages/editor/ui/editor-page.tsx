@@ -1,12 +1,7 @@
-import type { ProjectDocument } from "@/entities/project"
-import { Editor } from "@/widgets/editor-canvas"
+import type { ReactNode } from "react"
 
-type Props = { document: ProjectDocument }
+type EditorPageProps = { children: ReactNode }
 
-export function EditorPage({ document }: Props) {
-  return (
-    <main className="editor-page">
-      <Editor document={document} />
-    </main>
-  )
+export function EditorPage({ children }: EditorPageProps) {
+  return <main className="editor-page">{children}</main>
 }

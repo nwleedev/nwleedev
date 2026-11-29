@@ -5,6 +5,7 @@ import type { ChangedSize, Memo, MemoUpdate, PlacementGeometry } from "@/entitie
 import type { uploadImages } from "./model/upload-images"
 
 export type SaveMemo = (update: MemoUpdate) => Promise<void>
+type SaveProjectTitle = (title: string) => Promise<void>
 export type EditPlacement = {
   addImages: (files: readonly File[]) => ReturnType<typeof uploadImages>
   renameImage: (id: string, name: string) => Promise<void>
@@ -20,6 +21,7 @@ export type EditMemo = {
 export type ReadRevision = () => Promise<number>
 
 export const SaveMemoContext = createContext<SaveMemo | null>(null)
+export const SaveProjectTitleContext = createContext<SaveProjectTitle | null>(null)
 export const EditPlacementContext = createContext<EditPlacement | null>(null)
 export const EditMemoContext = createContext<EditMemo | null>(null)
 export const ReadRevisionContext = createContext<ReadRevision | null>(null)
@@ -27,6 +29,12 @@ export const ReadRevisionContext = createContext<ReadRevision | null>(null)
 export function useSaveMemo() {
   const save = useContext(SaveMemoContext)
   if (!save) throw new Error("Memo editing requires a save operation")
+  return save
+}
+
+export function useSaveProjectTitle() {
+  const save = useContext(SaveProjectTitleContext)
+  if (!save) throw new Error("Project title editing requires a save operation")
   return save
 }
 

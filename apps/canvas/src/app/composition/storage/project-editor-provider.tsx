@@ -2,7 +2,7 @@ import { useCallback, useMemo, type PropsWithChildren } from "react"
 import { data, useRevalidator } from "react-router"
 
 import {
-  EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext,
+  EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext, SaveProjectTitleContext,
   readImage, uploadImages, useEditWrites, type EditMemo, type EditPlacement, type SaveMemo,
 } from "@/features/edit-project/composition"
 
@@ -17,6 +17,10 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
   const saveMemo = useCallback<SaveMemo>(
     (update) => commit(projects.saveMemoUpdate(projectId, update)),
     [commit, projectId],
+  )
+  const saveProjectTitle = useCallback(
+    (title: string) => commitTracked("project-title", projects.rename(projectId, title)),
+    [commitTracked, projectId],
   )
   const placement = useMemo<EditPlacement>(() => ({
     addImages: (files) => commitTracked("image-upload", uploadImages(files, readImage, (image, memoVisible) =>
@@ -40,12 +44,14 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
   }, [projectId, waitForWrites])
 
   return (
-    <SaveMemoContext value={saveMemo}>
-      <EditPlacementContext value={placement}>
-        <EditMemoContext value={memo}>
-          <ReadRevisionContext value={readRevision}>{children}</ReadRevisionContext>
-        </EditMemoContext>
-      </EditPlacementContext>
-    </SaveMemoContext>
+    <SaveProjectTitleContext value={saveProjectTitle}>
+      <SaveMemoContext value={saveMemo}>
+        <EditPlacementContext value={placement}>
+          <EditMemoContext value={memo}>
+            <ReadRevisionContext value={readRevision}>{children}</ReadRevisionContext>
+          </EditMemoContext>
+        </EditPlacementContext>
+      </SaveMemoContext>
+    </SaveProjectTitleContext>
   )
 }
