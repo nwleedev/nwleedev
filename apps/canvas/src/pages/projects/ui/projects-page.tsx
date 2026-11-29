@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import type { Project } from "@/entities/project"
+import { sortProjects, type Project, type ProjectSortOrder } from "@/entities/project"
 import { Choice, IconButton } from "@/shared/ui"
 import { Plus } from "lucide-react"
 
@@ -14,9 +14,7 @@ const sortOptions = {
   recent: "최신 업데이트순",
   created: "생성 날짜순",
   name: "이름순",
-} as const
-
-type ProjectSortOrder = keyof typeof sortOptions
+} satisfies Record<ProjectSortOrder, string>
 
 type ProjectForSorting = ProjectCard & Pick<Project, "createdAt">
 
@@ -26,17 +24,9 @@ type ProjectsPageProps = {
   createFailed?: boolean
 }
 
-const titleCollator = new Intl.Collator("ko-KR")
-
 export function ProjectsPage({ projects = [], onCreate, createFailed }: ProjectsPageProps) {
   const [sortOrder, setSortOrder] = useState<ProjectSortOrder>("recent")
-
-  let sortedProjects = projects
-  if (sortOrder === "created") {
-    sortedProjects = [...projects].sort(compareCreatedAt)
-  } else if (sortOrder === "name") {
-    sortedProjects = [...projects].sort((left, right) => titleCollator.compare(left.title, right.title))
-  }
+  const sortedProjects = sortProjects(projects, sortOrder)
 
   return (
     <>
@@ -56,11 +46,4 @@ export function ProjectsPage({ projects = [], onCreate, createFailed }: Projects
       </main>
     </>
   )
-}
-
-function compareCreatedAt(left: ProjectForSorting, right: ProjectForSorting) {
-  if (left.createdAt === undefined && right.createdAt !== undefined) return 1
-  if (left.createdAt !== undefined && right.createdAt === undefined) return -1
-  if (left.createdAt === undefined || right.createdAt === undefined) return 0
-  return left.createdAt - right.createdAt
 }

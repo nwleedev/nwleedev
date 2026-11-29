@@ -42,3 +42,4 @@ export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop }
 export { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoBackgroundColor, validateMemoUpdate, validateOpacity, validatePlacementTimestamp, validateQuality } from "./model/validate-document"
 
 export { recordProjectEdit, validateProject } from "./model/project"
+export { sortProjects, type ProjectSortOrder } from "./model/sort"
