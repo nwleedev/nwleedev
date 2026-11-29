@@ -1,7 +1,7 @@
 import { applyPlacementDimension, applyPlacementGeometry, attachMemo, defaultOpacity, maximumQuality, placeOriginal, samePlacementGeometry, validateAsset, validateOpacity, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
-import { deletePlacementRecords, keyPrefix } from "./placement-records"
+import { deletePlacementRecords, keyPrefix, readProjectPlacement } from "./placement-records"
 
 export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
@@ -22,11 +22,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
     async updateQuality(projectId: string, placementId: string, quality: number) {
       validateQuality(quality)
       await commitEdit(projectId, async (tx, updatedAt) => {
-        const placements = tx.objectStore("placements")
-        const placement = await placements.get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
+        const placement = await readProjectPlacement(tx, projectId, placementId)
         if (placement.quality === quality) return false
-        await placements.put({ ...placement, quality, updatedAt })
+        await tx.objectStore("placements").put({ ...placement, quality, updatedAt })
         return true
       })
     },
@@ -34,20 +32,16 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
     async updateOpacity(projectId: string, placementId: string, opacity: number) {
       validateOpacity(opacity)
       await commitEdit(projectId, async (tx, updatedAt) => {
-        const placements = tx.objectStore("placements")
-        const placement = await placements.get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
+        const placement = await readProjectPlacement(tx, projectId, placementId)
         if ((placement.opacity ?? defaultOpacity) === opacity) return false
-        await placements.put({ ...placement, opacity, updatedAt })
+        await tx.objectStore("placements").put({ ...placement, opacity, updatedAt })
         return true
       })
     },
 
     async updatePlacement(projectId: string, placementId: string, change: PlacementGeometry) {
       return commitEdit(projectId, async (tx, updatedAt) => {
-        const placements = tx.objectStore("placements")
-        const placement = await placements.get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
+        const placement = await readProjectPlacement(tx, projectId, placementId)
         const asset = await tx.objectStore("assets").get([projectId, placement.assetId])
         if (!asset) throw new Error("Invalid placement reference")
 
@@ -56,7 +50,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
           : applyPlacementGeometry(placement, change)
         validatePlacementGeometry(next, asset)
         if (samePlacementGeometry(placement, next)) return false
-        await placements.put({ ...next, updatedAt })
+        await tx.objectStore("placements").put({ ...next, updatedAt })
         return true
       })
     },

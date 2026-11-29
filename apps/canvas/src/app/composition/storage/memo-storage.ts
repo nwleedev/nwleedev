@@ -1,6 +1,7 @@
 import { attachMemo, defaultMemoBackgroundColor, memoSides, resizeMemo, validateMemoBackgroundColor, validateMemoFontSize, validateMemoUpdate, type ChangedSize, type Memo, type MemoUpdate } from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
+import { readProjectPlacement } from "./placement-records"
 
 async function readProjectMemo(tx: WriteTransaction, projectId: string, memoId: string) {
   const memo = await tx.objectStore("memos").get(memoId)
@@ -44,8 +45,7 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
 
     async setMemoVisibility(projectId: string, placementId: string, visible: boolean) {
       await commitEdit(projectId, async (tx) => {
-        const placement = await tx.objectStore("placements").get(placementId)
-        if (placement?.projectId !== projectId) throw new Error("Placement no longer exists")
+        const placement = await readProjectPlacement(tx, projectId, placementId)
         const memos = tx.objectStore("memos")
         const memo = await memos.index("placement").get(placementId)
         if (!memo) {
