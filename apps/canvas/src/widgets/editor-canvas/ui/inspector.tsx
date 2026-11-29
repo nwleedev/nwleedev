@@ -2,26 +2,21 @@ import { Image as ImageIcon, StickyNote, X } from "lucide-react"
 import { useState, type ReactNode, type Ref } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
-import { type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
+import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
 import { BlobImage, IconButton, PanelHeading } from "@/shared/ui"
 
+import { useObjectEditing } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
 
 type InspectorSection = "image" | "memo"
 
 type InspectorProps = {
   mobile: boolean
-  original?: Asset
-  placement?: Placement
-  memo?: Memo
   open: boolean
-  resizeMode: PlacementResizeMode
-  onResizeModeChange: (mode: PlacementResizeMode) => void
   close: () => void
   closeRef: Ref<HTMLButtonElement>
   panelRef: Ref<HTMLElement>
-  editPlacement: (id: string, change: PlacementGeometry) => Promise<number | false>
 }
 
 type InspectorGroupProps = {
@@ -30,22 +25,10 @@ type InspectorGroupProps = {
   children: ReactNode
 }
 
-type ImageSettingsProps = {
-  original?: Asset
-  placement?: Placement
-  resizeMode: PlacementResizeMode
-  onResizeModeChange: (mode: PlacementResizeMode) => void
-  editPlacement: InspectorProps["editPlacement"]
-}
-
-type MemoSettingsProps = {
-  memo?: Memo
-  placement?: Placement
-}
-
 type SelectionSummaryProps = { asset: Asset }
 
-export function Inspector({ mobile, original, placement, memo, open, resizeMode, onResizeModeChange, close, closeRef, panelRef, editPlacement }: InspectorProps) {
+export function Inspector({ mobile, open, close, closeRef, panelRef }: InspectorProps) {
+  const { original } = useObjectEditing()
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
@@ -72,18 +55,12 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
             <TabPanels className="editor-inspector-tab-panels">
               <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
                 <InspectorGroup title="이미지" label="이미지 설정">
-                  <ImageSettings
-                    original={original}
-                    placement={placement}
-                    resizeMode={resizeMode}
-                    onResizeModeChange={onResizeModeChange}
-                    editPlacement={editPlacement}
-                  />
+                  <ImageSettings />
                 </InspectorGroup>
               </TabPanel>
               <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
                 <InspectorGroup title="메모" label="메모 설정">
-                  <MemoSettings memo={memo} placement={placement} />
+                  <MemoSettings />
                 </InspectorGroup>
               </TabPanel>
             </TabPanels>
@@ -94,16 +71,10 @@ export function Inspector({ mobile, original, placement, memo, open, resizeMode,
           <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
           {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
           <InspectorGroup title="이미지" label="이미지 설정">
-            <ImageSettings
-              original={original}
-              placement={placement}
-              resizeMode={resizeMode}
-              onResizeModeChange={onResizeModeChange}
-              editPlacement={editPlacement}
-            />
+            <ImageSettings />
           </InspectorGroup>
           <InspectorGroup title="메모" label="메모 설정">
-            <MemoSettings memo={memo} placement={placement} />
+            <MemoSettings />
           </InspectorGroup>
         </>
       )}
@@ -120,19 +91,21 @@ function InspectorGroup({ title, label, children }: InspectorGroupProps) {
   )
 }
 
-function ImageSettings({ original, placement, resizeMode, onResizeModeChange, editPlacement }: ImageSettingsProps) {
+function ImageSettings() {
+  const { original, placement, resizeMode, selectResizeMode, editPlacement } = useObjectEditing()
   if (!placement || !original) return null
   return (
     <>
       <ImageSize key={"size:" + placement.id} original={original} placement={placement}
-        mode={resizeMode} save={editPlacement} onModeChange={onResizeModeChange} />
+        mode={resizeMode} save={editPlacement} onModeChange={selectResizeMode} />
       <ImageOpacity key={"opacity:" + placement.id} placement={placement} />
       <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
     </>
   )
 }
 
-function MemoSettings({ memo, placement }: MemoSettingsProps) {
+function MemoSettings() {
+  const { memo, placement } = useObjectEditing()
   return placement && <MemoAttachment key={"attachment:" + placement.id} memo={memo} placementId={placement.id} />
 }
 

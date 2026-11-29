@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefO
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, memoTextRect, readMemoBodies, type ChangedSize, type PlacementGeometry, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 
 import { IconButton, PercentSlider } from "@/shared/ui"
 
@@ -17,7 +17,7 @@ import { maximumZoom, minimumZoom } from "../model/viewport"
 import { MemoField } from "@/features/edit-project"
 import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
 
-type Props = {
+type CanvasStageProps = {
   document: ProjectDocument
   mobile: boolean
   zoomHost: HTMLDivElement | null
@@ -28,9 +28,6 @@ type Props = {
   selected?: Selection
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
-  onOpenInspector: () => void
-  onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
-  onResizeMemo: (id: string, size: ChangedSize) => Promise<number | false>
 }
 
 function sliderValue(scale: number) {
@@ -45,7 +42,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, onOpenInspector, onEdit, onResizeMemo, children }: PropsWithChildren<Props>) {
+export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -175,13 +172,10 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
                         onEditMemo={!viewport.hand && !cropping ? setEditingMemoId : undefined}
-                        onOpenInspector={onOpenInspector}
                         selected={selected === placement.id}
                         resizeMode={selected === placement.id ? resizeMode : undefined}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
-                        onEdit={onEdit}
-                        onResizeMemo={onResizeMemo}
                       />
                     )
                   })}

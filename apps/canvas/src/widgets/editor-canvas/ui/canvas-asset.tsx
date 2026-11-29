@@ -3,6 +3,7 @@ import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
+import { useObjectEditing } from "../model/object-editing"
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { useOriginal } from "../model/use-original"
@@ -59,20 +60,17 @@ function outline(image: Frame, note?: Frame) {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-type Props = {
+type CanvasAssetProps = {
   asset: Asset
   placement: Placement
   memo?: Memo
   memoBody: string
   onEditMemo?: (id: string) => void
-  onOpenInspector: () => void
   selected: boolean
   resizeMode?: PlacementResizeMode
   movable: boolean
   dragCancelled: () => boolean
   revision: number
-  onEdit: (id: string, change: PlacementGeometry) => Promise<number | false>
-  onResizeMemo: (id: string, size: ChangedSize) => Promise<number | false>
 }
 
 type CropGuideProps = { asset: Asset; placement: Placement }
@@ -96,7 +94,8 @@ export function CanvasCropGuide({ asset, placement }: CropGuideProps) {
     crop={placement.crop} opacity={cropGuideOpacity} listening={false} />
 }
 
-export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, onOpenInspector, selected, resizeMode, movable, dragCancelled, revision, onEdit, onResizeMemo }: Props) {
+export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode, movable, dragCancelled, revision }: CanvasAssetProps) {
+  const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectEditing()
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
@@ -130,7 +129,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
     const editId = Symbol()
     setPending((current) => queueGeometry(current, editId, value, revision))
-    void onEdit(id, change).then(
+    void editPlacement(id, change).then(
       (savedRevision) => setPending((current) => settleGeometry(current, editId, savedRevision)),
       () => setPending((current) => settleGeometry(current, editId, false)),
     )
@@ -139,7 +138,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   function saveMemoSize(memoId: string, size: ChangedSize) {
     const editId = Symbol()
     setPendingMemo((current) => queueGeometry(current, editId, { memoId, size }, revision))
-    void onResizeMemo(memoId, size).then(
+    void resizeMemo(memoId, size).then(
       (savedRevision) => setPendingMemo((current) => settleGeometry(current, editId, savedRevision)),
       () => setPendingMemo((current) => settleGeometry(current, editId, false)),
     )
@@ -147,7 +146,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
 
   function openInspector() {
     if (!movable || !selected || cropping) return
-    onOpenInspector()
+    showInspector()
   }
 
   type Point = { x: number; y: number }

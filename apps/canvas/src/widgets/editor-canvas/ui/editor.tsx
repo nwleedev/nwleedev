@@ -10,6 +10,7 @@ import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
 import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
+import { ObjectEditingContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
 import { IconButton } from "@/shared/ui"
@@ -83,7 +84,10 @@ export function Editor({ document }: EditorProps) {
   }
 
   return (
-    <>
+    <ObjectEditingContext value={{
+      placement, original, memo, resizeMode, editPlacement, resizeMemo, selectResizeMode,
+      openInspector: inspector.openOnDesktop,
+    }}>
       <header className="editor-header">
         <EditorToolbar>
           <ImageUpload onAdded={selectPlacement} />
@@ -119,9 +123,6 @@ export function Editor({ document }: EditorProps) {
                 selectPlacement(next)
                 if (!next) inspector.closeForEmptySelection()
               }}
-              onOpenInspector={inspector.openOnDesktop}
-              onEdit={editPlacement}
-              onResizeMemo={resizeMemo}
             >
               {hasWriteNotice && <div className="editor-write-notices">
                 {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
@@ -154,15 +155,9 @@ export function Editor({ document }: EditorProps) {
           open={inspector.open && Boolean(placement)}
           closeRef={inspector.closeButton}
           close={inspector.close}
-          original={original}
-          placement={placement}
-          memo={memo}
-          editPlacement={editPlacement}
-          resizeMode={resizeMode}
-          onResizeModeChange={selectResizeMode}
         />}
       </div>
       <UnsavedMemos values={unsaved} />
-    </>
+    </ObjectEditingContext>
   )
 }
