@@ -1,4 +1,4 @@
-export { getShowcaseTerms, getTerms } from "./get-terms";
+export { getFrontendGuideTerms, getShowcaseTerms, getTerms } from "./get-terms";
 export type {
   BackgroundItem,
   CompanyExperience,
@@ -8,7 +8,6 @@ export type {
   Project,
   LanguageLink,
   Locale,
-  Metadata,
   OpenSourceContribution,
   ProfileIconName,
   ProfileLink,

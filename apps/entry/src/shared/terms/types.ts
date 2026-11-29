@@ -22,15 +22,9 @@ export type ProfileLink = ExternalLink & {
   icon: ProfileIconName;
 };
 
-export type Metadata = {
-  period: string;
-  technologies: readonly string[];
-};
-
 export type Contribution = {
   title: string;
   paragraphs: readonly string[];
-  metadata: Metadata;
 };
 
 export type CompanyExperience = {
@@ -70,6 +64,7 @@ export type HomeTerms = {
     description: string;
   };
   skipLink: string;
+  homeLabel: string;
   linkLabels: {
     resume: string;
     resumeContext: string;
@@ -100,6 +95,15 @@ export type HomeTerms = {
     title: string;
     items: readonly Project[];
   };
+  guides: {
+    title: string;
+    description: string;
+    frontend: {
+      title: string;
+      description: string;
+      markdownLabel: string;
+    };
+  };
   background: {
     id: string;
     title: string;
@@ -117,7 +121,6 @@ export type HomeTerms = {
   showcase: {
     title: string;
     description: string;
-    homeLabel: string;
     articleLabel: string;
     toggleLabel: string;
     changesTitle: string;

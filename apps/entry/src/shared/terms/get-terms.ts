@@ -94,18 +94,10 @@ function isIdentityProfileLinks(value: unknown): value is ProfileLink[] {
   );
 }
 
-function isMetadata(value: unknown): boolean {
-  return (
-    isString(field(value, "period")) &&
-    isStringArray(field(value, "technologies"))
-  );
-}
-
 function isContribution(value: unknown): boolean {
   return (
     isString(field(value, "title")) &&
-    isNonEmptyStringArray(field(value, "paragraphs")) &&
-    isMetadata(field(value, "metadata"))
+    isNonEmptyStringArray(field(value, "paragraphs"))
   );
 }
 
@@ -150,6 +142,7 @@ function isHomeTerms(value: unknown): value is HomeTerms {
   const experience = field(value, "experience");
   const openSource = field(value, "openSource");
   const projects = field(value, "projects");
+  const guides = field(value, "guides");
   const background = field(value, "background");
   const contact = field(value, "contact");
   const footer = field(value, "footer");
@@ -157,7 +150,7 @@ function isHomeTerms(value: unknown): value is HomeTerms {
 
   return (
     hasStrings(meta, ["title", "description"]) &&
-    isString(field(value, "skipLink")) &&
+    hasStrings(value, ["skipLink", "homeLabel"]) &&
     hasStrings(linkLabels, ["resume", "resumeContext"]) &&
     isString(field(language, "label")) &&
     isLanguageLinks(field(language, "links")) &&
@@ -169,6 +162,12 @@ function isHomeTerms(value: unknown): value is HomeTerms {
     isArrayOf(field(openSource, "contributions"), isOpenSourceContribution) &&
     hasStrings(projects, ["id", "title"]) &&
     isArrayOf(field(projects, "items"), isProject) &&
+    hasStrings(guides, ["title", "description"]) &&
+    hasStrings(field(guides, "frontend"), [
+      "title",
+      "description",
+      "markdownLabel",
+    ]) &&
     hasStrings(background, ["id", "title"]) &&
     isArrayOf(field(background, "items"), isBackgroundItem) &&
     hasStrings(contact, ["id", "title"]) &&
@@ -177,7 +176,6 @@ function isHomeTerms(value: unknown): value is HomeTerms {
     hasStrings(showcase, [
       "title",
       "description",
-      "homeLabel",
       "articleLabel",
       "toggleLabel",
       "changesTitle",
@@ -231,9 +229,15 @@ export function getTerms(locale: Locale, runtimeTerms: RuntimeTerms): HomeTerms 
 
 export function getShowcaseTerms(): Pick<
   HomeTerms,
-  "showcase" | "footer" | "skipLink"
+  "showcase" | "footer" | "skipLink" | "homeLabel"
 > {
-  const { showcase, footer, skipLink } = termsByLocale.ko;
+  const { showcase, footer, skipLink, homeLabel } = termsByLocale.ko;
 
-  return { showcase, footer, skipLink };
+  return { showcase, footer, skipLink, homeLabel };
+}
+
+export function getFrontendGuideTerms() {
+  const { skipLink, footer, homeLabel } = termsByLocale.ko;
+
+  return { ...ko.frontendGuide, footer, skipLink, homeLabel };
 }
