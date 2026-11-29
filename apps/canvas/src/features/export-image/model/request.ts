@@ -27,10 +27,15 @@ export type ExportRequest = {
 export type ExportResult = { blob: Blob; clippedMemo: boolean }
 export type RenderExport = (request: ExportRequest, signal: AbortSignal) => Promise<ExportResult>
 
-export function exportImages(document: ProjectDocument, options = { includeMemos: true }): ExportImage[] {
+type ExportImagesOptions = {
+  includeMemos?: boolean
+  memoBodies?: ReadonlyMap<string, string>
+}
+
+export function exportImages(document: ProjectDocument, { includeMemos = true, memoBodies }: ExportImagesOptions = {}): ExportImage[] {
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
-  const memos = options.includeMemos ? new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])) : undefined
-  const bodies = memos?.size ? readMemoBodies(document.memoUpdates) : undefined
+  const memos = includeMemos ? new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])) : undefined
+  const bodies = memos?.size ? (memoBodies ?? readMemoBodies(document.memoUpdates)) : undefined
   return [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
     const asset = assets.get(placement.assetId)
     if (!asset) return []

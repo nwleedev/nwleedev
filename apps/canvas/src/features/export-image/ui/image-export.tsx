@@ -33,6 +33,7 @@ type ImageExportProps = {
 type ExportView = ExportSelectionState & { previewZoom: number }
 type ExportViewAction = ExportSelectionAction | { type: "zoom"; value: number }
 type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
+  memoBodies: ReadonlyMap<string, string>
   view: ExportView
   updateView: (action: ExportViewAction) => void
 }
@@ -63,14 +64,15 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
   const memoBodies = useMemo(() => (
     tracksContent ? readMemoBodies(document.memoUpdates) : undefined
   ), [document.memoUpdates, tracksContent])
-  const contentKey = useMemo(() => (
-    memoBodies && exportContentKey(document, memoBodies)
-  ), [document, memoBodies])
-  const current = view?.contentKey === contentKey ? view : undefined
+  const content = useMemo(() => {
+    if (!memoBodies) return undefined
+    return { key: exportContentKey(document, memoBodies), memoBodies }
+  }, [document, memoBodies])
+  const current = view?.contentKey === content?.key ? view : undefined
   if (view && !current) setView(undefined)
-  if (!active || contentKey === undefined) return null
+  if (!active || !content) return null
 
-  const currentView = current ?? { contentKey, previewZoom: defaultPreviewZoom }
+  const currentView = current ?? { contentKey: content.key, previewZoom: defaultPreviewZoom }
 
   function updateView(action: ExportViewAction) {
     setView((previous) => {
@@ -85,16 +87,17 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
     })
   }
 
-  return <ImageExportDialog document={document} desktop={desktop} close={close} view={currentView} updateView={updateView} />
+  return <ImageExportDialog document={document} desktop={desktop} close={close}
+    memoBodies={content.memoBodies} view={currentView} updateView={updateView} />
 }
 
-function ImageExportDialog({ document, close, desktop, view, updateView }: ImageExportDialogProps) {
+function ImageExportDialog({ document, close, desktop, memoBodies, view, updateView }: ImageExportDialogProps) {
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
   const [rangeOpen, setRangeOpen] = useState(false)
   const { contentKey, applied, draft, previewZoom } = view
-  const images = useMemo(() => exportImages(document), [document])
+  const images = useMemo(() => exportImages(document, { memoBodies }), [document, memoBodies])
   const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
   const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(applied, sourceBounds), [applied, sourceBounds])
   const bounds = desktop ? selectedBounds : sourceBounds
