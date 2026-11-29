@@ -99,7 +99,7 @@ function ImageSettings() {
       <ImageSize key={"size:" + placement.id} original={original} placement={placement}
         mode={resizeMode} save={editPlacement} onModeChange={selectResizeMode} />
       <ImageOpacity key={"opacity:" + placement.id} placement={placement} />
-      <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
+      <ImageQuality key={"quality:" + placement.id} placement={placement} original={original.original} />
     </>
   )
 }
