@@ -1,21 +1,15 @@
-import { Hand, Maximize, Minus, MousePointer2, Plus } from "lucide-react"
-import type { Selection } from "../model/selection"
-import { ToggleButton } from "react-aria-components/ToggleButton"
-import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
+import { MemoField } from "@/features/edit-project"
 
-import { IconButton, PercentSlider } from "@/shared/ui"
-
+import type { Selection } from "../model/selection"
 import { useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
-import { maximumZoom, minimumZoom } from "../model/viewport"
-import { MemoField } from "@/features/edit-project"
 import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
+import { CanvasMode, CanvasScale, CanvasZoom } from "./canvas-tools"
 
 type CanvasStageProps = {
   document: ProjectDocument
@@ -29,18 +23,6 @@ type CanvasStageProps = {
   selected?: Selection
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
-}
-
-function sliderValue(scale: number) {
-  const percentage = Math.round(scale * 100)
-  return Math.max(minimumZoom * 100, Math.min(maximumZoom * 100, percentage))
-}
-
-function zoomLabel(scale: number) {
-  const percentage = scale * 100
-  if (percentage < 0.1) return "<0.1%"
-  if (percentage < 10) return `${percentage.toFixed(1)}%`
-  return `${Math.round(percentage)}%`
 }
 
 export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
@@ -91,35 +73,15 @@ export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost,
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
       {modeHost && createPortal(
-        <ToggleButtonGroup className="editor-mode" aria-label="캔버스 조작 도구" selectionMode="single" disallowEmptySelection
-          selectedKeys={viewport.hand ? ["hand"] : ["select"]}
-          onSelectionChange={(keys) => viewport.setHand(keys.has("hand"))}>
-          <ToggleButton id="select" aria-label="선택">
-            <MousePointer2 aria-hidden="true" />
-          </ToggleButton>
-          <ToggleButton id="hand" aria-label="화면 이동">
-            <Hand aria-hidden="true" />
-          </ToggleButton>
-        </ToggleButtonGroup>,
+        <CanvasMode hand={viewport.hand} onChange={viewport.setHand} />,
         modeHost,
       )}
       {scaleHost && createPortal(
-        <PercentSlider label="캔버스 배율" hideValue minValue={minimumZoom * 100} maxValue={maximumZoom * 100} step={1}
-          value={sliderValue(viewport.view.scale)} onChange={(percentage) => viewport.setZoom(percentage / 100)} />,
+        <CanvasScale scale={viewport.view.scale} onChange={viewport.setZoom} />,
         scaleHost,
       )}
       {zoomHost && createPortal(
-        <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
-          <IconButton type="button" aria-label="축소" onPress={() => viewport.zoom(false)}><Minus aria-hidden="true" /></IconButton>
-          <output aria-label="확대율">{zoomLabel(viewport.view.scale)}</output>
-          <IconButton type="button" aria-label="확대" onPress={() => viewport.zoom(true)}><Plus aria-hidden="true" /></IconButton>
-          <TooltipTrigger>
-            <IconButton type="button" aria-label="전체 보기" onPress={() => fitVisibleCanvas()}>
-              <Maximize aria-hidden="true" />
-            </IconButton>
-            <Tooltip className="control-tooltip">전체 보기</Tooltip>
-          </TooltipTrigger>
-        </div>,
+        <CanvasZoom scale={viewport.view.scale} onZoom={viewport.zoom} onFit={fitVisibleCanvas} />,
         zoomHost,
       )}
       {size && (
