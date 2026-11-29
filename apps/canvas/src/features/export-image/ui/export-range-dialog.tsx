@@ -7,6 +7,7 @@ import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import type { Rect } from "@/entities/project"
 import { IconButton } from "@/shared/ui"
 
+import { sameRect } from "../model/export-selection-state"
 import { ExportPreview } from "./export-preview"
 import { PreviewSelection } from "./preview-selection"
 
@@ -21,10 +22,6 @@ type ExportRangeDialogProps = {
   onCancel: () => void
   onApply: () => void
   onReset: () => void
-}
-
-function sameRect(left: Rect, right: Rect) {
-  return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
 }
 
 export function ExportRangeDialog({ open, contentKey, source, region, url, loading, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {

@@ -3,7 +3,7 @@ import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useId, useMemo, useState, type ReactNode } from "react"
 
-import { readMemoBodies, type ProjectDocument, type Rect } from "@/entities/project"
+import { readMemoBodies, type ProjectDocument } from "@/entities/project"
 
 import { IconButton, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes } from "@/shared/export"
@@ -13,7 +13,7 @@ import { downloadBlob, downloadName } from "@/shared/download"
 import { hasClippedMemo } from "../model/memo-layout"
 import { selectionInBounds } from "../model/resize-selection"
 import {
-  defaultPreviewZoom, exportContentKey, selectionForContent, updateExportSelection,
+  defaultPreviewZoom, exportContentKey, sameRect, selectionForContent, updateExportSelection,
   type ExportSelectionAction, type ExportSelectionState,
 } from "../model/export-selection-state"
 import { exportRequestFormat } from "../model/export-quality"
@@ -55,10 +55,6 @@ function compactCapacity(bytes: number) {
   if (bytes >= mib) return `${(bytes / mib).toFixed(1)} MiB`
   if (bytes >= kib) return `${(bytes / kib).toFixed(1)} KiB`
   return `${bytes} B`
-}
-
-function sameRect(left: Rect, right: Rect) {
-  return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
 }
 
 export function ImageExport({ document, close, desktop, active }: ImageExportProps) {

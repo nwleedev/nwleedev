@@ -58,7 +58,7 @@ export function selectionForContent(state: ExportSelectionState | undefined, con
   return { contentKey }
 }
 
-function sameRect(left: Rect, right: Rect) {
+export function sameRect(left: Rect, right: Rect) {
   return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
 }
 
