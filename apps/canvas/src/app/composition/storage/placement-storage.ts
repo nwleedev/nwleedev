@@ -1,4 +1,4 @@
-import { applyPlacementDimension, applyPlacementGeometry, attachMemo, defaultOpacity, maximumQuality, placeOriginal, validateAsset, validateOpacity, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementDimension, applyPlacementGeometry, attachMemo, defaultOpacity, maximumQuality, placeOriginal, samePlacementGeometry, validateAsset, validateOpacity, validatePlacementGeometry, validateQuality, type Asset, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
@@ -77,14 +77,4 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       return revision !== undefined
     },
   }
-}
-
-function samePlacementGeometry(left: Placement, right: Placement) {
-  const cropMatches = left.crop === right.crop || (
-    left.crop !== undefined && right.crop !== undefined &&
-    left.crop.x === right.crop.x && left.crop.y === right.crop.y &&
-    left.crop.width === right.crop.width && left.crop.height === right.crop.height
-  )
-  return left.x === right.x && left.y === right.y && left.width === right.width &&
-    left.height === right.height && left.keepRatio === right.keepRatio && cropMatches
 }

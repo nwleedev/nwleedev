@@ -1,6 +1,6 @@
 export { attachMemo, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, maximumImageOpacity, maximumMemoFontSize, minimumImageOpacity, minimumMemoFontSize, placeOriginal, validateMemoFontSize } from "./model/records"
 export type { Asset, Memo, MemoUpdate, Placement } from "./model/records"
-export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
+export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, samePlacementGeometry, validatePlacementGeometry, validateSize } from "./model/geometry"
 export type { ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
 export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"

@@ -104,6 +104,18 @@ export function applyPlacementGeometry(placement: Placement, change: StoredPlace
   return { ...placement, ...frame }
 }
 
+export function samePlacementGeometry(left: Placement, right: Placement) {
+  const leftCrop = left.crop
+  const rightCrop = right.crop
+  const cropMatches = leftCrop === rightCrop || (
+    leftCrop !== undefined && rightCrop !== undefined &&
+    leftCrop.x === rightCrop.x && leftCrop.y === rightCrop.y &&
+    leftCrop.width === rightCrop.width && leftCrop.height === rightCrop.height
+  )
+  return left.x === right.x && left.y === right.y && left.width === right.width &&
+    left.height === right.height && left.keepRatio === right.keepRatio && cropMatches
+}
+
 export function resizeMemo(memo: Memo, size: ChangedSize): Memo {
   const resized = { ...memo, ...size }
   validateSize(resized)
