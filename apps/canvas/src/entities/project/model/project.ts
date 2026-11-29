@@ -25,6 +25,10 @@ export type ProjectDocument = {
   memoUpdates: readonly MemoUpdate[]
 }
 
+export function isValidProjectTitle(title: string) {
+  return title.trim().length > 0
+}
+
 export function validateProject(value: unknown): Project {
   if (
     typeof value !== "object" || value === null ||

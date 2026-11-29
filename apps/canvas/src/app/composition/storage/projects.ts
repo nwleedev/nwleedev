@@ -1,6 +1,6 @@
 import { openDB, type IDBPDatabase } from "idb"
 
-import { recordProjectEdit, validateProject, type CreateProject, type ListProjects, type ReadProject } from "@/entities/project"
+import { isValidProjectTitle, recordProjectEdit, validateProject, type CreateProject, type ListProjects, type ReadProject } from "@/entities/project"
 
 import { projectChanges } from "./changes"
 import { commitWrite } from "./commit-edit"
@@ -79,7 +79,7 @@ export function composeProjects(name = "canvas") {
     return project === undefined ? undefined : validateProject(project)
   }
   const rename = async (id: string, title: string) => {
-    if (!title.trim()) throw new Error("Project title cannot be empty")
+    if (!isValidProjectTitle(title)) throw new Error("Project title cannot be empty")
 
     const db = await database()
     const tx = db.transaction("projects", "readwrite")

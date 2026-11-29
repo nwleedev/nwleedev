@@ -2,6 +2,7 @@ import { Check, Pencil } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "react-aria-components/Input"
 
+import { isValidProjectTitle } from "@/entities/project"
 import { IconButton, LabeledTextField } from "@/shared/ui"
 import { useSaveProjectTitle } from "../operations"
 
@@ -10,12 +11,13 @@ type ProjectTitleProps = { title: string }
 export function ProjectTitle({ title }: ProjectTitleProps) {
   const save = useSaveProjectTitle()
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(title)
+  const [draft, setDraft] = useState("")
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const savingRef = useRef(false)
   const focusEditButton = useRef(false)
   const editButton = useRef<HTMLButtonElement>(null)
+  const canSubmit = isValidProjectTitle(draft)
 
   useLayoutEffect(() => {
     if (editing || !focusEditButton.current) return
@@ -30,7 +32,7 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
   }
 
   async function completeEditing() {
-    if (savingRef.current || !draft.trim()) return
+    if (savingRef.current || !canSubmit) return
 
     savingRef.current = true
     setSaving(true)
@@ -64,7 +66,7 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
             className="project-title-action"
             type="submit"
             aria-label="제목 변경 완료"
-            isDisabled={!draft.trim()}
+            isDisabled={!canSubmit}
             isPending={saving}
           >
             <Check aria-hidden="true" />

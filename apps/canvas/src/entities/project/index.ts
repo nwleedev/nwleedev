@@ -8,6 +8,6 @@ export { createMemoText, readMemoBodies } from "./model/memo-text"
 export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop } from "./model/crop"
 export { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoBackgroundColor, validateMemoUpdate, validateOpacity, validatePlacementTimestamp, validateQuality } from "./model/validate-document"
 
-export { recordProjectEdit, validateProject } from "./model/project"
+export { isValidProjectTitle, recordProjectEdit, validateProject } from "./model/project"
 export type { CreateProject, ListProjects, Project, ProjectChange, ProjectDocument, ReadProject } from "./model/project"
 export { sortProjects, type ProjectSortOrder } from "./model/sort"
