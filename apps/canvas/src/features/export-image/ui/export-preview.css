@@ -74,8 +74,12 @@
   stroke: var(--accent);
 }
 
-.export-selection-outline rect {
+.export-selection-edge {
   pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: var(--preview-inset);
+  touch-action: none;
+  cursor: grab;
 }
 
 .export-selection-shade {

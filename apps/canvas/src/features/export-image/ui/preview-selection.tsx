@@ -17,13 +17,22 @@ function percent(value: number, size: number) {
   return `${100 * value / size}%`
 }
 
+function nearestEdge(bounds: DOMRect, x: number, y: number): Handle {
+  const left = Math.abs(x - bounds.left)
+  const right = Math.abs(x - bounds.right)
+  const top = Math.abs(y - bounds.top)
+  const bottom = Math.abs(y - bounds.bottom)
+  if (Math.min(left, right) <= Math.min(top, bottom)) return [left <= right ? -1 : 1, 0]
+  return [0, top <= bottom ? -1 : 1]
+}
+
 export function PreviewSelection({ source, region, onChange }: PreviewSelectionProps) {
   const surface = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
   const [draft, setDraft] = useState<Rect>()
   const rect = draft ?? region
 
-  function start(event: PointerEvent<HTMLButtonElement>, handle: Handle) {
+  function start(event: PointerEvent<Element>, handle: Handle) {
     if (!event.isPrimary || event.button !== 0 || !surface.current) return
     const bounds = surface.current.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
@@ -35,7 +44,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     }
   }
 
-  function draggedRect(event: PointerEvent<HTMLButtonElement>) {
+  function draggedRect(event: PointerEvent<Element>) {
     const origin = drag.current
     if (origin?.id !== event.pointerId) return
     const dx = Math.round((event.clientX - origin.x) * origin.scaleX)
@@ -43,7 +52,12 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     return resizeSelection(origin.region, source, origin.handle, dx, dy)
   }
 
-  function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
+  function move(event: PointerEvent<Element>) {
+    const next = draggedRect(event)
+    if (next) setDraft(next)
+  }
+
+  function finish(event: PointerEvent<Element>, commit: boolean) {
     if (drag.current?.id !== event.pointerId) return
     const next = commit ? draggedRect(event) : undefined
     drag.current = null
@@ -71,14 +85,24 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
   const topPercent = percent(top, source.height)
   const rightPercent = percent(left + rect.width, source.width)
   const bottomPercent = percent(top + rect.height, source.height)
+  const widthPercent = percent(rect.width, source.width)
+  const heightPercent = percent(rect.height, source.height)
   return (
     <div ref={surface} className="export-preview-selection" role="group" aria-label="내보내기 범위 조절">
       <div className="export-selection-shade" style={{
         clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${leftPercent} ${topPercent}, ${rightPercent} ${topPercent}, ${rightPercent} ${bottomPercent}, ${leftPercent} ${bottomPercent}, ${leftPercent} ${topPercent})`,
       }} />
       <svg className="export-selection-outline" aria-hidden="true">
-        <rect data-export-selection-control x={leftPercent} y={topPercent}
-          width={percent(rect.width, source.width)} height={percent(rect.height, source.height)} />
+        <rect x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent} />
+        <rect className="export-selection-edge" data-export-selection-control
+          x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent}
+          onPointerDown={(event) => start(event, nearestEdge(
+            event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY,
+          ))}
+          onPointerMove={move}
+          onPointerUp={(event) => finish(event, true)}
+          onPointerCancel={(event) => finish(event, false)}
+          onLostPointerCapture={(event) => finish(event, false)} />
       </svg>
       {handles.map(([label, horizontal, vertical]) => (
         <button key={label} type="button" className="export-selection-handle" data-export-selection-control
@@ -88,7 +112,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
             top: percent(top + rect.height * ((vertical + 1) / 2), source.height),
           }}
           onPointerDown={(event) => start(event, [horizontal, vertical])}
-          onPointerMove={(event) => { const next = draggedRect(event); if (next) setDraft(next) }}
+          onPointerMove={move}
           onPointerUp={(event) => finish(event, true)}
           onPointerCancel={(event) => finish(event, false)}
           onLostPointerCapture={(event) => finish(event, false)}
