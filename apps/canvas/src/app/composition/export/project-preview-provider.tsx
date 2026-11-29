@@ -1,38 +1,24 @@
 import type { PropsWithChildren } from "react"
 
-import { exportImages, requestBounds } from "@/features/export-image"
+import { thumbnailRequests } from "@/features/export-image/composition"
 import { ReadPreviewContext } from "@/widgets/project-preview/composition"
 
 import { projects } from "../storage/browser-projects"
 import { prepareThumbnail } from "./prepare-export"
-
-const cardPreviewSize = 320
 
 async function readCardPreview(id: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const saved = await projects.readDocument(id)
   if (!saved) return undefined
   signal.throwIfAborted()
-  const images = exportImages(saved, { includeMemos: false })
-    .map((image) => ({ ...image, opacity: 1 }))
-    .reverse()
   const theme = getComputedStyle(document.documentElement)
+  const ink = theme.getPropertyValue("--text").trim()
   const previews = []
 
-  for (const image of images) {
+  for (const { id, request, scale } of thumbnailRequests(saved, ink)) {
     signal.throwIfAborted()
-    const bounds = requestBounds([image], 0)
-    if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) continue
-
-    const scale = Math.min(1, cardPreviewSize / Math.max(bounds.width, bounds.height))
-    const { blob } = await prepareThumbnail({
-      bounds,
-      images: [image],
-      format: "png",
-      quality: 1,
-      ink: theme.getPropertyValue("--text").trim(),
-    }, scale, signal)
-    previews.push({ id: image.id, blob })
+    const { blob } = await prepareThumbnail(request, scale, signal)
+    previews.push({ id, blob })
   }
 
   return previews

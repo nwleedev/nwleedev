@@ -1224,6 +1224,8 @@ WebKit 27.2 영구 프로필에서 192×192px 반투명 PNG를 24px 여백의 JP
 
 디자인과 React Aria UI 정비를 재개하기 전에 앱의 브라우저 연결, 기능 모델과 편집 화면의 조립 책임을 분리한다. 기능 보존 기준은 [코드 구조](requirements.md#코드-구조)와 앞선 구현 절차의 동작 검증을 따른다.
 
+내보내기 요청과 범위 초기화 판정은 같은 순서로 이미지 배치와 원본을 연결한다. 카드 썸네일 모델은 캔버스 앞에 있는 이미지부터 요청을 만들고 배치 불투명도 100%와 긴 변 320px 한도를 적용한다. 앱의 프로젝트 미리보기 Provider는 저장된 프로젝트를 읽고 Worker에 요청을 전달한다. 모델에서 입력 배열의 순서만 뒤집으면 범위 초기화 판정에 쓰는 값이 같고, 실제 겹침 순서를 바꾸면 값이 달라지는 것을 확인했다. 원본이 없는 배치의 제외, 내보내기와 카드에 적용하는 불투명도, 썸네일 배율도 확인했다. 운영 빌드에서 데스크톱 및 모바일 카드의 이미지 순서와 PNG, JPG, SVG 내보내기를 포함한 Chromium 테스트 62개가 통과했다. ESLint, 타입 검사와 단위 테스트 76개도 통과했다.
+
 1. 라우터, 목록과 편집기에서 IndexedDB, ZIP, Worker를 호출하는 곳과 전달 전용 Props를 추적한다. 리팩토링 전 운영 빌드에서 저장 및 내보내기 동작을 확인하고, 각 동작의 소비자와 필요한 입력, 결과, 오류 및 취소 처리를 확인한다.
 2. `app/composition/`의 어댑터와 `app/router/`의 데이터 연결을 재사용해 운영 Provider를 조립한다. 저장소, 알림과 Worker의 초기화와 정리는 현재 수명에 맞춘다. React Router의 loader와 action은 기존 데이터 조회와 변경을 맡으며 Provider에서 로더 문서를 다시 저장하지 않는다. [React Context](https://react.dev/reference/react/useContext), [React Router 7.18.5 Route Object](https://reactrouter.com/7.18.5/start/data/route-object)
 3. 메모 편집, 이미지 배치, ZIP 읽기와 쓰기, 이미지 내보내기 모델이 호출하는 작업의 입력과 반환값을 타입으로 정의한다. 기능별 Provider에서 해당 모델에 필요한 구현만 주입한다. 외부에서 사용하는 명령과 조립 진입점을 구분하고, 취소 신호를 Worker까지 전달한다. 사용자 기능은 `features/`에 두고 기능을 조합하는 화면 블록은 `widgets/`에 둔다. 하위 레이어는 페이지와 앱 조립부를 참조하지 않는다. [FSD Public API](https://feature-sliced.design/docs/reference/public-api)
