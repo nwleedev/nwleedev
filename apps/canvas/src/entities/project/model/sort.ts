@@ -1,4 +1,4 @@
-import type { Project } from "../index"
+import type { Project } from "./project"
 
 export type ProjectSortOrder = "recent" | "created" | "name"
 

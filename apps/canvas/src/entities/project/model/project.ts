@@ -1,4 +1,29 @@
-import type { Project } from "../index"
+import type { Asset, Memo, MemoUpdate, Placement } from "./records"
+
+export type Project = {
+  id: string
+  title: string
+  createdAt?: number
+  updatedAt: number
+  revision: number
+}
+
+export type ListProjects = () => Promise<readonly Project[]>
+export type ReadProject = (id: string) => Promise<Project | undefined>
+export type CreateProject = () => Promise<Project>
+
+export type ProjectChange = {
+  projectId: string
+  revision: number
+}
+
+export type ProjectDocument = {
+  project: Project
+  assets: readonly Asset[]
+  placements: readonly Placement[]
+  memos: readonly Memo[]
+  memoUpdates: readonly MemoUpdate[]
+}
 
 export function validateProject(value: unknown): Project {
   if (

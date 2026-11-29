@@ -37,6 +37,12 @@ export type Memo = {
   backgroundColor?: string
 }
 
+export type MemoUpdate = {
+  memoId: string
+  updateId: string
+  payload: Uint8Array
+}
+
 export const minimumImageOpacity = 0
 export const maximumImageOpacity = 100
 export const defaultOpacity = maximumImageOpacity

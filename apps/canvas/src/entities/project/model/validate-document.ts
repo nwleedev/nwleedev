@@ -1,6 +1,6 @@
 import { validatePlacementGeometry, validateSize } from "./geometry"
-import { maximumImageOpacity, minimumImageOpacity, validateMemoFontSize, type Asset } from "./records"
-import type { MemoUpdate, ProjectDocument } from "../index"
+import type { ProjectDocument } from "./project"
+import { maximumImageOpacity, minimumImageOpacity, validateMemoFontSize, type Asset, type MemoUpdate } from "./records"
 
 const minimumQuality = 0
 const memoBackgroundColorPattern = /^#[0-9a-f]{6}$/iu
