@@ -33,7 +33,8 @@ function scaled(current: Viewport, point: Point, factor: number) {
   return zoomTo(current, point, current.scale * factor)
 }
 
-export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void, stageReady: boolean) {
+export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void,
+  stageReady: boolean, shortcutsEnabled: boolean) {
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
@@ -46,6 +47,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const dragCancelled = useCallback(() => cancelled.current, [])
 
   useEffect(() => {
+    if (!shortcutsEnabled) return
     const clear = () => { space.current = false }
     function start(event: KeyboardEvent) {
       if (event.code !== "Space" || event.defaultPrevented) return
@@ -61,11 +63,12 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     window.addEventListener("keyup", release)
     window.addEventListener("blur", clear)
     return () => {
+      clear()
       window.removeEventListener("keydown", start)
       window.removeEventListener("keyup", release)
       window.removeEventListener("blur", clear)
     }
-  }, [])
+  }, [shortcutsEnabled])
 
   useEffect(() => {
     const canvas = stage.current

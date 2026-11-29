@@ -5,7 +5,7 @@ import type { ProjectDocument } from "@/entities/project"
 import { useReadArchive, useRestoreArchive } from "../archive-context"
 
 type ImportState =
-  | { status: "reading" | "invalid" | "unsupported-version"; name: string }
+  | { status: "reading" | "invalid" | "unsupported-version" | "limit-exceeded"; name: string }
   | { status: "ready" | "saving" | "failed"; name: string; project: ProjectDocument }
 
 export function useProjectImport() {

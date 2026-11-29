@@ -5,9 +5,8 @@ import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
 import type { Rect } from "@/entities/project"
-import { IconButton } from "@/shared/ui"
-
 import { sameRect } from "../model/export-selection-state"
+import type { ExportFormat } from "../model/request"
 import { ExportPreview } from "./export-preview"
 import { PreviewSelection } from "./preview-selection"
 
@@ -18,13 +17,15 @@ type ExportRangeDialogProps = {
   region: Rect
   url?: string
   loading: boolean
+  retry?: () => void
+  format: ExportFormat
   onChange: (region: Rect) => void
   onCancel: () => void
   onApply: () => void
   onReset: () => void
 }
 
-export function ExportRangeDialog({ open, contentKey, source, region, url, loading, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {
+export function ExportRangeDialog({ open, contentKey, source, region, url, loading, retry, format, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {
   const hasCustomRange = !sameRect(region, source)
 
   return (
@@ -32,18 +33,20 @@ export function ExportRangeDialog({ open, contentKey, source, region, url, loadi
       if (!isOpen) onCancel()
     }}>
       <Modal className="export-range-modal">
-        <Dialog className="export-range-dialog" aria-label="내보내기 범위 편집">
+        <Dialog className="export-range-dialog">
           <header className="export-range-heading">
-            <Heading slot="title">내보내기 범위 편집</Heading>
-            {hasCustomRange && <IconButton className="export-range-reset" aria-label="범위 초기화" onPress={onReset}>
+            <Heading slot="title">출력 범위 조절</Heading>
+            {hasCustomRange && <Button className="export-range-reset" onPress={onReset}>
               <RotateCcw aria-hidden="true" />
-            </IconButton>}
+              출력 범위 초기화
+            </Button>}
             <div className="export-range-actions">
               <Button type="button" onPress={onCancel}>취소</Button>
               <Button type="button" onPress={onApply}>적용</Button>
             </div>
           </header>
-          <ExportPreview url={url} loading={loading} aspectRatio={source.width / source.height} contentKey={contentKey}>
+          <ExportPreview url={url} loading={loading} retry={retry} format={format} aspectRatio={source.width / source.height}
+            contentKey={contentKey}>
             <PreviewSelection source={source} region={region} onChange={onChange} />
           </ExportPreview>
         </Dialog>

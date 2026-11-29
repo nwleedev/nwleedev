@@ -1,25 +1,21 @@
-@font-face {
-  font-family: "Pretendard Variable";
-  src: url("/fonts/pretendard-variable.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
-
 :root {
   --accent: #ee5165;
   --accent-ink: #a52b42;
   --on-accent: #fff;
   --surface: #fff;
-  --text: #18181b;
-  --muted: #52525b;
+  --text: #211d20;
+  --muted: #625860;
+  --work-surface: #f5f3f1;
   --line: #e4e4e7;
-  --line-strong: #8b8b95;
+  --line-strong: #887d83;
   --placeholder: #eeece8;
-  --focus: #a92340;
+  --focus: #a32945;
+  --error: #9a283d;
   --text-display: 1.5rem;
   --text-section: 1.125rem;
   --text-item: 1rem;
-  --text-meta: 0.875rem;
+  --text-meta: 0.8125rem;
+  --text-control: 0.875rem;
   --memo-font-family: Arial, sans-serif;
   --memo-line-height: 1;
   --space-1: 0.25rem;
@@ -30,8 +26,11 @@
   --space-8: 2rem;
   --space-12: 3rem;
   --space-16: 4rem;
+  --control-desktop: 36px;
   --control-touch: 44px;
-  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --control-radius: 8px;
+  --preview-radius: 12px;
+  font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--surface);
@@ -39,6 +38,16 @@
 
 body {
   margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-progress {
+    animation: status-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes status-spin {
+  to { transform: rotate(1turn); }
 }
 
 :is(button, a):focus {
@@ -75,10 +84,10 @@ body {
 .control-button {
   box-sizing: border-box;
   min-inline-size: 0;
-  min-block-size: var(--space-8);
+  min-block-size: var(--control-desktop);
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--space-1);
+  border-radius: var(--control-radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -147,8 +156,22 @@ body {
 }
 
 .choice-popover [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: 0.375rem 0.625rem;
   border-radius: 0.125rem;
+}
+
+.choice-check {
+  visibility: hidden;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.choice-popover [data-selected] .choice-check {
+  visibility: visible;
 }
 
 .choice-popover [role="option"][data-focused] {
@@ -200,7 +223,7 @@ body {
   box-sizing: border-box;
   width: 1rem;
   height: 1rem;
-  border: 1px solid var(--accent-ink);
+  border: 1px solid var(--text);
   border-radius: 50%;
   background: var(--surface);
 }

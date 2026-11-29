@@ -1,9 +1,9 @@
 .project-import {
   box-sizing: border-box;
   inline-size: min(28rem, calc(100% - 2rem));
-  padding: 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  max-block-size: calc(100dvh - var(--space-8));
+  padding: var(--space-4);
+  border-radius: var(--preview-radius);
   color: var(--text);
   background: var(--surface);
   overflow-wrap: anywhere;
@@ -11,24 +11,97 @@
 
 .project-import h2 {
   margin: 0;
-  font-size: var(--text-section);
-  font-weight: 600;
+  font-size: var(--text-item);
+  font-weight: 700;
+}
+
+.project-import-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  max-block-size: calc(100dvh - var(--space-16));
+}
+
+.project-import-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.project-import-body {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.project-import-filename,
+.project-import-status p {
+  margin: 0;
+}
+
+.project-import-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  max-block-size: max(6rem, 44dvh);
+  border-radius: var(--preview-radius);
+  background: var(--work-surface);
+}
+
+.project-import-preview img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.project-import-preview span,
+.project-import-status p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-import-status {
+  min-block-size: 6.5rem;
+  font-size: var(--text-control);
+}
+
+.project-import-status [role="alert"] {
+  color: var(--error);
+}
+
+.project-import-status svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
 }
 
 .project-import-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
-  margin-block-start: 1.25rem;
+  gap: var(--space-2);
 }
 
 .project-import-actions button {
-  min-block-size: var(--control-touch);
-  padding-inline: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-control);
   color: var(--text);
+}
+
+.project-import-actions .project-import-confirm {
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.project-import-actions [data-disabled] {
+  opacity: 0.6;
 }
 
 .project-import-overlay {
@@ -43,4 +116,27 @@
 
 .project-import [role="dialog"]:focus {
   outline: none;
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  .project-import-overlay {
+    place-items: end stretch;
+  }
+
+  .project-import {
+    inline-size: 100%;
+    max-block-size: 100dvh;
+    padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .project-import-dialog {
+    max-block-size: calc(100dvh - var(--space-8));
+  }
+
+  .project-import-actions > button {
+    flex: 1;
+    min-block-size: var(--control-touch);
+  }
 }

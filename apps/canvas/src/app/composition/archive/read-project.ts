@@ -1,7 +1,7 @@
 import { BlobReader, BlobWriter, TextWriter, ZipReader } from "@zip.js/zip.js"
 
 import type { ProjectDocument } from "@/entities/project"
-import { checkExtractedSize, checkOriginals, checkZipSize, maxOriginals, format, manifestName, originalEntry, version, parseManifest, restoreDocument } from "@/features/project-archive/composition"
+import { ArchiveLimitExceeded, checkExtractedSize, checkOriginals, checkZipSize, maxOriginals, format, manifestName, originalEntry, version, parseManifest, restoreDocument } from "@/features/project-archive/composition"
 import { readImageDimensions } from "@/shared/image"
 
 export { UnsupportedArchiveVersion } from "@/features/project-archive/composition"
@@ -18,7 +18,7 @@ export async function readProjectArchive(file: Blob, signal?: AbortSignal): Prom
       if (entry.directory || entry.encrypted || entries.has(entry.filename)) {
         throw new Error("Invalid archive entry")
       }
-      if (entries.size >= maxOriginals + 1) throw new Error("Too many archive entries")
+      if (entries.size >= maxOriginals + 1) throw new ArchiveLimitExceeded("Too many archive entries")
       extractedBytes += entry.uncompressedSize
       checkExtractedSize(extractedBytes)
       entries.set(entry.filename, entry)

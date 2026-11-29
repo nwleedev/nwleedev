@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert } from "lucide-react"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useRef, useState } from "react"
 
@@ -24,6 +24,7 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
   const [failed, setFailed] = useState(false)
   const disabled = pending !== undefined
   const fontSize = pending?.fontSize ?? memo?.fontSize ?? defaultMemoFontSize
+  const visibleMemo = memo && !memo.hidden ? memo : undefined
 
   async function commit(operation: () => Promise<void>, fontSize?: number) {
     if (writing.current) return
@@ -47,29 +48,32 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
           onChange={(visible) => void commit(() => setMemoVisibility(placementId, visible))}>
           메모 표시
         </Switch>
-        {memo && <NumberInput label="메모 글자 크기" unit="px"
-          minValue={minimumMemoFontSize} maxValue={maximumMemoFontSize} step={1}
-          value={fontSize} isDisabled={disabled}
-          onChange={(size) => {
-            if (size !== fontSize) void commit(() => updateMemoFontSize(memo.id, size), size)
-          }} />}
-        {memo && <MemoBackgroundColor key={"background:" + memo.id} memo={memo} />}
-        {memo && (
-          <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={disabled}
+        {visibleMemo && (
+          <RadioChoices label="부착 방향" layout="grid" value={visibleMemo.side} isDisabled={disabled}
             onChange={(value) => {
               const side = directions.find((direction) => direction === value)
-              if (side) void commit(() => updateMemoSide(memo.id, side))
+              if (side) void commit(() => updateMemoSide(visibleMemo.id, side))
             }}>
             {directions.map((side) => {
               const Icon = chevrons[side]
               return <Radio key={side} value={side} aria-label={sides[side]}>
                 <Icon aria-hidden="true" />
+                <Check className="memo-side-check" aria-hidden="true" />
               </Radio>
             })}
           </RadioChoices>
         )}
+        {visibleMemo && <NumberInput label="메모 글자 크기" unit="px" stepControls
+          minValue={minimumMemoFontSize} maxValue={maximumMemoFontSize} step={1}
+          value={fontSize} isDisabled={disabled}
+          onChange={(size) => {
+            if (size !== fontSize) void commit(() => updateMemoFontSize(visibleMemo.id, size), size)
+          }} />}
+        {visibleMemo && <MemoBackgroundColor key={"background:" + visibleMemo.id} memo={visibleMemo} />}
       </div>
-      {failed && <p role="alert">메모 설정을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
+      <div className="editor-size-status">
+        {failed && <p role="alert"><CircleAlert aria-hidden="true" />메모 설정을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
+      </div>
     </div>
   )
 }

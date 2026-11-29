@@ -25,10 +25,10 @@ export function ProjectList({ projects }: ProjectListProps) {
     <ul className="project-grid">
       {projects.map(({ id, href, title, updatedAt, revision }) => (
         <li key={id}>
-          <Link className="project-card" to={href}>
+          <Link className="project-card" to={href} aria-labelledby={`project-${id}-title`} aria-describedby={`project-${id}-time`}>
             <CardPreview key={revision} id={id} />
-            <h2>{title}</h2>
-            <time dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(new Date(updatedAt))}</time>
+            <h2 id={`project-${id}-title`}>{title}</h2>
+            <time id={`project-${id}-time`} dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(updatedAt)}</time>
           </Link>
         </li>
       ))}

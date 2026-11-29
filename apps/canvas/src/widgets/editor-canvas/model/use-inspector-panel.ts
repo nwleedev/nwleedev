@@ -25,7 +25,8 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
       setMobileOpen(false)
       return
     }
-    canvasArea.current?.focus({ preventScroll: true })
+    const focused = trigger.current ?? canvasArea.current
+    focused?.focus({ preventScroll: true })
     setDesktopOpen(false)
   }
 
@@ -41,9 +42,8 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
 
   return {
     open: mobile ? mobileOpen : desktopOpen,
-    mobileOpen: mobile && mobileOpen,
     openOnDesktop,
-    openOnMobile: () => setMobileOpen(true),
+    openPanel: mobile ? () => setMobileOpen(true) : openOnDesktop,
     closeForEmptySelection,
     trigger,
     closeButton,

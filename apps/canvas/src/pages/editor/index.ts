@@ -1,1 +1,1 @@
-export { EditorPage } from "./ui/editor-page"
+export { EditorLoadError, EditorPage } from "./ui/editor-page"

@@ -17,8 +17,13 @@ async function readCardPreview(id: string, signal: AbortSignal) {
 
   for (const { id, request, scale } of thumbnailRequests(saved, ink)) {
     signal.throwIfAborted()
-    const { blob } = await prepareThumbnail(request, scale, signal)
-    previews.push({ id, blob })
+    try {
+      const { blob } = await prepareThumbnail(request, scale, signal)
+      previews.push({ id, blob })
+    } catch {
+      signal.throwIfAborted()
+      previews.push({ id, blob: null })
+    }
   }
 
   return previews

@@ -7,17 +7,22 @@ import "./number-input.css"
 type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled"> & {
   label: string
   unit?: string
+  stepControls?: boolean
 }
 
-export function NumberInput({ label, unit, className, minValue, maxValue, step, value, onChange, isDisabled }: NumberInputProps) {
+export function NumberInput({ label, unit, stepControls, className, minValue, maxValue, step, value, onChange, isDisabled }: NumberInputProps) {
   return (
     <NumberField className={className} minValue={minValue} maxValue={maxValue} step={step} value={value}
       onChange={onChange} isDisabled={isDisabled}>
       <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
       <div className="number-input-value">
+        {stepControls && <Button slot="decrement" aria-label={`${label} 줄이기`}><Minus aria-hidden="true" /></Button>}
         <Input className="control-field" />
         {unit && <span aria-hidden="true">{unit}</span>}
+        {stepControls && <Button slot="increment" aria-label={`${label} 늘리기`}><Plus aria-hidden="true" /></Button>}
       </div>
     </NumberField>
   )
 }
+import { Minus, Plus } from "lucide-react"
+import { Button } from "react-aria-components/Button"

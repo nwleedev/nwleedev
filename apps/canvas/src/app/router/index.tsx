@@ -1,7 +1,7 @@
-import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useRouteError } from "react-router"
+import { createBrowserRouter, data, isRouteErrorResponse, redirect, useFetcher, useLoaderData, useRevalidator, useRouteError } from "react-router"
 
-import { EditorPage } from "@/pages/editor"
-import { ProjectsPage } from "@/pages/projects"
+import { EditorLoadError, EditorPage } from "@/pages/editor"
+import { ProjectsError, ProjectsPage, ProjectsPending } from "@/pages/projects"
 import { Editor } from "@/widgets/editor-canvas"
 
 import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
@@ -58,30 +58,22 @@ function ProjectRoute() {
   )
 }
 
-function PendingProjects() {
-  return <p role="status">프로젝트를 불러오는 중입니다.</p>
-}
-
 function ProjectRouteError() {
   const error: unknown = useRouteError()
   const missing = isRouteErrorResponse(error) && error.status === 404
-
-  return (
-    <main>
-      <h1>{missing ? "프로젝트를 찾을 수 없습니다." : "프로젝트를 불러오지 못했습니다."}</h1>
-      <Link to="/">프로젝트 목록</Link>
-    </main>
-  )
+  const { revalidate, state } = useRevalidator()
+  return <EditorLoadError missing={missing} onRetry={() => void revalidate()} retrying={state === "loading"} />
 }
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    HydrateFallback: PendingProjects,
+    HydrateFallback: ProjectsPending,
     ErrorBoundary: ProjectRouteError,
     children: [
       {
         index: true,
+        ErrorBoundary: ProjectsError,
         loader: projects.list,
         async action() {
           try {

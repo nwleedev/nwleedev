@@ -7,17 +7,29 @@
 .export-preview-frame {
   position: relative;
   min-inline-size: 0;
+  block-size: min(18rem, 43dvh);
+  overflow: clip;
+  border-radius: var(--preview-radius);
+  container-type: size;
 }
 
 .export-preview-viewport {
-  --preview-height: 18rem;
-  --preview-inset: 12px;
-  --preview-check-light: #fff;
-  --preview-check-dark: #e4e4e7;
+  --preview-height: 100cqh;
+  --preview-inset: clamp(2px, 4cqh, 12px);
+  --preview-check-light: var(--surface);
+  --preview-check-dark: var(--placeholder);
   overflow: hidden;
   overscroll-behavior: contain;
-  max-block-size: var(--preview-height);
+  block-size: 100%;
   background: repeating-conic-gradient(var(--preview-check-light) 0% 25%, var(--preview-check-dark) 0% 50%) 0 / 1rem 1rem;
+}
+
+.export-preview-viewport[data-format="jpg"] {
+  background: var(--surface);
+}
+
+.export-preview-viewport[data-range-click="true"] {
+  cursor: zoom-in;
 }
 
 .export-preview-viewport:focus-visible {
@@ -33,11 +45,16 @@
 .export-preview-image {
   position: relative;
   margin-inline: auto;
-  inline-size: calc(min(100%, (var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect)) * var(--preview-scale));
+  inline-size: calc(min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect)) * var(--preview-scale));
   aspect-ratio: var(--preview-aspect);
 }
 
 .export-preview-inset {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-block-size: 100%;
   padding: var(--preview-inset);
 }
 
@@ -84,8 +101,8 @@
 
 .export-selection-handle::before {
   content: "";
-  inline-size: 10px;
-  block-size: 10px;
+  inline-size: 8px;
+  block-size: 8px;
   box-sizing: border-box;
   border: 1px solid var(--accent-ink);
   background: var(--surface);
@@ -97,19 +114,35 @@
   block-size: 100%;
 }
 
-.export-preview-open {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  padding: 0;
+.export-preview-open,
+.export-preview-retry {
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-2);
   border: 0;
-  background: transparent;
-  cursor: zoom-in;
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface);
+  font-size: var(--text-control);
+  font-weight: 600;
 }
 
-.export-preview-open:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+.export-preview-actions {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline: var(--space-2);
+  display: flex;
+  justify-content: end;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.export-preview-actions > button {
+  pointer-events: auto;
+}
+
+.export-preview-open:is([data-hovered], [data-pressed]),
+.export-preview-retry:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
 }
 
 .export-preview-tools {
@@ -130,11 +163,16 @@
 .export-preview-zoom {
   display: grid;
   place-items: center;
-  min-inline-size: var(--space-8);
-  min-block-size: var(--space-8);
+  min-inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
   border: 0;
+  border-radius: var(--control-radius);
   background: transparent;
   color: inherit;
+}
+
+.export-preview-zoom:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
 }
 
 .export-preview-zoom:disabled {
@@ -143,8 +181,8 @@
 }
 
 .export-preview-zoom svg {
-  inline-size: var(--space-6);
-  block-size: var(--space-6);
+  inline-size: 20px;
+  block-size: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -158,17 +196,30 @@
   }
 }
 
-.export-preview-loading {
+.export-preview-state {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
-  background: var(--placeholder);
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--work-surface);
   color: var(--muted);
+  font-size: var(--text-control);
+  text-align: center;
 }
 
-@media (max-width: 48rem) {
-  .export-preview-viewport {
-    --preview-height: min(18rem, 26dvh);
-  }
+.export-preview-state p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--error);
+}
+
+.export-preview-state svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
 }

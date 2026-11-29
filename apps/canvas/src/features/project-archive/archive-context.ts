@@ -3,7 +3,7 @@ import { createContext, useContext } from "react"
 import type { ProjectDocument } from "@/entities/project"
 
 type ReadArchive = (file: File, signal: AbortSignal) => Promise<
-  { project: ProjectDocument } | { issue: "unsupported-version" }
+  { project: ProjectDocument } | { issue: "unsupported-version" | "limit-exceeded" }
 >
 type RestoreArchive = (project: ProjectDocument) => Promise<void>
 type PrepareArchive = () => Promise<{ blob: Blob; title: string }>

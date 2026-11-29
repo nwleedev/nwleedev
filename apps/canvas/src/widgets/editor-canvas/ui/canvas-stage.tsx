@@ -9,12 +9,14 @@ import type { Selection } from "../model/selection"
 import { useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
+import { CanvasKeys } from "./canvas-keys"
 import { CanvasMode, CanvasScale, CanvasZoom } from "./canvas-tools"
 
 type CanvasStageProps = {
   document: ProjectDocument
   canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
+  shortcutsEnabled: boolean
   zoomHost: HTMLDivElement | null
   scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
@@ -25,13 +27,13 @@ type CanvasStageProps = {
   onSelect: (target: Selection | undefined) => void
 }
 
-export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
   const [pointerFocused, setPointerFocused] = useState(false)
-  const viewport = useViewport(selected, onSelect, size !== undefined)
+  const viewport = useViewport(selected, onSelect, size !== undefined, shortcutsEnabled)
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const currentPlacement = document.placements.find(({ id }) => id === selected)
@@ -134,9 +136,11 @@ export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost,
                         placement={placement}
                         revision={document.project.revision}
                         memo={memo}
-                        memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : ""}
+                        memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : undefined}
                         onEditMemo={!viewport.hand && !cropping ? setEditingMemoId : undefined}
                         selected={selected === placement.id}
+                        selectionScale={selected === placement.id ? view.scale : undefined}
+                        mobile={mobile}
                         resizeMode={selected === placement.id ? resizeMode : undefined}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
@@ -148,6 +152,9 @@ export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost,
           </Stage>
         </div>
       )}
+      {shortcutsEnabled && currentPlacement && currentAsset && !viewport.hand && <CanvasKeys
+        placement={currentPlacement} asset={currentAsset} memo={currentMemo} mode={resizeMode} view={view}
+        onEditMemo={!cropping && !editingMemo ? setEditingMemoId : undefined} />}
       {editingMemo && memoRect && (
         <div className="canvas-memo-editor" style={{
           left: view.x + memoRect.x * view.scale,

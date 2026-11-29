@@ -68,15 +68,14 @@ export function resizePlacementDimension(
   return size
 }
 
-const memoTextInlinePadding = 12
-const memoTextBlockPadding = 8
+const memoTextPadding = 12
 
 export function memoTextRect(box: Rect): Rect {
   return {
-    x: box.x + memoTextInlinePadding,
-    y: box.y + memoTextBlockPadding,
-    width: Math.max(0, box.width - memoTextInlinePadding * 2),
-    height: Math.max(0, box.height - memoTextBlockPadding * 2),
+    x: box.x + memoTextPadding,
+    y: box.y + memoTextPadding,
+    width: Math.max(0, box.width - memoTextPadding * 2),
+    height: Math.max(0, box.height - memoTextPadding * 2),
   }
 }
 

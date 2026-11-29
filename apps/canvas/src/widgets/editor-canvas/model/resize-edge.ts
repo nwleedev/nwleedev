@@ -2,6 +2,17 @@ import type { ChangedSize, Memo, Rect } from "@/entities/project"
 
 const minimumSize = 1
 
+export function edgePoint(frame: Rect, side: Memo["side"]) {
+  const middleX = frame.x + frame.width / 2
+  const middleY = frame.y + frame.height / 2
+  switch (side) {
+    case "left": return { x: frame.x, y: middleY }
+    case "right": return { x: frame.x + frame.width, y: middleY }
+    case "top": return { x: middleX, y: frame.y }
+    case "bottom": return { x: middleX, y: frame.y + frame.height }
+  }
+}
+
 export function memoSizeAtEdge(image: Rect, side: Memo["side"], point: { x: number; y: number }): ChangedSize {
   switch (side) {
     case "left": return { width: Math.max(minimumSize, image.x - point.x) }

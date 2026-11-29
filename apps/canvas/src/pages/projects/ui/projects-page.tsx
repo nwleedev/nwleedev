@@ -1,11 +1,11 @@
-import { useState } from "react"
+import { CircleAlert, LoaderCircle, Plus, RotateCcw } from "lucide-react"
+import { ProgressBar } from "react-aria-components/ProgressBar"
+import { type PropsWithChildren, useState } from "react"
+import { useRevalidator } from "react-router"
 
 import { sortProjects, type Project, type ProjectSortOrder } from "@/entities/project"
-import { Choice, IconButton } from "@/shared/ui"
-import { Plus } from "lucide-react"
-
 import { ProjectImport } from "@/features/project-archive"
-
+import { Choice, IconButton } from "@/shared/ui"
 import { ProjectList, type ProjectCard } from "@/widgets/project-preview"
 
 import "./projects-page.css"
@@ -19,31 +19,86 @@ const sortOptions = {
 type ProjectForSorting = ProjectCard & Pick<Project, "createdAt">
 
 type ProjectsPageProps = {
-  projects?: readonly ProjectForSorting[]
+  projects: readonly ProjectForSorting[]
   onCreate?: () => void
   createFailed?: boolean
 }
 
-export function ProjectsPage({ projects = [], onCreate, createFailed }: ProjectsPageProps) {
-  const [sortOrder, setSortOrder] = useState<ProjectSortOrder>("recent")
-  const sortedProjects = sortProjects(projects, sortOrder)
+function ProjectsHeader({ children }: PropsWithChildren) {
+  return (
+    <header className="projects-header">
+      <h1>프로젝트</h1>
+      {children}
+    </header>
+  )
+}
+
+type ProjectsProgressProps = { label: string }
+
+function ProjectsProgress({ label }: ProjectsProgressProps) {
+  return (
+    <ProgressBar className="projects-progress" aria-label={label} isIndeterminate render={(props) => <span {...props} />}>
+      <LoaderCircle className="status-progress" aria-hidden="true" />
+    </ProgressBar>
+  )
+}
+
+export function ProjectsPending() {
+  return (
+    <main className="projects">
+      <ProjectsHeader />
+      <div className="projects-list-status">
+        <ProjectsProgress label="프로젝트를 불러오는 중입니다." />
+      </div>
+    </main>
+  )
+}
+
+export function ProjectsError() {
+  const { revalidate, state } = useRevalidator()
+  const retrying = state === "loading"
 
   return (
-    <>
-      <header className="projects-header">
+    <main className="projects">
+      <ProjectsHeader />
+      <div className="projects-list-status">
+        <p role="alert"><CircleAlert aria-hidden="true" />브라우저에 저장된 프로젝트를 불러오지 못했습니다.</p>
+        <IconButton className="projects-retry" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
+          {retrying
+            ? <ProjectsProgress label="프로젝트를 다시 불러오는 중입니다." />
+            : <RotateCcw aria-hidden="true" />}
+          다시 시도
+        </IconButton>
+      </div>
+    </main>
+  )
+}
+
+export function ProjectsPage({ projects, onCreate, createFailed }: ProjectsPageProps) {
+  const [sortOrder, setSortOrder] = useState<ProjectSortOrder>("recent")
+  const sortedProjects = sortProjects(projects, sortOrder)
+  const creating = onCreate === undefined
+
+  return (
+    <main className="projects">
+      <ProjectsHeader>
         <div className="projects-actions">
-          <IconButton type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
-            <Plus aria-hidden="true" />
+          <IconButton className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isPending={creating}>
+            {creating
+              ? <ProjectsProgress label="프로젝트를 생성하는 중입니다." />
+              : <Plus aria-hidden="true" />}
+            새 프로젝트
           </IconButton>
           <ProjectImport />
         </div>
+        <p className="projects-create-status" role="status">
+          {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.</>}
+        </p>
+      </ProjectsHeader>
+      <div className="projects-sort">
         <Choice label="정렬" value={sortOrder} options={sortOptions} onChange={setSortOrder} hideLabel />
-      </header>
-      <main className="projects">
-        <h1>이 브라우저의 프로젝트</h1>
-        {createFailed && <p role="alert">프로젝트를 만들지 못했습니다. 다시 시도해 주세요.</p>}
-        <ProjectList projects={sortedProjects} />
-      </main>
-    </>
+      </div>
+      <ProjectList projects={sortedProjects} />
+    </main>
   )
 }

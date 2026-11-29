@@ -97,7 +97,7 @@ async function checkSavedDocument(page: Page, bytes: Buffer, body = "") {
   await waitForImage(page)
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "편집 파일 저장", exact: true }).click(),
+    page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click(),
   ])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -157,7 +157,7 @@ test("IndexedDB 버전 2 프로젝트를 열고 메모를 편집한 뒤 ZIP으�
   const originalAddress = page.url()
   await page.getByRole("link", { name: "프로젝트 목록" }).click()
   const chooser = page.waitForEvent("filechooser")
-  await page.getByRole("button", { name: "불러오기", exact: true }).click()
+  await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).click()
   await (await chooser).setFiles(file)
   const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
   await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
@@ -177,7 +177,7 @@ test("이전 탭이 저장소 연결을 닫으면 대기 중인 프로젝트 목
   const page = await context.newPage()
   await page.goto(origin)
   await oldTab.getByText("업그레이드 요청 2 → 4").waitFor()
-  await page.getByRole("status").filter({ hasText: "프로젝트를 불러오는 중입니다." }).waitFor()
+  await page.getByRole("progressbar", { name: "프로젝트를 불러오는 중입니다." }).waitFor()
   assert.equal(await page.getByRole("link", { name: new RegExp(project.title) }).count(), 0)
   await connection.evaluate((db) => db.close())
   await checkProject(page)
@@ -188,7 +188,7 @@ test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정
   const { connection, bytes } = await seed(page, 2, true)
   await connection.evaluate((db) => db.close())
   await page.goto(origin)
-  await page.getByRole("heading", { name: "프로젝트를 불러오지 못했습니다." }).waitFor()
+  await page.getByRole("alert").filter({ hasText: "브라우저에 저장된 프로젝트를 불러오지 못했습니다." }).waitFor()
 
   const repair = await context.newPage()
   await repair.goto(setupUrl)
@@ -215,7 +215,7 @@ test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정
     version: 2, stores: ["assets", "memos", "placements", "projects"],
     records: [{ ...project, updatedAt: timestamp }, invalidProject],
   })
-  await page.reload()
+  await page.getByRole("button", { name: "다시 시도", exact: true }).click()
   await checkProject(page)
   await checkSavedDocument(page, bytes)
 })

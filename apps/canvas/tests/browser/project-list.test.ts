@@ -125,9 +125,17 @@ async function imagePoint(page: Page, color: Color) {
 }
 
 async function openInspector(page: Page, color: Color) {
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  if (await panel.isVisible()) return
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  if (await trigger.isVisible()) {
+    await trigger.click()
+    await panel.waitFor({ state: "visible" })
+    return
+  }
   const point = await imagePoint(page, color)
-  await page.mouse.dblclick(point.x, point.y)
-  await page.getByRole("complementary", { name: "이미지 속성" }).waitFor({ state: "visible" })
+  await page.mouse.click(point.x, point.y)
+  await panel.waitFor({ state: "visible" })
 }
 
 async function placements(page: Page): Promise<Placement[]> {
@@ -253,13 +261,13 @@ async function chooseSort(page: Page, name: string) {
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
   await page.waitForURL(origin + "/")
-  await page.getByRole("heading", { name: "이 브라우저의 프로젝트", exact: true }).waitFor()
+  await page.getByRole("heading", { name: "프로젝트", exact: true }).waitFor()
 }
 
 async function downloadArchive(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "편집 파일 저장", exact: true }).click(),
+    page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click(),
   ])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -297,9 +305,8 @@ async function cardImages(card: Locator, expectedColors: readonly Color[]) {
     }
   })
   assert.equal(layout.thumbnailsFit, true, "the card shows all thumbnail rows in full")
-  if (expectedColors.length <= 5) {
-    assert.equal(layout.rowsFillRightEdge, true, "both rows of the preview reach the right edge")
-  }
+  const rightEdgeFilled = expectedColors.length <= 2 || expectedColors.length % 3 === 0
+  assert.equal(layout.rowsFillRightEdge, rightEdgeFilled, "only complete thumbnail rows reach the right edge")
   assert.equal(await card.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
 }
 
@@ -343,7 +350,7 @@ test("ZIP import records a new local creation time and preserves it after editin
     await returnToList(page)
 
     const chooser = page.waitForEvent("filechooser")
-    await page.getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).click()
     await (await chooser).setFiles(archive)
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()
@@ -496,9 +503,10 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     const archive = await downloadArchive(page)
     await returnToList(page)
 
-    const open = page.getByRole("button", { name: "불러오기", exact: true })
+    const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
+    const retry = dialog.getByRole("button", { name: "다시 시도", exact: true })
     const representative = dialog.getByRole("img", { name: "프로젝트 대표 이미지" })
     async function chooseArchive() {
       const chooser = page.waitForEvent("filechooser")
@@ -533,7 +541,7 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     await chooseArchive()
     await confirm.click()
     await dialog.getByRole("alert").filter({ hasText: "프로젝트를 저장하지 못했습니다." }).waitFor()
-    assert.equal(await confirm.isEnabled(), true)
+    assert.equal(await retry.isEnabled(), true)
     const { projectId } = await interrupted.jsonValue()
     assert.ok(projectId)
 
@@ -545,7 +553,7 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     await returnToList(observer)
     assert.equal(await observer.getByRole("link", { name: /제목 없는 프로젝트/ }).count(), 1)
 
-    await confirm.click()
+    await retry.click()
     await page.waitForURL("**/projects/*")
     const restored = page.url()
     assert.notEqual(restored, existing)
@@ -615,12 +623,12 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     await expectCardTitles(page, [firstTitle, secondTitle])
     const colors = [purple, blue, green, red]
     await cardImages(firstCard, colors)
-    assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
+    assert.equal(await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).isVisible(), true)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await cardImages(firstCard, colors)
     assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
-    assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
+    assert.equal(await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).isVisible(), true)
     await expectCardTitles(page, [firstTitle, secondTitle])
 
     await page.setViewportSize({ width: 1440, height: 900 })

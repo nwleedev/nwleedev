@@ -28,7 +28,7 @@
 
 .control-switch[data-selected] .control-switch-track {
   justify-content: end;
-  background: var(--accent-ink);
+  background: var(--accent);
 }
 
 .control-switch[data-focus-visible] .control-switch-track {

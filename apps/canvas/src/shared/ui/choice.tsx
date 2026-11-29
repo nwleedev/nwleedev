@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react"
+import { Check, ChevronDown } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Label } from "react-aria-components/Label"
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox"
@@ -35,7 +35,10 @@ export function Choice<Value extends string>({ label, value, options, onChange, 
       </Button>
       <Popover className="choice-popover">
         <ListBox>
-          {entries.map((entry) => <ListBoxItem key={entry} id={entry}>{options[entry]}</ListBoxItem>)}
+          {entries.map((entry) => <ListBoxItem key={entry} id={entry} textValue={options[entry]}>
+            {options[entry]}
+            <Check className="choice-check" aria-hidden="true" />
+          </ListBoxItem>)}
         </ListBox>
       </Popover>
     </Select>

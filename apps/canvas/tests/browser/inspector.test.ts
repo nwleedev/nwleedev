@@ -214,7 +214,7 @@ async function relayNotices(tab: Page, notices: readonly ProjectNotice[]) {
   }, notices)
 }
 
-test("데스크톱에서 이미지 선택만으로 속성을 열지 않고 더블클릭으로 연다", async (t) => {
+test("데스크톱에서 이미지 선택으로 속성을 열고 닫으면 진입 버튼에 초점을 돌린다", async (t) => {
   const { page } = await openEditor(t, { width: 1440, height: 900 })
   const color: Color = [220, 30, 40]
   await upload(page, [{ name: "portrait.png", color }])
@@ -223,22 +223,29 @@ test("데스크톱에서 이미지 선택만으로 속성을 열지 않고 더�
   if (await panel.isVisible()) await panel.getByRole("button", { name: "이미지 속성 닫기" }).click()
 
   await page.mouse.click(bounds.left - 16, (bounds.top + bounds.bottom) / 2)
-  await page.mouse.click(center(bounds).x, center(bounds).y)
   assert.equal(await panel.isVisible(), false)
   const workSurface = page.getByRole("region", { name: "캔버스", exact: true })
   const beforeOpen = await workSurface.boundingBox()
   assert.ok(beforeOpen)
 
-  await page.mouse.dblclick(center(bounds).x, center(bounds).y)
+  await page.mouse.click(center(bounds).x, center(bounds).y)
   await panel.waitFor({ state: "visible" })
   assert.deepEqual(await workSurface.boundingBox(), beforeOpen)
   assert.equal(await panel.getByText("portrait.png", { exact: true }).count(), 1)
   assert.equal(await panel.getByRole("button", { name: "이름 수정", exact: true }).count(), 0)
   assert.deepEqual(await thumbnailColor(page), color)
+  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  const startingWidth = Number(await width.inputValue())
+  const rightHandle = workSurface.getByRole("button", { name: "이미지 오른쪽 조절점", exact: true })
+  await rightHandle.focus()
+  await rightHandle.press("ArrowDown")
+  assert.equal(Number(await width.inputValue()), startingWidth)
+  await rightHandle.press("ArrowRight")
+  await panel.getByText(new RegExp(`^현재 ${startingWidth + 1} × `)).waitFor()
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).click()
   await panel.waitFor({ state: "hidden" })
-  const canvasArea = workSurface.getByLabel("캔버스 작업 영역", { exact: true })
-  assert.equal(await canvasArea.evaluate((element) => document.activeElement === element), true)
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
 })
 
 test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하고 다시 열어 저장값을 읽는다", async (t) => {
@@ -438,7 +445,8 @@ test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하�
   assert.equal(await panel.getByText("same.png", { exact: true }).count(), 1)
 
   const redBounds = await imageBounds(page, red)
-  const scrollBefore = await panel.evaluate((element) => {
+  const settings = panel.getByRole("region", { name: "이미지 속성 설정" })
+  const scrollBefore = await settings.evaluate((element) => {
     element.scrollTop = 80
     return { page: window.scrollY, panel: element.scrollTop }
   })
@@ -448,7 +456,7 @@ test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하�
   assert.deepEqual(await thumbnailColor(page), red)
   assert.equal(await panel.getByRole("img", { name: "선택한 이미지", exact: true }).count(), 1)
   assert.equal(await panel.getByText("same.png", { exact: true }).count(), 1)
-  assert.deepEqual(await panel.evaluate((element) => ({ page: window.scrollY, panel: element.scrollTop })), scrollBefore)
+  assert.deepEqual(await settings.evaluate((element) => ({ page: window.scrollY, panel: element.scrollTop })), scrollBefore)
 })
 
 for (const { viewport, size, touch } of [
@@ -501,6 +509,15 @@ for (const { viewport, size, touch } of [
   })
 }
 
+async function tapSelectedMemo(page: Page) {
+  const target = await page.getByRole("button", { name: "메모 편집", exact: true }).boundingBox()
+  assert.ok(target)
+  const x = target.x + target.width / 2
+  const y = target.y + target.height / 2
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+}
+
 test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메모를 두 번 탭해 편집한다", async (t) => {
   const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
@@ -528,7 +545,7 @@ test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메
   const stage = page.getByRole("region", { name: "캔버스" })
   const stagePosition = await stage.boundingBox()
   assert.ok(stagePosition)
-  await panWithTouch(context, page, stagePosition.x + 20, stagePosition.y + stagePosition.height / 2)
+  await panWithTouch(context, page, stagePosition.x + 20, (stagePosition.y + panelPosition.y) / 2)
   const moved = await imageBounds(page, color, bounds.left + 20)
   assert.ok(moved.left > bounds.left + 20)
   assert.equal(await panel.isVisible(), true)
@@ -541,9 +558,7 @@ test("모바일에서 속성을 연 채 캔버스를 이동하고 닫은 뒤 메
   assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
 
   await page.getByLabel("선택", { exact: true }).click()
-  bounds = await imageBounds(page, color)
-  await page.touchscreen.tap(center(bounds).x, bounds.bottom + 24)
-  await page.touchscreen.tap(center(bounds).x, bounds.bottom + 24)
+  await tapSelectedMemo(page)
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
   await memo.waitFor({ state: "visible" })
   assert.equal(await memo.evaluate((element) => document.activeElement === element), true)
@@ -556,10 +571,7 @@ test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스�
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "memo.png", color }])
   const before = await fitImage(page, color)
-  const x = center(before).x
-  const y = before.bottom + 24
-  await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
+  await tapSelectedMemo(page)
 
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
   const openBox = await memo.boundingBox()
@@ -607,7 +619,7 @@ test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편�
   const panel = page.getByRole("complementary", { name: "이미지 속성" })
   const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
   const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)" })
-  await height.scrollIntoViewIfNeeded()
+  await height.evaluate((input) => input.scrollIntoView({ block: "center" }))
   const [panelBox, closeBox, fieldBox] = await Promise.all([panel.boundingBox(), close.boundingBox(), height.boundingBox()])
   assert.ok(panelBox && closeBox && fieldBox)
   assert.ok(fieldBox.y >= closeBox.y + closeBox.height, "이미지 높이 입력란은 고정 제목보다 아래에 표시된다")
@@ -657,7 +669,11 @@ test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄�
   await height.scrollIntoViewIfNeeded()
   const [field, panelBox] = await Promise.all([height.boundingBox(), panel.boundingBox()])
   assert.ok(field && panelBox)
-  assert.ok(field.y + field.height <= panelBox.y + panelBox.height, "이미지 높이 입력란 전체가 패널 안에 표시된다")
+  const settings = await panel.getByRole("region", { name: "이미지 속성 설정" }).evaluate((body) => ({
+    scrollTop: body.scrollTop, scrollHeight: body.scrollHeight, height: body.clientHeight,
+    top: body.getBoundingClientRect().top, bottom: body.getBoundingClientRect().bottom,
+  }))
+  assert.ok(field.y + field.height <= panelBox.y + panelBox.height, JSON.stringify({ field, panelBox, settings }))
   await height.tap()
   const nextHeight = Number(await height.inputValue()) - 10
   await height.fill(String(nextHeight))
@@ -708,7 +724,7 @@ for (const { viewport, touch } of [
     assert.ok(pickerBox && triggerBox)
     assert.ok(pickerBox.x >= 0 && pickerBox.x + pickerBox.width <= viewport.width)
     assert.ok(pickerBox.y >= 0 && pickerBox.y + pickerBox.height <= viewport.height)
-    assert.ok(pickerBox.y + pickerBox.height <= triggerBox.y || pickerBox.y >= triggerBox.y + triggerBox.height,
+    assert.ok(touch || pickerBox.x + pickerBox.width <= triggerBox.x || pickerBox.x >= triggerBox.x + triggerBox.width,
       JSON.stringify({ viewport, picker: pickerBox, trigger: triggerBox }))
     await page.keyboard.press("Escape")
     await picker.waitFor({ state: "hidden" })
@@ -739,6 +755,8 @@ test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시�
   await page.keyboard.press("Escape")
   await picker.waitFor({ state: "hidden" })
   await trigger.getByText(/#2A6BCD/i).waitFor()
+  const note = await page.getByRole("button", { name: "메모 편집", exact: true }).boundingBox()
+  assert.ok(note)
   await page.waitForFunction(({ image, note }) => {
     const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
     if (!(canvas instanceof HTMLCanvasElement)) return false
@@ -750,7 +768,7 @@ test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시�
     return Math.abs(imagePixel[0] - 220) <= 2 && Math.abs(imagePixel[1] - 30) <= 2 && Math.abs(imagePixel[2] - 40) <= 2 &&
       imagePixel[3] >= 120 && imagePixel[3] <= 136 &&
       notePixel[0] === 42 && notePixel[1] === 107 && notePixel[2] === 205 && notePixel[3] === 255
-  }, { image: center(bounds), note: { x: center(bounds).x, y: bounds.bottom + 24 } })
+  }, { image: center(bounds), note: { x: note.x + note.width * 0.75, y: note.y + note.height * 0.75 } })
 
   await page.reload()
   const restoredBounds = await fitImage(page, color, 2)

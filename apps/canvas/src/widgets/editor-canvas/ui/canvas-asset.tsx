@@ -1,10 +1,11 @@
-import { memo, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
-import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
+import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
+import { sampleSelectionImage, selectionContrast } from "../model/selection-contrast"
 import { useOriginal } from "../model/use-original"
 import { usePendingGeometry } from "../model/use-pending-geometry"
 import { ResizeHandle } from "./resize-handle"
@@ -17,13 +18,12 @@ const corners = [
   { key: "bottom-right", horizontalEdge: "right", verticalEdge: "bottom" },
 ] as const
 
-type Side = Memo["side"]
 type PlacementPatch = Partial<Pick<Placement, "x" | "y" | "width" | "height" | "crop">>
 type MemoPatch = { memoId: string; size: ChangedSize }
 type Preview<T> = { id: symbol; value: T }
 
-const selectionStroke = 2
-const seamStroke = 1
+const selectionStroke = 3
+const seamStroke = 2
 const cropGuideOpacity = 0.35
 
 function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top" | "bottom") {
@@ -33,18 +33,7 @@ function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top"
   }
 }
 
-function edgePoint(frame: Frame, side: Side) {
-  const middleX = frame.x + frame.width / 2
-  const middleY = frame.y + frame.height / 2
-  switch (side) {
-    case "left": return { x: frame.x, y: middleY }
-    case "right": return { x: frame.x + frame.width, y: middleY }
-    case "top": return { x: middleX, y: frame.y }
-    case "bottom": return { x: middleX, y: frame.y + frame.height }
-  }
-}
-
-function seamPoints(frame: Frame, side: Side) {
+function seamPoints(frame: Frame, side: Memo["side"]) {
   const { x, y } = edgePoint(frame, side)
   return side === "left" || side === "right"
     ? [x, frame.y, x, frame.y + frame.height]
@@ -64,12 +53,14 @@ type CanvasAssetProps = {
   asset: Asset
   placement: Placement
   memo?: Memo
-  memoBody: string
+  memoBody?: string
   onEditMemo?: (id: string) => void
   selected: boolean
   resizeMode?: PlacementResizeMode
   movable: boolean
   dragCancelled: () => boolean
+  selectionScale?: number
+  mobile: boolean
   revision: number
 }
 
@@ -94,7 +85,8 @@ export function CanvasCropGuide({ asset, placement }: CanvasCropGuideProps) {
     crop={placement.crop} opacity={cropGuideOpacity} listening={false} />
 }
 
-export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode, movable, dragCancelled, revision }: CanvasAssetProps) {
+export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode,
+  movable, dragCancelled, selectionScale = 1, mobile, revision }: CanvasAssetProps) {
   const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectActions()
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
@@ -120,11 +112,25 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)
-  const selectionRect = selected ? outline(imageRect, note) : undefined
+  const selectionRect = outline(imageRect, note)
+  const handlePoints = selected ? [
+    ...corners.map(({ horizontalEdge, verticalEdge }) => cornerPoint(imageRect, horizontalEdge, verticalEdge)),
+    ...sides.map((side) => edgePoint(imageRect, side)),
+    ...(note && displayedMemo ? [edgePoint(note, displayedMemo.side)] : []),
+  ] : []
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
   const surface = theme.getPropertyValue("--surface").trim()
+  const ink = theme.getPropertyValue("--text").trim()
+  const line = theme.getPropertyValue("--line").trim()
+  const sample = useMemo(() => (selected && image ? sampleSelectionImage(image, savedCrop) : undefined),
+    [image, savedCrop, selected])
+  const opacity = (displayedPlacement.opacity ?? defaultOpacity) / 100
+  const background = theme.getPropertyValue("--work-surface").trim()
+  const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
+  const hint = selected && memoBody === "" && (mobile ? "두 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
+  const noteText = hint || memoBody
 
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
     placementChanges.commit(value, () => editPlacement(id, change))
@@ -248,14 +254,14 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
       >
         <Image image={image} x={imageRect.x} y={imageRect.y} width={imageRect.width} height={imageRect.height}
           crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
-          opacity={(displayedPlacement.opacity ?? defaultOpacity) / 100} onDblClick={openInspector} />
+          opacity={opacity} onDblClick={openInspector} />
         {note && (
           <>
             <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" onDblClick={editMemo} onDblTap={editMemo}
               fill={displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor} />
-            {textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={memoBody}
-                fill={theme.getPropertyValue("--text").trim()}
+            {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
+              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}
+                fill={hint ? theme.getPropertyValue("--muted").trim() : ink}
                 fontFamily={theme.getPropertyValue("--memo-font-family").trim()}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
                 lineHeight={Number(theme.getPropertyValue("--memo-line-height"))}
@@ -263,16 +269,20 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             )}
           </>
         )}
-        {selectionRect && <>
-          <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
-            fillEnabled={false} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
-          {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={accent} strokeWidth={seamStroke}
-            strokeScaleEnabled={false} listening={false} />}
+        {support.map(({ points, color }) => <Line key={points.join(",")} points={points} stroke={color}
+          strokeWidth={selectionStroke + 2} strokeScaleEnabled={false} listening={false} />)}
+        <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
+          fillEnabled={false} stroke={selected ? accent : line} strokeWidth={selected ? selectionStroke : 1}
+          strokeScaleEnabled={false} />
+        {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={selected ? accent : line}
+          strokeWidth={selected ? seamStroke : 1} strokeScaleEnabled={false} listening={false} />}
+        {selected && <>
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
             const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
-            return <ResizeHandle key={key} point={pointAt(imageRect)} fill={surface} stroke={accent} draggable={movable}
+            return <ResizeHandle key={key} point={pointAt(imageRect)} fill={surface} stroke={ink} draggable={movable}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {sides.map((side) => {
@@ -280,11 +290,13 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             const axisDelta = (delta: Point) => side === "left" || side === "right" ? delta.x : delta.y
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
             const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
-            return <ResizeHandle key={side} point={pointAt(imageRect)} fill={surface} stroke={accent} draggable={movable}
+            return <ResizeHandle key={side} point={pointAt(imageRect)} fill={surface} stroke={ink} draggable={movable}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
-            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={surface} stroke={accent} draggable={movable}
+            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={surface} stroke={ink} draggable={movable}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}
         </>}

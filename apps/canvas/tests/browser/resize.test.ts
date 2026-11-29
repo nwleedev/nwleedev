@@ -140,7 +140,10 @@ async function createResizeProject(page: Page) {
 }
 
 async function downloadProject(page: Page) {
-  const save = page.getByRole("button", { name: /^(편집 파일 저장|ZIP 저장)$/ })
+  const fileMenu = page.getByRole("button", { name: "파일 메뉴", exact: true })
+  const mobile = await fileMenu.isVisible()
+  if (mobile) await fileMenu.click()
+  const save = page.getByRole(mobile ? "menuitem" : "button", { name: "편집용 ZIP 저장", exact: true })
   const [download] = await Promise.all([page.waitForEvent("download"), save.click()])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -211,7 +214,7 @@ test("resize handles keep the last preview outside the square and discard cancel
     await page.getByRole("link", { name: "프로젝트 목록" }).click()
     await page.waitForURL(origin + "/")
     const chooser = page.waitForEvent("filechooser")
-    await page.getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).click()
     await (await chooser).setFiles({ name, mimeType: "application/zip", buffer: bytes })
     await page.getByRole("dialog", { name: "프로젝트 불러오기" }).getByRole("button", { name: "불러오기", exact: true }).click()
     await page.waitForURL("**/projects/*")
@@ -408,7 +411,7 @@ test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편
     const center = (photo.left + photo.right) / 2
     await page.mouse.dblclick(center, (photo.top + photo.bottom) / 2)
     const panel = page.getByRole("complementary", { name: "이미지 속성", exact: true })
-    const input = panel.getByLabel("메모 글자 크기 (px)", { exact: true })
+    const input = panel.getByRole("textbox", { name: "메모 글자 크기 (px)", exact: true })
     assert.equal(await input.inputValue(), "16")
 
     for (const { value, key, expected } of [

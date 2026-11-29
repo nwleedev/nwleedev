@@ -1,7 +1,7 @@
 import { Download, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import type { Ref } from "react"
-import { useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -13,36 +13,21 @@ import { Inspector } from "./inspector"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
-import { IconButton } from "@/shared/ui"
+import { IconButton, useMobileLayout } from "@/shared/ui"
 
 import "./editor.css"
-
-const mobileLayout = [
-  "(max-width: 48rem)",
-  "(pointer: coarse)",
-  "(orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none)",
-].join(", ")
-
-function subscribeToLayout(change: () => void) {
-  const query = window.matchMedia(mobileLayout)
-  query.addEventListener("change", change)
-  return () => query.removeEventListener("change", change)
-}
-
-function isMobileLayout() {
-  return window.matchMedia(mobileLayout).matches
-}
 
 type EditorProps = { document: ProjectDocument }
 
 type ImageExportTriggerProps = {
   active: boolean
   isDisabled: boolean
+  mobile: boolean
   triggerRef: Ref<HTMLButtonElement>
   onPress: () => void
 }
 
-function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
+function ImageExportTrigger({ active, isDisabled, mobile, triggerRef, onPress }: ImageExportTriggerProps) {
   return (
     <TooltipTrigger>
       <IconButton
@@ -55,6 +40,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
         onPress={onPress}
       >
         <Download aria-hidden="true" />
+        <span>{mobile ? "내보내기" : "이미지 내보내기"}</span>
       </IconButton>
       <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>
@@ -62,7 +48,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 }
 
 export function Editor({ document }: EditorProps) {
-  const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
+  const mobile = useMobileLayout()
   const titleArea = useRef<HTMLDivElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
@@ -92,19 +78,15 @@ export function Editor({ document }: EditorProps) {
     <ObjectActionsContext value={objectActions}>
       <header className="editor-header">
         <EditorToolbar>
-          <ImageUpload onAdded={selectPlacement} />
-          <div className="editor-mode-slot" ref={setModeHost} />
-          <div className="editor-export-slot">
-            <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
-              onPress={output.toggle} />
+          <div className="editor-document" ref={titleArea}>
+            <ProjectTitle key={document.project.id} title={document.project.title} />
           </div>
         </EditorToolbar>
-        <div className="editor-document" ref={titleArea}>
-          <ProjectTitle key={document.project.id} title={document.project.title} />
-        </div>
         <div className="editor-file-actions" role="group" aria-label="파일 작업">
+          <ImageExportTrigger active={output.active} isDisabled={output.pending} mobile={mobile}
+            triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
-            <ProjectDownload beforeDownload={readReadyRevision} />
+            <ProjectDownload beforeDownload={readReadyRevision} mobile={mobile} />
           </div>
         </div>
       </header>
@@ -115,6 +97,7 @@ export function Editor({ document }: EditorProps) {
               document={document}
               canvasArea={canvasArea}
               mobile={mobile}
+              shortcutsEnabled={!output.active}
               topOverlay={titleArea}
               inspectorPanel={inspectorPanel}
               zoomHost={zoomHost}
@@ -125,6 +108,7 @@ export function Editor({ document }: EditorProps) {
               onSelect={(next) => {
                 selectPlacement(next)
                 if (!next) inspector.closeForEmptySelection()
+                else if (next !== selectedId) openInspector()
               }}
             >
               {hasWriteNotice && <div className="editor-write-notices">
@@ -137,13 +121,17 @@ export function Editor({ document }: EditorProps) {
           <div className="editor-dock">
             <div ref={setScaleHost} className="editor-scale-slot" />
             <div ref={setZoomHost} className="editor-zoom-slot" />
-            {mobile && selectedId && !output.active && (
-              <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
-                aria-label="이미지 속성" aria-expanded={inspector.mobileOpen} aria-controls="editor-inspector"
-                onPress={inspector.mobileOpen ? inspector.close : inspector.openOnMobile}>
-                <SlidersHorizontal aria-hidden="true" />
-              </IconButton>
-            )}
+            <div className="editor-tools">
+              <ImageUpload onAdded={selectPlacement} empty={document.placements.length === 0} />
+              <div className="editor-mode-slot" ref={setModeHost} />
+              {selectedId && !output.active && (
+                <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
+                  aria-label="이미지 속성" aria-expanded={inspector.open} aria-controls="editor-inspector"
+                  onPress={inspector.open ? inspector.close : inspector.openPanel}>
+                  <SlidersHorizontal aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
           </div>
         </div>
         <ImageExport key={document.project.id}

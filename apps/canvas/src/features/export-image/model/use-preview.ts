@@ -5,12 +5,14 @@ import { maximumExportBytes } from "@/shared/export"
 import { useRenderExport } from "./render-context"
 import type { ExportRequest, ExportResult } from "./request"
 
-type Preview = { request: ExportRequest; result: ExportResult } | { request: ExportRequest; failed: true }
+type Preview = { result: ExportResult } | { failed: true }
+type PreviewImage = { url: string; request: ExportRequest }
 
 export function usePreview(request: ExportRequest | undefined) {
   const render = useRenderExport()
-  const [preview, setPreview] = useState<Preview>()
-  const [imageUrl, setImageUrl] = useState<string>()
+  const [attempt, setAttempt] = useState(0)
+  const [preview, setPreview] = useState<{ attempt: number; request: ExportRequest; outcome: Preview }>()
+  const [image, setImage] = useState<PreviewImage>()
   const imageUrls = useRef(new Set<string>())
 
   useEffect(() => {
@@ -24,11 +26,11 @@ export function usePreview(request: ExportRequest | undefined) {
   useEffect(() => {
     const urls = imageUrls.current
     for (const url of urls) {
-      if (url === imageUrl) continue
+      if (url === image?.url) continue
       URL.revokeObjectURL(url)
       urls.delete(url)
     }
-  }, [imageUrl])
+  }, [image])
 
   useEffect(() => {
     if (!request) return
@@ -47,27 +49,27 @@ export function usePreview(request: ExportRequest | undefined) {
         const url = URL.createObjectURL(result.blob)
         decodingUrl = url
         try {
-          const image = new Image()
-          image.src = url
-          await image.decode()
+          const decoded = new Image()
+          decoded.src = url
+          await decoded.decode()
           if (controller.signal.aborted) return
           imageUrls.current.add(url)
           decodingUrl = undefined
-          setImageUrl(url)
+          setImage({ url, request })
         } finally {
           revokeDecodingUrl()
         }
       }
-      setPreview({ request, result })
+      setPreview({ attempt, request, outcome: { result } })
     }).catch(() => {
-      if (!controller.signal.aborted) setPreview({ request, failed: true })
+      if (!controller.signal.aborted) setPreview({ attempt, request, outcome: { failed: true } })
     })
     return () => {
       controller.abort()
       revokeDecodingUrl()
     }
-  }, [request, render])
+  }, [attempt, request, render])
 
-  const current = request && preview?.request === request ? preview : undefined
-  return { current, imageUrl: request ? imageUrl : undefined }
+  const current = preview?.request === request && preview?.attempt === attempt ? preview.outcome : undefined
+  return { current, image: request ? image : undefined, retry: () => setAttempt((value) => value + 1) }
 }

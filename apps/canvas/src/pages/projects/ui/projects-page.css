@@ -1,68 +1,153 @@
-.projects-header,
 .projects {
-  padding-inline: clamp(var(--space-4), 3vw, var(--space-12));
+  --projects-feedback-height: calc(3 * var(--text-control));
+  min-block-size: 100dvb;
+  box-sizing: border-box;
+  padding: var(--space-8) clamp(var(--space-4), 4vw, var(--space-12)) var(--space-12);
+  background: var(--work-surface);
 }
 
 .projects-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(var(--control-desktop), auto) minmax(var(--projects-feedback-height), auto);
   align-items: center;
-  justify-content: space-between;
-  padding-block: 0.5rem;
-  border-bottom: 1px solid var(--line);
+  column-gap: var(--space-6);
+  row-gap: var(--space-2);
 }
 
-@media (max-width: 48rem), (pointer: coarse),
-  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
-  .projects-header {
-    justify-content: flex-end;
-  }
-
-  .projects-header > .choice {
-    display: none;
-  }
+.projects-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
 }
 
 .projects-actions {
   display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.projects-actions > button {
-  display: grid;
-  place-items: center;
-  inline-size: var(--control-touch);
-  block-size: var(--control-touch);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
+.projects :is(.projects-create, .projects-import, .projects-retry) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--control-radius);
   color: var(--text);
-}
-
-.projects-actions .projects-create {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.projects-actions button:disabled {
-  opacity: 0.65;
-}
-
-.projects-actions svg {
-  width: 1.375rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.projects {
-  padding-block: clamp(var(--space-8), 5vw, var(--space-16));
-}
-
-.projects h1 {
-  margin: 0 0 var(--space-8);
-  font-size: var(--text-display);
+  background: transparent;
+  font-size: var(--text-control);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.projects .projects-create {
+  background: var(--accent);
+}
+
+.projects :is(.projects-import, .projects-retry):is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
+}
+
+.projects .projects-create:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--accent) 94%, var(--text));
+}
+
+.projects :is(.projects-actions, .projects-create-status, .projects-list-status) svg {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.projects-create-status {
+  grid-column: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--error);
+  font-size: var(--text-control);
+  line-height: 1.5;
+}
+
+.projects-sort {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--space-3);
+}
+
+.projects-sort .choice-trigger {
+  min-block-size: var(--control-desktop);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  font-size: var(--text-control);
+  font-weight: 600;
+}
+
+.projects-sort .choice-trigger:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
+}
+
+.projects-list-status {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-2);
+  min-block-size: 7rem;
+  margin-block-start: calc(var(--control-desktop) + var(--space-3));
+}
+
+.projects-list-status p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--error);
+}
+
+.projects-progress {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .projects {
+    padding: var(--space-6) var(--space-4) var(--space-8);
+  }
+
+  .projects-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(var(--control-touch), auto) minmax(var(--projects-feedback-height), auto);
+  }
+
+  .projects-header h1 {
+    margin-block-end: var(--space-1);
+    font-size: 1.5rem;
+  }
+
+  .projects-actions {
+    gap: var(--space-3);
+  }
+
+  .projects :is(.projects-create, .projects-import, .projects-retry) {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+
+  .projects-create-status {
+    grid-column: 1;
+  }
+
+  .projects-sort {
+    display: none;
+  }
+
+  .projects-list-status {
+    margin-block-start: 0;
+  }
 }

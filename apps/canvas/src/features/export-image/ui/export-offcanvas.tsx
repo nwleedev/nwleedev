@@ -4,7 +4,7 @@ import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
 import { resizePanelWidth } from "../model/panel-width"
 
-const defaultPanelWidth = 432
+const defaultPanelWidth = 400
 const minimumPanelWidth = 320
 const minimumCanvasWidth = 320
 const keyboardStep = 24
@@ -12,6 +12,7 @@ const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as
 
 type ExportOffcanvasProps = {
   close: () => void
+  labelledBy: string
   children: ReactNode
 }
 
@@ -21,7 +22,7 @@ function availablePanelWidth() {
   return Math.max(0, window.innerWidth - minimumCanvasWidth)
 }
 
-export function ExportOffcanvas({ close, children }: ExportOffcanvasProps) {
+export function ExportOffcanvas({ close, labelledBy, children }: ExportOffcanvasProps) {
   const [isOpen, setIsOpen] = useState(true)
   const [availableWidth, setAvailableWidth] = useState(availablePanelWidth)
   const [width, setWidth] = useState(() => resizePanelWidth(defaultPanelWidth, 0, minimumPanelWidth, availablePanelWidth()))
@@ -89,7 +90,7 @@ export function ExportOffcanvas({ close, children }: ExportOffcanvasProps) {
       if (!nextOpen) requestClose()
     }}>
       <Modal className="image-export-modal" style={style}>
-        <Dialog className="image-export-dialog" aria-label="이미지 내보내기">
+        <Dialog className="image-export-dialog" aria-labelledby={labelledBy}>
           <div className="image-export-pane">
             <div className="image-export-separator" role="separator" aria-orientation="vertical"
               aria-label="내보내기 패널 너비" aria-valuenow={Math.round(width)} aria-valuemin={minimumWidth}

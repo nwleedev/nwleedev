@@ -39,19 +39,18 @@ export function Inspector({ mobile, open, close, closeRef, panelRef }: Inspector
             if (key === "image" || key === "memo") setSection(key)
           }}>
           <header className="editor-panel-heading editor-inspector-heading">
-            <h2>{section === "image" ? "이미지" : "메모"}</h2>
+            {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
             <div className="editor-inspector-actions">
-              <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
-                <Tab id="image" aria-label="이미지"><ImageIcon aria-hidden="true" /></Tab>
-                <Tab id="memo" aria-label="메모"><StickyNote aria-hidden="true" /></Tab>
-              </TabList>
               <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
                 <X aria-hidden="true" />
               </IconButton>
             </div>
           </header>
-          <div className="editor-inspector-body">
-            {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
+          <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
+            <Tab id="image"><ImageIcon aria-hidden="true" />이미지</Tab>
+            <Tab id="memo"><StickyNote aria-hidden="true" />메모</Tab>
+          </TabList>
+          <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
             <TabPanels className="editor-inspector-tab-panels">
               <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
                 <InspectorGroup title="이미지" label="이미지 설정">
@@ -70,12 +69,14 @@ export function Inspector({ mobile, open, close, closeRef, panelRef }: Inspector
         <>
           <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
           {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
-          <InspectorGroup title="이미지" label="이미지 설정">
-            <ImageSettings />
-          </InspectorGroup>
-          <InspectorGroup title="메모" label="메모 설정">
-            <MemoSettings />
-          </InspectorGroup>
+          <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
+            <InspectorGroup title="이미지" label="이미지 설정">
+              <ImageSettings />
+            </InspectorGroup>
+            <InspectorGroup title="메모" label="메모 설정">
+              <MemoSettings />
+            </InspectorGroup>
+          </div>
         </>
       )}
     </aside>

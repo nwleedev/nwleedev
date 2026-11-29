@@ -28,8 +28,20 @@
 }
 
 .radio-choices[data-layout="grid"] .radio-choices-options .react-aria-Radio[data-selected] {
-  color: var(--accent-ink);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--focus);
+}
+
+.radio-choices[data-layout="grid"] .react-aria-Radio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+}
+
+.radio-choices[data-layout="grid"] .react-aria-Radio[data-hovered] {
+  background: var(--work-surface);
 }
 
 .radio-choices[data-layout="grid"] .radio-choices-options .react-aria-Radio[data-focus-visible] {
@@ -37,8 +49,8 @@
 }
 
 .radio-choices[data-layout="grid"] .radio-choices-options svg {
-  inline-size: var(--space-6);
-  block-size: var(--space-6);
+  inline-size: 20px;
+  block-size: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;

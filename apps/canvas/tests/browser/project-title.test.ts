@@ -74,7 +74,7 @@ async function waitForSavedTitle(page: Page, projectId: string, title: string) {
 async function downloadArchive(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "편집 파일 저장", exact: true }).click(),
+    page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click(),
   ])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -97,14 +97,15 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
   try {
     const heading = page.getByRole("heading", { name: "제목 없는 프로젝트", exact: true })
     const initial = await heading.boundingBox()
-    assert.ok(initial)
-    assert.ok(Math.abs(initial.x + initial.width / 2 - 720) <= 2)
+    const back = await page.getByRole("link", { name: "프로젝트 목록", exact: true }).boundingBox()
+    const actions = await page.getByRole("group", { name: "파일 작업", exact: true }).boundingBox()
+    assert.ok(initial && back && actions)
+    assert.ok(initial.x >= back.x + back.width && initial.x + initial.width < actions.x)
     await heading.hover()
     const edit = page.getByRole("button", { name: "프로젝트 제목 수정", exact: true })
     await edit.waitFor({ state: "visible" })
     const hovered = await heading.boundingBox()
-    assert.ok(hovered)
-    assert.ok(Math.abs(hovered.x + hovered.width / 2 - 720) <= 2)
+    assert.deepEqual(hovered, initial)
     await edit.focus()
     assert.equal(await edit.evaluate((node) => node === document.activeElement), true)
     await edit.press("Enter")
@@ -118,8 +119,8 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
       const style = getComputedStyle(node)
       return { background: style.backgroundColor, border: style.borderWidth }
     })
-    assert.match(fieldStyle.background, /^(transparent|rgba\(0, 0, 0, 0\))$/)
-    assert.equal(fieldStyle.border, "0px")
+    assert.equal(fieldStyle.background, "rgb(255, 255, 255)")
+    assert.equal(fieldStyle.border, "1px")
     assert.equal(await page.getByRole("button", { name: /취소/ }).count(), 0)
     await input.fill("")
     assert.equal(await done.isDisabled(), true)
@@ -156,7 +157,7 @@ test("저장한 제목은 다른 탭과 목록, 새로고침 및 편집용 ZIP �
     await page.getByRole("link", { name: new RegExp(title) }).waitFor()
 
     const chooser = page.waitForEvent("filechooser")
-    await page.getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).click()
     await (await chooser).setFiles(archive)
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react"
 
-export type PreviewImage = { id: string; blob: Blob }
+export type PreviewImage = { id: string; blob: Blob | null }
 
 type ReadPreview = (id: string, signal: AbortSignal) => Promise<readonly PreviewImage[] | undefined>
 

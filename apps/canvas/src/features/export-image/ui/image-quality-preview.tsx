@@ -32,11 +32,11 @@ export function ImageQualityPreview({ original, width, height, quality, crop }: 
       ink: theme.getPropertyValue("--text").trim(),
     }
   }, [original, width, height, quality, cropX, cropY, cropWidth, cropHeight])
-  const { current, imageUrl } = usePreview(request)
+  const { current, image } = usePreview(request)
   const failed = current && "failed" in current
   return <>
-    {imageUrl && <img className="image-quality-preview" src={imageUrl} alt="선택한 이미지의 JPG 품질 미리보기" />}
+    {image && <img className="image-quality-preview" src={image.url} alt="선택한 이미지의 JPG 품질 미리보기" />}
     {failed && <p role="alert">품질 미리보기를 만들지 못했습니다.</p>}
-    {!imageUrl && !failed && <p role="status">품질 미리보기를 만드는 중입니다.</p>}
+    {!image && !failed && <p role="status">품질 미리보기를 만드는 중입니다.</p>}
   </>
 }

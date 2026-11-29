@@ -132,6 +132,8 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const before = await canvas.boundingBox()
   assert.ok(before)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  const uploadControl = await page.getByRole("button", { name: "이미지 추가", exact: true }).boundingBox()
+  assert.ok(uploadControl)
   await trigger.click()
 
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -142,6 +144,14 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const initialPanel = await panel.boundingBox()
   const dividerBox = await divider.boundingBox()
   assert.ok(initialPanel && dividerBox)
+  assert.equal(initialPanel.width, 400)
+  assert.equal(initialPanel.y, 0)
+  const background = center(uploadControl)
+  let backgroundUploadOpened = false
+  page.once("filechooser", () => { backgroundUploadOpened = true })
+  await page.mouse.click(background.x, background.y)
+  assert.equal(await panel.isVisible(), true)
+  assert.equal(backgroundUploadOpened, false)
   const position = center(dividerBox)
   await page.mouse.move(position.x, position.y)
   await page.mouse.down()
@@ -160,14 +170,14 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const narrowedPanel = await panel.boundingBox()
   assert.ok(narrowedPanel && narrowedPanel.width < widenedPanel.width)
 
-  const outputSizePattern = /^(\d+) × (\d+)px$/
+  const outputSizePattern = /^(\d+) × (\d+) px$/
   const outputSize = panel.getByText(outputSizePattern)
   const originalSize = await outputSize.textContent()
   assert.ok(originalSize)
   const originalDimensions = originalSize.match(outputSizePattern)
   assert.ok(originalDimensions)
-  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
-  const editor = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  await panel.getByRole("button", { name: "출력 범위 조절" }).click()
+  const editor = page.getByRole("dialog", { name: "출력 범위 조절" })
   await editor.waitFor({ state: "visible" })
   const rangePreview = editor.getByRole("region", { name: "내보내기 미리보기 이동" })
   const applyButton = editor.getByRole("button", { name: "적용", exact: true })
@@ -185,7 +195,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await editor.getByRole("button", { name: "취소", exact: true }).click()
   await editor.waitFor({ state: "hidden" })
   assert.equal(await outputSize.textContent(), originalSize)
-  const previewTrigger = panel.getByRole("button", { name: "내보내기 범위 편집", exact: true })
+  const previewTrigger = panel.getByRole("button", { name: "출력 범위 조절", exact: true })
   const focusedPreviewTrigger = previewTrigger.and(page.locator(":focus"))
   await focusedPreviewTrigger.waitFor()
 
@@ -216,8 +226,9 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await panel.getByRole("button", { name: "미리보기 확대" }).click()
   const panelZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
   assert.equal(await panelZoom.textContent(), "125%")
-  await previewTrigger.hover()
-  const zoomedPreview = await previewTrigger.boundingBox()
+  const movingPreview = panel.getByRole("region", { name: "내보내기 미리보기 이동" })
+  await movingPreview.hover()
+  const zoomedPreview = await movingPreview.boundingBox()
   assert.ok(zoomedPreview)
   const previewCenter = center(zoomedPreview)
   await page.mouse.move(previewCenter.x, previewCenter.y)
@@ -230,7 +241,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await page.keyboard.press("Escape")
   await editor.waitFor({ state: "hidden" })
   await focusedPreviewTrigger.waitFor()
-  await panel.getByRole("button", { name: "범위 초기화" }).click()
+  await panel.getByRole("button", { name: "출력 범위 초기화" }).click()
   assert.equal(await outputSize.textContent(), originalSize)
   assert.equal(await panelZoom.textContent(), "125%")
   await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
@@ -239,8 +250,8 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
 })
 
 async function narrowExportRange(page: Page, panel: Locator) {
-  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
-  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  await panel.getByRole("button", { name: "출력 범위 조절" }).click()
+  const range = page.getByRole("dialog", { name: "출력 범위 조절" })
   await range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" }).press("Shift+ArrowLeft")
   await range.getByRole("button", { name: "적용", exact: true }).click()
   await range.waitFor({ state: "hidden" })
@@ -250,9 +261,9 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   const page = await openEditor(t)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
-  const outputSize = panel.getByText(/^\d+ × \d+px$/)
+  const outputSize = panel.getByText(/^\d+ × \d+ px$/)
   const previewZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
-  const resetRange = panel.getByRole("button", { name: "범위 초기화", exact: true })
+  const resetRange = panel.getByRole("button", { name: "출력 범위 초기화", exact: true })
   const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
   await trigger.click()
   const originalSize = await outputSize.textContent()
@@ -299,7 +310,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
   const page = await openEditor(t)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
-  const outputSize = panel.getByText(/^\d+ × \d+px$/)
+  const outputSize = panel.getByText(/^\d+ × \d+ px$/)
   const previewZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
   const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
   const edits = [
@@ -340,7 +351,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
 })
 
 async function cropRightHalf(inspector: Locator) {
-  await inspector.getByLabel("자르기", { exact: true }).click()
+  await inspector.getByRole("radio", { name: "자르기", exact: true }).click()
   const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue())
   const croppedWidth = Number(await width.inputValue()) / 2
@@ -491,8 +502,8 @@ test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않�
   assert.deepEqual(full.images, [{ width: 160, height: 100, containsBlue: true, containsInk: false }])
   assert.equal(full.text, "KEEP OUTSIDE")
 
-  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
-  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  await panel.getByRole("button", { name: "출력 범위 조절" }).click()
+  const range = page.getByRole("dialog", { name: "출력 범위 조절" })
   const corner = range.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절" })
   for (let i = 0; i < 12; i++) await corner.press("Shift+ArrowLeft")
   for (let i = 0; i < 8; i++) await corner.press("Shift+ArrowUp")
@@ -605,14 +616,14 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
   await preview.waitFor({ state: "visible" })
   const formats = panel.getByRole("radiogroup", { name: "파일 형식" })
 
-  const dimensions = panel.getByText(/^\d+ × \d+px$/)
+  const dimensions = panel.getByText(/^\d+ × \d+ px$/)
   const width = async () => Number((await dimensions.textContent())?.split(" × ")[0])
   const mimeTypes = { PNG: "image/png", SVG: "image/svg+xml", JPG: "image/jpeg" }
   for (const selected of [false, true]) {
     if (selected) {
       const fullWidth = await width()
-      await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
-      const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+      await panel.getByRole("button", { name: "출력 범위 조절" }).click()
+      const range = page.getByRole("dialog", { name: "출력 범위 조절" })
       const rightEdge = range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" })
       for (let i = 0; i < 4; i++) await rightEdge.press("Shift+ArrowLeft")
       await range.getByRole("button", { name: "적용", exact: true }).click()

@@ -2,7 +2,7 @@ import { useCallback, type PropsWithChildren } from "react"
 import { useNavigate } from "react-router"
 
 import type { ProjectDocument } from "@/entities/project"
-import { checkOriginalCount, PrepareArchiveContext, ReadArchiveContext, RestoreArchiveContext } from "@/features/project-archive/composition"
+import { ArchiveLimitExceeded, checkOriginalCount, PrepareArchiveContext, ReadArchiveContext, RestoreArchiveContext } from "@/features/project-archive/composition"
 
 import { projects } from "../storage/browser-projects"
 import { prepareArchive } from "./prepare-archive"
@@ -13,6 +13,7 @@ async function readArchive(file: File, signal: AbortSignal) {
     return { project: await readProjectArchive(file, signal) }
   } catch (error) {
     if (error instanceof UnsupportedArchiveVersion) return { issue: "unsupported-version" } as const
+    if (error instanceof ArchiveLimitExceeded) return { issue: "limit-exceeded" } as const
     throw error
   }
 }
