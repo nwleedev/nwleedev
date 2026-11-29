@@ -19,6 +19,7 @@ import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
 
 type CanvasStageProps = {
   document: ProjectDocument
+  canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
   zoomHost: HTMLDivElement | null
   scaleHost: HTMLDivElement | null
@@ -42,7 +43,7 @@ function zoomLabel(scale: number) {
   return `${Math.round(percentage)}%`
 }
 
-export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -123,6 +124,7 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
       )}
       {size && (
         <div
+          ref={canvasArea}
           className="editor-stage"
           tabIndex={0}
           aria-label="캔버스 작업 영역"
@@ -196,7 +198,7 @@ export function CanvasStage({ document, mobile, zoomHost, scaleHost, modeHost, t
             updates={document.memoUpdates.filter(({ memoId }) => memoId === editingMemo.id)}
             onClose={() => {
               setEditingMemoId(undefined)
-              container.current?.querySelector<HTMLElement>(".editor-stage")?.focus({ preventScroll: true })
+              canvasArea.current?.focus({ preventScroll: true })
             }} />
         </div>
       )}

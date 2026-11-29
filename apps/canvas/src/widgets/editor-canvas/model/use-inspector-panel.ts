@@ -1,9 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
 
-export function useInspectorPanel(mobile: boolean) {
+export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDivElement | null>) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktopOpen, setDesktopOpen] = useState(false)
-  const workspace = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const restoreTrigger = useRef(false)
@@ -26,7 +25,7 @@ export function useInspectorPanel(mobile: boolean) {
       setMobileOpen(false)
       return
     }
-    workspace.current?.querySelector<HTMLElement>(".editor-stage")?.focus({ preventScroll: true })
+    canvasArea.current?.focus({ preventScroll: true })
     setDesktopOpen(false)
   }
 
@@ -46,7 +45,6 @@ export function useInspectorPanel(mobile: boolean) {
     openOnDesktop,
     openOnMobile: () => setMobileOpen(true),
     closeForEmptySelection,
-    workspace,
     trigger,
     closeButton,
     close,

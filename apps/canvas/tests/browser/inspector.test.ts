@@ -235,6 +235,10 @@ test("데스크톱에서 이미지 선택만으로 속성을 열지 않고 더�
   assert.equal(await panel.getByText("portrait.png", { exact: true }).count(), 1)
   assert.equal(await panel.getByRole("button", { name: "이름 수정", exact: true }).count(), 0)
   assert.deepEqual(await thumbnailColor(page), color)
+  await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).click()
+  await panel.waitFor({ state: "hidden" })
+  const canvasArea = workSurface.getByLabel("캔버스 작업 영역", { exact: true })
+  assert.equal(await canvasArea.evaluate((element) => document.activeElement === element), true)
 })
 
 test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하고 다시 열어 저장값을 읽는다", async (t) => {
@@ -257,6 +261,8 @@ test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하�
   await memo.press("Escape")
   await memo.waitFor({ state: "hidden" })
   assert.equal(await panel.isVisible(), true)
+  const canvasArea = page.getByLabel("캔버스 작업 영역", { exact: true })
+  assert.equal(await canvasArea.evaluate((element) => document.activeElement === element), true)
   await waitForMemoSave(page)
 
   await page.reload()

@@ -64,11 +64,12 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 export function Editor({ document }: EditorProps) {
   const mobile = useSyncExternalStore(subscribeToLayout, isMobileLayout)
   const titleArea = useRef<HTMLDivElement>(null)
+  const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
   const [scaleHost, setScaleHost] = useState<HTMLDivElement | null>(null)
-  const inspector = useInspectorPanel(mobile)
+  const inspector = useInspectorPanel(mobile, canvasArea)
   const {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
     editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed,
@@ -107,11 +108,12 @@ export function Editor({ document }: EditorProps) {
           </div>
         </div>
       </header>
-      <div className="editor-workspace" ref={inspector.workspace}>
+      <div className="editor-workspace">
         <div className="editor-workbench">
           <MemoSession value={{ preserve, registerFlush, trackClose }}>
             <CanvasStage
               document={document}
+              canvasArea={canvasArea}
               mobile={mobile}
               topOverlay={titleArea}
               inspectorPanel={inspectorPanel}
