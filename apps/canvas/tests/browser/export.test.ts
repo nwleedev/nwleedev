@@ -63,10 +63,6 @@ function center(box: { x: number; y: number; width: number; height: number }) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-async function waitForFocus(page: Page, name: string) {
-  await page.waitForFunction((label) => document.activeElement?.getAttribute("aria-label") === label, name)
-}
-
 async function fitPhoto(page: Page) {
   await page.getByRole("button", { name: "전체 보기", exact: true }).click()
   return page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().evaluate(async (canvas) => {
@@ -164,9 +160,12 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const narrowedPanel = await panel.boundingBox()
   assert.ok(narrowedPanel && narrowedPanel.width < widenedPanel.width)
 
-  const outputSize = panel.getByText(/^\d+ × \d+px$/)
+  const outputSizePattern = /^(\d+) × (\d+)px$/
+  const outputSize = panel.getByText(outputSizePattern)
   const originalSize = await outputSize.textContent()
   assert.ok(originalSize)
+  const originalDimensions = originalSize.match(outputSizePattern)
+  assert.ok(originalDimensions)
   await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
   const editor = page.getByRole("dialog", { name: "내보내기 범위 편집" })
   await editor.waitFor({ state: "visible" })
@@ -186,8 +185,9 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await editor.getByRole("button", { name: "취소", exact: true }).click()
   await editor.waitFor({ state: "hidden" })
   assert.equal(await outputSize.textContent(), originalSize)
-  const previewTrigger = panel.getByRole("button", { name: "내보내기 범위 편집" })
-  await waitForFocus(page, "내보내기 범위 편집")
+  const previewTrigger = panel.getByRole("button", { name: "내보내기 범위 편집", exact: true })
+  const focusedPreviewTrigger = previewTrigger.and(page.locator(":focus"))
+  await focusedPreviewTrigger.waitFor()
 
   await previewTrigger.click()
   await editor.waitFor({ state: "visible" })
@@ -200,9 +200,12 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await page.mouse.up()
   await editor.getByRole("button", { name: "적용", exact: true }).click()
   await editor.waitFor({ state: "hidden" })
-  await page.waitForFunction((size) => document.body.textContent?.includes(size) === false, originalSize)
-  assert.notEqual(await outputSize.textContent(), originalSize)
-  await waitForFocus(page, "내보내기 범위 편집")
+  await outputSize.filter({ hasNotText: new RegExp(`^${originalSize}$`) }).waitFor()
+  const appliedDimensions = (await outputSize.textContent())?.match(outputSizePattern)
+  assert.ok(appliedDimensions)
+  assert.ok(Number(appliedDimensions[1]) < Number(originalDimensions[1]))
+  assert.ok(Number(appliedDimensions[2]) < Number(originalDimensions[2]))
+  await focusedPreviewTrigger.waitFor()
 
   await previewTrigger.click()
   await editor.waitFor({ state: "visible" })
@@ -226,13 +229,13 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await editor.waitFor({ state: "visible" })
   await page.keyboard.press("Escape")
   await editor.waitFor({ state: "hidden" })
-  await waitForFocus(page, "내보내기 범위 편집")
+  await focusedPreviewTrigger.waitFor()
   await panel.getByRole("button", { name: "범위 초기화" }).click()
   assert.equal(await outputSize.textContent(), originalSize)
   assert.equal(await panelZoom.textContent(), "125%")
   await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
   await panel.waitFor({ state: "hidden" })
-  await waitForFocus(page, "이미지 내보내기")
+  await trigger.and(page.locator(":focus")).waitFor()
 })
 
 async function narrowExportRange(page: Page, panel: Locator) {

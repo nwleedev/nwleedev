@@ -238,8 +238,7 @@ for (const viewport of viewports) {
     await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
     await sheet.waitFor({ state: "hidden" })
     assert.equal(page.url(), address)
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "이미지 내보내기")
-    assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+    await trigger.and(page.locator(":focus")).waitFor()
   })
 }
 
@@ -297,8 +296,7 @@ for (const viewport of viewports) {
     assert.deepEqual([...download.bytes.subarray(0, 2)], [0xff, 0xd8])
     await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
     await sheet.waitFor({ state: "hidden" })
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "이미지 내보내기")
-    assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+    await trigger.and(page.locator(":focus")).waitFor()
   })
 }
 
