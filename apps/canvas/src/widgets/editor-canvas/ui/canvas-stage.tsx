@@ -115,7 +115,7 @@ export function CanvasStage({ document, canvasArea, mobile, zoomHost, scaleHost,
             if (event.code === "Space") viewport.setSpace(false)
           }}
         >
-          <Stage ref={viewport.stage} {...size} onWheel={({ evt }) => viewport.wheel(evt)}>
+          <Stage ref={viewport.stage} width={size.width} height={size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
               {cropping && currentPlacement && currentAsset && (
                 <Group x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>

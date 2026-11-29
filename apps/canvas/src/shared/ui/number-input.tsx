@@ -9,12 +9,15 @@ type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxVa
   unit?: string
 }
 
-export function NumberInput({ label, unit, ...props }: NumberInputProps) {
-  return <NumberField {...props}>
-    <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
-    <div className="number-input-value">
-      <Input className="control-field" />
-      {unit && <span aria-hidden="true">{unit}</span>}
-    </div>
-  </NumberField>
+export function NumberInput({ label, unit, className, minValue, maxValue, step, value, onChange, isDisabled }: NumberInputProps) {
+  return (
+    <NumberField className={className} minValue={minValue} maxValue={maxValue} step={step} value={value}
+      onChange={onChange} isDisabled={isDisabled}>
+      <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
+      <div className="number-input-value">
+        <Input className="control-field" />
+        {unit && <span aria-hidden="true">{unit}</span>}
+      </div>
+    </NumberField>
+  )
 }

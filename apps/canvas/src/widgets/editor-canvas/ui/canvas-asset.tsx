@@ -73,9 +73,9 @@ type CanvasAssetProps = {
   revision: number
 }
 
-type CropGuideProps = { asset: Asset; placement: Placement }
+type CanvasCropGuideProps = { asset: Asset; placement: Placement }
 
-export function CanvasCropGuide({ asset, placement }: CropGuideProps) {
+export function CanvasCropGuide({ asset, placement }: CanvasCropGuideProps) {
   const image = useOriginal(asset)
   if (!image) return null
 
@@ -120,6 +120,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)
+  const selectionRect = selected ? outline(imageRect, note) : undefined
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
@@ -199,7 +200,6 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
     }
   }
 
-  const handleProps = { fill: surface, stroke: accent, draggable: movable, dragCancelled, placementId: id }
   const memoGestureId = Symbol()
 
   function memoDrag(memo: Memo, startFrame: Frame) {
@@ -246,14 +246,16 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
           setDragOrigin(undefined)
         }}
       >
-        <Image image={image} {...imageRect} crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
+        <Image image={image} x={imageRect.x} y={imageRect.y} width={imageRect.width} height={imageRect.height}
+          crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
           opacity={(displayedPlacement.opacity ?? defaultOpacity) / 100} onDblClick={openInspector} />
         {note && (
           <>
-            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo}
+            <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" onDblClick={editMemo} onDblTap={editMemo}
               fill={displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()}
+              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={memoBody}
+                fill={theme.getPropertyValue("--text").trim()}
                 fontFamily={theme.getPropertyValue("--memo-font-family").trim()}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
                 lineHeight={Number(theme.getPropertyValue("--memo-line-height"))}
@@ -261,25 +263,29 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             )}
           </>
         )}
-        {selected && <>
-          <Rect {...outline(imageRect, note)} fillEnabled={false} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
+        {selectionRect && <>
+          <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
+            fillEnabled={false} stroke={accent} strokeWidth={selectionStroke} strokeScaleEnabled={false} />
           {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={accent} strokeWidth={seamStroke}
             strokeScaleEnabled={false} listening={false} />}
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
             const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
-            return <ResizeHandle key={key} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
+            return <ResizeHandle key={key} point={pointAt(imageRect)} fill={surface} stroke={accent} draggable={movable}
+              placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {sides.map((side) => {
             const pointAt = (frame: Frame) => edgePoint(frame, side)
             const axisDelta = (delta: Point) => side === "left" || side === "right" ? delta.x : delta.y
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
             const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
-            return <ResizeHandle key={side} {...handleProps} point={pointAt(imageRect)} {...imageDrag(move, crop, pointAt)} />
+            return <ResizeHandle key={side} point={pointAt(imageRect)} fill={surface} stroke={accent} draggable={movable}
+              placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
-            <ResizeHandle {...handleProps} point={edgePoint(note, displayedMemo.side)} {...memoDrag(displayedMemo, baseNote)} />
+            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={surface} stroke={accent} draggable={movable}
+              placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}
         </>}
       </Group>
