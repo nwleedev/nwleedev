@@ -235,6 +235,14 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await waitForFocus(page, "이미지 내보내기")
 })
 
+async function narrowExportRange(page: Page, panel: Locator) {
+  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
+  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+  await range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" }).press("Shift+ArrowLeft")
+  await range.getByRole("button", { name: "적용", exact: true }).click()
+  await range.waitFor({ state: "hidden" })
+}
+
 test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async (t) => {
   const page = await openEditor(t)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
@@ -246,11 +254,7 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   await trigger.click()
   const originalSize = await outputSize.textContent()
   assert.ok(originalSize)
-  await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
-  const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
-  await range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" }).press("Shift+ArrowLeft")
-  await range.getByRole("button", { name: "적용", exact: true }).click()
-  await range.waitFor({ state: "hidden" })
+  await narrowExportRange(page, panel)
   const appliedSize = await outputSize.textContent()
   assert.ok(appliedSize)
   assert.notEqual(appliedSize, originalSize)
@@ -287,6 +291,50 @@ async function openPhotoProperties(page: Page) {
   await page.mouse.dblclick(photo.x, photo.y)
   return page.getByRole("complementary", { name: "이미지 속성" })
 }
+
+test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위와 미리보기 배율이 초기화된다", async (t) => {
+  const page = await openEditor(t)
+  const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const outputSize = panel.getByText(/^\d+ × \d+px$/)
+  const previewZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
+  const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
+  const edits = [
+    async (inspector: Locator) => {
+      const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
+      await opacity.fill("40")
+      await opacity.press("Enter")
+    },
+    async (inspector: Locator) => {
+      await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
+      const color = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+      const code = color.getByRole("textbox", { name: "색상 코드", exact: true })
+      await code.fill("#2A6BCD")
+      await code.press("Tab")
+      await page.keyboard.press("Escape")
+      await color.waitFor({ state: "hidden" })
+    },
+  ]
+
+  await trigger.click()
+  const defaultSize = await outputSize.textContent()
+  assert.ok(defaultSize)
+
+  for (const edit of edits) {
+    await narrowExportRange(page, panel)
+    await panel.getByRole("button", { name: "미리보기 확대", exact: true }).click()
+    assert.notEqual(await outputSize.textContent(), defaultSize)
+    assert.equal(await previewZoom.textContent(), "125%")
+    await close.click()
+    await panel.waitFor({ state: "hidden" })
+
+    await edit(await openPhotoProperties(page))
+    await trigger.click()
+    await panel.getByRole("img", { name: "내보내기 미리보기", exact: true }).waitFor()
+    assert.equal(await outputSize.textContent(), defaultSize)
+    assert.equal(await previewZoom.textContent(), "100%")
+  }
+})
 
 async function cropRightHalf(inspector: Locator) {
   await inspector.getByLabel("자르기", { exact: true }).click()

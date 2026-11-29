@@ -78,6 +78,28 @@ test("이미지 배치나 메모 본문이 바뀌면 이전 내보내기 범위�
   }
 })
 
+test("이미지 불투명도를 바꾸면 이전 내보내기 범위를 버린다", () => {
+  const bodies = new Map([[memo.id, "붉은 암벽"]])
+  const state = { contentKey: exportContentKey(document, bodies), applied: chosenBounds }
+  const edited = { ...document, placements: [{ ...placement, opacity: 40 }] }
+  const editedKey = exportContentKey(edited, bodies)
+
+  assert.deepEqual(selectionForContent(state, editedKey), { contentKey: editedKey })
+})
+
+test("메모 배경색을 바꾸면 이전 범위를 버리고 같은 색상의 대소문자 표기는 유지한다", () => {
+  const bodies = new Map([[memo.id, "붉은 암벽"]])
+  const before = { ...document, memos: [{ ...memo, backgroundColor: "#225588" }] }
+  const state = { contentKey: exportContentKey(before, bodies), applied: chosenBounds }
+  const edited = { ...document, memos: [{ ...memo, backgroundColor: "#2A6BCD" }] }
+  const editedKey = exportContentKey(edited, bodies)
+
+  assert.deepEqual(selectionForContent(state, editedKey), { contentKey: editedKey })
+  const saved = { contentKey: editedKey, applied: chosenBounds }
+  const sameColor = { ...document, memos: [{ ...memo, backgroundColor: "#2a6bcd" }] }
+  assert.deepEqual(selectionForContent(saved, exportContentKey(sameColor, bodies)), saved)
+})
+
 test("전체 화면에서 초안을 바꿔도 적용한 사각형은 유지된다", () => {
   const key = "content"
   const applied = { contentKey: key, applied: chosenBounds }

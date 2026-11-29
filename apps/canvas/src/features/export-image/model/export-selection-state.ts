@@ -28,6 +28,7 @@ export function exportContentKey(document: ProjectDocument, memoBodies: Readonly
       memo.width,
       memo.height,
       memo.fontSize ?? 16,
+      memo.backgroundColor?.toUpperCase(),
       Boolean(memo.hidden),
       memoBodies.get(memo.id) ?? "",
     ]
@@ -46,6 +47,7 @@ export function exportContentKey(document: ProjectDocument, memoBodies: Readonly
       Boolean(placement.keepRatio),
       placement.crop ? [placement.crop.x, placement.crop.y, placement.crop.width, placement.crop.height] : null,
       placement.quality / 100,
+      placement.opacity,
       memoContent ?? null,
     ]]
   })
