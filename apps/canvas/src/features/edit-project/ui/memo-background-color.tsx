@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { Button } from "react-aria-components/Button"
 import { ColorArea } from "react-aria-components/ColorArea"
 import { ColorField } from "react-aria-components/ColorField"
@@ -14,7 +14,7 @@ import { SliderThumb, SliderTrack } from "react-aria-components/Slider"
 
 import { defaultMemoBackgroundColor, type Memo } from "@/entities/project"
 
-import { useEditMemo } from "../operations"
+import { useMemoBackgroundSave } from "../model/use-memo-background-save"
 
 import "./memo-background-color.css"
 
@@ -25,11 +25,9 @@ function hexColor(color: Color) {
 }
 
 export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
-  const { updateMemoBackgroundColor } = useEditMemo()
   const [draftColor, setDraftColor] = useState<Color>()
-  const [failed, setFailed] = useState(false)
-  const latestColor = useRef<string | undefined>(undefined)
   const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
+  const { failed, save } = useMemoBackgroundSave(memo.id, backgroundColor)
   const pickerColor = draftColor ?? parseColor(backgroundColor)
   const displayedColor = hexColor(pickerColor)
 
@@ -39,24 +37,8 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
 
   function commitColor(color: Color | null) {
     if (!color) return
-    const value = hexColor(color)
     setDraftColor(color)
-    setFailed(false)
-    if (value === latestColor.current) return
-    if (value === backgroundColor.toUpperCase() && latestColor.current === undefined) return
-
-    latestColor.current = value
-    void updateMemoBackgroundColor(memo.id, value).then(
-      () => {
-        if (latestColor.current !== value) return
-        latestColor.current = undefined
-      },
-      () => {
-        if (latestColor.current !== value) return
-        latestColor.current = undefined
-        setFailed(true)
-      },
-    )
+    void save(hexColor(color))
   }
 
   return (
