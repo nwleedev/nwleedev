@@ -1,7 +1,7 @@
-import { Image as ImageIcon, ImageOff, LoaderCircle } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
-import { BlobImage } from "@/shared/ui"
+import { ImageThumbnail } from "@/shared/ui"
 
 import { useReadPreview, type PreviewImage } from "./preview-context"
 
@@ -44,23 +44,9 @@ export function CardPreview({ id }: CardPreviewProps) {
           <LoaderCircle className="status-progress" aria-hidden="true" />
         </span>
       )}
-      {previews === null && <PreviewError />}
-      {previews?.length === 0 && (
-        <span role="img" aria-label="이미지 없음">
-          <ImageIcon aria-hidden="true" />
-        </span>
-      )}
-      {previews?.map(({ id: imageId, blob }) => blob
-        ? <BlobImage key={imageId} original={blob} alt="" />
-        : <PreviewError key={imageId} />)}
+      {previews === null && <ImageThumbnail original={null} alt="" />}
+      {previews?.length === 0 && <ImageThumbnail alt="" />}
+      {previews?.map(({ id: imageId, blob }) => <ImageThumbnail key={imageId} original={blob ?? null} alt="" />)}
     </div>
-  )
-}
-
-function PreviewError() {
-  return (
-    <span className="project-card-preview-error" role="img" aria-label="미리보기를 불러오지 못했습니다.">
-      <ImageOff aria-hidden="true" />
-    </span>
   )
 }

@@ -94,7 +94,7 @@
   color: var(--muted);
 }
 
-.project-card-preview > .project-card-preview-error {
+.project-card-preview > [data-error] {
   color: var(--error);
 }
 

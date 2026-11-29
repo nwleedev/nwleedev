@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react"
 
-type BlobImageProps = { original: Blob; alt: string }
+type BlobImageProps = { original: Blob; alt: string; onError?: () => void }
 
-export function BlobImage({ original, alt }: BlobImageProps) {
+export function BlobImage({ original, alt, onError }: BlobImageProps) {
   const image = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
@@ -13,5 +13,5 @@ export function BlobImage({ original, alt }: BlobImageProps) {
     return () => URL.revokeObjectURL(url)
   }, [original])
 
-  return <img ref={image} alt={alt} />
+  return <img ref={image} alt={alt} onError={onError} />
 }

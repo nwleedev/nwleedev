@@ -4,7 +4,7 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/T
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
-import { BlobImage, IconButton, PanelHeading } from "@/shared/ui"
+import { IconButton, ImageThumbnail, PanelHeading } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -116,7 +116,7 @@ function SelectionSummary({ asset }: SelectionSummaryProps) {
   const name = asset.name ?? (asset.original instanceof File ? asset.original.name : "")
   return (
     <div className="editor-selection">
-      <BlobImage original={original} alt="선택한 이미지" />
+      <ImageThumbnail original={original} alt="선택한 이미지" />
       <div><strong>{name || "이름 없는 이미지"}</strong></div>
     </div>
   )

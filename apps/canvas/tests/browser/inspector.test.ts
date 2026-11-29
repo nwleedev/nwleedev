@@ -444,6 +444,13 @@ test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하�
   assert.equal(await panel.getByRole("img", { name: "선택한 이미지", exact: true }).count(), 1)
   assert.equal(await panel.getByText("same.png", { exact: true }).count(), 1)
 
+  await panel.getByRole("img", { name: "선택한 이미지", exact: true }).evaluate((element) => {
+    if (!(element instanceof HTMLImageElement)) throw new Error("Thumbnail is unavailable")
+    element.src = "data:image/png;base64,AA=="
+  })
+  await panel.getByRole("img", { name: "미리보기를 불러오지 못했습니다.", exact: true }).waitFor()
+  assert.ok(await panel.getByText("same.png", { exact: true }).isVisible())
+
   const redBounds = await imageBounds(page, red)
   const settings = panel.getByRole("region", { name: "이미지 속성 설정" })
   const scrollBefore = await settings.evaluate((element) => {

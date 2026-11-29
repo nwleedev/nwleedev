@@ -1,4 +1,5 @@
 export { BlobImage } from "./blob-image"
+export { ImageThumbnail } from "./image-thumbnail"
 export { Choice } from "./choice"
 
 export { PercentSlider } from "./percent-slider"

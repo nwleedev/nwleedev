@@ -427,12 +427,18 @@
   color: var(--muted);
 }
 
-.editor-selection img {
+.editor-selection :is(img, .image-thumbnail-placeholder) {
   flex: none;
   inline-size: 3rem;
   block-size: 3rem;
   object-fit: contain;
   background: var(--placeholder);
+}
+
+.editor-selection .image-thumbnail-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--error);
 }
 
 .editor-selection > div {
