@@ -1,37 +1,18 @@
 import { useEffect, useEffectEvent, useState } from "react"
 
 import type { Asset } from "@/entities/project"
+import { loadImage } from "@/shared/image"
 
-type Original = {
-  image: HTMLImageElement
-  ready: Promise<void>
-  consumers: number
-  dispose: () => void
-}
+type Original = ReturnType<typeof loadImage> & { consumers: number }
 
 const originals = new Map<string, Original>()
-
-function loadOriginal(blob: Blob): Original {
-  const url = URL.createObjectURL(blob)
-  const image = new Image()
-  image.src = url
-  return {
-    image,
-    ready: image.decode(),
-    consumers: 0,
-    dispose() {
-      image.removeAttribute("src")
-      URL.revokeObjectURL(url)
-    },
-  }
-}
 
 export function useOriginal({ id, original }: Asset) {
   const readOriginal = useEffectEvent(() => original)
   const [decoded, setDecoded] = useState<{ id: string; image: HTMLImageElement }>()
 
   useEffect(() => {
-    const resource = originals.get(id) ?? loadOriginal(readOriginal())
+    const resource = originals.get(id) ?? { ...loadImage(readOriginal()), consumers: 0 }
     originals.set(id, resource)
     resource.consumers++
     let active = true
