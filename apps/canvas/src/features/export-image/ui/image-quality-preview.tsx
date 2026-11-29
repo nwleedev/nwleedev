@@ -7,7 +7,7 @@ const previewWidth = 320
 const previewHeight = 240
 const fullQuality = 1
 
-type Props = {
+type ImageQualityPreviewProps = {
   original: Blob
   width: number
   height: number
@@ -15,7 +15,7 @@ type Props = {
   crop?: ExportImage["crop"]
 }
 
-export function ImageQualityPreview({ original, width, height, quality, crop }: Props) {
+export function ImageQualityPreview({ original, width, height, quality, crop }: ImageQualityPreviewProps) {
   const { x: cropX, y: cropY = 0, width: cropWidth = 0, height: cropHeight = 0 } = crop ?? {}
   const request = useMemo<ExportRequest>(() => {
     const scale = Math.min(fullQuality, previewWidth / width, previewHeight / height)

@@ -10,7 +10,7 @@ const minimumCanvasWidth = 320
 const keyboardStep = 24
 const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as const
 
-type Props = {
+type ExportOffcanvasProps = {
   close: () => void
   children: (requestClose: () => void) => ReactNode
 }
@@ -21,7 +21,7 @@ function availablePanelWidth() {
   return Math.max(0, window.innerWidth - minimumCanvasWidth)
 }
 
-export function ExportOffcanvas({ close, children }: Props) {
+export function ExportOffcanvas({ close, children }: ExportOffcanvasProps) {
   const [isOpen, setIsOpen] = useState(true)
   const [availableWidth, setAvailableWidth] = useState(availablePanelWidth)
   const [width, setWidth] = useState(() => resizePanelWidth(defaultPanelWidth, 0, minimumPanelWidth, availablePanelWidth()))

@@ -3,7 +3,7 @@ import { Rect } from "react-konva"
 
 type Point = { x: number; y: number }
 
-type Props = {
+type ResizeHandleProps = {
   point: Point
   fill: string
   stroke: string
@@ -15,7 +15,7 @@ type Props = {
   onCommit: (delta: Point) => void
 }
 
-type Gesture = Pick<Props, "point" | "onCancel" | "onPreview" | "onCommit">
+type Gesture = Pick<ResizeHandleProps, "point" | "onCancel" | "onPreview" | "onCommit">
 
 const radius = 5
 
@@ -23,7 +23,7 @@ function movement(position: Point, start: Point): Point {
   return { x: position.x - start.x, y: position.y - start.y }
 }
 
-export function ResizeHandle({ point, fill, stroke, draggable, placementId, dragCancelled, onCancel, onPreview, onCommit }: Props) {
+export function ResizeHandle({ point, fill, stroke, draggable, placementId, dragCancelled, onCancel, onPreview, onCommit }: ResizeHandleProps) {
   const gesture = useRef<Gesture>(undefined)
 
   return (

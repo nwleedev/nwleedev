@@ -13,7 +13,7 @@ const sliderHeadroom = 2
 const ratioStep = 0.01
 const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
 
-type Props = {
+type ImageSizeProps = {
   original: Asset
   placement: Placement
   mode: PlacementResizeMode
@@ -44,7 +44,7 @@ function ImageDimensionField({ dimension, placement, mode, draft, onDraftChange,
   </LabeledTextField>
 }
 
-export function ImageSize({ original, placement, mode, save, onModeChange }: Props) {
+export function ImageSize({ original, placement, mode, save, onModeChange }: ImageSizeProps) {
   const [widthDraft, setWidthDraft] = useState<string>()
   const [heightDraft, setHeightDraft] = useState<string>()
   const [draft, setDraft] = useState<number>()

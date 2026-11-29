@@ -3,7 +3,7 @@ import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider"
 
 const maximumPercent = 100
 
-type Props = {
+type PercentSliderProps = {
   label: string
   isDisabled?: boolean
   hideLabel?: boolean
@@ -17,7 +17,7 @@ type Props = {
   onChangeEnd?: (value: number) => void
 }
 
-export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step, formatValue = String, onChange, onChangeEnd }: Props) {
+export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step, formatValue = String, onChange, onChangeEnd }: PercentSliderProps) {
   const range = maxValue - minValue
   const progress = range > 0 ? (value - minValue) / range : 1
   const fill = Math.min(1, Math.max(0, progress)) * maximumPercent

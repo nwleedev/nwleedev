@@ -10,7 +10,7 @@ import { IconButton } from "@/shared/ui"
 import { ExportPreview } from "./export-preview"
 import { PreviewSelection } from "./preview-selection"
 
-type Props = {
+type ExportRangeDialogProps = {
   open: boolean
   contentKey: string
   source: Rect
@@ -27,7 +27,7 @@ function sameRect(left: Rect, right: Rect) {
   return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height
 }
 
-export function ExportRangeDialog({ open, contentKey, source, region, url, loading, onChange, onCancel, onApply, onReset }: Props) {
+export function ExportRangeDialog({ open, contentKey, source, region, url, loading, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {
   const hasCustomRange = !sameRect(region, source)
 
   return (

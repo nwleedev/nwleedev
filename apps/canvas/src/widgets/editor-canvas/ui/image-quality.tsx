@@ -8,9 +8,9 @@ import { PercentSlider } from "@/shared/ui"
 const maximumQuality = 100
 const previewDelay = 120
 
-type Props = { placement: Placement; original: Asset }
+type ImageQualityProps = { placement: Placement; original: Asset }
 
-export function ImageQuality({ placement, original }: Props) {
+export function ImageQuality({ placement, original }: ImageQualityProps) {
   const { updateQuality } = useEditPlacement()
   const [source] = useState(() => original.original)
   const [draft, setDraft] = useState<number>()

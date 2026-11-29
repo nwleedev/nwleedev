@@ -1,0 +1,17 @@
+import { useEffect, useRef } from "react"
+
+type BlobImageProps = { original: Blob; alt: string }
+
+export function BlobImage({ original, alt }: BlobImageProps) {
+  const image = useRef<HTMLImageElement>(null)
+
+  useEffect(() => {
+    const element = image.current
+    if (!element) return
+    const url = URL.createObjectURL(original)
+    element.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [original])
+
+  return <img ref={image} alt={alt} />
+}

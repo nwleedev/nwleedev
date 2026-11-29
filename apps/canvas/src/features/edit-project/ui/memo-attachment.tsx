@@ -12,12 +12,12 @@ const sides = { top: "위", bottom: "아래", right: "오른쪽", left: "왼쪽"
 const chevrons = { top: ChevronUp, bottom: ChevronDown, right: ChevronRight, left: ChevronLeft }
 const directions = Object.keys(sides) as Memo["side"][]
 
-type Props = {
+type MemoAttachmentProps = {
   memo?: Memo
   placementId: string
 }
 
-export function MemoAttachment({ memo, placementId }: Props) {
+export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
   const { setMemoVisibility, updateMemoFontSize, updateMemoSide } = useEditMemo()
   const writing = useRef(false)
   const [pending, setPending] = useState<{ fontSize?: number }>()

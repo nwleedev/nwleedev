@@ -11,14 +11,14 @@ import { bindMemoInput } from "../model/memo-input"
 
 import "./memo-field.css"
 
-type Props = {
+type MemoFieldProps = {
   memoId: string
   fontSize?: number
   updates: readonly MemoUpdate[]
   onClose: () => void
 }
 
-export function MemoField({ memoId, fontSize = defaultMemoFontSize, updates, onClose }: Props) {
+export function MemoField({ memoId, fontSize = defaultMemoFontSize, updates, onClose }: MemoFieldProps) {
   const { preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
   const element = useRef<HTMLTextAreaElement>(null)

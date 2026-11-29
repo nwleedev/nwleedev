@@ -4,12 +4,12 @@ import { NumberField, type NumberFieldProps } from "react-aria-components/Number
 
 import "./number-input.css"
 
-type Props = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled"> & {
+type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled"> & {
   label: string
   unit?: string
 }
 
-export function NumberInput({ label, unit, ...props }: Props) {
+export function NumberInput({ label, unit, ...props }: NumberInputProps) {
   return <NumberField {...props}>
     <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
     <div className="number-input-value">

@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 
 import { IconButton } from "./icon-button"
 
-type Props = {
+type FilePickerProps = {
   accept: string[]
   children: ReactNode
   className?: string
@@ -13,7 +13,7 @@ type Props = {
   onPick: (files: readonly File[]) => void
 }
 
-export function FilePicker({ accept, children, className, disabled, label, multiple = false, onPick }: Props) {
+export function FilePicker({ accept, children, className, disabled, label, multiple = false, onPick }: FilePickerProps) {
   return <FileTrigger acceptedFileTypes={accept} onSelect={(files) => {
     if (files) onPick(Array.from(files))
   }} allowsMultiple={multiple}>

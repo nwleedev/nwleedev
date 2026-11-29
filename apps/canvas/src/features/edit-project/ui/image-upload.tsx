@@ -5,9 +5,9 @@ import { FilePicker } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
-type Props = { onAdded: (id: string) => void }
+type ImageUploadProps = { onAdded: (id: string) => void }
 
-export function ImageUpload({ onAdded }: Props) {
+export function ImageUpload({ onAdded }: ImageUploadProps) {
   const { addImages } = useEditPlacement()
   const [pending, setPending] = useState(false)
   const [failedNames, setFailedNames] = useState<string[]>([])

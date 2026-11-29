@@ -10,14 +10,14 @@ const handles = [
 ] as const
 const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const
 
-type Props = { source: Rect; region: Rect; onChange: (rect: Rect) => void }
+type PreviewSelectionProps = { source: Rect; region: Rect; onChange: (rect: Rect) => void }
 type Drag = { id: number; x: number; y: number; handle: Handle; region: Rect; scaleX: number; scaleY: number }
 
 function percent(value: number, size: number) {
   return `${100 * value / size}%`
 }
 
-export function PreviewSelection({ source, region, onChange }: Props) {
+export function PreviewSelection({ source, region, onChange }: PreviewSelectionProps) {
   const surface = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag>(null)
   const [draft, setDraft] = useState<Rect>()
