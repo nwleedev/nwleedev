@@ -8,7 +8,7 @@ import { usePrepareArchive } from "./archive-context"
 import { maxOriginals, OriginalCountExceeded } from "./model/limits"
 
 type ProjectDownloadProps = {
-  beforeDownload: () => Promise<void>
+  beforeDownload: () => Promise<unknown>
 }
 
 export function ProjectDownload({ beforeDownload }: ProjectDownloadProps) {

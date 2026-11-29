@@ -96,7 +96,7 @@ export function Editor({ document }: EditorProps) {
           <div className="editor-mode-slot" ref={setModeHost} />
           <div className="editor-export-slot">
             <ImageExportTrigger active={output.active} isDisabled={output.pending} triggerRef={output.trigger}
-              onPress={() => { void output.toggle() }} />
+              onPress={output.toggle} />
           </div>
         </EditorToolbar>
         <div className="editor-document" ref={titleArea}>
@@ -104,7 +104,7 @@ export function Editor({ document }: EditorProps) {
         </div>
         <div className="editor-file-actions" role="group" aria-label="파일 작업">
           <div className="editor-archive-slot">
-            <ProjectDownload beforeDownload={async () => { await readReadyRevision() }} />
+            <ProjectDownload beforeDownload={readReadyRevision} />
           </div>
         </div>
       </header>
