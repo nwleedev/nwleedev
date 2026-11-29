@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useState } from "react"
 
 import type { ChangedSize, PlacementGeometry, PlacementResizeMode, ProjectDocument } from "@/entities/project"
 
@@ -36,7 +36,7 @@ export function usePlacementEditing(document: ProjectDocument) {
     select(next)
   }
 
-  async function editPlacement(id: string, change: PlacementGeometry) {
+  const editPlacement = useCallback(async (id: string, change: PlacementGeometry) => {
     try {
       const revision = await updatePlacement(id, change)
       setPlacementFailed(false)
@@ -45,9 +45,9 @@ export function usePlacementEditing(document: ProjectDocument) {
       setPlacementFailed(true)
       return false
     }
-  }
+  }, [updatePlacement])
 
-  async function resizeMemo(id: string, size: ChangedSize) {
+  const resizeMemo = useCallback(async (id: string, size: ChangedSize) => {
     try {
       const revision = await updateMemoSize(id, size)
       setMemoResizeFailed(false)
@@ -56,7 +56,7 @@ export function usePlacementEditing(document: ProjectDocument) {
       setMemoResizeFailed(true)
       return false
     }
-  }
+  }, [updateMemoSize])
 
   async function selectResizeMode(mode: PlacementResizeMode) {
     if (!selectedId) return

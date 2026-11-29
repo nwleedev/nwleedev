@@ -2,16 +2,25 @@ import { createContext, useContext } from "react"
 
 import type { usePlacementEditing } from "@/features/edit-project"
 
-type ObjectEditing = Pick<ReturnType<typeof usePlacementEditing>,
-  "placement" | "original" | "memo" | "resizeMode" | "editPlacement" | "resizeMemo" | "selectResizeMode"
-> & {
+type PlacementEditing = ReturnType<typeof usePlacementEditing>
+
+type ObjectActions = Pick<PlacementEditing, "editPlacement" | "resizeMemo"> & {
   openInspector: () => void
 }
 
-export const ObjectEditingContext = createContext<ObjectEditing | undefined>(undefined)
+type SelectedObject = Pick<PlacementEditing, "placement" | "original" | "memo" | "resizeMode" | "selectResizeMode">
 
-export function useObjectEditing() {
-  const editing = useContext(ObjectEditingContext)
-  if (!editing) throw new Error("Object editing requires an editor")
-  return editing
+export const ObjectActionsContext = createContext<ObjectActions | undefined>(undefined)
+export const SelectedObjectContext = createContext<SelectedObject | undefined>(undefined)
+
+export function useObjectActions() {
+  const actions = useContext(ObjectActionsContext)
+  if (!actions) throw new Error("Object actions require an editor")
+  return actions
+}
+
+export function useSelectedObject() {
+  const object = useContext(SelectedObjectContext)
+  if (!object) throw new Error("Object selection requires an editor")
+  return object
 }

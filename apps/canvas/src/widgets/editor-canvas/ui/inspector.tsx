@@ -6,7 +6,7 @@ import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
 import { BlobImage, IconButton, PanelHeading } from "@/shared/ui"
 
-import { useObjectEditing } from "../model/object-editing"
+import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
 
 type InspectorSection = "image" | "memo"
@@ -28,7 +28,7 @@ type InspectorGroupProps = {
 type SelectionSummaryProps = { asset: Asset }
 
 export function Inspector({ mobile, open, close, closeRef, panelRef }: InspectorProps) {
-  const { original } = useObjectEditing()
+  const { original } = useSelectedObject()
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
@@ -92,7 +92,8 @@ function InspectorGroup({ title, label, children }: InspectorGroupProps) {
 }
 
 function ImageSettings() {
-  const { original, placement, resizeMode, selectResizeMode, editPlacement } = useObjectEditing()
+  const { original, placement, resizeMode, selectResizeMode } = useSelectedObject()
+  const { editPlacement } = useObjectActions()
   if (!placement || !original) return null
   return (
     <>
@@ -105,7 +106,7 @@ function ImageSettings() {
 }
 
 function MemoSettings() {
-  const { memo, placement } = useObjectEditing()
+  const { memo, placement } = useSelectedObject()
   return placement && <MemoAttachment key={"attachment:" + placement.id} memo={memo} placementId={placement.id} />
 }
 

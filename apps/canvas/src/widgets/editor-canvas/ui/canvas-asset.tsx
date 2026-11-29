@@ -3,7 +3,7 @@ import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
-import { useObjectEditing } from "../model/object-editing"
+import { useObjectActions } from "../model/object-editing"
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { useOriginal } from "../model/use-original"
@@ -95,7 +95,7 @@ export function CanvasCropGuide({ asset, placement }: CropGuideProps) {
 }
 
 export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode, movable, dragCancelled, revision }: CanvasAssetProps) {
-  const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectEditing()
+  const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectActions()
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()

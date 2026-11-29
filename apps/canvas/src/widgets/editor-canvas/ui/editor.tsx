@@ -1,7 +1,7 @@
 import { Download, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import type { Ref } from "react"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -10,7 +10,7 @@ import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
 import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
-import { ObjectEditingContext } from "../model/object-editing"
+import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
 import { IconButton } from "@/shared/ui"
@@ -77,6 +77,10 @@ export function Editor({ document }: EditorProps) {
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
+  const openInspector = inspector.openOnDesktop
+  const objectActions = useMemo(() => ({
+    editPlacement, resizeMemo, openInspector,
+  }), [editPlacement, resizeMemo, openInspector])
 
   async function readReadyRevision() {
     await flushMemos()
@@ -84,10 +88,7 @@ export function Editor({ document }: EditorProps) {
   }
 
   return (
-    <ObjectEditingContext value={{
-      placement, original, memo, resizeMode, editPlacement, resizeMemo, selectResizeMode,
-      openInspector: inspector.openOnDesktop,
-    }}>
+    <ObjectActionsContext value={objectActions}>
       <header className="editor-header">
         <EditorToolbar>
           <ImageUpload onAdded={selectPlacement} />
@@ -149,15 +150,19 @@ export function Editor({ document }: EditorProps) {
           close={output.close}
           desktop={!mobile}
         />
-        {!output.active && <Inspector
-          panelRef={inspectorPanel}
-          mobile={mobile}
-          open={inspector.open && Boolean(placement)}
-          closeRef={inspector.closeButton}
-          close={inspector.close}
-        />}
+        {!output.active && (
+          <SelectedObjectContext value={{ placement, original, memo, resizeMode, selectResizeMode }}>
+            <Inspector
+              panelRef={inspectorPanel}
+              mobile={mobile}
+              open={inspector.open && Boolean(placement)}
+              closeRef={inspector.closeButton}
+              close={inspector.close}
+            />
+          </SelectedObjectContext>
+        )}
       </div>
       <UnsavedMemos values={unsaved} />
-    </ObjectEditingContext>
+    </ObjectActionsContext>
   )
 }

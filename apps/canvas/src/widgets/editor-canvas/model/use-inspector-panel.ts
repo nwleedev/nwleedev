@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 
 export function useInspectorPanel(mobile: boolean) {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -36,10 +36,14 @@ export function useInspectorPanel(mobile: boolean) {
     setDesktopOpen(false)
   }
 
+  const openOnDesktop = useCallback(() => {
+    if (!mobile) setDesktopOpen(true)
+  }, [mobile])
+
   return {
     open: mobile ? mobileOpen : desktopOpen,
     mobileOpen: mobile && mobileOpen,
-    openOnDesktop: () => { if (!mobile) setDesktopOpen(true) },
+    openOnDesktop,
     openOnMobile: () => setMobileOpen(true),
     closeForEmptySelection,
     workspace,
