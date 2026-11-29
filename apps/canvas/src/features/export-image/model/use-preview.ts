@@ -33,26 +33,39 @@ export function usePreview(request: ExportRequest | undefined) {
   useEffect(() => {
     if (!request) return
     const controller = new AbortController()
+    let decodingUrl: string | undefined
+
+    function revokeDecodingUrl() {
+      if (decodingUrl === undefined) return
+      URL.revokeObjectURL(decodingUrl)
+      decodingUrl = undefined
+    }
+
     void render(request, controller.signal).then(async (result) => {
       if (controller.signal.aborted) return
       if (result.blob.size <= maximumExportBytes) {
         const url = URL.createObjectURL(result.blob)
-        const image = new Image()
-        image.src = url
+        decodingUrl = url
         try {
+          const image = new Image()
+          image.src = url
           await image.decode()
           if (controller.signal.aborted) return
           imageUrls.current.add(url)
+          decodingUrl = undefined
           setImageUrl(url)
         } finally {
-          if (!imageUrls.current.has(url)) URL.revokeObjectURL(url)
+          revokeDecodingUrl()
         }
       }
       setPreview({ request, result })
     }).catch(() => {
       if (!controller.signal.aborted) setPreview({ request, failed: true })
     })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      revokeDecodingUrl()
+    }
   }, [request, render])
 
   const current = request && preview?.request === request ? preview : undefined
