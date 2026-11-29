@@ -30,7 +30,7 @@ async function upload(page: Page) {
 }
 
 async function renderedObject(page: Page) {
-  return page.locator(".editor-stage canvas").first().evaluate(async (node, color) => {
+  return page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas:visible").evaluate(async (node, color) => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     if (!(node instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
     const context = node.getContext("2d")
@@ -112,7 +112,7 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, ca
   await page.mouse.move(x + dx, y + dy, { steps: 10 })
   const during = await renderedObject(page)
   if (cancel) {
-    await page.locator(".editor-stage canvas").first().evaluate((node) => {
+    await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas:visible").evaluate((node) => {
       node.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1, pointerType: "mouse" }))
     })
   }

@@ -132,7 +132,7 @@ async function readSvgExport(page: Page, panel: Locator) {
 
 test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 초점 복귀를 제공한다", async (t) => {
   const page = await openEditor(t)
-  const canvas = page.locator('[role="region"][aria-label="캔버스"]')
+  const canvas = page.getByRole("region", { name: "캔버스", exact: true })
   const before = await canvas.boundingBox()
   assert.ok(before)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
