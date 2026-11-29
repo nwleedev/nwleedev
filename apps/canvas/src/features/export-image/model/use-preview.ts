@@ -7,7 +7,7 @@ import type { ExportRequest, ExportResult } from "./request"
 
 type Preview = { request: ExportRequest; result: ExportResult } | { request: ExportRequest; failed: true }
 
-export function usePreview(request: ExportRequest | undefined, { showImage = true } = {}) {
+export function usePreview(request: ExportRequest | undefined) {
   const render = useRenderExport()
   const [preview, setPreview] = useState<Preview>()
   const [imageUrl, setImageUrl] = useState<string>()
@@ -35,7 +35,7 @@ export function usePreview(request: ExportRequest | undefined, { showImage = tru
     const controller = new AbortController()
     void render(request, controller.signal).then(async (result) => {
       if (controller.signal.aborted) return
-      if (showImage && result.blob.size <= maximumExportBytes) {
+      if (result.blob.size <= maximumExportBytes) {
         const url = URL.createObjectURL(result.blob)
         const image = new Image()
         image.src = url
@@ -53,7 +53,7 @@ export function usePreview(request: ExportRequest | undefined, { showImage = tru
       if (!controller.signal.aborted) setPreview({ request, failed: true })
     })
     return () => controller.abort()
-  }, [request, render, showImage])
+  }, [request, render])
 
   const current = request && preview?.request === request ? preview : undefined
   return { current, imageUrl: request ? imageUrl : undefined }
