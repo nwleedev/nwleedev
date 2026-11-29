@@ -253,6 +253,7 @@ async function chooseSort(page: Page, name: string) {
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
   await page.waitForURL(origin + "/")
+  await page.getByRole("heading", { name: "이 브라우저의 프로젝트", exact: true }).waitFor()
 }
 
 async function downloadArchive(page: Page) {
@@ -550,7 +551,8 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     assert.notEqual(restored, existing)
     await imagePoint(page, color)
     const otherCards = observer.getByRole("link", { name: /제목 없는 프로젝트/ })
-    await otherCards.nth(1).waitFor()
+    const restoredDestination = new URL(restored).pathname
+    await otherCards.and(observer.locator(`[href="${restoredDestination}"]`)).waitFor()
     assert.deepEqual(new Set(await otherCards.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href))),
       new Set([existing, restored]))
     await returnToList(page)
