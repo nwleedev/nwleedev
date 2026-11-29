@@ -26,7 +26,6 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     addImages: (files) => commitTracked("image-upload", uploadImages(files, readImage, (image, memoVisible) =>
       projects.addImage(projectId, { ...image, projectId }, memoVisible),
     )),
-    renameImage: (id, name) => commitTracked(`name:${id}`, projects.renameImage(projectId, id, name)),
     updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
     updateOpacity: (id, opacity) => commitTracked(`opacity:${id}`, projects.updateOpacity(projectId, id, opacity)),
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),

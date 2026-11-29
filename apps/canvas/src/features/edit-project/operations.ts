@@ -8,7 +8,6 @@ export type SaveMemo = (update: MemoUpdate) => Promise<void>
 type SaveProjectTitle = (title: string) => Promise<void>
 export type EditPlacement = {
   addImages: (files: readonly File[]) => ReturnType<typeof uploadImages>
-  renameImage: (id: string, name: string) => Promise<void>
   updateQuality: (id: string, quality: number) => Promise<void>
   updateOpacity: (id: string, opacity: number) => Promise<void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>

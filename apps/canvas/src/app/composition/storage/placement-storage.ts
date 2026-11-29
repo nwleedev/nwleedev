@@ -1,4 +1,4 @@
-import { applyPlacementDimension, applyPlacementGeometry, attachMemo, defaultOpacity, maximumQuality, placeOriginal, validateAsset, validateImageName, validateOpacity, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
+import { applyPlacementDimension, applyPlacementGeometry, attachMemo, defaultOpacity, maximumQuality, placeOriginal, validateAsset, validateOpacity, validatePlacementGeometry, validateQuality, type Asset, type Placement, type PlacementGeometry } from "@/entities/project"
 
 import type { createCommitEdit } from "./commit-edit"
 import { deletePlacementRecords, keyPrefix } from "./placement-records"
@@ -15,18 +15,6 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         await placements.add(placement)
         const memo = attachMemo(crypto.randomUUID(), placement)
         await tx.objectStore("memos").add(memoVisible ? memo : { ...memo, hidden: true })
-        return true
-      })
-    },
-
-    async renameImage(projectId: string, assetId: string, name: string) {
-      const nextName = validateImageName(name)
-      await commitEdit(projectId, async (tx) => {
-        const assets = tx.objectStore("assets")
-        const asset = await assets.get([projectId, assetId])
-        if (!asset) throw new Error("Image no longer exists")
-        if (asset.name === nextName) return false
-        await assets.put({ ...asset, name: nextName })
         return true
       })
     },

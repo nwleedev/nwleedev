@@ -89,9 +89,3 @@ export function attachMemo(id: string, placement: Placement): Memo {
     backgroundColor: defaultMemoBackgroundColor,
   }
 }
-
-export function validateImageName(name: string): string {
-  const trimmed = name.trim()
-  if (!trimmed) throw new Error("Invalid image name")
-  return trimmed
-}
