@@ -1,4 +1,6 @@
-import type { ProjectDocument, Rect } from "@/entities/project"
+import { defaultMemoFontSize, type ProjectDocument, type Rect } from "@/entities/project"
+
+import { mapPlacedAssets } from "./placed-assets"
 
 export const defaultPreviewZoom = 100
 
@@ -16,24 +18,20 @@ export type ExportSelectionAction =
   | { type: "apply"; bounds: Rect }
 
 export function exportContentKey(document: ProjectDocument, memoBodies: ReadonlyMap<string, string>): string {
-  const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.map((memo) => [memo.placementId, memo]))
-  const content = [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
-    const asset = assets.get(placement.assetId)
-    if (!asset) return []
-
+  const content = mapPlacedAssets(document, (placement, asset) => {
     const memo = memos.get(placement.id)
     const memoContent = memo && [
       memo.side,
       memo.width,
       memo.height,
-      memo.fontSize ?? 16,
+      memo.fontSize ?? defaultMemoFontSize,
       memo.backgroundColor?.toUpperCase(),
       Boolean(memo.hidden),
       memoBodies.get(memo.id) ?? "",
     ]
 
-    return [[
+    return [
       asset.id,
       asset.mimeType,
       asset.originalWidth,
@@ -49,7 +47,7 @@ export function exportContentKey(document: ProjectDocument, memoBodies: Readonly
       placement.quality / 100,
       placement.opacity,
       memoContent ?? null,
-    ]]
+    ]
   })
 
   return JSON.stringify(content)

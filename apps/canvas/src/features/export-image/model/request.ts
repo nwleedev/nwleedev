@@ -2,6 +2,8 @@ import { attachedMemoRect, defaultMemoBackgroundColor, defaultOpacity, readMemoB
 
 import { exportBounds } from "@/shared/export"
 
+import { mapPlacedAssets } from "./placed-assets"
+
 export type ExportFormat = "png" | "jpg" | "svg"
 export type MemoTypography = { fontFamily: string; lineHeightRatio: number }
 export type Region = { kind: "rectangle" | "ellipse" | "freehand"; points: readonly { x: number; y: number }[] }
@@ -33,23 +35,20 @@ type ExportImagesOptions = {
 }
 
 export function exportImages(document: ProjectDocument, { includeMemos = true, memoBodies }: ExportImagesOptions = {}): ExportImage[] {
-  const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = includeMemos ? new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])) : undefined
   const bodies = memos?.size ? (memoBodies ?? readMemoBodies(document.memoUpdates)) : undefined
-  return [...document.placements].sort((a, b) => a.zIndex - b.zIndex).flatMap((placement) => {
-    const asset = assets.get(placement.assetId)
-    if (!asset) return []
+  return mapPlacedAssets(document, (placement, asset) => {
     const { id, x, y, width, height, quality, crop, opacity } = placement
     const rect = { x, y, width, height }
     const memo = memos?.get(id)
     const item = { id, rect, original: asset.original, quality: quality / 100, opacity: (opacity ?? defaultOpacity) / 100, crop }
-    if (!memo) return [item]
-    return [{ ...item, memo: {
+    if (!memo) return item
+    return { ...item, memo: {
       rect: attachedMemoRect(rect, memo),
       body: bodies?.get(memo.id) ?? "",
       fontSize: memo.fontSize,
       backgroundColor: memo.backgroundColor ?? defaultMemoBackgroundColor,
-    } }]
+    } }
   })
 }
 
