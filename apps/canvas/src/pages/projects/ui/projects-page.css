@@ -11,7 +11,8 @@
   border-bottom: 1px solid var(--line);
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .projects-header {
     justify-content: flex-end;
   }
