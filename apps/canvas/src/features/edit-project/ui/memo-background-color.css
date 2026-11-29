@@ -1,0 +1,164 @@
+.memo-background-color {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.memo-background-color-label {
+  font-size: var(--text-meta);
+}
+
+.memo-background-color-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--space-8);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--space-1);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+}
+
+.memo-background-color-trigger > span {
+  overflow-wrap: anywhere;
+}
+
+.memo-background-color-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.memo-background-color-trigger .react-aria-ColorSwatch {
+  box-sizing: border-box;
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--space-1);
+}
+
+.memo-background-color-popover {
+  z-index: 5;
+  box-sizing: border-box;
+  inline-size: min(17rem, calc(100vw - 3rem));
+  max-block-size: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--space-2);
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+}
+
+.memo-background-color-popover .react-aria-Dialog {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.memo-color-controls {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.memo-color-area {
+  position: relative;
+  min-block-size: min(6rem, 18dvh);
+  border-radius: var(--space-1);
+  touch-action: none;
+}
+
+.memo-color-thumb {
+  box-sizing: border-box;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--text);
+  transform: translate(-50%, -50%);
+}
+
+.memo-color-thumb[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.memo-color-slider {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.memo-color-slider-track {
+  position: relative;
+  min-block-size: var(--space-6);
+}
+
+.memo-color-slider-track::before {
+  position: absolute;
+  inset: calc(50% - 0.375rem) 0 auto;
+  block-size: 0.75rem;
+  border-radius: var(--space-1);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  content: "";
+}
+
+.memo-color-slider-thumb {
+  box-sizing: border-box;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+.memo-color-slider-thumb[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.memo-color-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+@media (max-height: 32rem) {
+  .memo-background-color-popover {
+    padding: var(--space-2);
+  }
+
+  .memo-background-color-popover .react-aria-Dialog,
+  .memo-color-controls {
+    gap: var(--space-2);
+  }
+
+  .memo-color-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+
+  .memo-color-slider,
+  .memo-color-field {
+    min-inline-size: 0;
+  }
+
+  .memo-color-field .control-field {
+    inline-size: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .memo-background-color-trigger,
+  .memo-color-field .control-field {
+    min-block-size: var(--control-touch);
+  }
+
+  .memo-color-slider-track {
+    min-block-size: var(--control-touch);
+  }
+}

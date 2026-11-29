@@ -13,7 +13,9 @@ async function readCardPreview(id: string, signal: AbortSignal) {
   const saved = await projects.readDocument(id)
   if (!saved) return undefined
   signal.throwIfAborted()
-  const images = exportImages(saved, { includeMemos: false }).reverse()
+  const images = exportImages(saved, { includeMemos: false })
+    .map((image) => ({ ...image, opacity: 1 }))
+    .reverse()
   const theme = getComputedStyle(document.documentElement)
   const previews = []
 
@@ -29,7 +31,6 @@ async function readCardPreview(id: string, signal: AbortSignal) {
       format: "png",
       quality: 1,
       ink: theme.getPropertyValue("--text").trim(),
-      paper: theme.getPropertyValue("--surface").trim(),
     }, scale, signal)
     previews.push({ id: image.id, blob })
   }

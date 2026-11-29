@@ -30,7 +30,6 @@ export function ImageQualityPreview({ original, width, height, quality, crop }: 
         crop: cropX === undefined ? undefined : { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
       }],
       ink: theme.getPropertyValue("--text").trim(),
-      paper: theme.getPropertyValue("--surface").trim(),
     }
   }, [original, width, height, quality, cropX, cropY, cropWidth, cropHeight])
   const { current, imageUrl } = usePreview(request)

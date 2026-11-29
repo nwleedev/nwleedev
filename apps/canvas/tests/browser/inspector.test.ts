@@ -48,8 +48,8 @@ async function upload(page: Page, images: readonly Image[], size = { width: 120,
   await (await chooser).setFiles(files)
 }
 
-async function imageBounds(page: Page, color: Color, minLeft?: number): Promise<Bounds> {
-  const result = await page.waitForFunction(({ target, minLeft }) => {
+async function imageBounds(page: Page, color: Color, minLeft?: number, tolerance = 0): Promise<Bounds> {
+  const result = await page.waitForFunction(({ target, minLeft, tolerance }) => {
     const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
     if (!(canvas instanceof HTMLCanvasElement)) return false
     const context = canvas.getContext("2d")
@@ -65,7 +65,9 @@ async function imageBounds(page: Page, color: Color, minLeft?: number): Promise<
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const index = (y * width + x) * 4
-        if (data[index] !== target[0] || data[index + 1] !== target[1] || data[index + 2] !== target[2]) continue
+        if (Math.abs(data[index] - target[0]) > tolerance ||
+          Math.abs(data[index + 1] - target[1]) > tolerance ||
+          Math.abs(data[index + 2] - target[2]) > tolerance) continue
         if (firstX < 0) {
           firstX = x
           firstY = y
@@ -87,15 +89,15 @@ async function imageBounds(page: Page, color: Color, minLeft?: number): Promise<
       firstX: firstX + rect.left,
       firstY: firstY + rect.top,
     }
-  }, { target: color, minLeft })
+  }, { target: color, minLeft, tolerance })
   return result.jsonValue() as Promise<Bounds>
 }
 
-async function fitImage(page: Page, color: Color) {
-  await imageBounds(page, color)
+async function fitImage(page: Page, color: Color, tolerance = 0) {
+  await imageBounds(page, color, undefined, tolerance)
   await page.getByRole("button", { name: "전체 보기", exact: true }).click()
   await paintedFrame(page)
-  return imageBounds(page, color)
+  return imageBounds(page, color, undefined, tolerance)
 }
 
 async function paintedFrame(page: Page) {
@@ -670,4 +672,85 @@ test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄�
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
   assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+})
+
+for (const { viewport, touch } of [
+  { viewport: { width: 1440, height: 460 }, touch: false },
+  { viewport: { width: 320, height: 480 }, touch: true },
+]) {
+  test(`${viewport.width}px 속성 패널에서 메모 배경색 선택기를 화면 안에 열고 Escape로 닫는다`, async (t) => {
+    const { page } = await openEditor(t, viewport, touch)
+    const color: Color = [220, 30, 40]
+    await upload(page, [{ name: "appearance.png", color }])
+    const bounds = await fitImage(page, color)
+    if (touch) {
+      await page.touchscreen.tap(center(bounds).x, center(bounds).y)
+      await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+    } else {
+      await page.mouse.dblclick(center(bounds).x, center(bounds).y)
+    }
+    const panel = page.getByRole("complementary", { name: "이미지 속성" })
+    await panel.waitFor({ state: "visible" })
+    if (touch) await panel.getByRole("tab", { name: "메모", exact: true }).tap()
+    const trigger = panel.getByRole("button", { name: "메모 배경색", exact: true })
+    await trigger.scrollIntoViewIfNeeded()
+    assert.match((await trigger.textContent()) ?? "", /#FFFFFF/i)
+    await trigger.click()
+    const picker = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+    await picker.waitFor({ state: "visible" })
+    const [pickerBox, triggerBox] = await Promise.all([picker.boundingBox(), trigger.boundingBox()])
+    assert.ok(pickerBox && triggerBox)
+    assert.ok(pickerBox.x >= 0 && pickerBox.x + pickerBox.width <= viewport.width)
+    assert.ok(pickerBox.y >= 0 && pickerBox.y + pickerBox.height <= viewport.height)
+    assert.ok(pickerBox.y + pickerBox.height <= triggerBox.y || pickerBox.y >= triggerBox.y + triggerBox.height,
+      JSON.stringify({ viewport, picker: pickerBox, trigger: triggerBox }))
+    await page.keyboard.press("Escape")
+    await picker.waitFor({ state: "hidden" })
+    assert.equal(await panel.isVisible(), true)
+    await trigger.and(page.locator(":focus")).waitFor()
+  })
+}
+
+test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시하고 다시 열어도 유지한다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "appearance.png", color }])
+  const bounds = await fitImage(page, color)
+  await page.mouse.dblclick(center(bounds).x, center(bounds).y)
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
+  assert.equal(await opacity.inputValue(), "100")
+  await opacity.fill("50")
+  await opacity.press("Enter")
+  assert.equal(await opacity.inputValue(), "50")
+
+  const trigger = panel.getByRole("button", { name: "메모 배경색", exact: true })
+  await trigger.click()
+  const picker = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+  const code = picker.getByRole("textbox", { name: "색상 코드", exact: true })
+  await code.fill("#2A6BCD")
+  await code.press("Tab")
+  await page.keyboard.press("Escape")
+  await picker.waitFor({ state: "hidden" })
+  await trigger.getByText(/#2A6BCD/i).waitFor()
+  await page.waitForFunction(({ image, note }) => {
+    const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const context = canvas.getContext("2d")
+    if (!context) return false
+    const frame = canvas.getBoundingClientRect()
+    const imagePixel = context.getImageData(Math.floor(image.x - frame.x), Math.floor(image.y - frame.y), 1, 1).data
+    const notePixel = context.getImageData(Math.floor(note.x - frame.x), Math.floor(note.y - frame.y), 1, 1).data
+    return Math.abs(imagePixel[0] - 220) <= 2 && Math.abs(imagePixel[1] - 30) <= 2 && Math.abs(imagePixel[2] - 40) <= 2 &&
+      imagePixel[3] >= 120 && imagePixel[3] <= 136 &&
+      notePixel[0] === 42 && notePixel[1] === 107 && notePixel[2] === 205 && notePixel[3] === 255
+  }, { image: center(bounds), note: { x: center(bounds).x, y: bounds.bottom + 24 } })
+
+  await page.reload()
+  const restoredBounds = await fitImage(page, color, 2)
+  await page.mouse.dblclick(center(restoredBounds).x, center(restoredBounds).y)
+  const reopened = page.getByRole("complementary", { name: "이미지 속성" })
+  await reopened.waitFor({ state: "visible" })
+  assert.equal(await reopened.getByLabel("불투명도 (%)", { exact: true }).inputValue(), "50")
+  assert.match((await reopened.getByRole("button", { name: "메모 배경색", exact: true }).textContent()) ?? "", /#2A6BCD/i)
 })

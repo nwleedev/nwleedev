@@ -5,6 +5,7 @@ import { useRef, useState } from "react"
 import { defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, type Memo } from "@/entities/project"
 import { NumberInput, RadioChoices, Switch } from "@/shared/ui"
 
+import { MemoBackgroundColor } from "./memo-background-color"
 import { useEditMemo } from "../operations"
 
 const sides = { top: "위", bottom: "아래", right: "오른쪽", left: "왼쪽" } satisfies Record<Memo["side"], string>
@@ -52,6 +53,7 @@ export function MemoAttachment({ memo, placementId }: Props) {
           onChange={(size) => {
             if (size !== fontSize) void commit(() => updateMemoFontSize(memo.id, size), size)
           }} />}
+        {memo && <MemoBackgroundColor key={"background:" + memo.id} memo={memo} />}
         {memo && (
           <RadioChoices label="부착 방향" layout="grid" value={memo.side} isDisabled={disabled}
             onChange={(value) => {

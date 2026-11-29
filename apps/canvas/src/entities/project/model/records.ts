@@ -23,6 +23,7 @@ export type Placement = {
   crop?: SourceRect
   zIndex: number
   quality: number
+  opacity?: number
 }
 
 export type Memo = {
@@ -33,8 +34,13 @@ export type Memo = {
   side: "top" | "right" | "bottom" | "left"
   width: number
   height: number
+  backgroundColor?: string
 }
 
+export const minimumImageOpacity = 0
+export const maximumImageOpacity = 100
+export const defaultOpacity = maximumImageOpacity
+export const defaultMemoBackgroundColor = "#FFFFFF"
 export const defaultMemoFontSize = 16
 export const minimumMemoFontSize = 12
 export const maximumMemoFontSize = 48
@@ -63,6 +69,7 @@ export function placeOriginal(asset: Asset, previousOrder: number | undefined, q
     height: asset.originalHeight,
     zIndex,
     quality,
+    opacity: defaultOpacity,
   }
 }
 
@@ -73,6 +80,7 @@ export function attachMemo(id: string, placement: Placement): Memo {
     side: "bottom",
     width: Math.max(minimumMemoWidth, placement.width),
     height: initialMemoHeight,
+    backgroundColor: defaultMemoBackgroundColor,
   }
 }
 

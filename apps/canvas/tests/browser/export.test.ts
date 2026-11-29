@@ -7,7 +7,7 @@ import { chromium, type Locator, type Page } from "playwright"
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openEditor(t: TestContext) {
+async function openEditor(t: TestContext, transparent = false) {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-export-", temporaryRoot)))
   const context = await chromium.launchPersistentContext(profile, {
@@ -24,12 +24,12 @@ async function openEditor(t: TestContext) {
   await page.goto(origin)
   await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
   await page.waitForURL("**/projects/*")
-  await upload(page)
+  await upload(page, 220, transparent)
   return page
 }
 
-async function upload(page: Page, red = 220) {
-  const data = await page.evaluate((redChannel) => {
+async function upload(page: Page, red = 220, transparent = false) {
+  const data = await page.evaluate(({ redChannel, transparent }) => {
     const canvas = document.createElement("canvas")
     canvas.width = 160
     canvas.height = 100
@@ -37,10 +37,12 @@ async function upload(page: Page, red = 220) {
     if (!context) throw new Error("Canvas 2D is unavailable")
     context.fillStyle = `rgb(${redChannel}, 30, 40)`
     context.fillRect(0, 0, 80, 100)
-    context.fillStyle = "rgb(35, 70, 220)"
-    context.fillRect(80, 0, 80, 100)
+    if (!transparent) {
+      context.fillStyle = "rgb(35, 70, 220)"
+      context.fillRect(80, 0, 80, 100)
+    }
     return canvas.toDataURL("image/png").split(",")[1]
-  }, red)
+  }, { redChannel: red, transparent })
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })
@@ -480,4 +482,123 @@ test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG �
   await formats.getByText("JPG", { exact: true }).click()
   assert.equal(await quality.inputValue(), "37")
   assert.equal(await quality.isDisabled(), false)
+})
+
+type CompositeSample = {
+  width: number
+  height: number
+  image: number[]
+  transparent: number[]
+  memo: number[]
+  margin: number[]
+}
+
+async function sampleComposite(page: Page, source: { url: string } | { bytes: number[]; mimeType: string }): Promise<CompositeSample> {
+  return page.evaluate(async (input) => {
+    const url = "url" in input ? input.url : URL.createObjectURL(new Blob([new Uint8Array(input.bytes)], { type: input.mimeType }))
+    const image = new Image()
+    image.src = url
+    try {
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext("2d")
+      if (!context) throw new Error("Canvas 2D is unavailable")
+      context.drawImage(image, 0, 0)
+      const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data)
+      return {
+        width: canvas.width, height: canvas.height,
+        image: pixel(72, 82), transparent: pixel(152, 82),
+        memo: pixel(72, 150), margin: pixel(8, 8),
+      }
+    } finally {
+      if (!("url" in input)) URL.revokeObjectURL(url)
+    }
+  }, source)
+}
+
+function assertColor(actual: number[], expected: readonly number[], tolerance = 2) {
+  assert.equal(actual.length, expected.length)
+  for (let index = 0; index < expected.length; index++) {
+    assert.ok(Math.abs(actual[index] - expected[index]) <= tolerance,
+      `channel ${index}: expected ${expected[index]}, received ${actual[index]}`)
+  }
+}
+
+async function downloadComposite(page: Page, panel: Locator) {
+  const started = page.waitForEvent("download")
+  await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
+  const download = await started
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
+}
+
+test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 메모 색상을 반영한다", async (t) => {
+  const page = await openEditor(t, true)
+  const inspector = await openPhotoProperties(page)
+  const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
+  await opacity.fill("40")
+  await opacity.press("Enter")
+  await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
+  const code = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+    .getByRole("textbox", { name: "색상 코드", exact: true })
+  await code.fill("#2A6BCD")
+  await code.press("Tab")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const preview = panel.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  await preview.waitFor({ state: "visible" })
+  const formats = panel.getByRole("radiogroup", { name: "파일 형식" })
+
+  const dimensions = panel.getByText(/^\d+ × \d+px$/)
+  const width = async () => Number((await dimensions.textContent())?.split(" × ")[0])
+  const mimeTypes = { PNG: "image/png", SVG: "image/svg+xml", JPG: "image/jpeg" }
+  for (const selected of [false, true]) {
+    if (selected) {
+      const fullWidth = await width()
+      await panel.getByRole("button", { name: "내보내기 범위 편집" }).click()
+      const range = page.getByRole("dialog", { name: "내보내기 범위 편집" })
+      const rightEdge = range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" })
+      for (let i = 0; i < 4; i++) await rightEdge.press("Shift+ArrowLeft")
+      await range.getByRole("button", { name: "적용", exact: true }).click()
+      await range.waitFor({ state: "hidden" })
+      const selectedWidth = await width()
+      assert.ok(selectedWidth < fullWidth - 32)
+    }
+    const expectedWidth = await width()
+    for (const format of ["PNG", "SVG", "JPG"] as const) {
+      await formats.getByText(format, { exact: true }).click()
+      const mimeType = mimeTypes[format]
+      const saved = await downloadComposite(page, panel)
+      const previewSource = await preview.evaluate(async (element) => {
+        if (!(element instanceof HTMLImageElement)) throw new Error("Export preview is unavailable")
+        await element.decode()
+        const response = await fetch(element.currentSrc)
+        return { url: element.currentSrc, type: response.headers.get("Content-Type") }
+      })
+      assert.equal(previewSource.type, mimeType)
+      const shown = await sampleComposite(page, { url: previewSource.url })
+      const extension = format.toLowerCase()
+      assert.match(saved.name, new RegExp(`\\.nwlee\\.${extension}$`))
+      const file = await sampleComposite(page, { bytes: Array.from(saved.bytes), mimeType })
+      assert.equal(shown.width, expectedWidth)
+      assert.deepEqual({ width: shown.width, height: shown.height }, { width: file.width, height: file.height })
+      for (const sample of [shown, file]) {
+        assertColor(sample.memo, [42, 107, 205, 255], format === "JPG" ? 8 : 2)
+        if (format === "JPG") {
+          assertColor(sample.image, [241, 165, 169, 255], 8)
+          assertColor(sample.transparent, [255, 255, 255, 255], 4)
+          assertColor(sample.margin, [255, 255, 255, 255], 4)
+        } else {
+          assertColor(sample.image, [220, 30, 40, 102])
+          assertColor(sample.transparent, [0, 0, 0, 0])
+          assertColor(sample.margin, [0, 0, 0, 0])
+        }
+      }
+    }
+  }
 })

@@ -49,6 +49,46 @@ test("the archive manifest retains hidden memo data and reads older visible memo
   assert.equal(exportImages(restoredDocument)[0].memo?.body, body)
 })
 
+test("editable manifests restore image opacity and hidden memo color without changing original bytes", async () => {
+  const colored = {
+    ...document,
+    placements: [{ ...placement, opacity: 35 }],
+    memos: [{ ...memo, hidden: true, backgroundColor: "#2A6BCD" }],
+  }
+  const saved = buildManifest(colored)
+  assert.equal(saved.placements[0].opacity, 35)
+  assert.equal(saved.memos[0].backgroundColor, "#2A6BCD")
+
+  const parsed = parseManifest(JSON.parse(JSON.stringify(saved)), format, version)
+  const restored = await restoreDocument(parsed, async () => asset.original)
+  assert.equal(restored.placements[0].opacity, 35)
+  assert.equal(restored.memos[0].backgroundColor, "#2A6BCD")
+  assert.equal(restored.memos[0].hidden, true)
+  assert.equal(exportImages(restored)[0].memo, undefined)
+  assert.deepEqual(new Uint8Array(await restored.assets[0].original.arrayBuffer()), original)
+})
+
+test("editable manifests without appearance settings keep opaque images and white memos", async () => {
+  const saved = buildManifest(document)
+  const parsed = parseManifest(JSON.parse(JSON.stringify(saved)), format, version)
+  const restored = await restoreDocument(parsed, async () => asset.original)
+  const [image] = exportImages(restored)
+  assert.equal(image.opacity, 1)
+  assert.equal(image.memo?.backgroundColor, "#FFFFFF")
+})
+
+test("editable manifests reject invalid appearance settings", () => {
+  const saved = buildManifest(document)
+  for (const opacity of [-1, 50.5, 101, "50", null]) {
+    const invalid = { ...saved, placements: [{ ...saved.placements[0], opacity }] }
+    assert.throws(() => parseManifest(invalid, format, version), `accepted opacity ${String(opacity)}`)
+  }
+  for (const backgroundColor of ["#FFF", "#FFFFFFFF", "#GG0000", "transparent", null]) {
+    const invalid = { ...saved, memos: [{ ...saved.memos[0], backgroundColor }] }
+    assert.throws(() => parseManifest(invalid, format, version), `accepted background ${String(backgroundColor)}`)
+  }
+})
+
 test("editable manifests retain saved crop and accept version 1 placements", () => {
   const crop = { x: 25, y: 0, width: 75, height: 80 }
   const cropped = { ...placement, x: 25, width: 75, keepRatio: false, crop }

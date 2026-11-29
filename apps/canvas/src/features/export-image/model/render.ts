@@ -1,4 +1,4 @@
-import type { Rect } from "@/entities/project"
+import { defaultMemoBackgroundColor, type Rect } from "@/entities/project"
 import type { ExportImage, ExportRequest, ExportResult } from "./request"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
@@ -33,9 +33,9 @@ function svgRect({ x, y, width, height }: Rect) {
   return `x="${x}" y="${y}" width="${width}" height="${height}"`
 }
 
-async function svgImage(rect: Rect, original: Blob) {
+async function svgImage(rect: Rect, original: Blob, opacity = 1) {
   const href = xml(await dataUrl(original))
-  return `<image ${svgRect(rect)} preserveAspectRatio="none" href="${href}"/>`
+  return `<image ${svgRect(rect)} opacity="${opacity}" preserveAspectRatio="none" href="${href}"/>`
 }
 
 function outputContext(canvas: OffscreenCanvas) {
@@ -130,10 +130,16 @@ async function drawImage(context: OffscreenCanvasRenderingContext2D, image: Expo
       bitmap.close()
       bitmap = compressed
     }
-    if (crop) {
-      context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, rect.x, rect.y, rect.width, rect.height)
-    } else {
-      context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
+    context.save()
+    context.globalAlpha *= image.opacity ?? 1
+    try {
+      if (crop) {
+        context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, rect.x, rect.y, rect.width, rect.height)
+      } else {
+        context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height)
+      }
+    } finally {
+      context.restore()
     }
   } finally {
     bitmap.close()
@@ -144,11 +150,11 @@ function drawMemo(
   context: OffscreenCanvasRenderingContext2D,
   box: Rect,
   layout: ReturnType<typeof layoutMemo>,
-  { paper, ink }: Pick<ExportRequest, "paper" | "ink">,
+  { backgroundColor, ink }: { backgroundColor: string; ink: string },
 ) {
   const { textBox, lines, lineHeight, font } = layout
   context.save()
-  context.fillStyle = paper
+  context.fillStyle = backgroundColor
   context.fillRect(box.x, box.y, box.width, box.height)
   context.beginPath()
   context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
@@ -166,7 +172,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const format = request.format === "svg" ? "png" : request.format
     return render({ ...request, format, previewOnly: false }, scale)
   }
-  const { bounds, region, format, quality, images, paper, ink } = request
+  const { bounds, region, format, quality, images, ink } = request
   if (!fitsOutput({ ...bounds, width: Math.ceil(bounds.width * previewScale), height: Math.ceil(bounds.height * previewScale) })) throw new Error("Export dimensions exceed limits")
   const svg = format === "svg"
   const { width, height } = bounds
@@ -192,7 +198,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
         const rasterize = Boolean(crop || clip) || extendsOutside(rect, bounds)
         const layer = rasterize
           ? await rasterLayer(rect, bounds, clip, (target) => drawImage(target, image, format))
-          : await svgImage(rect, original)
+          : await svgImage(rect, original, image.opacity ?? 1)
         markup.push(layer)
       } else {
         await drawImage(context, image, format)
@@ -201,20 +207,21 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     if (!memo || !overlapsOutput(bounds, memo.rect)) continue
     const box = memo.rect
     const layout = layoutMemo(context, memo, format, request.memoTypography)
+    const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
     const { textBox, lines, clipped, fontFamily, fontSize, lineHeight } = layout
     clippedMemo ||= clipped
     if (svg) {
       if (clip || extendsOutside(box, bounds)) {
-        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, request)))
+        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink })))
         continue
       }
       const id = `memo-${markup.length}`
-      markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(paper)}"/>`)
+      markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
       markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
       lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
-      drawMemo(context, box, layout, request)
+      drawMemo(context, box, layout, { backgroundColor, ink })
     }
   }
   if (svg) {

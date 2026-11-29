@@ -1,4 +1,4 @@
-import { attachMemo, memoSides, resizeMemo, validateMemoFontSize, validateMemoUpdate, type ChangedSize, type Memo, type MemoUpdate } from "@/entities/project"
+import { attachMemo, defaultMemoBackgroundColor, memoSides, resizeMemo, validateMemoBackgroundColor, validateMemoFontSize, validateMemoUpdate, type ChangedSize, type Memo, type MemoUpdate } from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
 
@@ -17,6 +17,16 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
         const memo = await readProjectMemo(tx, projectId, memoId)
         if (memo.fontSize === fontSize) return false
         await tx.objectStore("memos").put({ ...memo, fontSize })
+        return true
+      })
+    },
+
+    async updateMemoBackgroundColor(projectId: string, memoId: string, backgroundColor: string) {
+      validateMemoBackgroundColor(backgroundColor)
+      await commitEdit(projectId, async (tx) => {
+        const memo = await readProjectMemo(tx, projectId, memoId)
+        if ((memo.backgroundColor ?? defaultMemoBackgroundColor).toUpperCase() === backgroundColor.toUpperCase()) return false
+        await tx.objectStore("memos").put({ ...memo, backgroundColor })
         return true
       })
     },

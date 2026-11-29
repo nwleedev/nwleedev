@@ -122,7 +122,6 @@ function ImageExportDialog({ document, close, desktop, view, updateView }: Image
     return {
       ...exportRequestFormat(format, quality), images,
       ink: theme.getPropertyValue("--text").trim(),
-      paper: theme.getPropertyValue("--surface").trim(),
       memoTypography: {
         fontFamily: theme.getPropertyValue("--memo-font-family").trim(),
         lineHeightRatio: Number(theme.getPropertyValue("--memo-line-height")),

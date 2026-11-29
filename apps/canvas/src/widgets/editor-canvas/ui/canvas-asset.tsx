@@ -1,7 +1,7 @@
 import { memo, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
-import { attachedMemoRect, defaultMemoFontSize, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "../model/pending-geometry"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -262,10 +262,11 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
         }}
       >
         <Image image={image} {...imageRect} crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
-          onDblClick={openInspector} />
+          opacity={(displayedPlacement.opacity ?? defaultOpacity) / 100} onDblClick={openInspector} />
         {note && (
           <>
-            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo} fill={surface} />
+            <Rect {...note} name="memo" onDblClick={editMemo} onDblTap={editMemo}
+              fill={displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor} />
             {textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text {...textBox} text={memoBody} fill={theme.getPropertyValue("--text").trim()}
                 fontFamily={theme.getPropertyValue("--memo-font-family").trim()}

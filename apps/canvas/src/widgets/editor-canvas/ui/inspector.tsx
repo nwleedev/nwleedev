@@ -3,7 +3,7 @@ import { useState, type ReactNode, type Ref } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import { type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
-import { ImageSize, MemoAttachment } from "@/features/edit-project"
+import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
 import { BlobImage, IconButton, PanelHeading } from "@/shared/ui"
 
 import { ImageQuality } from "./image-quality"
@@ -126,6 +126,7 @@ function ImageSettings({ original, placement, resizeMode, onResizeModeChange, ed
     <>
       <ImageSize key={"size:" + placement.id} original={original} placement={placement}
         mode={resizeMode} save={editPlacement} onModeChange={onResizeModeChange} />
+      <ImageOpacity key={"opacity:" + placement.id} placement={placement} />
       <ImageQuality key={"quality:" + placement.id} placement={placement} original={original} />
     </>
   )

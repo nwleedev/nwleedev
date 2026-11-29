@@ -29,8 +29,9 @@ export function buildManifest(document: ProjectDocument): Manifest {
       id, mimeType, originalWidth, originalHeight,
       name: name ?? (original instanceof File ? original.name || undefined : undefined),
     })),
-    placements: document.placements.map(({ id, assetId, x, y, width, height, zIndex, quality, keepRatio, crop, updatedAt }) => ({
+    placements: document.placements.map(({ id, assetId, x, y, width, height, zIndex, quality, opacity, keepRatio, crop, updatedAt }) => ({
       id, assetId, x, y, width, height, zIndex, quality, keepRatio, crop,
+      ...(opacity === undefined ? {} : { opacity }),
       ...(updatedAt === undefined ? {} : { updatedAt }),
     })),
     memos: document.memos.map((memo) => ({ ...memo, body: bodies.get(memo.id) ?? "" })),

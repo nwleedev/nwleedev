@@ -1,8 +1,9 @@
 import { validatePlacementGeometry, validateSize } from "./geometry"
-import { validateMemoFontSize, type Asset } from "./records"
+import { maximumImageOpacity, minimumImageOpacity, validateMemoFontSize, type Asset } from "./records"
 import type { MemoUpdate, ProjectDocument } from "../index"
 
 const minimumQuality = 0
+const memoBackgroundColorPattern = /^#[0-9a-f]{6}$/iu
 export const maximumQuality = 100
 export const memoSides = ["top", "right", "bottom", "left"] as const
 
@@ -15,6 +16,18 @@ export function validatePlacementTimestamp(timestamp: number) {
 export function validateQuality(quality: number) {
   if (!Number.isInteger(quality) || quality < minimumQuality || quality > maximumQuality) {
     throw new Error("Invalid placement quality")
+  }
+}
+
+export function validateOpacity(opacity: number) {
+  if (!Number.isInteger(opacity) || opacity < minimumImageOpacity || opacity > maximumImageOpacity) {
+    throw new Error("Invalid image opacity")
+  }
+}
+
+export function validateMemoBackgroundColor(color: string) {
+  if (typeof color !== "string" || !memoBackgroundColorPattern.test(color)) {
+    throw new Error("Invalid memo background color")
   }
 }
 
@@ -32,6 +45,7 @@ export function validateDocument(document: ProjectDocument) {
     if (placement.updatedAt !== undefined) validatePlacementTimestamp(placement.updatedAt)
     if (!Number.isSafeInteger(placement.zIndex)) throw new Error("Invalid placement order")
     validateQuality(placement.quality)
+    if (placement.opacity !== undefined) validateOpacity(placement.opacity)
   }
 
   for (const memo of memos) {
@@ -42,6 +56,7 @@ export function validateDocument(document: ProjectDocument) {
     ) throw new Error("Invalid memo")
     validateSize(memo)
     if (memo.fontSize !== undefined) validateMemoFontSize(memo.fontSize)
+    if (memo.backgroundColor !== undefined) validateMemoBackgroundColor(memo.backgroundColor)
   }
   const memoIds = new Set(memos.map(({ id }) => id))
   for (const update of memoUpdates) {

@@ -10,10 +10,12 @@ export type EditPlacement = {
   addImages: (files: readonly File[]) => ReturnType<typeof uploadImages>
   renameImage: (id: string, name: string) => Promise<void>
   updateQuality: (id: string, quality: number) => Promise<void>
+  updateOpacity: (id: string, opacity: number) => Promise<void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>
 }
 export type EditMemo = {
   updateMemoFontSize: (memoId: string, fontSize: number) => Promise<void>
+  updateMemoBackgroundColor: (memoId: string, backgroundColor: string) => Promise<void>
   updateMemoSide: (memoId: string, side: Memo["side"]) => Promise<void>
   setMemoVisibility: (placementId: string, visible: boolean) => Promise<void>
   updateMemoSize: (memoId: string, size: ChangedSize) => Promise<number | undefined>

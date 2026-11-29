@@ -1,4 +1,4 @@
-import { memoSides, validateMemoFontSize, validatePlacementTimestamp } from "@/entities/project"
+import { memoSides, validateMemoBackgroundColor, validateMemoFontSize, validateOpacity, validatePlacementTimestamp } from "@/entities/project"
 import { legacyVersion, type Manifest } from "./manifest"
 
 function fields(value: unknown): Record<string, unknown> {
@@ -51,6 +51,8 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
     if (keepRatio !== undefined && typeof keepRatio !== "boolean") throw new Error("Invalid ratio lock")
     const crop = root.version === version && placement.crop !== undefined ? fields(placement.crop) : undefined
     const updatedAt = Object.hasOwn(placement, "updatedAt") ? timestamp(placement.updatedAt) : undefined
+    const opacity = placement.opacity === undefined ? undefined : number(placement.opacity)
+    if (opacity !== undefined) validateOpacity(opacity)
     return {
       id: string(placement.id),
       assetId: string(placement.assetId),
@@ -60,6 +62,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
       height: number(placement.height),
       zIndex: number(placement.zIndex),
       quality: number(placement.quality),
+      ...(opacity === undefined ? {} : { opacity }),
       keepRatio,
       crop: crop && { x: number(crop.x), y: number(crop.y), width: number(crop.width), height: number(crop.height) },
       ...(updatedAt === undefined ? {} : { updatedAt }),
@@ -70,6 +73,8 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
     if (!side) throw new Error("Invalid memo side")
     const fontSize = memo.fontSize === undefined ? undefined : number(memo.fontSize)
     if (fontSize !== undefined) validateMemoFontSize(fontSize)
+    const backgroundColor = memo.backgroundColor === undefined ? undefined : string(memo.backgroundColor)
+    if (backgroundColor !== undefined) validateMemoBackgroundColor(backgroundColor)
     const { hidden } = memo
     if (hidden !== undefined && typeof hidden !== "boolean") throw new Error("Invalid memo visibility")
     return {
@@ -78,6 +83,7 @@ export function parseManifest(value: unknown, format: Manifest["format"], versio
       width: number(memo.width),
       height: number(memo.height),
       body: string(memo.body),
+      ...(backgroundColor === undefined ? {} : { backgroundColor }),
       hidden,
       ...(fontSize === undefined ? {} : { fontSize }),
       side,

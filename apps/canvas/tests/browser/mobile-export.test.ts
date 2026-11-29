@@ -8,7 +8,7 @@ import { chromium, type Page } from "playwright"
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openEditor(t: TestContext, viewport: { width: number; height: number }, title?: string) {
+async function openEditor(t: TestContext, viewport: { width: number; height: number }, title?: string, transparent = false) {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-mobile-export-", temporaryRoot)))
   const context = await chromium.launchPersistentContext(profile, {
@@ -48,26 +48,26 @@ async function openEditor(t: TestContext, viewport: { width: number; height: num
   }
   await page.getByRole("button", { name: "새 프로젝트", exact: true }).tap()
   await page.waitForURL("**/projects/*")
-  await upload(page)
+  await upload(page, transparent)
   return page
 }
 
-async function imageBytes(page: Page) {
-  const data = await page.evaluate(() => {
+async function imageBytes(page: Page, transparent = false) {
+  const data = await page.evaluate((hasTransparentArea) => {
     const canvas = document.createElement("canvas")
     canvas.width = 160
     canvas.height = 100
     const context = canvas.getContext("2d")
     if (!context) throw new Error("Canvas 2D is unavailable")
     context.fillStyle = "rgb(220, 30, 40)"
-    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillRect(0, 0, hasTransparentArea ? canvas.width / 2 : canvas.width, canvas.height)
     return canvas.toDataURL("image/png").split(",")[1]
-  })
+  }, transparent)
   return Buffer.from(data, "base64")
 }
 
-async function upload(page: Page) {
-  const image = await imageBytes(page)
+async function upload(page: Page, transparent = false) {
+  const image = await imageBytes(page, transparent)
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).tap()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: image })
@@ -533,4 +533,79 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   await sheet.waitFor({ state: "hidden" })
   assert.deepEqual(await imageBounds(page), before)
   assert.equal(await properties.isVisible(), true)
+})
+
+async function sampleAppearance(page: Page, source: { url: string } | { bytes: number[]; mimeType: string }) {
+  return page.evaluate(async (input) => {
+    const url = "url" in input ? input.url : URL.createObjectURL(new Blob([new Uint8Array(input.bytes)], { type: input.mimeType }))
+    const image = new Image()
+    image.src = url
+    try {
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext("2d")
+      if (!context) throw new Error("Canvas 2D is unavailable")
+      context.drawImage(image, 0, 0)
+      const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data)
+      return { image: pixel(72, 82), transparent: pixel(152, 82), memo: pixel(72, 150), margin: pixel(8, 8) }
+    } finally {
+      if (!("url" in input)) URL.revokeObjectURL(url)
+    }
+  }, source)
+}
+
+test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 불투명도와 메모 색상을 반영한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 }, undefined, true)
+  const bounds = await fitImage(page)
+  await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
+  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
+  await opacity.fill("40")
+  await opacity.press("Enter")
+  await panel.getByRole("tab", { name: "메모", exact: true }).tap()
+  await panel.getByRole("button", { name: "메모 배경색", exact: true }).tap()
+  const code = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+    .getByRole("textbox", { name: "색상 코드", exact: true })
+  await code.fill("#2A6BCD")
+  await code.press("Tab")
+  await page.keyboard.press("Escape")
+
+  const { sheet } = await openSheet(page)
+  const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+  const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  await preview.waitFor({ state: "visible" })
+  for (const format of ["PNG", "SVG", "JPG"] as const) {
+    const previous = await preview.getAttribute("src")
+    await formats.getByText(format, { exact: true }).tap()
+    if (format !== "PNG") {
+      await page.waitForFunction((oldSource) => {
+        const image = document.querySelector<HTMLImageElement>('img[alt="내보내기 미리보기"]')
+        return image?.complete && image.src !== oldSource
+      }, previous)
+    }
+    const url = await preview.getAttribute("src")
+    assert.ok(url)
+    const shown = await sampleAppearance(page, { url })
+    const downloaded = await downloadImage(page)
+    assert.match(downloaded.name, new RegExp(`\\.nwlee\\.${format.toLowerCase()}$`))
+    const mimeType = format === "JPG" ? "image/jpeg" : format === "SVG" ? "image/svg+xml" : "image/png"
+    const saved = await sampleAppearance(page, { bytes: Array.from(downloaded.bytes), mimeType })
+    for (const sample of [shown, saved]) {
+      const tolerance = format === "JPG" ? 8 : 2
+      const expectedImage = format === "JPG" ? [241, 165, 169, 255] : [220, 30, 40, 102]
+      const expectedEmpty = format === "JPG" ? [255, 255, 255, 255] : [0, 0, 0, 0]
+      for (const [actual, expected] of [
+        [sample.image, expectedImage], [sample.transparent, expectedEmpty],
+        [sample.memo, [42, 107, 205, 255]], [sample.margin, expectedEmpty],
+      ]) {
+        for (let channel = 0; channel < 4; channel++) {
+          assert.ok(Math.abs(actual[channel] - expected[channel]) <= tolerance,
+            `${format} channel ${channel}: expected ${expected[channel]}, received ${actual[channel]}`)
+        }
+      }
+    }
+  }
 })
