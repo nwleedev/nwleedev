@@ -10,6 +10,7 @@ export { createMemoText, readMemoBodies } from "./model/memo-text"
 export type Project = {
   id: string
   title: string
+  createdAt?: number
   updatedAt: number
   revision: number
 }

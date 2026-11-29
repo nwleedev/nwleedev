@@ -13,9 +13,20 @@ export function validateProject(value: unknown): Project {
     throw new Error("Invalid project record")
   }
 
+  const createdAt = "createdAt" in value ? value.createdAt : undefined
+  if (
+    createdAt !== undefined && (
+      typeof createdAt !== "number" ||
+      !Number.isFinite(new Date(createdAt).getTime())
+    )
+  ) {
+    throw new Error("Invalid project record")
+  }
+
   return {
     id: value.id,
     title: value.title,
+    ...(typeof createdAt === "number" ? { createdAt } : {}),
     updatedAt: value.updatedAt,
     revision: value.revision,
   }

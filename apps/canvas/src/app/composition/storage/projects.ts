@@ -98,10 +98,12 @@ export function composeProjects(name = "canvas") {
     if (changed) changes.publish(changed)
   }
   const create: CreateProject = async () => {
+    const now = Date.now()
     const project = {
       id: crypto.randomUUID(),
       title: "제목 없는 프로젝트",
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
       revision: 0,
     }
     const db = await database()

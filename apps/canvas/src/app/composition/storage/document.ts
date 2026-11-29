@@ -34,11 +34,12 @@ export function documentStorage(
     },
 
     async addDocument(document: Omit<ProjectDocument, "memoUpdates"> & { memoUpdates?: readonly MemoUpdate[] }) {
-      const { project, assets, placements, memos } = document
+      const { assets, placements, memos } = document
       const memoUpdates = document.memoUpdates ?? []
-      validateProject(project)
-      validateDocument({ ...document, memoUpdates })
       const db = await database()
+      const savedAt = Date.now()
+      const project = validateProject({ ...document.project, createdAt: savedAt, updatedAt: savedAt })
+      validateDocument({ ...document, project, memoUpdates })
       const tx = db.transaction(stores, "readwrite")
 
       await commitWrite(tx, async () => {

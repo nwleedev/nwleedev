@@ -10,6 +10,65 @@ const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 type Color = readonly [number, number, number]
 type Image = { name: string; color: Color }
 type Placement = { id: string; projectId: string; zIndex: number; quality: number; width: number; updatedAt?: number }
+type Project = { id: string; title: string; updatedAt: number; createdAt?: number; revision: number }
+
+async function projects(page: Page): Promise<Project[]> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<Project[]>((resolve, reject) => {
+        const request = database.transaction("projects").objectStore("projects").getAll()
+        request.onsuccess = () => resolve(request.result as Project[])
+        request.onerror = () => reject(request.error)
+      })
+    } finally {
+      database.close()
+    }
+  })
+}
+
+async function project(page: Page, id: string): Promise<Project> {
+  const saved = (await projects(page)).find((entry) => entry.id === id)
+  assert.ok(saved)
+  return saved
+}
+
+async function setProjectDates(page: Page, dates: readonly { id: string; updatedAt: number; createdAt?: number }[]) {
+  await page.evaluate(async (entries) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const transaction = database.transaction("projects", "readwrite")
+      const store = transaction.objectStore("projects")
+      for (const { id, updatedAt, createdAt } of entries) {
+        const saved = await new Promise<Project>((resolve, reject) => {
+          const request = store.get(id)
+          request.onsuccess = () => resolve(request.result as Project)
+          request.onerror = () => reject(request.error)
+        })
+        if (!saved) throw new Error(`Project ${id} is unavailable`)
+        const next = { ...saved, updatedAt }
+        if (createdAt === undefined) delete next.createdAt
+        else next.createdAt = createdAt
+        store.put(next)
+      }
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error)
+        transaction.onerror = () => reject(transaction.error)
+      })
+    } finally {
+      database.close()
+    }
+  }, dates)
+}
 
 async function imageFiles(page: Page, images: readonly Image[]) {
   const encoded = await page.evaluate((items) => items.map(({ name, color }) => {
@@ -169,6 +228,35 @@ async function createProject(page: Page) {
   return new URL(page.url()).pathname.split("/").at(-1) ?? ""
 }
 
+async function renameProject(page: Page, previous: string, next: string) {
+  await page.getByRole("heading", { name: previous, exact: true }).hover()
+  await page.getByRole("button", { name: "프로젝트 제목 수정", exact: true }).click()
+  await page.getByRole("textbox", { name: "프로젝트 제목", exact: true }).fill(next)
+  await page.getByRole("button", { name: "제목 변경 완료", exact: true }).click()
+  await page.getByRole("heading", { name: next, exact: true }).waitFor()
+}
+
+async function cardTitles(page: Page) {
+  return page.getByRole("main").getByRole("link").evaluateAll((links) => links.map((link) => {
+    const heading = link.querySelector("h2, h3")
+    if (!heading?.textContent) throw new Error("Project card title is unavailable")
+    return heading.textContent
+  }))
+}
+
+async function expectCardTitles(page: Page, expected: readonly string[]) {
+  await page.waitForFunction((titles) => {
+    const cards = Array.from(document.querySelectorAll("main a h2"))
+    return cards.length === titles.length && cards.every((card, index) => card.textContent === titles[index])
+  }, expected)
+  assert.deepEqual(await cardTitles(page), expected)
+}
+
+async function chooseSort(page: Page, name: string) {
+  await page.getByRole("button", { name: /정렬/ }).click()
+  await page.getByRole("option", { name, exact: true }).click()
+}
+
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
   await page.waitForURL(origin + "/")
@@ -221,6 +309,122 @@ async function cardImages(page: Page, expectedColors: readonly Color[]) {
   }
   assert.equal(await card.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
 }
+
+test("new projects record their creation time and preserve it after editing", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-created-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const beforeCreate = Date.now()
+    const originalId = await createProject(page)
+    const afterCreate = Date.now()
+    const original = await project(page, originalId)
+    assert.ok(Number.isSafeInteger(original.createdAt))
+    assert.ok(original.createdAt! >= beforeCreate && original.createdAt! <= afterCreate)
+    assert.equal(original.updatedAt, original.createdAt)
+
+    await renameProject(page, "제목 없는 프로젝트", "원본")
+    assert.equal((await project(page, originalId)).createdAt, original.createdAt)
+  } finally {
+    await context.close()
+  }
+})
+
+test("ZIP import records a new local creation time and preserves it after editing", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-import-date-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const originalId = await createProject(page)
+    await renameProject(page, "제목 없는 프로젝트", "원본")
+    const original = await project(page, originalId)
+    const archive = await downloadArchive(page)
+    await returnToList(page)
+
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByRole("button", { name: "불러오기", exact: true }).click()
+    await (await chooser).setFiles(archive)
+    const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
+    await dialog.getByText(archive.name, { exact: true }).waitFor()
+    const beforeImport = Date.now()
+    await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    const afterImport = Date.now()
+    const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""
+    assert.notEqual(importedId, originalId)
+    const imported = await project(page, importedId)
+    assert.ok(Number.isSafeInteger(imported.createdAt))
+    assert.ok(imported.createdAt! >= beforeImport && imported.createdAt! <= afterImport)
+    assert.equal(imported.updatedAt, imported.createdAt)
+    assert.notEqual(imported.createdAt, original.createdAt)
+
+    await renameProject(page, "원본", "복원한 프로젝트")
+    assert.equal((await project(page, importedId)).createdAt, imported.createdAt)
+  } finally {
+    await context.close()
+  }
+})
+
+test("desktop sort choices use project update time, creation time, and title while legacy dates stay absent", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-sort-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const entries = [
+      { title: "오후", createdAt: Date.UTC(2020, 0, 1), updatedAt: Date.UTC(2024, 5, 1) },
+      { title: "가을", createdAt: Date.UTC(2021, 0, 1), updatedAt: Date.UTC(2024, 0, 1) },
+      { title: "봄", createdAt: Date.UTC(2022, 0, 1), updatedAt: Date.UTC(2024, 11, 1) },
+      { title: "도토리", updatedAt: Date.UTC(2024, 8, 1) },
+      { title: "하늘", updatedAt: Date.UTC(2024, 2, 1) },
+    ]
+    const ids: string[] = []
+    for (const { title } of entries) {
+      ids.push(await createProject(page))
+      await renameProject(page, "제목 없는 프로젝트", title)
+      await returnToList(page)
+    }
+    await setProjectDates(page, entries.map((entry, index) => ({ id: ids[index], ...entry })))
+    await page.reload()
+    await expectCardTitles(page, ["봄", "도토리", "오후", "하늘", "가을"])
+    assert.equal(await page.getByRole("button", { name: /정렬/ }).isVisible(), true)
+
+    await chooseSort(page, "생성 날짜순")
+    await expectCardTitles(page, ["오후", "가을", "봄", "도토리", "하늘"])
+    await chooseSort(page, "이름순")
+    await expectCardTitles(page, ["가을", "도토리", "봄", "오후", "하늘"])
+    await chooseSort(page, "최신 업데이트순")
+    await expectCardTitles(page, ["봄", "도토리", "오후", "하늘", "가을"])
+
+    await page.getByRole("link", { name: /오후/ }).click()
+    await renameProject(page, "오후", "여름")
+    assert.equal((await project(page, ids[0])).createdAt, entries[0].createdAt)
+    await returnToList(page)
+    await expectCardTitles(page, ["여름", "봄", "도토리", "하늘", "가을"])
+    await page.getByRole("link", { name: /도토리/ }).click()
+    await renameProject(page, "도토리", "도토리 수정")
+    assert.equal("createdAt" in await project(page, ids[3]), false)
+    assert.equal("createdAt" in await project(page, ids[4]), false)
+    await returnToList(page)
+    await chooseSort(page, "생성 날짜순")
+    await expectCardTitles(page, ["여름", "가을", "봄", "도토리 수정", "하늘"])
+    assert.equal("createdAt" in await project(page, ids[3]), false)
+    assert.equal("createdAt" in await project(page, ids[4]), false)
+  } finally {
+    await context.close()
+  }
+})
 
 test("upload commits a millisecond timestamp for each image placement", async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
@@ -399,6 +603,9 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
 
     const cards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
     assert.equal(await cards.count(), 2)
+    assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
+    await makeBackmostImageMostRecentlyEdited(page, firstId)
+    await page.reload()
     assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
     await cards.nth(1).click()
     await upload(page, [{ name: "purple.png", color: purple }])

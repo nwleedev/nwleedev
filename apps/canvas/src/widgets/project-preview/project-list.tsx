@@ -16,9 +16,9 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeStyle: "short",
 })
 
-type Props = { projects: readonly ProjectCard[] }
+type ProjectListProps = { projects: readonly ProjectCard[] }
 
-export function ProjectList({ projects }: Props) {
+export function ProjectList({ projects }: ProjectListProps) {
   return projects.length === 0 ? (
     <p className="projects-empty">저장된 프로젝트가 없습니다.</p>
   ) : (
