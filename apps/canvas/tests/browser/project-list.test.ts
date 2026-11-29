@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { chromium, type Page } from "playwright"
+import { chromium, type Locator, type Page } from "playwright"
 
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
@@ -236,20 +236,13 @@ async function renameProject(page: Page, previous: string, next: string) {
   await page.getByRole("heading", { name: next, exact: true }).waitFor()
 }
 
-async function cardTitles(page: Page) {
-  return page.getByRole("main").getByRole("link").evaluateAll((links) => links.map((link) => {
-    const heading = link.querySelector("h2, h3")
-    if (!heading?.textContent) throw new Error("Project card title is unavailable")
-    return heading.textContent
-  }))
-}
-
 async function expectCardTitles(page: Page, expected: readonly string[]) {
-  await page.waitForFunction((titles) => {
-    const cards = Array.from(document.querySelectorAll("main a h2"))
-    return cards.length === titles.length && cards.every((card, index) => card.textContent === titles[index])
-  }, expected)
-  assert.deepEqual(await cardTitles(page), expected)
+  const headings = page.getByRole("main").getByRole("link").getByRole("heading", { level: 2 })
+  for (const [index, title] of expected.entries()) {
+    const heading = page.getByRole("heading", { name: title, exact: true, level: 2 })
+    await headings.nth(index).and(heading).waitFor()
+  }
+  assert.deepEqual(await headings.allTextContents(), expected)
 }
 
 async function chooseSort(page: Page, name: string) {
@@ -272,8 +265,7 @@ async function downloadArchive(page: Page) {
   return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
 }
 
-async function cardImages(page: Page, expectedColors: readonly Color[]) {
-  const card = page.getByRole("link", { name: /제목 없는 프로젝트/ }).first()
+async function cardImages(card: Locator, expectedColors: readonly Color[]) {
   const images = card.locator("img")
   await images.nth(expectedColors.length - 1).waitFor()
   const observed = await images.evaluateAll(async (nodes) => Promise.all(nodes.map(async (node) => {
@@ -578,7 +570,13 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     const page = context.pages()[0]
     page.setDefaultTimeout(5000)
     await page.goto(origin)
+    const firstTitle = "이미지 배치 연습"
+    const secondTitle = "비어 있는 캔버스"
     const firstId = await createProject(page)
+    await renameProject(page, "제목 없는 프로젝트", firstTitle)
+    const firstCard = page.getByRole("link").filter({
+      has: page.getByRole("heading", { name: firstTitle, exact: true }),
+    })
     const red: Color = [220, 30, 40]
     const green: Color = [30, 180, 60]
     const blue: Color = [35, 70, 220]
@@ -589,44 +587,42 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     ])
     await waitForPlacements(page, firstId, 2)
     await returnToList(page)
-    await cardImages(page, [green, red])
+    await cardImages(firstCard, [green, red])
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(page, [green, red])
+    await cardImages(firstCard, [green, red])
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.getByRole("link", { name: /제목 없는 프로젝트/ }).click()
+    await firstCard.click()
     await upload(page, [{ name: "blue.png", color: blue }])
     await waitForPlacements(page, firstId, 3)
     await returnToList(page)
-    await cardImages(page, [blue, green, red])
-    const secondId = await createProject(page)
+    await cardImages(firstCard, [blue, green, red])
+    await createProject(page)
+    await renameProject(page, "제목 없는 프로젝트", secondTitle)
     await returnToList(page)
 
-    const cards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
-    assert.equal(await cards.count(), 2)
-    assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
+    await expectCardTitles(page, [secondTitle, firstTitle])
     await makeBackmostImageMostRecentlyEdited(page, firstId)
     await page.reload()
-    assert.equal(new URL((await cards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(secondId), true)
-    await cards.nth(1).click()
+    await expectCardTitles(page, [secondTitle, firstTitle])
+    await firstCard.click()
     await upload(page, [{ name: "purple.png", color: purple }])
     await waitForPlacements(page, firstId, 4)
     await makeBackmostImageMostRecentlyEdited(page, firstId)
     await returnToList(page)
 
-    const orderedCards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
-    assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
+    await expectCardTitles(page, [firstTitle, secondTitle])
     const colors = [purple, blue, green, red]
-    await cardImages(page, colors)
+    await cardImages(firstCard, colors)
     assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(page, colors)
+    await cardImages(firstCard, colors)
     assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
     assert.equal(await page.getByRole("button", { name: "불러오기", exact: true }).isVisible(), true)
-    assert.equal(new URL((await orderedCards.first().getAttribute("href")) ?? "", origin).pathname.endsWith(firstId), true)
+    await expectCardTitles(page, [firstTitle, secondTitle])
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await orderedCards.first().click()
+    await firstCard.click()
     const extraImages = Array.from({ length: 8 }, (_, index) => ({
       name: `reference-${index}.png`,
       color: [100 + index * 10, 125, 95] satisfies Color,
@@ -635,9 +631,9 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     const allColors = [...extraImages.map(({ color }) => color).reverse(), ...colors]
     await waitForPlacements(page, firstId, allColors.length)
     await returnToList(page)
-    await cardImages(page, allColors)
+    await cardImages(firstCard, allColors)
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(page, allColors)
+    await cardImages(firstCard, allColors)
   } finally {
     await context.close()
   }
