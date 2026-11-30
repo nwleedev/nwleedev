@@ -265,49 +265,74 @@ async function returnToList(page: Page) {
 }
 
 async function downloadArchive(page: Page) {
+  const menu = page.getByRole("button", { name: "파일 메뉴", exact: true })
+  const mobile = await menu.isVisible()
+  if (mobile) await menu.click()
+  const action = page.getByRole(mobile ? "menuitem" : "button", { name: "편집용 ZIP 저장", exact: true })
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click(),
+    action.click(),
   ])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
   return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
 }
 
-async function cardImages(card: Locator, expectedColors: readonly Color[]) {
-  const images = card.locator("img")
-  await images.nth(expectedColors.length - 1).waitFor()
-  const observed = await images.evaluateAll(async (nodes) => Promise.all(nodes.map(async (node) => {
+async function expectCanvasPreview(card: Locator, colors: readonly Color[], covered: readonly Color[] = []) {
+  const image = card.getByRole("img", { name: "캔버스 미리보기", exact: true })
+  await image.waitFor()
+  assert.equal(await card.locator("img").count(), 1)
+  const result = await image.evaluate(async (node, expected) => {
     if (!(node instanceof HTMLImageElement)) throw new Error("Card image is unavailable")
     await node.decode()
-    const pixel = document.createElement("canvas")
-    pixel.width = 1
-    pixel.height = 1
-    const context = pixel.getContext("2d")
+    const canvas = document.createElement("canvas")
+    canvas.width = node.naturalWidth
+    canvas.height = node.naturalHeight
+    const context = canvas.getContext("2d")
     if (!context) throw new Error("Canvas 2D is unavailable")
-    context.drawImage(node, 0, 0, 1, 1)
-    const color = Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
-    const { width, height } = node.getBoundingClientRect()
-    return { color, area: width * height }
-  })))
-  assert.deepEqual(observed.map(({ color }) => color), expectedColors)
-  assert.ok(observed.slice(1).every(({ area }) => observed[0].area > area), "frontmost image occupies the largest card cell")
-  const layout = await images.evaluateAll((nodes) => {
-    const preview = nodes[0]?.parentElement?.getBoundingClientRect()
-    if (!preview) throw new Error("Project preview is unavailable")
-    const cells = nodes.map((node) => node.getBoundingClientRect())
-    const right = preview.right - 1
-    return {
-      rowsFillRightEdge: [preview.top + 1, preview.bottom - 1].every((edge) => cells.some((cell) => (
-        cell.left <= right && right <= cell.right && cell.top <= edge && edge <= cell.bottom
-      ))),
-      thumbnailsFit: cells.every((cell) => cell.top >= preview.top && cell.bottom <= preview.bottom + 1),
+    context.drawImage(node, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const found = new Set<string>()
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index + 3] === 255) found.add(pixels.slice(index, index + 3).join(","))
     }
+    const { width, height } = node.getBoundingClientRect()
+    return { present: expected.map((color) => found.has(color.join(","))), aspectRatio: width / height }
+  }, [...colors, ...covered])
+  const visible = colors.map(() => true)
+  const hidden = covered.map(() => false)
+  assert.deepEqual(result.present, [...visible, ...hidden], "the composite preserves the visible order of overlapping images")
+  assert.ok(Math.abs(result.aspectRatio - 16 / 10) < 0.02, "the card preview keeps a 16:10 aspect ratio")
+}
+
+async function expectCardDescription(card: Locator, expectedTitle: string) {
+  const time = (await card.locator("time").textContent())?.trim()
+  assert.ok(time)
+  const description = await card.evaluate((node) => {
+    const id = node.getAttribute("aria-describedby")
+    return id && node.ownerDocument.getElementById(id)?.textContent
   })
-  assert.equal(layout.thumbnailsFit, true, "the card shows all thumbnail rows in full")
-  const rightEdgeFilled = expectedColors.length <= 2 || expectedColors.length % 3 === 0
-  assert.equal(layout.rowsFillRightEdge, rightEdgeFilled, "only complete thumbnail rows reach the right edge")
-  assert.equal(await card.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
+  assert.equal(description?.trim(), time)
+  assert.equal(await card.getByRole("heading", { name: expectedTitle, exact: true }).count(), 1)
+}
+
+async function expectMatchingCardHeights(first: Locator, second: Locator) {
+  const measurements = await Promise.all([first, second].map((card) => card.evaluate((node) => {
+    const cardBox = node.getBoundingClientRect()
+    const preview = node.querySelector(".project-card-preview")?.getBoundingClientRect()
+    const title = node.querySelector("h2")?.getBoundingClientRect()
+    const time = node.querySelector("time")?.getBoundingClientRect()
+    if (!preview || !title || !time) throw new Error("Project card content is unavailable")
+    return {
+      height: cardBox.height,
+      previewHeight: preview.height,
+      titleTop: title.top - cardBox.top,
+      timeTop: time.top - cardBox.top,
+    }
+  })))
+  for (const key of ["height", "previewHeight", "titleTop", "timeTop"] as const) {
+    assert.ok(Math.abs(measurements[0][key] - measurements[1][key]) < 1, `${key} matches across loaded cards`)
+  }
 }
 
 test("new projects record their creation time and preserve it after editing", async (t) => {
@@ -571,7 +596,7 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
   }
 })
 
-test("desktop and mobile project cards follow canvas stack order and show the newest project first", async (t) => {
+test("desktop and mobile project cards keep equal heights and show one canvas composition", async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-cards-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
@@ -581,34 +606,42 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const firstTitle = "이미지 배치 연습"
-    const secondTitle = "비어 있는 캔버스"
+    const secondTitle = "비어 있는 캔버스의 여러 줄 프로젝트 제목"
     const firstId = await createProject(page)
     await renameProject(page, "제목 없는 프로젝트", firstTitle)
-    const firstCard = page.getByRole("link").filter({
-      has: page.getByRole("heading", { name: firstTitle, exact: true }),
-    })
+    const firstCard = page.getByRole("link", { name: firstTitle, exact: true })
+    const secondCard = page.getByRole("link", { name: secondTitle, exact: true })
     const red: Color = [220, 30, 40]
     const green: Color = [30, 180, 60]
     const blue: Color = [35, 70, 220]
     const purple: Color = [140, 50, 190]
-    await upload(page, [
-      { name: "red.png", color: red },
-      { name: "green.png", color: green },
-    ])
+    await upload(page, [{ name: "red.png", color: red }])
+    await waitForPlacements(page, firstId, 1)
+    await returnToList(page)
+    await expectCanvasPreview(firstCard, [red])
+    await expectCardDescription(firstCard, firstTitle)
+    await firstCard.click()
+    await upload(page, [{ name: "green.png", color: green }])
     await waitForPlacements(page, firstId, 2)
     await returnToList(page)
-    await cardImages(firstCard, [green, red])
+    await expectCanvasPreview(firstCard, [green, red])
+    await expectCardDescription(firstCard, firstTitle)
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(firstCard, [green, red])
+    await expectCanvasPreview(firstCard, [green, red])
     await page.setViewportSize({ width: 1440, height: 900 })
     await firstCard.click()
     await upload(page, [{ name: "blue.png", color: blue }])
     await waitForPlacements(page, firstId, 3)
     await returnToList(page)
-    await cardImages(firstCard, [blue, green, red])
+    await expectCanvasPreview(firstCard, [blue, green, red])
+    await expectCardDescription(firstCard, firstTitle)
     await createProject(page)
     await renameProject(page, "제목 없는 프로젝트", secondTitle)
     await returnToList(page)
+    await secondCard.getByRole("img", { name: "이미지 없음" }).waitFor()
+    assert.equal(await secondCard.locator("img").count(), 0)
+    await expectCardDescription(secondCard, secondTitle)
+    await expectMatchingCardHeights(firstCard, secondCard)
 
     await expectCardTitles(page, [secondTitle, firstTitle])
     await makeBackmostImageMostRecentlyEdited(page, firstId)
@@ -622,28 +655,66 @@ test("desktop and mobile project cards follow canvas stack order and show the ne
 
     await expectCardTitles(page, [firstTitle, secondTitle])
     const colors = [purple, blue, green, red]
-    await cardImages(firstCard, colors)
+    await expectCanvasPreview(firstCard, colors)
+    await expectCardDescription(firstCard, firstTitle)
+    await expectMatchingCardHeights(firstCard, secondCard)
     assert.equal(await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).isVisible(), true)
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(firstCard, colors)
+    await expectCanvasPreview(firstCard, colors)
+    await expectCardDescription(firstCard, firstTitle)
+    await expectMatchingCardHeights(firstCard, secondCard)
     assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
     assert.equal(await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).isVisible(), true)
     await expectCardTitles(page, [firstTitle, secondTitle])
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await firstCard.click()
-    const extraImages = Array.from({ length: 8 }, (_, index) => ({
+    const extraImages = Array.from({ length: 4 }, (_, index) => ({
       name: `reference-${index}.png`,
       color: [100 + index * 10, 125, 95] satisfies Color,
     }))
     await upload(page, extraImages)
-    const allColors = [...extraImages.map(({ color }) => color).reverse(), ...colors]
-    await waitForPlacements(page, firstId, allColors.length)
+    await waitForPlacements(page, firstId, 8)
     await returnToList(page)
-    await cardImages(firstCard, allColors)
+    const visibleColors = [purple, ...extraImages.map(({ color }) => color)]
+    const coveredColors = [blue, green, red]
+    await expectCanvasPreview(firstCard, visibleColors, coveredColors)
+    await expectCardDescription(firstCard, firstTitle)
+    await expectMatchingCardHeights(firstCard, secondCard)
     await page.setViewportSize({ width: 390, height: 844 })
-    await cardImages(firstCard, allColors)
+    await expectCanvasPreview(firstCard, visibleColors, coveredColors)
+    await expectCardDescription(firstCard, firstTitle)
+    await expectMatchingCardHeights(firstCard, secondCard)
+    await firstCard.click()
+    await waitForPlacements(page, firstId, 8)
+    await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+    const exportPanel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+    await exportPanel.getByText("SVG", { exact: true }).click()
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      exportPanel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
+    ])
+    assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    const imageCount = await page.evaluate((source) => (
+      new DOMParser().parseFromString(source, "image/svg+xml").querySelectorAll("image").length
+    ), Buffer.concat(chunks).toString())
+    assert.equal(imageCount, 8)
+    await exportPanel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
+    const archive = await downloadArchive(page)
+    await returnToList(page)
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).click()
+    await (await chooser).setFiles(archive)
+    const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
+    await dialog.getByText(archive.name, { exact: true }).waitFor()
+    await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""
+    assert.notEqual(importedId, firstId)
+    await waitForPlacements(page, importedId, 8)
   } finally {
     await context.close()
   }

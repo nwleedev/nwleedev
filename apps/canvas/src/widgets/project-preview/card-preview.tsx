@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from "react"
 
 import { ImageThumbnail } from "@/shared/ui"
 
-import { useReadPreview, type PreviewImage } from "./preview-context"
+import { useReadPreview } from "./preview-context"
 
 type CardPreviewProps = { id: string }
 
 export function CardPreview({ id }: CardPreviewProps) {
   const read = useReadPreview()
   const container = useRef<HTMLDivElement>(null)
-  const [previews, setPreviews] = useState<readonly PreviewImage[] | null>()
+  const [preview, setPreview] = useState<{ image: Blob | null | undefined }>()
 
   useEffect(() => {
     const element = container.current
@@ -20,11 +20,11 @@ export function CardPreview({ id }: CardPreviewProps) {
       if (!entry?.isIntersecting) return
       observer.disconnect()
       void read(id, controller.signal).then(
-        (images) => {
-          if (!controller.signal.aborted) setPreviews(images ?? null)
+        (image) => {
+          if (!controller.signal.aborted) setPreview({ image })
         },
         () => {
-          if (!controller.signal.aborted) setPreviews(null)
+          if (!controller.signal.aborted) setPreview({ image: null })
         },
       )
     })
@@ -35,18 +35,13 @@ export function CardPreview({ id }: CardPreviewProps) {
     }
   }, [id, read])
 
-  const multiple = (previews?.length ?? 0) > 1
-
   return (
-    <div ref={container} className="project-card-preview" data-multiple={multiple}>
-      {previews === undefined && (
+    <div ref={container} className="project-card-preview">
+      {preview ? <ImageThumbnail original={preview.image} alt="캔버스 미리보기" /> : (
         <span role="progressbar" aria-label="미리보기를 불러오는 중입니다.">
           <LoaderCircle className="status-progress" aria-hidden="true" />
         </span>
       )}
-      {previews === null && <ImageThumbnail original={null} alt="" />}
-      {previews?.length === 0 && <ImageThumbnail alt="" />}
-      {previews?.map(({ id: imageId, blob }) => <ImageThumbnail key={imageId} original={blob ?? null} alt="" />)}
     </div>
   )
 }

@@ -1,3 +1,3 @@
 export { RenderExportContext } from "./model/render-context"
 export { render } from "./model/render"
-export { thumbnailRequests } from "./model/thumbnail-requests"
+export { thumbnailRequest } from "./model/thumbnail-request"

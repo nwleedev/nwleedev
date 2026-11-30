@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, Plus, RotateCcw } from "lucide-react"
+import { CircleAlert, Image as ImageIcon, LoaderCircle, Plus, RotateCcw } from "lucide-react"
 import { ProgressBar } from "react-aria-components/ProgressBar"
 import { type PropsWithChildren, useState } from "react"
 import { useRevalidator } from "react-router"
@@ -27,8 +27,13 @@ type ProjectsPageProps = {
 function ProjectsHeader({ children }: PropsWithChildren) {
   return (
     <header className="projects-header">
-      <h1>프로젝트</h1>
-      {children}
+      <div className="projects-header-inner">
+        <div className="projects-brand">
+          <span aria-hidden="true"><ImageIcon /></span>
+          <h1>프로젝트</h1>
+        </div>
+        {children}
+      </div>
     </header>
   )
 }
@@ -47,7 +52,7 @@ export function ProjectsPending() {
   return (
     <main className="projects">
       <ProjectsHeader />
-      <div className="projects-list-status">
+      <div className="projects-content projects-list-status">
         <ProjectsProgress label="프로젝트를 불러오는 중입니다." />
       </div>
     </main>
@@ -61,7 +66,7 @@ export function ProjectsError() {
   return (
     <main className="projects">
       <ProjectsHeader />
-      <div className="projects-list-status">
+      <div className="projects-content projects-list-status">
         <p role="alert"><CircleAlert aria-hidden="true" />브라우저에 저장된 프로젝트를 불러오지 못했습니다.</p>
         <IconButton className="projects-retry" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
           {retrying
@@ -91,14 +96,19 @@ export function ProjectsPage({ projects, onCreate, createFailed }: ProjectsPageP
           </IconButton>
           <ProjectImport />
         </div>
-        <p className="projects-create-status" role="status">
-          {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.</>}
-        </p>
       </ProjectsHeader>
-      <div className="projects-sort">
-        <Choice label="정렬" value={sortOrder} options={sortOptions} onChange={setSortOrder} hideLabel />
-      </div>
-      <ProjectList projects={sortedProjects} />
+      <section className="projects-content" aria-label="저장된 프로젝트">
+        <div className="projects-list-header">
+          <p>{projects.length}개</p>
+          <div className="projects-sort">
+            <Choice label="정렬" value={sortOrder} options={sortOptions} onChange={setSortOrder} hideLabel />
+          </div>
+        </div>
+        <ProjectList projects={sortedProjects} />
+      </section>
+      <p className="projects-create-status" role="status">
+        {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.</>}
+      </p>
     </main>
   )
 }
