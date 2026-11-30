@@ -1,10 +1,5 @@
-.projects-empty,
 .project-card time {
   color: var(--muted);
-}
-
-.projects-empty {
-  margin: 0;
 }
 
 .project-grid {

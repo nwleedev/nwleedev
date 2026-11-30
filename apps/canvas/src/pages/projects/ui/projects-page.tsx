@@ -1,4 +1,4 @@
-import { CircleAlert, Image as ImageIcon, LoaderCircle, Plus, RotateCcw } from "lucide-react"
+import { CircleAlert, Image as ImageIcon, LoaderCircle, Plus } from "lucide-react"
 import { ProgressBar } from "react-aria-components/ProgressBar"
 import { type PropsWithChildren, useState } from "react"
 import { useRevalidator } from "react-router"
@@ -49,11 +49,15 @@ function ProjectsProgress({ label }: ProjectsProgressProps) {
 }
 
 export function ProjectsPending() {
+  const label = "프로젝트를 불러오는 중입니다."
   return (
     <main className="projects">
       <ProjectsHeader />
-      <div className="projects-content projects-list-status">
-        <ProjectsProgress label="프로젝트를 불러오는 중입니다." />
+      <div className="projects-content">
+        <div className="projects-list-status">
+          <ProjectsProgress label={label} />
+          <p aria-hidden="true">{label}</p>
+        </div>
       </div>
     </main>
   )
@@ -66,14 +70,15 @@ export function ProjectsError() {
   return (
     <main className="projects">
       <ProjectsHeader />
-      <div className="projects-content projects-list-status">
-        <p role="alert"><CircleAlert aria-hidden="true" />브라우저에 저장된 프로젝트를 불러오지 못했습니다.</p>
-        <IconButton className="projects-retry" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
-          {retrying
-            ? <ProjectsProgress label="프로젝트를 다시 불러오는 중입니다." />
-            : <RotateCcw aria-hidden="true" />}
-          다시 시도
-        </IconButton>
+      <div className="projects-content">
+        <div className="projects-list-status" data-error>
+          <CircleAlert aria-hidden="true" />
+          <p role="alert">브라우저에 저장된 프로젝트를 불러오지 못했습니다.</p>
+          <IconButton className="projects-retry" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
+            {retrying && <ProjectsProgress label="프로젝트를 다시 불러오는 중입니다." />}
+            다시 시도
+          </IconButton>
+        </div>
       </div>
     </main>
   )
@@ -99,12 +104,17 @@ export function ProjectsPage({ projects, onCreate, createFailed }: ProjectsPageP
       </ProjectsHeader>
       <section className="projects-content" aria-label="저장된 프로젝트">
         <div className="projects-list-header">
-          <p>{projects.length}개</p>
+          <p>{projects.length > 0 && `${projects.length}개`}</p>
           <div className="projects-sort">
             <Choice label="정렬" value={sortOrder} options={sortOptions} onChange={setSortOrder} hideLabel />
           </div>
         </div>
-        <ProjectList projects={sortedProjects} />
+        {sortedProjects.length > 0 ? <ProjectList projects={sortedProjects} /> : (
+          <div className="projects-list-status" role="status">
+            <ImageIcon aria-hidden="true" />
+            <p>저장된 프로젝트가 없습니다.</p>
+          </div>
+        )}
       </section>
       <p className="projects-create-status" role="status">
         {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.</>}

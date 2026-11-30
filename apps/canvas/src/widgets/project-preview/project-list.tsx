@@ -20,9 +20,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 type ProjectListProps = { projects: readonly ProjectCard[] }
 
 export function ProjectList({ projects }: ProjectListProps) {
-  return projects.length === 0 ? (
-    <p className="projects-empty">저장된 프로젝트가 없습니다.</p>
-  ) : (
+  return (
     <ul className="project-grid">
       {projects.map(({ id, href, title, updatedAt, revision }) => (
         <li key={id}>

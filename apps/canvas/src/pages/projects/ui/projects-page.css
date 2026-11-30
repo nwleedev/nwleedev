@@ -90,6 +90,11 @@
   background: var(--placeholder);
 }
 
+.projects .projects-retry {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 12%, var(--catalog-surface));
+}
+
 .projects :is(.projects-brand, .projects-actions, .projects-create-status, .projects-list-status) svg {
   flex: none;
   inline-size: 1.25rem;
@@ -155,16 +160,24 @@
 
 .projects-list-status {
   display: grid;
-  justify-items: start;
-  align-content: start;
+  align-content: center;
+  justify-items: center;
+  min-block-size: 16.25rem;
   gap: var(--space-2);
+  color: var(--muted);
+  text-align: center;
 }
 
 .projects-list-status p {
-  display: flex;
-  align-items: start;
-  gap: var(--space-2);
   margin: 0;
+}
+
+.projects-list-status > svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
+.projects-list-status[data-error] > svg {
   color: var(--error);
 }
 
