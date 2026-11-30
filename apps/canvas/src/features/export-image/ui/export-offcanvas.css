@@ -1,0 +1,118 @@
+.image-export-overlay {
+  --export-backdrop: rgb(0 0 0 / 70%);
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: var(--export-backdrop);
+}
+
+.image-export-modal {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: min(var(--export-panel-width), 100vw);
+  max-inline-size: 100vw;
+  transition: transform 180ms ease;
+}
+
+.image-export-modal[data-entering],
+.image-export-modal[data-exiting] {
+  transform: translateX(100%);
+}
+
+.image-export-dialog {
+  block-size: 100%;
+  outline: none;
+}
+
+.image-export-pane {
+  position: relative;
+  block-size: 100%;
+}
+
+.image-export-separator {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--space-2));
+  inline-size: var(--space-4);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.image-export-separator::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - 1px);
+  inline-size: 2px;
+  background: var(--line);
+  content: "";
+}
+
+.image-export-separator:hover::before,
+.image-export-separator:focus-visible::before {
+  background: var(--accent);
+}
+
+.image-export-separator::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: var(--space-1);
+  block-size: var(--space-8);
+  border-radius: var(--space-1);
+  background: var(--line-strong);
+  transform: translate(-50%, -50%);
+  content: "";
+}
+
+.image-export-separator:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.image-export-panel {
+  block-size: 100%;
+}
+
+.image-export-modal .image-export {
+  box-sizing: border-box;
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: var(--space-4);
+}
+
+.image-export-modal .panel-heading button {
+  min-inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
+}
+
+.image-export-modal :is(.image-export-scroll:not([hidden]), .image-export-layout) {
+  display: contents;
+}
+
+.image-export-modal .image-export-content {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+}
+
+@media (width > 48rem) {
+  .image-export-modal .panel-heading {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+}
+
+.image-export-modal .image-export-settings {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-export-modal {
+    transition: none;
+  }
+}

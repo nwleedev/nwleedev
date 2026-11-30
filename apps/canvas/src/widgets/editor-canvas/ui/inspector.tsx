@@ -44,7 +44,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
           onSelectionChange={(key) => {
             if (key === "image" || key === "memo") setSection(key)
           }}>
-          <header className="editor-panel-heading editor-inspector-heading">
+          <header className="panel-heading editor-inspector-heading">
             {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
             <div className="editor-inspector-actions">
               {children}

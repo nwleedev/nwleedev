@@ -3,6 +3,7 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
 import { resizePanelWidth } from "../model/panel-width"
+import "./export-offcanvas.css"
 
 const defaultPanelWidth = 400
 const minimumPanelWidth = 320

@@ -1,11 +1,11 @@
-import { ChevronLeft, CircleAlert, Download, TriangleAlert, X } from "lucide-react"
+import { ChevronLeft, CircleAlert, Download, TriangleAlert } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { readMemoBodies, type ProjectDocument } from "@/entities/project"
 
-import { IconButton, PercentSlider, RadioChoices } from "@/shared/ui"
+import { IconButton, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes } from "@/shared/export"
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
@@ -193,15 +193,14 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
   return <ExportPanel desktop={desktop} close={close} titleId={titleId}>
     <section id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
-        <header className="editor-panel-heading" data-file-limits={limitsOpen}>
+        <PanelHeading title={limitsOpen ? "파일 한도 상세" : "이미지 내보내기"} titleId={titleId}
+          close="dialog" closeLabel="이미지 내보내기 닫기" autoFocus>
           {limitsOpen && (
             <IconButton ref={limitsBack} aria-label="내보내기 설정으로 돌아가기" onPress={closeLimits}>
               <ChevronLeft aria-hidden="true" />
             </IconButton>
           )}
-          <h2 id={titleId}>{limitsOpen ? "파일 한도 상세" : "이미지 내보내기"}</h2>
-          <IconButton aria-label="이미지 내보내기 닫기" slot="close" autoFocus><X aria-hidden="true" /></IconButton>
-        </header>
+        </PanelHeading>
         <ExportScroll mobile={!desktop} hidden={limitsOpen}>
           <div className="image-export-layout">
             <div className="image-export-settings">

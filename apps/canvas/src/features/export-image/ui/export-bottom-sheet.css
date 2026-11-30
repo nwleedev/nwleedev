@@ -53,22 +53,22 @@
   gap: 0;
 }
 
-.export-bottom-sheet-dialog .editor-panel-heading {
+.export-bottom-sheet-dialog .panel-heading {
   position: static;
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
 }
 
-.export-bottom-sheet-dialog .editor-panel-heading button {
+.export-bottom-sheet-dialog .panel-heading button {
   inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
 }
 
-.export-bottom-sheet-dialog .editor-panel-heading[data-file-limits="true"] {
+.export-bottom-sheet-dialog .panel-heading:has(> button + h2) {
   justify-content: start;
   gap: var(--space-1);
 }
 
-.export-bottom-sheet-dialog .editor-panel-heading[data-file-limits="true"] h2 {
+.export-bottom-sheet-dialog .panel-heading h2 {
   flex: 1;
 }
 

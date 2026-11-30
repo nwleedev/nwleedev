@@ -56,7 +56,7 @@
   gap: var(--space-3);
 }
 
-.memo-background-color-popover .editor-panel-heading {
+.memo-background-color-popover .panel-heading {
   margin: 0;
 }
 

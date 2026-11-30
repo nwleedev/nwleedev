@@ -1,0 +1,39 @@
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.panel-heading h2 {
+  margin: 0;
+  font-size: var(--text-item);
+}
+
+.panel-heading button {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-touch);
+  min-block-size: var(--control-touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.panel-heading svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (max-width: 22rem) {
+  .panel-heading h2 {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+}
