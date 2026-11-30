@@ -10,6 +10,7 @@
   --resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-sheet-ink: #2e2229;
+  --export-settings-gap: 1.125rem;
   position: absolute;
   inset-inline: 0;
   inset-block-end: var(--sheet-offset, 0px);
@@ -42,6 +43,8 @@
 }
 
 .export-bottom-sheet-dialog .image-export {
+  --export-format-gap: 0.3125rem;
+  --export-format-inset: 2.5px;
   --export-quality-reserve: 0px;
   display: block;
   block-size: 100%;
@@ -138,7 +141,7 @@
 }
 
 .export-bottom-sheet-dialog .image-export-settings {
-  gap: var(--space-6);
+  gap: var(--export-settings-gap);
 }
 
 .export-bottom-sheet-dialog .image-export-content :is(.image-export-controls, .image-export-footer) {
@@ -157,6 +160,10 @@
 
 .export-bottom-sheet-dialog .export-preview-frame {
   block-size: var(--export-preview-height);
+}
+
+.export-bottom-sheet-dialog .export-preview:not([hidden]) {
+  gap: var(--space-1);
 }
 
 .export-bottom-sheet-dialog .export-preview-actions {

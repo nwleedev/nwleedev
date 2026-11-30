@@ -13,6 +13,7 @@
   --range-ink: #2e2229;
   --range-reset-surface: #f5e2e6;
   --range-reset-ink: #7b2541;
+  --range-preview-highlight: rgb(132 87 107 / 12%);
   inline-size: max(50vw, min(32rem, calc(100vw - 2 * var(--space-3))));
   block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)), 50dvb, var(--range-height-limit));
   border-radius: var(--preview-radius);
@@ -120,6 +121,7 @@
 }
 
 .export-range-dialog .export-preview-icon {
+  --focus: #aa3150;
   inline-size: var(--control-primary);
   min-block-size: var(--control-primary);
   border-radius: var(--control-primary-radius);
@@ -128,7 +130,11 @@
 }
 
 .export-range-dialog .export-preview-icon:is([data-hovered], [data-pressed]) {
-  background: var(--placeholder);
+  background: var(--range-preview-highlight);
+}
+
+.export-range-dialog .export-preview-icon:focus-visible {
+  outline-offset: 3px;
 }
 
 .export-range-dialog .export-preview-icon svg {
