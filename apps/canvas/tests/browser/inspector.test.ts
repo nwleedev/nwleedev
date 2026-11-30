@@ -536,7 +536,6 @@ async function tapSelectedMemo(page: Page) {
   const x = target.x + target.width / 2
   const y = target.y + target.height / 2
   await page.touchscreen.tap(x, y)
-  await page.touchscreen.tap(x, y)
 }
 
 test("모바일 속성 시트는 펼치고 접을 수 있고 파일 메뉴와 캔버스 조작을 유지한다", async (t) => {

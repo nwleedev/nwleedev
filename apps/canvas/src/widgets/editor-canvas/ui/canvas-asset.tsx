@@ -128,7 +128,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const opacity = (displayedPlacement.opacity ?? defaultOpacity) / 100
   const background = theme.getPropertyValue("--work-surface").trim()
   const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
-  const hint = selected && memoBody === "" && (mobile ? "두 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
+  const hint = selected && memoBody === "" && (mobile ? "한 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
   const noteText = hint || memoBody
   const memoBackground = displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor
 
@@ -257,7 +257,8 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
           opacity={opacity} onDblClick={openInspector} />
         {note && (
           <>
-            <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" onDblClick={editMemo} onDblTap={editMemo}
+            <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" id={displayedMemo?.id}
+              onDblClick={editMemo} onDblTap={mobile ? undefined : editMemo}
               fill={memoBackground} />
             {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}

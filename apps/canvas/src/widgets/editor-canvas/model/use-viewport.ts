@@ -11,7 +11,15 @@ const tapSlop = 6
 const linePixels = 16
 const wheelPixelSteps = [40, 100, 120]
 
-type Contact = { point: Point; origin: Point; hit?: Selection; pan: boolean; moved: boolean }
+type Contact = {
+  point: Point
+  origin: Point
+  hit?: Selection
+  memoId?: string
+  tapDistance: number
+  pan: boolean
+  moved: boolean
+}
 
 function isWheelZoom(event: WheelEvent, deltaMode: number) {
   if (event.deltaY === 0) return false
@@ -34,7 +42,7 @@ function scaled(current: Viewport, point: Point, factor: number) {
 }
 
 export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void,
-  stageReady: boolean, shortcutsEnabled: boolean) {
+  stageReady: boolean, shortcutsEnabled: boolean, onMemoTap?: (memoId: string) => void) {
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
@@ -143,13 +151,15 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const hit = hitTarget(shape)
     const handMode = hand || space.current
     const touch = event.pointerType === "touch"
+    const memoId = touch && onMemoTap && shape?.hasName("memo") ? shape.id() : undefined
+    const tapDistance = memoId && placement ? Math.min(placement.dragDistance(), tapSlop) : tapSlop
     const pointerStart = classifyPointerStart({
       hit: hit ? { kind: handle ? "resize" : "asset", id: hit } : undefined,
       selected,
       touch,
       handMode,
     })
-    active.set(event.pointerId, { point, origin: point, hit, pan: pointerStart.action === "pan", moved: false })
+    active.set(event.pointerId, { point, origin: point, hit, memoId, tapDistance, pan: pointerStart.action === "pan", moved: false })
     if (shouldCancelGesture("down", active.size)) {
       cancelDrags()
     } else {
@@ -170,7 +180,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const point = local(event)
     const previous = contact.point
     contact.point = point
-    contact.moved ||= distance(contact.origin, point) >= tapSlop
+    contact.moved ||= distance(contact.origin, point) >= contact.tapDistance
     if (active.size === 2) {
       const other = [...active.entries()].find(([id]) => id !== event.pointerId)?.[1]
       if (!other) return
@@ -198,10 +208,16 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     }
     if (cancelled.current || contact.moved || hand || space.current) return
     if (event.pointerType === "touch" || !contact.hit) {
-      const shape = stage.current?.getIntersection(local(event))
+      const point = local(event)
+      if (distance(contact.origin, point) >= contact.tapDistance) return
+      const shape = stage.current?.getIntersection(point)
       const released = hitTarget(shape)
       if (shape?.hasName("resize-handle")) return
-      if (contact.hit === released) select(released)
+      if (contact.hit !== released) return
+      select(released)
+      if (contact.memoId && shape?.hasName("memo") && shape.id() === contact.memoId) {
+        onMemoTap?.(contact.memoId)
+      }
     }
   }
 
