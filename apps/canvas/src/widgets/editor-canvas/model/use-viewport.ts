@@ -226,19 +226,13 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     return { x: canvas.width() / 2, y: canvas.height() / 2 }
   }
 
-  function setZoom(scale: number) {
-    const point = canvasCenter()
-    if (!point) return
-    setView((current) => zoomTo(current, point, scale))
-  }
-
   function zoom(inward: boolean) {
     const point = canvasCenter()
     if (!point) return
     setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
-  function fit(topInset: number, panel?: Rect) {
+  function fit(topInset: number, bottomInset: number, panel?: Rect) {
     const canvas = stage.current
     const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
     if (!canvas || !bounds?.width || !bounds.height) {
@@ -246,12 +240,12 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       return
     }
     const { width, height } = canvas.size()
-    const area = { x: 0, y: topInset, width, height: Math.max(0, height - topInset) }
+    const area = { x: 0, y: topInset, width, height: Math.max(0, (height - topInset) - bottomInset) }
     setView(fitViewport(bounds, area, panel))
   }
 
   return {
-    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, setZoom, fit,
+    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, fit,
     dragCancelled,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }

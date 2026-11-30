@@ -65,7 +65,7 @@ export function ProjectDownload({ beforeDownload, mobile }: ProjectDownloadProps
         <Button ref={trigger} className="project-download-menu-trigger" type="button" aria-label="파일 메뉴" isPending={pending}>
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
         </Button>
-        <Popover className="project-download-menu">
+        <Popover className="project-download-menu" placement="bottom end">
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
               <FileArchive aria-hidden="true" />{archiveLabel}

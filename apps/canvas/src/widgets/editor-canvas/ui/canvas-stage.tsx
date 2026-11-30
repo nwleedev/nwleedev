@@ -10,7 +10,7 @@ import { useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
-import { CanvasMode, CanvasScale, CanvasZoom } from "./canvas-tools"
+import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
 
 type CanvasStageProps = {
   document: ProjectDocument
@@ -18,16 +18,16 @@ type CanvasStageProps = {
   mobile: boolean
   shortcutsEnabled: boolean
   zoomHost: HTMLDivElement | null
-  scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLElement | null>
+  dock: RefObject<HTMLDivElement | null>
   inspectorPanel: RefObject<HTMLElement | null>
   selected?: Selection
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
 }
 
-export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zoomHost, scaleHost, modeHost, topOverlay, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
@@ -49,6 +49,8 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
     if (!container.current || !topOverlay.current) return
     const canvas = container.current.getBoundingClientRect()
     const topInset = topOverlay.current.getBoundingClientRect().bottom - canvas.top
+    const dockBounds = dock.current?.getBoundingClientRect()
+    const bottomInset = dockBounds?.height ? Math.max(0, canvas.bottom - dockBounds.top) : 0
     const panel = inspectorPanel.current?.getBoundingClientRect()
     const obstruction = panel && {
       x: panel.left - canvas.left,
@@ -56,7 +58,7 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
       width: panel.width,
       height: panel.height,
     }
-    viewport.fit(Math.max(0, topInset), obstruction)
+    viewport.fit(Math.max(0, topInset), bottomInset, obstruction)
   }
 
   useEffect(() => {
@@ -76,12 +78,12 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
         <CanvasMode hand={viewport.hand} onChange={viewport.setHand} />,
         modeHost,
       )}
-      {scaleHost && createPortal(
-        <CanvasScale scale={viewport.view.scale} onChange={viewport.setZoom} />,
-        scaleHost,
-      )}
       {zoomHost && createPortal(
-        <CanvasZoom scale={viewport.view.scale} onZoom={viewport.zoom} onFit={fitVisibleCanvas} />,
+        mobile ? <CanvasFit onPress={fitVisibleCanvas} /> : (
+          <CanvasZoom scale={viewport.view.scale} onZoom={viewport.zoom}>
+            <CanvasFit onPress={fitVisibleCanvas} />
+          </CanvasZoom>
+        ),
         zoomHost,
       )}
       {size && (

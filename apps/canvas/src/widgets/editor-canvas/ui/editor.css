@@ -1,18 +1,21 @@
+:root {
+  --editor-floating-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+  --editor-chrome: #3a303b;
+  --editor-chrome-ink: #f8eee9;
+  --editor-chrome-hover: #503d4d;
+  --editor-chrome-focus: #f1a5b8;
+}
+
 .editor-page {
   --editor-ink: var(--text);
   --editor-tool-surface: var(--surface);
   --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
   --editor-tool-radius: var(--control-radius);
-  --editor-floating-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
   --editor-dock-block-size: calc(var(--space-8) + 2 * var(--space-2) + 1px);
   --editor-header-size: 4rem;
   --editor-edge: var(--space-4);
   --editor-board: #27232b;
   --editor-board-dot: rgb(255 227 236 / 18%);
-  --editor-chrome: #3a303b;
-  --editor-chrome-ink: #f8eee9;
-  --editor-chrome-hover: #503d4d;
-  --editor-chrome-focus: #f1a5b8;
   --editor-title-size: 0.9375rem;
   --editor-inspector-width: 20rem;
   display: grid;
@@ -339,10 +342,8 @@
   stroke-linejoin: round;
 }
 
-.editor-tools,
-.editor-mode,
 .editor-image-modes,
-.editor-zoom {
+.editor-mode {
   flex-wrap: nowrap;
   gap: var(--space-1);
   padding: var(--space-1);
@@ -355,8 +356,24 @@
   grid-area: 1 / 2;
   justify-self: center;
   padding: var(--space-1);
+}
+
+.editor-tools,
+.editor-zoom {
+  --focus: var(--editor-chrome-focus);
+  flex-wrap: nowrap;
+  padding: var(--space-1);
+  border-radius: var(--editor-tool-radius);
+  background: var(--editor-chrome);
+  color: var(--editor-chrome-ink);
+  box-shadow: var(--editor-floating-shadow);
+}
+
+.editor-tools .editor-mode,
+.editor-tool-menu .editor-mode {
+  padding: 0;
   border: 0;
-  background: var(--surface);
+  background: transparent;
 }
 
 .editor-mode button,
@@ -366,8 +383,8 @@
 }
 
 .editor-mode button[data-selected] {
-  box-shadow: inset 0 -2px var(--focus);
-  color: var(--accent-ink);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .editor-image-modes button[data-selected] {
@@ -375,8 +392,11 @@
   color: var(--accent-ink);
 }
 
-.editor-tools button[data-hovered],
-.editor-mode button[data-hovered],
+.editor-tools button[data-hovered]:not([data-selected]),
+.editor-zoom button[data-hovered]:has(svg) {
+  background: var(--editor-chrome-hover);
+}
+
 .editor-image-modes button[data-hovered] {
   background: var(--editor-tool-selected);
 }
@@ -409,10 +429,6 @@
   border: 0;
   background: transparent;
   padding: 0;
-}
-
-.editor-zoom button[data-hovered]:has(svg) {
-  background: var(--editor-tool-selected);
 }
 
 .editor-zoom svg {
@@ -571,7 +587,7 @@
 .editor-workbench {
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   min-inline-size: 0;
   min-block-size: 0;
 }
@@ -607,18 +623,65 @@
   pointer-events: auto;
 }
 
-.editor-scale-slot {
-  grid-area: 1 / 3;
-  justify-self: end;
-  inline-size: min(16rem, 30vw);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--editor-tool-radius);
-  background: var(--surface);
-}
-
 .editor-zoom-slot {
   grid-area: 1 / 1;
   justify-self: start;
+}
+
+.editor-dock[data-compact="true"] > .editor-tools {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.editor-tool-label,
+.editor-dock[data-compact="true"] .editor-image-upload span {
+  display: none;
+}
+
+.editor-dock[data-compact="true"] .editor-image-upload:has(span) {
+  padding-inline: 0;
+}
+
+.editor-tool-popover {
+  --focus: var(--editor-chrome-focus);
+  z-index: 6;
+  min-inline-size: 10rem;
+  padding: var(--space-1);
+  border-radius: var(--control-radius);
+  background: var(--editor-chrome);
+  color: var(--editor-chrome-ink);
+  box-shadow: var(--editor-floating-shadow);
+}
+
+.editor-tool-menu,
+.editor-tool-menu .editor-mode {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.editor-tool-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.editor-tool-menu .editor-tool-label {
+  display: inline;
+}
+
+.editor-tool-menu svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.editor-tool-menu button[data-hovered]:not([data-selected]) {
+  background: var(--editor-chrome-hover);
 }
 
 .editor-tools .editor-image-upload:has(span) {
@@ -627,10 +690,13 @@
   gap: var(--space-2);
   padding-inline: var(--space-2);
   border-radius: var(--control-radius);
-  background: var(--accent);
   font: inherit;
   font-size: var(--text-control);
   font-weight: 700;
+}
+
+.editor-tools .editor-image-upload {
+  color: var(--accent);
 }
 
 .editor-upload-status {
@@ -674,29 +740,6 @@
 
   .editor-header .project-title-edit-action:not([hidden]) {
     display: grid;
-  }
-
-  .editor-page .editor-dock > .editor-tools {
-    position: static;
-    grid-area: 2 / 1 / 3 / -1;
-    justify-self: center;
-    max-inline-size: 100%;
-    padding: 0;
-  }
-
-  .editor-page .editor-dock .editor-zoom-slot {
-    grid-area: 1 / 1 / 2 / -1;
-    justify-self: center;
-  }
-
-  .editor-page .editor-dock .editor-properties-trigger {
-    position: static;
-    border: 0;
-    box-shadow: none;
-  }
-
-  .editor-page .editor-dock .editor-properties-trigger[aria-expanded="true"] {
-    box-shadow: inset 0 -2px var(--focus);
   }
 
   .editor-upload-status {
@@ -970,8 +1013,7 @@
     --editor-edge: var(--space-2);
     --editor-title-size: 0.875rem;
     container: mobile-editor / inline-size;
-    --editor-dock-spacing: var(--space-2);
-    --editor-dock-block-size: calc(2 * var(--control-touch) + 2 * var(--editor-dock-spacing) + max(var(--editor-dock-spacing), env(safe-area-inset-bottom)) + 1px);
+    block-size: 100dvh;
   }
 
   .editor-header {
@@ -1039,43 +1081,25 @@
   }
 
   .editor-canvas {
-    min-block-size: min(20rem, 48svh);
+    min-block-size: 0;
   }
 
   .editor-dock {
-    position: static;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: repeat(2, var(--control-touch));
-    justify-content: space-between;
-    gap: var(--editor-dock-spacing);
-    padding: var(--editor-dock-spacing) var(--space-2) max(var(--editor-dock-spacing), env(safe-area-inset-bottom));
-    background: var(--surface);
+    display: flex;
+    justify-content: center;
+    inset-block-end: max(var(--editor-edge), env(safe-area-inset-bottom));
   }
 
-  .editor-scale-slot {
+  .editor-workspace:has(.editor-inspector[data-open="true"]) .editor-dock {
     display: none;
   }
 
-  .editor-zoom-slot {
-    grid-area: 1 / 2;
+  .editor-tools .editor-image-upload:has(span) {
+    padding-inline: 0;
   }
 
-  .editor-zoom {
-    gap: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .editor-properties-trigger {
-    position: fixed;
-    inset-inline-end: var(--space-2);
-    inset-block-end: max(var(--editor-dock-spacing), env(safe-area-inset-bottom));
-    z-index: 5;
-    border: 1px solid var(--line);
-    border-radius: var(--editor-tool-radius);
-    background: var(--surface);
-    color: var(--accent-ink);
-    box-shadow: var(--editor-floating-shadow);
+  .editor-tools .editor-image-upload span {
+    display: none;
   }
 
   .editor-memo-field textarea {
@@ -1255,6 +1279,7 @@
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
 }
 
@@ -1424,16 +1449,30 @@
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
 
   .editor-workspace > .editor-inspector[data-open="true"] {
+    --sheet-handle-size: 24px;
+    --inspector-resting-height: clamp(13rem, 55dvh, 30rem);
+    --inspector-available: var(--sheet-viewport, 100dvh);
+    --inspector-height: min(var(--inspector-available), var(--sheet-drag-height, var(--inspector-resting-height)));
+    --inspector-header-offset: max(0px, calc(var(--editor-header-size) - (var(--inspector-available) - var(--inspector-height))));
     display: flex;
     inset-block-start: auto;
-    inset-block-end: var(--editor-dock-block-size);
+    inset-block-end: var(--sheet-offset, 0px);
     inset-inline: 0;
     inline-size: 100%;
-    block-size: min(55dvh, calc(100dvh - var(--editor-dock-block-size) - var(--editor-header-size) - 15dvh));
-    padding: min(var(--space-3), 12px) min(var(--space-4), 16px);
+    block-size: var(--inspector-height);
+    padding: var(--inspector-header-offset) min(var(--space-4), 16px) max(var(--space-2), env(safe-area-inset-bottom));
     border: 0;
     border-radius: var(--preview-radius) var(--preview-radius) 0 0;
     overflow: clip;
+  }
+
+  .editor-workspace > .editor-inspector[data-expanded="true"] {
+    --inspector-height: min(var(--inspector-available), var(--sheet-drag-height, var(--inspector-available)));
+    border-radius: 0;
+  }
+
+  .editor-page:has(.editor-inspector[data-expanded="true"]) .editor-header-tools {
+    visibility: hidden;
   }
 
   .editor-workspace > .editor-inspector[data-open="true"] .editor-panel-heading {
@@ -1480,20 +1519,6 @@
   @media (max-height: 26rem) {
     .editor-page {
       --editor-compact-gap: 3px;
-      --editor-dock-spacing: var(--editor-compact-gap);
-    }
-
-    .editor-page:has(.editor-inspector[data-open="true"]) {
-      --editor-dock-block-size: calc(var(--control-touch) + env(safe-area-inset-bottom));
-    }
-
-    .editor-workspace:has(.editor-inspector[data-open="true"]) .editor-dock {
-      grid-template-rows: var(--control-touch);
-      padding-block: 0 env(safe-area-inset-bottom);
-    }
-
-    .editor-workspace:has(.editor-inspector[data-open="true"]) .editor-dock > .editor-tools {
-      display: none;
     }
 
     .editor-tools .editor-mode {
@@ -1520,8 +1545,7 @@
     }
 
     .editor-workspace > .editor-inspector[data-open="true"] {
-      block-size: calc(100dvh - var(--editor-dock-block-size) - var(--editor-header-size));
-      padding: var(--editor-compact-gap) var(--space-2);
+      --inspector-resting-height: calc(var(--inspector-available) - var(--editor-header-size));
     }
 
     .editor-inspector-tab-list {

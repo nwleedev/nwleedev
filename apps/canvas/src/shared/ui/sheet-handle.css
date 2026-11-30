@@ -1,0 +1,21 @@
+.sheet-handle {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  align-self: center;
+  inline-size: min(7rem, 100%);
+  block-size: var(--sheet-handle-size, 1.75rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.sheet-handle span {
+  inline-size: 2rem;
+  block-size: 3px;
+  border-radius: var(--control-radius);
+  background: var(--accent);
+}

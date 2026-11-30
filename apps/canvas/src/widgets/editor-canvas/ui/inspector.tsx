@@ -1,10 +1,10 @@
 import { Image as ImageIcon, StickyNote, X } from "lucide-react"
-import { useState, type ReactNode, type Ref } from "react"
+import { useState, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
-import { IconButton, ImageThumbnail, PanelHeading } from "@/shared/ui"
+import { IconButton, ImageThumbnail, PanelHeading, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -14,9 +14,12 @@ type InspectorSection = "image" | "memo"
 type InspectorProps = {
   mobile: boolean
   open: boolean
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   close: () => void
   closeRef: Ref<HTMLButtonElement>
-  panelRef: Ref<HTMLElement>
+  panelRef: RefObject<HTMLElement | null>
+  children?: ReactNode
 }
 
 type InspectorGroupProps = {
@@ -27,12 +30,15 @@ type InspectorGroupProps = {
 
 type SelectionSummaryProps = { asset: Asset }
 
-export function Inspector({ mobile, open, close, closeRef, panelRef }: InspectorProps) {
+export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef, children }: InspectorProps) {
   const { original } = useSelectedObject()
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
-    <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성" data-open={open}>
+    <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성"
+      data-open={open} data-expanded={expanded}>
+      {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
+        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
       {mobile ? (
         <Tabs className="editor-inspector-tabs" selectedKey={section}
           onSelectionChange={(key) => {
@@ -41,6 +47,7 @@ export function Inspector({ mobile, open, close, closeRef, panelRef }: Inspector
           <header className="editor-panel-heading editor-inspector-heading">
             {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
             <div className="editor-inspector-actions">
+              {children}
               <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
                 <X aria-hidden="true" />
               </IconButton>

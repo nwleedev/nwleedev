@@ -238,17 +238,26 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
     await createResizeProject(page)
     const originalFrame = await fittedObject(page)
     await waitForSelection(page, true)
-    await page.getByRole("button", { name: "축소", exact: true }).tap()
+    const session = await context.newCDPSession(page)
+    const centerX = Math.round((originalFrame.left + originalFrame.right) / 2)
+    const centerY = Math.round((originalFrame.top + originalFrame.bottom) / 2)
+    const left = { id: 1, x: centerX - 70, y: centerY }
+    const right = { id: 2, x: centerX + 70, y: centerY }
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [left, right] })
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ ...left, x: left.x + 20 }, { ...right, x: right.x - 20 }],
+    })
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     const image = await renderedObject(page)
     const saved = await savedGeometry(page)
-    const zoom = page.getByLabel("확대율", { exact: true })
-    const beforeZoom = Number.parseInt(await zoom.textContent() ?? "", 10)
+    const beforeWidth = image.right - image.left
+    assert.ok(beforeWidth < originalFrame.right - originalFrame.left)
     const x = image.right + 1
     const y = Math.round((image.top + image.bottom) / 2)
     const first = { x, y, id: 1 }
     const dragged = { ...first, x: x + 24 }
     const second = { x: x - 72, y, id: 2 }
-    const session = await context.newCDPSession(page)
     try {
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] })
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...first, x: x + 10 }] })
@@ -263,8 +272,8 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
     } finally {
       await session.detach()
     }
-    await renderedObject(page)
-    assert.ok(Number.parseInt(await zoom.textContent() ?? "", 10) > beforeZoom)
+    const enlarged = await renderedObject(page)
+    assert.ok(enlarged.right - enlarged.left > beforeWidth)
     await waitForSelection(page, true)
     assert.deepEqual(await savedGeometry(page), saved)
     assert.deepEqual(await fittedObject(page), originalFrame)

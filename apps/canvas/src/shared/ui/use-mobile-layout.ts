@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useMediaQuery } from "./use-media-query"
 
 const query = [
   "(max-width: 48rem)",
@@ -6,16 +6,6 @@ const query = [
   "(orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none)",
 ].join(", ")
 
-function subscribe(change: () => void) {
-  const layout = window.matchMedia(query)
-  layout.addEventListener("change", change)
-  return () => layout.removeEventListener("change", change)
-}
-
-function matches() {
-  return window.matchMedia(query).matches
-}
-
 export function useMobileLayout() {
-  return useSyncExternalStore(subscribe, matches)
+  return useMediaQuery(query)
 }

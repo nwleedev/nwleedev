@@ -8,12 +8,13 @@ import type { ProjectDocument } from "@/entities/project"
 import { ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, useMemoSession, usePlacementEditing, useReadRevision } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
+import { CompactTools } from "./compact-tools"
 import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
-import { IconButton, useMobileLayout } from "@/shared/ui"
+import { IconButton, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
 import "./editor.css"
 
@@ -47,12 +48,14 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 
 export function Editor({ document }: EditorProps) {
   const mobile = useMobileLayout()
+  const narrow = useMediaQuery("(max-width: 1050px)")
+  const compact = !mobile && narrow
   const header = useRef<HTMLElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
-  const [scaleHost, setScaleHost] = useState<HTMLDivElement | null>(null)
   const inspector = useInspectorPanel(mobile, canvasArea)
   const {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
@@ -97,9 +100,9 @@ export function Editor({ document }: EditorProps) {
               mobile={mobile}
               shortcutsEnabled={!output.active}
               topOverlay={header}
+              dock={dock}
               inspectorPanel={inspectorPanel}
               zoomHost={zoomHost}
-              scaleHost={scaleHost}
               modeHost={modeHost}
               selected={selectedId}
               resizeMode={resizeMode}
@@ -116,19 +119,22 @@ export function Editor({ document }: EditorProps) {
               </div>}
             </CanvasStage>
           </MemoSession>
-          <div className="editor-dock">
-            <div ref={setScaleHost} className="editor-scale-slot" />
-            <div ref={setZoomHost} className="editor-zoom-slot" />
+          <div className="editor-dock" ref={dock} data-compact={compact}>
+            {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
             <div className="editor-tools">
               <ImageUpload onAdded={selectPlacement} empty={document.placements.length === 0} />
-              <div className="editor-mode-slot" ref={setModeHost} />
-              {selectedId && !output.active && (
-                <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
-                  aria-label="이미지 속성" aria-expanded={inspector.open} aria-controls="editor-inspector"
-                  onPress={inspector.open ? inspector.close : inspector.openPanel}>
-                  <SlidersHorizontal aria-hidden="true" />
-                </IconButton>
-              )}
+              <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
+                <div className="editor-mode-slot" ref={setModeHost} />
+                {selectedId && !output.active && (
+                  <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
+                    aria-label="이미지 속성" aria-expanded={inspector.open} aria-controls="editor-inspector"
+                    onPress={inspector.open ? inspector.close : inspector.openPanel}>
+                    <SlidersHorizontal aria-hidden="true" />
+                    <span className="editor-tool-label">이미지 속성</span>
+                  </IconButton>
+                )}
+              </CompactTools>
+              {mobile && !inspector.open && <div ref={setZoomHost} />}
             </div>
           </div>
         </div>
@@ -144,9 +150,13 @@ export function Editor({ document }: EditorProps) {
               panelRef={inspectorPanel}
               mobile={mobile}
               open={inspector.open && Boolean(placement)}
+              expanded={inspector.expanded}
+              onExpandedChange={inspector.setExpanded}
               closeRef={inspector.closeButton}
               close={inspector.close}
-            />
+            >
+              {!inspector.expanded && mobile && inspector.open && <div ref={setZoomHost} />}
+            </Inspector>
           </SelectedObjectContext>
         )}
       </div>

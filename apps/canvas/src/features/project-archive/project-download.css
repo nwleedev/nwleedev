@@ -23,7 +23,7 @@
 }
 
 .project-download-menu {
-  z-index: 5;
+  z-index: 7;
   padding: var(--space-1);
   border-radius: var(--control-radius);
   background: var(--surface);

@@ -1,9 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
 
 export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDivElement | null>) {
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [sheet, setSheet] = useState<"closed" | "resting" | "expanded">("closed")
+  const mobileOpen = sheet !== "closed"
   const [desktopOpen, setDesktopOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const compactTrigger = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const restoreTrigger = useRef(false)
 
@@ -22,17 +24,17 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
   function close() {
     if (mobile) {
       restoreTrigger.current = true
-      setMobileOpen(false)
+      setSheet("closed")
       return
     }
-    const focused = trigger.current ?? canvasArea.current
+    const focused = trigger.current ?? compactTrigger.current ?? canvasArea.current
     focused?.focus({ preventScroll: true })
     setDesktopOpen(false)
   }
 
   function closeForEmptySelection() {
     restoreTrigger.current = false
-    setMobileOpen(false)
+    setSheet("closed")
     setDesktopOpen(false)
   }
 
@@ -43,9 +45,12 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
   return {
     open: mobile ? mobileOpen : desktopOpen,
     openOnDesktop,
-    openPanel: mobile ? () => setMobileOpen(true) : openOnDesktop,
+    expanded: mobile && (sheet === "expanded"),
+    setExpanded: (expanded: boolean) => setSheet(expanded ? "expanded" : "resting"),
+    openPanel: mobile ? () => setSheet("resting") : openOnDesktop,
     closeForEmptySelection,
     trigger,
+    compactTrigger,
     closeButton,
     close,
   }
