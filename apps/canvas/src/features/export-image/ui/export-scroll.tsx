@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
-import { wheelUnitInPixels } from "@/shared/input"
+import { observeKeyboardFocusBounds, wheelUnitInPixels } from "@/shared/input"
 
 type ExportScrollProps = {
   mobile: boolean
@@ -28,18 +28,14 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
       preview.style.transform = `translateY(${-body.scrollTop}px)`
     }
 
-    const revealFocus = (event: FocusEvent) => {
-      const target = event.target
-      if (!(target instanceof HTMLElement) || !target.matches(":focus-visible")) return
-      const area = layout.getBoundingClientRect()
-      const control = target.getBoundingClientRect()
+    const stopRevealing = observeKeyboardFocusBounds(layout, ".image-export-preview-host *", (area, control) => {
       const top = control.top - area.top
       const bottom = control.bottom - area.bottom
       const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
       if (!shift) return
       body.scrollBy(0, shift)
       followScroll()
-    }
+    })
 
     const scrollSettings = (event: WheelEvent) => {
       if (event.ctrlKey || event.metaKey || !event.deltaY) return
@@ -59,13 +55,12 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     resize.observe(body)
     resize.observe(preview, { box: "border-box" })
     body.addEventListener("scroll", followScroll, { passive: true })
-    preview.addEventListener("focusin", revealFocus)
     preview.addEventListener("wheel", scrollSettings, { passive: true })
 
     return () => {
       resize.disconnect()
       body.removeEventListener("scroll", followScroll)
-      preview.removeEventListener("focusin", revealFocus)
+      stopRevealing()
       preview.removeEventListener("wheel", scrollSettings)
     }
   }, [hidden, mobile])

@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react"
 
-import { listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
+import { listenForPinch, observeKeyboardFocusBounds, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
 import { defaultPreviewZoom } from "../model/export-selection-state"
 import { minimumPreviewZoom } from "./use-preview-gestures"
@@ -57,7 +57,6 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
     const element = viewport.current
     if (!enabled || !element) return
     const bounds = trackBounds(element)
-    let focusObserver: IntersectionObserver | undefined
     const zoomBy = (factor: number, point: Point) => {
       setView((previous) => zoomAt(previous, previous.zoom * factor, point))
     }
@@ -73,34 +72,15 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       const unit = wheelUnitInPixels(deltaMode, () => element.clientHeight)
       zoomBy(Math.exp(-deltaY * unit * wheelRate), pointFromCenter(event, bounds.read))
     }
-    const revealControl = (event: FocusEvent) => {
-      focusObserver?.disconnect()
-      focusObserver = undefined
-
-      const target = event.target
-      if (!(target instanceof HTMLElement) || !target.matches("[data-export-selection-control]:focus-visible")) return
-
-      const observer = new IntersectionObserver(([entry]) => {
-        if (focusObserver !== observer) return
-        observer.disconnect()
-        focusObserver = undefined
-        if (!entry?.rootBounds || !target.matches(":focus-visible")) return
-
-        const { rootBounds: area, boundingClientRect: control } = entry
-        const x = revealShift(control.left, control.right, area.left + focusClearance, area.right - focusClearance)
-        const y = revealShift(control.top, control.bottom, area.top + focusClearance, area.bottom - focusClearance)
-        if (x || y) setView((previous) => translateView(previous, x, y))
-      }, { root: element })
-      focusObserver = observer
-      observer.observe(target)
-    }
+    const stopRevealing = observeKeyboardFocusBounds(element, "[data-export-selection-control]", (area, control) => {
+      const x = revealShift(control.left, control.right, area.left + focusClearance, area.right - focusClearance)
+      const y = revealShift(control.top, control.bottom, area.top + focusClearance, area.bottom - focusClearance)
+      if (x || y) setView((previous) => translateView(previous, x, y))
+    })
     element.addEventListener("wheel", wheel, { passive: false })
-    element.addEventListener("focusin", revealControl)
     return () => {
       element.removeEventListener("wheel", wheel)
-      element.removeEventListener("focusin", revealControl)
-      focusObserver?.disconnect()
-      focusObserver = undefined
+      stopRevealing()
       bounds.dispose()
       pinch.dispose()
     }

@@ -1,6 +1,7 @@
 import { trackBounds } from "./track-bounds"
 
 export { trackBounds }
+export { observeKeyboardFocusBounds } from "./focus-bounds"
 
 const pixelsPerWheelLine = 16
 
