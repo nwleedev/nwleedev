@@ -2,13 +2,13 @@ import { memo, useMemo, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
-import { readMemoTypography } from "@/shared/styles"
 
 import { useObjectActions } from "../model/object-editing"
 import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { sampleSelectionImage, selectionContrast } from "../model/selection-contrast"
 import { useOriginal } from "../model/use-original"
 import { usePendingGeometry } from "../model/use-pending-geometry"
+import type { CanvasPaint } from "./canvas-paint"
 import { ResizeHandle } from "./resize-handle"
 
 const sides = ["left", "right", "top", "bottom"] as const
@@ -52,6 +52,7 @@ function outline(image: Frame, note?: Frame) {
 
 type CanvasAssetProps = {
   asset: Asset
+  paint: CanvasPaint
   placement: Placement
   memo?: Memo
   memoBody?: string
@@ -88,7 +89,7 @@ function CropGuide({ image, frame, source }: CropGuideProps) {
   )
 }
 
-export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode,
+export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, memo, memoBody, onEditMemo, selected, resizeMode,
   movable, dragCancelled, selectionScale = 1, mobile, revision }: CanvasAssetProps) {
   const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectActions()
   const image = useOriginal(asset)
@@ -123,18 +124,13 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
     ...(note && displayedMemo ? [edgePoint(note, displayedMemo.side)] : []),
   ] : []
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
-  const theme = getComputedStyle(document.documentElement)
-  const accent = theme.getPropertyValue("--accent").trim()
-  const ink = theme.getPropertyValue("--text").trim()
-  const line = theme.getPropertyValue("--line").trim()
+  const { accent, ink, line, background, muted } = paint
   const sample = useMemo(() => (selected && image ? sampleSelectionImage(image, savedCrop) : undefined),
     [image, savedCrop, selected])
   const opacity = (displayedPlacement.opacity ?? defaultOpacity) / 100
-  const background = theme.getPropertyValue("--work-surface").trim()
   const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
   const hint = selected && memoBody === "" && (mobile ? "한 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
   const noteText = hint || memoBody
-  const memoText = noteText ? { body: noteText, ...readMemoTypography(theme) } : undefined
   const memoBackground = displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor
 
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
@@ -266,12 +262,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" id={displayedMemo?.id}
               onDblClick={editMemo} onDblTap={mobile ? undefined : editMemo}
               fill={memoBackground} />
-            {memoText && textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={memoText.body}
-                fill={memoInk(memoBackground, hint ? theme.getPropertyValue("--muted").trim() : ink)}
-                fontFamily={memoText.fontFamily}
+            {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
+              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}
+                fill={memoInk(memoBackground, hint ? muted : ink)}
+                fontFamily={paint.memo.fontFamily}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
-                lineHeight={memoText.lineHeightRatio}
+                lineHeight={paint.memo.lineHeightRatio}
                 listening={false} />
             )}
           </>

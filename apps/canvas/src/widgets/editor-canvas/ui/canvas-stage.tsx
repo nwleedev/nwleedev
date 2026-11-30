@@ -10,7 +10,10 @@ import { useMemoViewportFrame } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
+import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
+
+type CanvasSurface = { size: Size; paint: CanvasPaint }
 
 type CanvasStageProps = {
   document: ProjectDocument
@@ -32,10 +35,10 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
-  const [size, setSize] = useState<Size>()
+  const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
   const tapMemo = mobile && !cropping && !exportOpen ? setEditingMemoId : undefined
-  const viewport = useViewport(selected, onSelect, size !== undefined, !exportOpen, tapMemo)
+  const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo)
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const currentPlacement = document.placements.find(({ id }) => id === selected)
@@ -65,13 +68,15 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   }
 
   useEffect(() => {
-    if (!container.current) return
+    const canvas = container.current
+    if (!canvas) return
+    const paint = readCanvasPaint(canvas.ownerDocument)
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const { width, height } = entry.contentRect
-      setSize({ width, height })
+      setSurface({ size: { width, height }, paint })
     })
-    observer.observe(container.current)
+    observer.observe(canvas)
     return () => observer.disconnect()
   }, [])
 
@@ -89,7 +94,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
         ),
         zoomHost,
       )}
-      {size && (
+      {surface && (
         <div
           ref={canvasArea}
           className="editor-stage"
@@ -117,7 +122,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
             if (event.code === "Space") viewport.setSpace(false)
           }}
         >
-          <Stage ref={viewport.stage} width={size.width} height={size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
+          <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
               <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                   {document.placements.map((placement) => {
@@ -128,6 +133,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
                       <CanvasAsset
                         key={`${placement.id}:${asset.id}`}
                         asset={asset}
+                        paint={surface.paint}
                         placement={placement}
                         revision={document.project.revision}
                         memo={memo}
