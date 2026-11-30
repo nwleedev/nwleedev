@@ -19,11 +19,24 @@ function within(value: number, start: number, end: number) {
   return Math.max(start, Math.min(value, end))
 }
 
+function zoomedMenuStyle(viewport: VisualViewport) {
+  const maxWidth = Math.max(0, viewport.width - (2 * zoomInset))
+  const maxHeight = Math.max(0, viewport.height - (2 * zoomInset))
+  return {
+    position: "fixed",
+    boxSizing: "border-box",
+    maxWidth,
+    maxHeight,
+    overflow: "auto",
+    "--file-menu-available-width": `${maxWidth}px`,
+  } as const satisfies MenuStyle
+}
+
 function positionInView(anchor: DOMRectReadOnly, menu: DOMRectReadOnly, viewport: VisualViewport): MenuStyle {
   const left = viewport.offsetLeft + zoomInset
   const top = viewport.offsetTop + zoomInset
-  const maxWidth = Math.max(0, viewport.width - (2 * zoomInset))
-  const maxHeight = Math.max(0, viewport.height - (2 * zoomInset))
+  const menuStyle = zoomedMenuStyle(viewport)
+  const { maxWidth, maxHeight } = menuStyle
   const width = Math.min(menu.width, maxWidth)
   const height = Math.min(menu.height, maxHeight)
   const below = anchor.bottom + anchorGap
@@ -33,22 +46,17 @@ function positionInView(anchor: DOMRectReadOnly, menu: DOMRectReadOnly, viewport
   const idealTop = spaceBelow >= height || spaceBelow >= spaceAbove ? below : above - height
   const idealLeft = isAtStart(anchor, viewportCenter()) ? anchor.left : anchor.right - width
   return {
-    position: "fixed",
-    boxSizing: "border-box",
+    ...menuStyle,
     left: within(idealLeft, left, left + maxWidth - width),
     top: within(idealTop, top, top + maxHeight - height),
     right: "auto",
     bottom: "auto",
-    maxWidth,
-    maxHeight,
-    overflow: "auto",
-    "--file-menu-available-width": `${maxWidth}px`,
   }
 }
 
 export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | undefined, open: boolean) {
   const [menu, menuRef] = useState<HTMLElement | null>(null)
-  const [start, setStart] = useState(false)
+  const [alignStart, setAlignStart] = useState<boolean>()
   const [visiblePosition, setVisiblePosition] = useState<MenuStyle>()
 
   useEffect(() => {
@@ -70,8 +78,8 @@ export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | u
         else menuBounds = entry.boundingClientRect
       }
       if (!anchorBounds) return
-      setStart(isAtStart(anchorBounds, viewportCenter()))
-      if (viewport && viewport.scale > 1 && menuBounds) {
+      if (viewport && viewport.scale > 1) {
+        if (!menuBounds) return
         const next = positionInView(anchorBounds, menuBounds, viewport)
         setVisiblePosition((current) => {
           if (current?.left === next.left && current?.top === next.top
@@ -79,6 +87,7 @@ export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | u
           return next
         })
       } else setVisiblePosition(undefined)
+      setAlignStart(isAtStart(anchorBounds, viewportCenter()))
     })
     const observePosition = () => {
       position.observe(anchor)
@@ -104,16 +113,17 @@ export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | u
   }, [anchorRef, open, menu])
 
   function prepareToOpen() {
-    const anchor = anchorRef?.current
-    setStart(anchor ? isAtStart(anchor.getBoundingClientRect(), viewportCenter()) : false)
-    setVisiblePosition(undefined)
+    const viewport = window.visualViewport
+    setAlignStart(undefined)
+    setVisiblePosition(viewport && viewport.scale > 1 ? zoomedMenuStyle(viewport) : undefined)
   }
 
+  const style = visiblePosition ?? fixedMenu
   return {
     menuRef,
     prepareToOpen,
-    placement: start ? "bottom start" as const : "bottom end" as const,
-    style: visiblePosition ?? fixedMenu,
+    placement: alignStart ? "bottom start" as const : "bottom end" as const,
+    style: alignStart === undefined ? { ...style, opacity: 0, pointerEvents: "none" as const } : style,
     shouldUpdatePosition: !visiblePosition,
   }
 }
