@@ -76,6 +76,7 @@
 
 .image-export-modal .image-export {
   --offcanvas-padding: 0.9375rem;
+  --export-format-gap: 0.3125rem;
   box-sizing: border-box;
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
@@ -110,6 +111,12 @@
   outline-offset: -2px;
 }
 
+.image-export-modal .image-export-preview-host {
+  inset-block-start: 0;
+  inset-inline-start: var(--offcanvas-padding);
+  inline-size: calc(100% - 2 * var(--offcanvas-padding));
+}
+
 .image-export-modal .image-export-layout {
   display: grid;
 }
@@ -122,14 +129,37 @@
   gap: var(--space-3);
 }
 
+.image-export-modal .image-export-content .radio-choices[data-layout="row"] {
+  row-gap: 0.625rem;
+}
+
+.image-export-modal .image-export-content .radio-choices[data-layout="row"] .react-aria-Radio {
+  min-block-size: calc(var(--control-desktop) + 0.1875rem);
+}
+
 .image-export-modal .image-export-content .image-export-footer,
 .image-export-modal .image-export-notices {
   gap: 0;
 }
 
 .image-export-modal .export-preview-frame {
-  --offcanvas-preview-height: clamp(7rem, 23dvh, 11.5rem);
+  --offcanvas-preview-height: clamp(6.75rem, 23dvh, 11.375rem);
   block-size: var(--offcanvas-preview-height);
+}
+
+.image-export-modal .export-preview:not([hidden]) {
+  gap: var(--space-3);
+}
+
+.image-export-modal .export-preview-tools output {
+  min-inline-size: 4ch;
+  white-space: nowrap;
+}
+
+.image-export-modal .export-preview-zoom {
+  --offcanvas-reset-size: 1.875rem;
+  min-inline-size: var(--offcanvas-reset-size);
+  min-block-size: var(--offcanvas-reset-size);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,6 +11,8 @@ type ExportScrollProps = {
 export function ExportScroll({ mobile, hidden, children: [previewContent, controls, footer] }: ExportScrollProps) {
   const frame = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const previewHost = useRef<HTMLDivElement>(null)
+  const previewSpace = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const layout = frame.current
@@ -18,22 +20,12 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     if (!layout || hidden || !body) return
     if (mobile) return observeMobileScroll(body)
 
-    const slot = layout.querySelector<HTMLDivElement>(".image-export-preview-slot")
-    const preview = layout.querySelector<HTMLDivElement>(".image-export-preview-host")
+    const slot = previewSpace.current
+    const preview = previewHost.current
     if (!slot || !preview) return
 
     const followScroll = () => {
       preview.style.transform = `translateY(${-body.scrollTop}px)`
-    }
-
-    const positionPreview = () => {
-      const origin = layout.getBoundingClientRect()
-      const bounds = slot.getBoundingClientRect()
-      const offset = body.scrollTop
-      preview.style.left = `${bounds.left - origin.left}px`
-      preview.style.top = `${bounds.top - origin.top + offset}px`
-      preview.style.width = `${bounds.width}px`
-      preview.style.transform = `translateY(${-offset}px)`
     }
 
     const revealFocus = (event: FocusEvent) => {
@@ -57,14 +49,14 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
       body.scrollBy(0, event.deltaY * unit)
     }
 
-    positionPreview()
+    followScroll()
     const resize = new ResizeObserver((entries) => {
-      const previewEntry = entries.find((entry) => entry.target === preview)
-      if (entries.some((entry) => entry.target !== preview)) positionPreview()
-      if (previewEntry) slot.style.blockSize = `${previewEntry.borderBoxSize[0].blockSize}px`
+      for (const entry of entries) {
+        if (entry.target === body) preview.style.inlineSize = `${entry.contentBoxSize[0].inlineSize}px`
+        if (entry.target === preview) slot.style.blockSize = `${entry.borderBoxSize[0].blockSize}px`
+      }
     })
     resize.observe(body)
-    resize.observe(slot)
     resize.observe(preview, { box: "border-box" })
     body.addEventListener("scroll", followScroll, { passive: true })
     preview.addEventListener("focusin", revealFocus)
@@ -79,11 +71,11 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   }, [hidden, mobile])
 
   return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
-    {!mobile && <div className="image-export-preview-host">{previewContent}</div>}
+    {!mobile && <div ref={previewHost} className="image-export-preview-host">{previewContent}</div>}
     <div ref={scroller} className="image-export-scroll" role="region" aria-label="내보내기 설정" tabIndex={0}>
       <div className="image-export-layout">
         <div className="image-export-settings">
-          {mobile ? previewContent : <div className="image-export-preview-slot" aria-hidden="true" />}
+          {mobile ? previewContent : <div ref={previewSpace} aria-hidden="true" />}
           {controls}
         </div>
         {footer}
