@@ -1,5 +1,6 @@
 import { CircleAlert, LoaderCircle, Plus } from "lucide-react"
-import { ProgressBar } from "react-aria-components/ProgressBar"
+import { useSlottedContext } from "react-aria-components"
+import { ProgressBarContext } from "react-aria-components/ProgressBar"
 import { useRevalidator } from "react-router"
 
 import { ProjectImport } from "@/features/project-archive"
@@ -17,10 +18,12 @@ type ProjectsPageProps = {
 type ProjectsProgressProps = { label: string }
 
 function ProjectsProgress({ label }: ProjectsProgressProps) {
+  const progress = useSlottedContext(ProgressBarContext)
+
   return (
-    <ProgressBar className="projects-progress" aria-label={label} isIndeterminate render={(props) => <span {...props} />}>
+    <span id={progress?.id} className="projects-progress" role="progressbar" aria-label={label}>
       <LoaderCircle className="status-progress" aria-hidden="true" />
-    </ProgressBar>
+    </span>
   )
 }
 

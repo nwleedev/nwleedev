@@ -3,6 +3,7 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
+import { useRef } from "react"
 
 import { FilePicker, IconButton, ImageThumbnail, useMobileLayout } from "@/shared/ui"
 
@@ -18,6 +19,7 @@ const fileErrors = {
 
 export function ProjectImport() {
   const { status, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
+  const dialog = useRef<HTMLElement>(null)
   const mobile = useMobileLayout()
   const reading = status === "reading"
   const preparingPreview = hasProject && preview === undefined
@@ -28,7 +30,9 @@ export function ProjectImport() {
 
   function pick(files: readonly File[]) {
     const file = files[0]
-    if (file) void inspect(file)
+    if (!file) return
+    dialog.current?.focus({ preventScroll: true })
+    void inspect(file)
   }
 
   return (
@@ -42,7 +46,7 @@ export function ProjectImport() {
           if (!open) reset()
         }}>
         <Modal className="project-import">
-          <Dialog className="project-import-dialog">
+          <Dialog ref={dialog} className="project-import-dialog">
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
               <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"

@@ -563,6 +563,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+ZIP 확인 창의 재선택 포커스와 목록의 생성 진행 표시는 [ZIP 파일 재선택의 포커스와 목록 진행 상태](docs/designs/image-annotation-canvas-2cb1ec/plan.md#zip-파일-재선택의-포커스와-목록-진행-상태)에서 확인한다.
+
 [캔버스 포커스 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-포커스-표시)는 작업 영역 둘레에 적용한다. 객체 테두리와 이미지 및 메모 사이의 구분선을 복원한 뒤 데스크톱과 모바일 크기에서 확인한 결과는 같은 플랜 절차에 있다.
 
 [앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)의 검증 기록을 기준으로 남은 배포 전 확인을 이어간다.
