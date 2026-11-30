@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 import { downloadBlob, downloadName } from "@/shared/download"
 
 import { usePrepareArchive } from "./archive-context"
-import { ArchiveLimitExceeded, maxOriginals, OriginalCountExceeded } from "./model/limits"
+import { ArchiveLimitExceeded, maxOriginals } from "./model/limits"
 import { useFileMenuPosition } from "./use-file-menu-position"
 import "./project-download.css"
 
@@ -53,9 +53,11 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
       downloadBlob(archive.blob, downloadName(archive.title, "zip"))
       setStatus("requested")
     } catch (error) {
-      if (error instanceof OriginalCountExceeded) setStatus("too-many-images")
-      else if (error instanceof ArchiveLimitExceeded) setStatus("limit-exceeded")
-      else setStatus("failed")
+      if (error instanceof ArchiveLimitExceeded) {
+        setStatus(error.limit === "original-count" ? "too-many-images" : "limit-exceeded")
+      } else {
+        setStatus("failed")
+      }
     }
   }
 

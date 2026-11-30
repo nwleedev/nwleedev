@@ -2,8 +2,12 @@ import { createContext, useContext } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
+import type { ArchiveLimit } from "./model/limits"
+
+export type ArchiveReadIssue = "unsupported-version" | ArchiveLimit
+
 type ReadArchive = (file: File, signal: AbortSignal) => Promise<
-  { project: ProjectDocument } | { issue: "unsupported-version" | "limit-exceeded" }
+  { project: ProjectDocument } | { issue: ArchiveReadIssue }
 >
 type PreviewArchive = (project: ProjectDocument, signal: AbortSignal) => Promise<Blob | undefined>
 type RestoreArchive = (project: ProjectDocument) => Promise<void>

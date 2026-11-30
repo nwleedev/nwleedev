@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { usePreviewArchive, useReadArchive, useRestoreArchive } from "../archive-context"
+import { usePreviewArchive, useReadArchive, useRestoreArchive, type ArchiveReadIssue } from "../archive-context"
 
 type Preview = { image: Blob | null | undefined }
 
+export type ImportIssue = ArchiveReadIssue | "invalid"
+
 type ImportState =
-  | { status: "reading" | "invalid" | "unsupported-version" | "limit-exceeded"; name: string }
+  | { status: "reading"; name: string }
+  | { status: "file-error"; name: string; issue: ImportIssue }
   | { status: "ready" | "saving" | "failed"; name: string; project: ProjectDocument; preview?: Preview }
 
 export function useProjectImport() {
@@ -27,7 +30,7 @@ export function useProjectImport() {
     const inspected = await read(file, attempt.signal).catch(() => ({ issue: "invalid" }) as const)
     if (attempt.signal.aborted) return
     if ("issue" in inspected) {
-      setState({ status: inspected.issue, name: file.name })
+      setState({ status: "file-error", name: file.name, issue: inspected.issue })
       return
     }
     const project = inspected.project
@@ -67,6 +70,7 @@ export function useProjectImport() {
 
   return {
     status: state?.status,
+    fileIssue: state?.status === "file-error" ? state.issue : undefined,
     filename: state?.name,
     hasProject: verified !== undefined,
     preview: verified?.preview,

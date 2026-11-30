@@ -7,26 +7,29 @@ import { useRef } from "react"
 
 import { FilePicker, IconButton, ImageThumbnail, useMobileLayout } from "@/shared/ui"
 
-import { useProjectImport } from "./model/use-project-import"
+import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
+import { useProjectImport, type ImportIssue } from "./model/use-project-import"
 import "./project-import.css"
 
 const archiveTypes = [".zip", "application/zip"]
 const fileErrors = {
   invalid: "프로젝트 편집 정보를 읽지 못했습니다.",
   "unsupported-version": "지원하지 않는 ZIP 버전입니다.",
-  "limit-exceeded": "편집용 ZIP의 파일 한도를 넘었습니다.",
-}
+  "zip-size": `ZIP 파일이 ${maxZipMiB} MiB를 초과했습니다.`,
+  "extracted-size": `압축을 푼 데이터가 ${maxExtractedMiB} MiB를 초과했습니다.`,
+  "original-count": `ZIP에 넣을 수 있는 원본 이미지는 최대 ${maxOriginals}장입니다.`,
+  "original-pixels": `원본 이미지의 총 픽셀 수가 ${maxOriginalPixels.toLocaleString("ko-KR")}개를 초과했습니다.`,
+} satisfies Record<ImportIssue, string>
 
 export function ProjectImport() {
-  const { status, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
+  const { status, fileIssue, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
   const mobile = useMobileLayout()
   const reading = status === "reading"
   const preparingPreview = hasProject && preview === undefined
   const saving = status === "saving"
   const busy = reading || saving
-  const fileError = status === "invalid" || status === "unsupported-version" || status === "limit-exceeded"
-    ? fileErrors[status] : undefined
+  const fileError = fileIssue && fileErrors[fileIssue]
 
   function pick(files: readonly File[]) {
     const file = files[0]

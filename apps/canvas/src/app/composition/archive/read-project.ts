@@ -1,10 +1,12 @@
 import { BlobReader, BlobWriter, TextWriter, ZipReader } from "@zip.js/zip.js"
 
 import type { ProjectDocument } from "@/entities/project"
-import { ArchiveLimitExceeded, checkExtractedSize, checkOriginals, checkZipSize, maxOriginals, format, manifestName, originalEntry, version, parseManifest, restoreDocument } from "@/features/project-archive/composition"
+import { checkExtractedSize, checkOriginalCount, checkOriginals, checkZipSize, format, manifestName, originalEntry, version, parseManifest, restoreDocument } from "@/features/project-archive/composition"
 import { readImageDimensions } from "@/shared/image"
 
 export { UnsupportedArchiveVersion } from "@/features/project-archive/composition"
+
+const manifestEntryCount = 1
 
 export async function readProjectArchive(file: Blob, signal?: AbortSignal): Promise<ProjectDocument> {
   signal?.throwIfAborted()
@@ -18,10 +20,10 @@ export async function readProjectArchive(file: Blob, signal?: AbortSignal): Prom
       if (entry.directory || entry.encrypted || entries.has(entry.filename)) {
         throw new Error("Invalid archive entry")
       }
-      if (entries.size >= maxOriginals + 1) throw new ArchiveLimitExceeded("Too many archive entries")
+      entries.set(entry.filename, entry)
+      checkOriginalCount(entries.size - manifestEntryCount)
       extractedBytes += entry.uncompressedSize
       checkExtractedSize(extractedBytes)
-      entries.set(entry.filename, entry)
     }
     const header = entries.get(manifestName)
     if (!header || header.directory) throw new Error("Missing manifest")
@@ -31,7 +33,7 @@ export async function readProjectArchive(file: Blob, signal?: AbortSignal): Prom
     const raw: unknown = JSON.parse(manifestText)
     const manifest = parseManifest(raw, format, version)
     checkOriginals(manifest.assets)
-    if (entries.size !== manifest.assets.length + 1) throw new Error("Unexpected archive entries")
+    if (entries.size !== manifest.assets.length + manifestEntryCount) throw new Error("Unexpected archive entries")
 
     return await restoreDocument(manifest, async (index, asset) => {
       const entry = entries.get(originalEntry(index))

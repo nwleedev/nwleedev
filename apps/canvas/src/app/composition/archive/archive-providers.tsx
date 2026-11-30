@@ -16,7 +16,7 @@ async function readArchive(file: File, signal: AbortSignal) {
     return { project: await readProjectArchive(file, signal) }
   } catch (error) {
     if (error instanceof UnsupportedArchiveVersion) return { issue: "unsupported-version" } as const
-    if (error instanceof ArchiveLimitExceeded) return { issue: "limit-exceeded" } as const
+    if (error instanceof ArchiveLimitExceeded) return { issue: error.limit }
     throw error
   }
 }
