@@ -1,0 +1,89 @@
+import { ListFilter, X } from "lucide-react"
+import { Button } from "react-aria-components/Button"
+import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
+import { Heading } from "react-aria-components/Heading"
+import { Input } from "react-aria-components/Input"
+import { Modal, ModalOverlay } from "react-aria-components/Modal"
+import { Popover } from "react-aria-components/Popover"
+import { useState, type Ref } from "react"
+
+import type { ProjectSortOrder } from "@/entities/project"
+import { Choice, LabeledTextField, useMobileLayout } from "@/shared/ui"
+
+import { defaultCriteria, type FilterCriteria } from "../model/filter"
+import "./filter.css"
+
+const sortOptions = {
+  recent: "최신 업데이트순",
+  created: "생성 날짜순",
+  name: "이름순",
+} satisfies Record<ProjectSortOrder, string>
+
+type ProjectFilterProps = {
+  applied: FilterCriteria
+  onApply: (criteria: FilterCriteria) => void
+  triggerRef: Ref<HTMLButtonElement>
+}
+
+type FilterFormProps = Omit<ProjectFilterProps, "triggerRef"> & { mobile: boolean; close: () => void }
+
+function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
+  const [draft, setDraft] = useState(applied)
+
+  return (
+    <form className="project-filter-form" onSubmit={(event) => {
+      event.preventDefault()
+      onApply({ ...draft, query: draft.query.trim() })
+      close()
+    }}>
+      <header className="project-filter-heading">
+        <Heading slot="title">프로젝트 필터</Heading>
+        {mobile && (
+          <Button type="button" className="project-filter-close" aria-label="필터 닫기" onPress={close}>
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </header>
+      <div className="project-filter-fields">
+        <LabeledTextField label="프로젝트 이름" className="project-filter-search" value={draft.query}
+          onChange={(query) => setDraft((current) => ({ ...current, query }))}>
+          <Input className="control-field" type="search" autoFocus={!mobile} placeholder="이름 검색" />
+        </LabeledTextField>
+        <Choice label="정렬" value={draft.order} options={sortOptions}
+          onChange={(order) => setDraft((current) => ({ ...current, order }))} />
+      </div>
+      <footer className="project-filter-actions">
+        <Button type="button" onPress={() => setDraft(defaultCriteria)}>초기화</Button>
+        <Button type="submit" className="project-filter-apply">확인</Button>
+      </footer>
+    </form>
+  )
+}
+
+export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterProps) {
+  const mobile = useMobileLayout()
+  const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
+  const dialog = (
+    <Dialog className="project-filter-dialog">
+      {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={mobile} close={close} />}
+    </Dialog>
+  )
+
+  return (
+    <DialogTrigger>
+      <Button type="button" ref={triggerRef} className="projects-action project-filter-trigger"
+        aria-label="필터" aria-description={filtered ? "프로젝트 필터 적용됨" : undefined}>
+        <ListFilter aria-hidden="true" />
+        <span className="projects-action-label">필터</span>
+        {filtered && <span className="project-filter-indicator" aria-hidden="true" />}
+      </Button>
+      {mobile ? (
+        <ModalOverlay className="project-filter-overlay">
+          <Modal className="project-filter-sheet">{dialog}</Modal>
+        </ModalOverlay>
+      ) : (
+        <Popover className="project-filter-popover" placement="bottom end">{dialog}</Popover>
+      )}
+    </DialogTrigger>
+  )
+}

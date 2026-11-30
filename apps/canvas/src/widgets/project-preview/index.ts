@@ -1,1 +1,2 @@
-export { ProjectList, type ProjectCard } from "./project-list"
+export { ProjectCatalog, ProjectHeading } from "./catalog"
+export type { ProjectCard } from "./project-list"

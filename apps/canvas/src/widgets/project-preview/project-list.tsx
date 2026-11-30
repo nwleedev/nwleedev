@@ -1,15 +1,13 @@
 import { ChevronRight } from "lucide-react"
 import { Link } from "react-router"
 
+import type { Project } from "@/entities/project"
+
 import { CardPreview } from "./card-preview"
 import "./project-list.css"
 
-export type ProjectCard = {
-  id: string
+export type ProjectCard = Pick<Project, "id" | "title" | "createdAt" | "updatedAt" | "revision"> & {
   href: string
-  title: string
-  updatedAt: number
-  revision: number
 }
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {

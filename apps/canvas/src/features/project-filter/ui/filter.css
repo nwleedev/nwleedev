@@ -1,0 +1,160 @@
+.project-filter-trigger {
+  position: relative;
+}
+
+.project-filter-trigger .project-filter-indicator {
+  position: absolute;
+  inset-block-start: 0.375rem;
+  inset-inline-end: 0.375rem;
+  inline-size: 0.4375rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+
+.project-filter-popover,
+.project-filter-sheet {
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.project-filter-popover {
+  z-index: 5;
+  inline-size: min(18.75rem, calc(100vw - var(--space-8)));
+  padding: var(--space-4);
+  border-radius: var(--preview-radius);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 16%);
+}
+
+.project-filter-dialog:focus {
+  outline: none;
+}
+
+.project-filter-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.project-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.project-filter-heading h2 {
+  margin: 0;
+  font-size: var(--text-item);
+  line-height: 1.3;
+}
+
+.project-filter-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.project-filter-fields :is(.choice, .choice-trigger, .project-filter-search) {
+  font-size: var(--text-control);
+}
+
+.project-filter-search {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.project-filter-fields .react-aria-Label {
+  font-weight: 650;
+}
+
+.project-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.project-filter-actions button,
+.project-filter-close {
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: var(--text-control);
+  font-weight: 650;
+}
+
+.project-filter-actions button[data-hovered],
+.project-filter-close[data-hovered] {
+  background: var(--work-surface);
+}
+
+.project-filter-actions .project-filter-apply {
+  background: var(--accent-ink);
+  color: var(--on-accent);
+}
+
+.project-filter-actions .project-filter-apply[data-hovered] {
+  background: color-mix(in srgb, var(--accent-ink) 88%, var(--text));
+}
+
+.project-filter-overlay {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: end stretch;
+  background: rgb(0 0 0 / 35%);
+}
+
+.project-filter-sheet {
+  align-self: start;
+  margin-block-start: auto;
+  margin-block-end: max(0px, calc(100dvb - var(--visual-viewport-height, 100dvb)));
+  max-block-size: 88dvb;
+  padding: var(--space-4);
+  padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+  border-start-start-radius: var(--preview-radius);
+  border-start-end-radius: var(--preview-radius);
+}
+
+.project-filter-sheet .project-filter-form {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: min(calc(88dvb - var(--space-8)),
+    calc(var(--visual-viewport-height, 100dvb) - var(--space-8)));
+}
+
+.project-filter-sheet .project-filter-fields {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  margin: -2px;
+}
+
+.project-filter-sheet .project-filter-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.project-filter-sheet :is(.project-filter-actions button, .choice-trigger, .control-field, .project-filter-close) {
+  min-block-size: var(--control-touch);
+}
+
+.project-filter-sheet .control-field {
+  font-size: var(--text-item);
+}
+
+.project-filter-close {
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-touch);
+  padding: 0;
+  color: var(--text);
+}
+
+.project-filter-close svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}

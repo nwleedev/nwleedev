@@ -254,8 +254,13 @@ async function expectCardTitles(page: Page, expected: readonly string[]) {
 }
 
 async function chooseSort(page: Page, name: string) {
-  await page.getByRole("button", { name: /정렬/ }).click()
+  const trigger = page.getByRole("button", { name: "필터", exact: true })
+  await trigger.click()
+  const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+  await filter.getByRole("button", { name: /정렬/ }).click()
   await page.getByRole("option", { name, exact: true }).click()
+  await filter.getByRole("button", { name: "확인", exact: true }).click()
+  await filter.waitFor({ state: "hidden" })
 }
 
 async function returnToList(page: Page) {
@@ -278,7 +283,9 @@ async function downloadArchive(page: Page) {
   return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
 }
 
-async function expectCanvasPreview(card: Locator, colors: readonly Color[], covered: readonly Color[] = []) {
+async function expectCanvasPreview(
+  card: Locator, colors: readonly Color[], covered: readonly Color[] = [], layout: "desktop" | "mobile" = "desktop",
+) {
   const image = card.getByRole("img", { name: "캔버스 미리보기", exact: true })
   await image.waitFor()
   assert.equal(await card.locator("img").count(), 1)
@@ -302,7 +309,8 @@ async function expectCanvasPreview(card: Locator, colors: readonly Color[], cove
   const visible = colors.map(() => true)
   const hidden = covered.map(() => false)
   assert.deepEqual(result.present, [...visible, ...hidden], "the composite preserves the visible order of overlapping images")
-  assert.ok(Math.abs(result.aspectRatio - 16 / 10) < 0.02, "the card preview keeps a 16:10 aspect ratio")
+  const expectedRatio = 16 / (layout === "desktop" ? 10 : 8.5)
+  assert.ok(Math.abs(result.aspectRatio - expectedRatio) < 0.02, "the card preview keeps its aspect ratio")
 }
 
 async function expectCardDescription(card: Locator, expectedTitle: string) {
@@ -327,11 +335,15 @@ async function expectMatchingCardHeights(first: Locator, second: Locator) {
       height: cardBox.height,
       previewHeight: preview.height,
       titleTop: title.top - cardBox.top,
+      titleBottom: title.bottom - cardBox.top,
       timeTop: time.top - cardBox.top,
     }
   })))
-  for (const key of ["height", "previewHeight", "titleTop", "timeTop"] as const) {
+  for (const key of ["height", "previewHeight", "titleTop"] as const) {
     assert.ok(Math.abs(measurements[0][key] - measurements[1][key]) < 1, `${key} matches across loaded cards`)
+  }
+  for (const measurement of measurements) {
+    assert.ok(measurement.timeTop >= measurement.titleBottom, "the timestamp follows the project title")
   }
 }
 
@@ -398,7 +410,7 @@ test("ZIP import records a new local creation time and preserves it after editin
   }
 })
 
-test("desktop sort choices use project update time, creation time, and title while legacy dates stay absent", async (t) => {
+test("project filters sort both layouts, apply name searches, and preserve missing creation dates", async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-sort-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
@@ -423,7 +435,7 @@ test("desktop sort choices use project update time, creation time, and title whi
     await setProjectDates(page, entries.map((entry, index) => ({ id: ids[index], ...entry })))
     await page.reload()
     await expectCardTitles(page, ["봄", "도토리", "오후", "하늘", "가을"])
-    assert.equal(await page.getByRole("button", { name: /정렬/ }).isVisible(), true)
+    assert.equal(await page.getByRole("button", { name: "필터", exact: true }).isVisible(), true)
 
     await chooseSort(page, "생성 날짜순")
     await expectCardTitles(page, ["오후", "가을", "봄", "도토리", "하늘"])
@@ -446,6 +458,26 @@ test("desktop sort choices use project update time, creation time, and title whi
     await expectCardTitles(page, ["여름", "가을", "봄", "도토리 수정", "하늘"])
     assert.equal("createdAt" in await project(page, ids[3]), false)
     assert.equal("createdAt" in await project(page, ids[4]), false)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await chooseSort(page, "이름순")
+    await expectCardTitles(page, ["가을", "도토리 수정", "봄", "여름", "하늘"])
+    const trigger = page.getByRole("button", { name: "필터", exact: true })
+    const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+    const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
+    await trigger.click()
+    await search.fill("  토리 ")
+    await filter.getByRole("button", { name: "확인", exact: true }).click()
+    await filter.waitFor({ state: "hidden" })
+    await expectCardTitles(page, ["도토리 수정"])
+
+    await trigger.click()
+    await search.fill("검색 결과 없음")
+    await filter.getByRole("button", { name: "확인", exact: true }).click()
+    await page.getByText("검색 조건과 일치하는 프로젝트가 없습니다.", { exact: true }).waitFor()
+    await page.getByRole("button", { name: "필터 초기화", exact: true }).click()
+    await expectCardTitles(page, ["도토리 수정", "여름", "봄", "하늘", "가을"])
+    await trigger.and(page.locator(":focus")).waitFor()
   } finally {
     await context.close()
   }
@@ -627,7 +659,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await expectCanvasPreview(firstCard, [green, red])
     await expectCardDescription(firstCard, firstTitle)
     await page.setViewportSize({ width: 390, height: 844 })
-    await expectCanvasPreview(firstCard, [green, red])
+    await expectCanvasPreview(firstCard, [green, red], [], "mobile")
     await page.setViewportSize({ width: 1440, height: 900 })
     await firstCard.click()
     await upload(page, [{ name: "blue.png", color: blue }])
@@ -661,7 +693,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     assert.equal(await page.getByRole("button", { name: "ZIP 불러오기", exact: true }).isVisible(), true)
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await expectCanvasPreview(firstCard, colors)
+    await expectCanvasPreview(firstCard, colors, [], "mobile")
     await expectCardDescription(firstCard, firstTitle)
     await expectMatchingCardHeights(firstCard, secondCard)
     assert.equal(await page.getByRole("button", { name: "새 프로젝트", exact: true }).isVisible(), true)
@@ -683,7 +715,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await expectCardDescription(firstCard, firstTitle)
     await expectMatchingCardHeights(firstCard, secondCard)
     await page.setViewportSize({ width: 390, height: 844 })
-    await expectCanvasPreview(firstCard, visibleColors, coveredColors)
+    await expectCanvasPreview(firstCard, visibleColors, coveredColors, "mobile")
     await expectCardDescription(firstCard, firstTitle)
     await expectMatchingCardHeights(firstCard, secondCard)
     await firstCard.click()

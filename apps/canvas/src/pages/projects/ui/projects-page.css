@@ -1,140 +1,39 @@
 .projects {
-  --catalog-background: #f5efe6;
-  --catalog-surface: #fffcf8;
-  --catalog-rail: #30252e;
-  --catalog-rail-fill: #503b48;
-  --catalog-rail-text: #f8eee9;
-  --catalog-rail-secondary: #e1cdd6;
-  --catalog-rail-icon: #f5c2cf;
-  display: grid;
-  grid-template-columns: clamp(11.875rem, 20vw, 15.75rem) minmax(0, 1fr);
+  --catalog-paper: #f8f4ee;
+  --catalog-ink: #30231f;
+  --catalog-hover: #eee5dc;
+  --catalog-mark-size: 2rem;
+  --catalog-heading-size: 1.3125rem;
+  --catalog-action-size: var(--control-desktop);
+  --catalog-gutter: clamp(1.125rem, 4vw, 3.5625rem);
+  box-sizing: border-box;
   min-block-size: 100dvb;
-  background: var(--catalog-background);
+  padding: clamp(var(--space-3), 2.2vw, 1.625rem) var(--catalog-gutter) var(--space-12);
+  color: var(--catalog-ink);
+  background: var(--catalog-paper);
+}
+
+.projects-header,
+.projects-content {
+  max-inline-size: 71.875rem;
+  margin-inline: auto;
 }
 
 .projects-header {
-  --focus: var(--catalog-rail-icon);
-  background: var(--catalog-rail);
-  color: var(--catalog-rail-text);
-}
-
-.projects-header-inner {
-  position: sticky;
-  inset-block-start: 0;
-  padding: var(--space-8) var(--space-4) var(--space-6);
-}
-
-.projects-brand, .projects-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-}
-
-.projects-brand > span {
-  display: grid;
-  place-items: center;
-  inline-size: var(--control-desktop);
-  block-size: var(--control-desktop);
-  border-radius: var(--control-radius);
-  background: var(--catalog-rail-fill);
-  color: var(--catalog-rail-icon);
-}
-
-.projects-brand h1 {
-  margin: 0;
-  font-size: var(--text-display);
-  line-height: 1.2;
-}
-
-.projects-actions {
-  flex-direction: column;
-  align-items: stretch;
-  margin-block-start: var(--space-6);
-}
-
-.projects :is(.projects-create, .projects-import, .projects-retry) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  min-inline-size: var(--control-desktop);
-  min-block-size: var(--control-desktop);
-  padding-inline: var(--space-3);
-  border: 0;
-  border-radius: var(--control-radius);
-  color: var(--text);
-  background: transparent;
-  font-size: var(--text-control);
-  font-weight: 650;
-  white-space: nowrap;
+  margin-block-end: var(--space-4);
 }
 
 .projects .projects-create {
-  background: var(--accent);
+  background: var(--accent-ink);
   color: var(--on-accent);
 }
 
 .projects .projects-create:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent) 94%, var(--catalog-surface));
-}
-
-.projects .projects-import {
-  color: var(--catalog-rail-secondary);
-}
-
-.projects .projects-import:is([data-hovered], [data-pressed]) {
-  background: var(--catalog-rail-fill);
-}
-
-.projects .projects-retry:is([data-hovered], [data-pressed]) {
-  background: var(--placeholder);
-}
-
-.projects .projects-retry {
-  color: var(--accent-ink);
-  background: color-mix(in srgb, var(--accent) 12%, var(--catalog-surface));
-}
-
-.projects :is(.projects-brand, .projects-actions, .projects-create-status, .projects-list-status) svg {
-  flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
-.projects-content {
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: 81.25rem;
-  justify-self: center;
-  padding: var(--space-8) clamp(var(--space-6), 4vw, var(--space-16)) var(--space-12);
-}
-
-.projects-list-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  margin-block-end: var(--space-3);
-}
-
-.projects-list-header p {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
-  font-variant-numeric: tabular-nums;
-}
-
-.projects-sort .choice-trigger {
-  min-block-size: var(--control-desktop);
-  border: 0;
-  border-radius: var(--control-radius);
-  background: var(--catalog-surface);
-  font-size: var(--text-control);
-  font-weight: 650;
-}
-
-.projects-sort .choice-trigger:is([data-hovered], [data-pressed]) {
-  background: var(--placeholder);
+  background: color-mix(in srgb, var(--accent-ink) 88%, var(--text));
 }
 
 .projects-create-status {
@@ -149,7 +48,7 @@
   margin: 0;
   border-radius: var(--control-radius);
   color: var(--error);
-  background: var(--catalog-surface);
+  background: var(--surface);
   font-size: var(--text-control);
 }
 
@@ -162,7 +61,7 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  min-block-size: 16.25rem;
+  min-block-size: 15rem;
   gap: var(--space-2);
   color: var(--muted);
   text-align: center;
@@ -172,7 +71,9 @@
   margin: 0;
 }
 
-.projects-list-status > svg {
+.projects-list-status > svg,
+.projects-create-status > svg {
+  flex: none;
   inline-size: var(--space-6);
   block-size: var(--space-6);
 }
@@ -189,32 +90,42 @@
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .projects {
-    display: block;
+    --catalog-mark-size: 1.75rem;
+    --catalog-action-size: var(--control-touch);
+    padding-block-start: max(var(--space-2), env(safe-area-inset-top));
+    padding-block-end: max(var(--space-6), env(safe-area-inset-bottom));
+    padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   }
 
-  .projects-header-inner {
-    position: static;
-    padding: var(--space-4);
-  }
-
-  .projects-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin-block-start: var(--space-3);
-  }
-
-  .projects :is(.projects-create, .projects-import, .projects-retry) {
-    min-inline-size: var(--control-touch);
-    min-block-size: var(--control-touch);
-  }
-
+  .projects-header,
   .projects-content {
-    max-inline-size: 33.75rem;
-    margin-inline: auto;
-    padding: var(--space-4) var(--space-4) var(--space-8);
+    max-inline-size: 36.75rem;
   }
 
-  .projects-sort {
-    display: none;
+  .projects-header {
+    margin-block-end: var(--space-2);
+  }
+
+  .projects .projects-create {
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+  }
+
+  .projects .projects-create::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0.3125rem;
+    border-radius: var(--control-radius);
+    background: var(--accent-ink);
+    content: "";
+  }
+
+  .projects .projects-create:is([data-hovered], [data-pressed]) {
+    background: transparent;
+  }
+
+  .projects .projects-create:is([data-hovered], [data-pressed])::before {
+    background: color-mix(in srgb, var(--accent-ink) 88%, var(--text));
   }
 }

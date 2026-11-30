@@ -1,4 +1,4 @@
-import { CircleAlert, FolderInput, ImageOff, LoaderCircle, X } from "lucide-react"
+import { CircleAlert, ImageOff, LoaderCircle, Upload, X } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
@@ -30,9 +30,9 @@ export function ProjectImport() {
 
   return (
     <>
-      <FilePicker className="projects-import" accept={archiveTypes} label="ZIP 불러오기" onPick={pick}>
-        <FolderInput aria-hidden="true" />
-        <span>ZIP 불러오기</span>
+      <FilePicker className="projects-action" accept={archiveTypes} label="ZIP 불러오기" onPick={pick}>
+        <Upload aria-hidden="true" />
+        <span className="projects-action-label">ZIP 불러오기</span>
       </FilePicker>
       <ModalOverlay className="project-import-overlay" isOpen={status !== undefined}
         isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
