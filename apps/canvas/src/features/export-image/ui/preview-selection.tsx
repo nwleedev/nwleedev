@@ -37,7 +37,6 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     if (!event.isPrimary || event.button !== 0 || !surface.current) return
     const bounds = surface.current.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
-    event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY, handle, region,
@@ -73,8 +72,6 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, [horizontal, vertical]: Handle) {
     if (!(event.key in arrows)) return
-    event.preventDefault()
-    event.stopPropagation()
     const [dx, dy] = arrows[event.key as keyof typeof arrows]
     const step = event.shiftKey ? 10 : 1
     apply(resizeSelection(region, source, [horizontal, vertical], dx * step, dy * step))

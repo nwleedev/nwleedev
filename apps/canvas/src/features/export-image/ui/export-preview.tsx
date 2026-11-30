@@ -125,6 +125,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   }
 
   function pan(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return
     if (mobile && ["+", "=", "-"].includes(event.key)) {
       event.preventDefault()
       const change = event.key === "-" ? -zoomStep : zoomStep
