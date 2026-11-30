@@ -124,6 +124,6 @@ export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | u
     prepareToOpen,
     placement: alignStart ? "bottom start" as const : "bottom end" as const,
     style: alignStart === undefined ? { ...style, opacity: 0, pointerEvents: "none" as const } : style,
-    shouldUpdatePosition: !visiblePosition,
+    shouldUpdatePosition: visiblePosition?.top === undefined,
   }
 }

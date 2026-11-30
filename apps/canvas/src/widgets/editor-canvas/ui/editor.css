@@ -1271,6 +1271,23 @@
     margin-inline: auto;
   }
 
+  .editor-workspace > .editor-inspector[data-open="true"][data-page-zoomed] {
+    --inspector-grip-offset: max(0px, calc(var(--editor-header-size) - var(--space-2)
+      - (var(--sheet-available-height) - var(--sheet-height))));
+    container: zoomed-inspector / size;
+    inset-inline-start: var(--sheet-viewport-left);
+    inset-inline-end: auto;
+    inline-size: var(--sheet-viewport-width);
+  }
+
+  .editor-inspector[data-page-zoomed] > .sheet-handle {
+    inset-inline-start: auto;
+    inset-inline-end: var(--editor-edge);
+    inline-size: clamp(var(--control-touch),
+      calc(var(--sheet-viewport-width) - var(--editor-file-actions-width) - 2 * var(--editor-edge)),
+      var(--inspector-grip-width));
+  }
+
   .editor-workspace > .editor-inspector[data-open="true"] .panel-heading {
     position: static;
   }
@@ -1279,6 +1296,48 @@
     display: grid;
     grid-template-rows: minmax(53px, auto) auto minmax(0, 1fr);
     gap: 0;
+  }
+
+  .editor-inspector[data-page-zoomed] .editor-inspector-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @container zoomed-inspector (height < 9rem) {
+    .editor-inspector-tabs {
+      grid-template-rows: auto auto auto;
+      align-content: start;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+
+    .editor-inspector-tabs .editor-inspector-body {
+      overflow: visible;
+    }
+  }
+
+  @container zoomed-inspector (5rem <= height < 9rem) {
+    .editor-inspector-tabs {
+      scroll-padding-block-start: calc(var(--control-touch) + var(--space-2));
+    }
+
+    .editor-workspace > .editor-inspector[data-page-zoomed] .editor-inspector-heading {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--inspector-surface);
+    }
+  }
+
+  @container zoomed-inspector (width < 7.5rem) {
+    .editor-inspector[data-page-zoomed] > .sheet-handle {
+      inset-block-start: var(--inspector-grip-offset);
+      block-size: var(--sheet-handle-size);
+    }
+
+    .editor-inspector-tabs {
+      margin-block-start: max(0px, calc(var(--inspector-grip-offset) + var(--sheet-handle-size) - var(--inspector-header-height)));
+    }
   }
 
   .editor-inspector-subview {
@@ -1452,12 +1511,41 @@
       inset-inline-end: max(calc(var(--inspector-landscape-width) + var(--editor-edge)),
         calc(50vw + var(--inspector-grip-width) / 2 + var(--space-2)));
     }
+
+    :is(.editor-header, .editor-inspector)[data-page-zoomed] {
+      --inspector-visible-landscape-width: min(var(--sheet-viewport-width), var(--inspector-landscape-width),
+        max(12rem, calc(var(--sheet-viewport-width) * 0.55)));
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"][data-expanded="false"][data-page-zoomed] {
+      inset-inline-start: calc(var(--sheet-viewport-left) + var(--sheet-viewport-width) - var(--inspector-visible-landscape-width));
+      inline-size: var(--inspector-visible-landscape-width);
+    }
+
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="false"][data-page-zoomed] {
+      inline-size: min(var(--editor-visible-header-width), max(var(--editor-file-actions-width),
+        calc(var(--editor-visible-header-width) - var(--inspector-visible-landscape-width))));
+    }
   }
 
   @media (orientation: portrait), (width < 580px) {
     .editor-workspace > .editor-inspector[data-open="true"][data-page-zoomed] {
-      --sheet-resting-height: var(--inspector-visible-sheet-height);
+      --sheet-resting-height: max(var(--inspector-visible-sheet-height),
+        calc(var(--sheet-handle-size) + 2 * var(--control-touch) + var(--space-2)));
     }
+  }
+
+  .editor-header[data-inspector-open="true"][data-page-zoomed] {
+    --editor-visible-header-width: calc(var(--sheet-viewport-width) - 2 * var(--editor-edge));
+    position: fixed;
+    inset-block-start: calc(var(--sheet-viewport-top) + var(--editor-header-top));
+    inset-inline-start: calc(var(--sheet-viewport-left) + var(--editor-edge));
+    inset-inline-end: auto;
+    inline-size: var(--editor-visible-header-width);
+  }
+
+  .editor-header[data-inspector-open="true"][data-inspector-expanded="true"][data-page-zoomed] .editor-file-actions {
+    justify-self: start;
   }
 }
 

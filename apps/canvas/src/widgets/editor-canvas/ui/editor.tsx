@@ -1,6 +1,6 @@
 import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { Activity, useMemo, useRef, useState, type Ref } from "react"
+import { Activity, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -17,7 +17,7 @@ import { ObjectActionsContext, SelectedObjectContext } from "../model/object-edi
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { useToastRail } from "../model/use-toast-rail"
 import { ProjectDownload } from "@/features/project-archive"
-import { IconButton, useMediaQuery, useMobileLayout } from "@/shared/ui"
+import { IconButton, observeSheetViewport, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
 import "./editor.css"
 
@@ -77,6 +77,9 @@ export function Editor({ document }: EditorProps) {
   const inspectorVisible = inspectorOpen && !output.active
   const mobileInspectorOpen = mobile && inspectorVisible
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
+  useLayoutEffect(() => {
+    if (mobileInspectorOpen) return observeSheetViewport(header.current, inspectorPanel.current)
+  }, [mobileInspectorOpen])
   useToastRail(inspectorPanel, header, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop

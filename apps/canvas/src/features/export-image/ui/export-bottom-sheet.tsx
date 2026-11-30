@@ -1,7 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
-import { SheetHandle } from "@/shared/ui"
+import { observeSheetViewport, SheetHandle } from "@/shared/ui"
 
 import { usePanelDismissal } from "./use-panel-dismissal"
 import "./export-bottom-sheet.css"
@@ -16,6 +16,14 @@ type ExportBottomSheetProps = {
 export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape }: ExportBottomSheetProps) {
   const { open, overlayRef, onOpenChange } = usePanelDismissal(close)
   const sheet = useRef<HTMLDivElement>(null)
+  const bindSheet = useCallback((element: HTMLDivElement | null) => {
+    sheet.current = element
+    const stop = observeSheetViewport(element)
+    return () => {
+      stop?.()
+      sheet.current = null
+    }
+  }, [])
   const [expanded, setExpanded] = useState(false)
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -26,7 +34,7 @@ export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape 
 
   return <ModalOverlay ref={overlayRef} className="export-bottom-sheet-overlay" isOpen={open}
     isKeyboardDismissDisabled={Boolean(onDetailEscape)} onOpenChange={onOpenChange}>
-    <Modal ref={sheet} className="export-bottom-sheet-modal draggable-sheet" data-expanded={expanded} data-viewport-sheet="">
+    <Modal ref={bindSheet} className="export-bottom-sheet-modal draggable-sheet" data-expanded={expanded} data-viewport-sheet="">
       <Dialog className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
         render={(props) => <section {...props} onKeyDownCapture={handleKeyDown} />}>
         <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}

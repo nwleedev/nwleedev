@@ -1,16 +1,21 @@
 import "./viewport-sheet.css"
 
-export function observeSheetViewport(sheet: HTMLElement | null) {
+const viewportProperties = ["--sheet-viewport", "--sheet-offset", "--sheet-viewport-width",
+  "--sheet-viewport-left", "--sheet-viewport-top"] as const
+
+export function observeSheetViewport(...elements: (HTMLElement | null)[]) {
   const viewport = window.visualViewport
-  if (!sheet || !viewport) return
+  const hosts = elements.filter((element) => element !== null)
+  if (!hosts.length || !viewport) return
 
   const update = () => {
-    const bottom = Math.max(0, window.innerHeight - (viewport.offsetTop + viewport.height))
-    sheet.toggleAttribute("data-page-zoomed", viewport.scale > 1)
-    sheet.style.setProperty("--sheet-viewport", `${viewport.height}px`)
-    sheet.style.setProperty("--sheet-offset", `${bottom}px`)
-    sheet.style.setProperty("--sheet-viewport-width", `${viewport.width}px`)
-    sheet.style.setProperty("--sheet-viewport-left", `${viewport.offsetLeft}px`)
+    const { height, width, offsetTop, offsetLeft, scale } = viewport
+    const bottom = Math.max(0, window.innerHeight - (offsetTop + height))
+    const values = [height, bottom, width, offsetLeft, offsetTop]
+    for (const host of hosts) {
+      host.toggleAttribute("data-page-zoomed", scale > 1)
+      viewportProperties.forEach((property, index) => host.style.setProperty(property, `${values[index]}px`))
+    }
   }
 
   update()
@@ -19,10 +24,9 @@ export function observeSheetViewport(sheet: HTMLElement | null) {
   return () => {
     viewport.removeEventListener("resize", update)
     viewport.removeEventListener("scroll", update)
-    sheet.removeAttribute("data-page-zoomed")
-    sheet.style.removeProperty("--sheet-viewport")
-    sheet.style.removeProperty("--sheet-offset")
-    sheet.style.removeProperty("--sheet-viewport-width")
-    sheet.style.removeProperty("--sheet-viewport-left")
+    for (const host of hosts) {
+      host.removeAttribute("data-page-zoomed")
+      viewportProperties.forEach((property) => host.style.removeProperty(property))
+    }
   }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react"
 
-import { observeSheetViewport } from "./sheet-viewport"
 import "./sheet-handle.css"
 
 type SheetHandleProps = {
@@ -22,9 +21,7 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
   useEffect(() => {
     const element = sheet.current
     if (!element) return
-    const stop = observeSheetViewport(element)
     return () => {
-      stop?.()
       element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])
