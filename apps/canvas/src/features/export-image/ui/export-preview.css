@@ -16,12 +16,15 @@
 .export-preview-viewport {
   --preview-height: 100cqh;
   --preview-inset: clamp(2px, 4cqh, 12px);
-  --preview-check-light: color-mix(in srgb, var(--muted) 9%, var(--export-panel-surface, var(--surface)));
-  --preview-check-dark: color-mix(in srgb, var(--muted) 18%, var(--export-panel-surface, var(--surface)));
+  --preview-check-light: #e8dfe2;
+  --preview-check-dark: #dbced5;
+  --preview-check-size: 16px;
   overflow: hidden;
   overscroll-behavior: contain;
   block-size: 100%;
-  background: repeating-conic-gradient(var(--preview-check-light) 0% 25%, var(--preview-check-dark) 0% 50%) 0 / 1rem 1rem;
+  background-color: var(--preview-check-light);
+  background-image: repeating-conic-gradient(var(--preview-check-dark) 0% 25%, transparent 0% 50%);
+  background-size: var(--preview-check-size) var(--preview-check-size);
 }
 
 .export-preview-viewport[data-format="jpg"] {
@@ -95,8 +98,9 @@
 }
 
 .export-selection-shade {
+  --preview-excluded-shade: rgb(41 29 45 / 37%);
   position: absolute;
-  box-shadow: 0 0 0 300vmax rgb(43 34 46 / 36%);
+  box-shadow: 0 0 0 300vmax var(--preview-excluded-shade);
 }
 
 .export-selection-handle {
