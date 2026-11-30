@@ -286,6 +286,10 @@
   min-height: 75vh;
 }
 
+.editor-workspace:has(.editor-dock[data-compact="true"]) {
+  container-type: size;
+}
+
 .editor-canvas {
   position: relative;
   min-width: 0;
@@ -550,6 +554,24 @@
   justify-self: start;
 }
 
+.editor-dock[data-compact="true"] {
+  inset-inline: var(--editor-inspector-edge);
+}
+
+.editor-dock[data-compact="true"] :is(.editor-tools, .editor-zoom) {
+  gap: var(--space-1);
+}
+
+.editor-dock[data-compact="true"] .editor-zoom button:has(svg) {
+  min-inline-size: var(--editor-dock-control);
+}
+
+.editor-dock[data-compact="true"] .editor-zoom output {
+  min-inline-size: 3rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
 .editor-dock[data-compact="true"] > .editor-tools {
   grid-column: 3;
   justify-self: end;
@@ -564,6 +586,17 @@
 
   .editor-workspace:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-dock > .editor-tools {
     margin-inline-start: auto;
+  }
+}
+
+@container editor-workspace (block-size >= 13rem) {
+  .editor-workspace:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-dock[data-compact="true"] {
+    inset-inline-end: var(--editor-inspector-edge);
+    display: grid;
+  }
+
+  .editor-workspace:has(.editor-dock[data-compact="true"]) > .editor-inspector[data-open="true"][data-mobile="false"] {
+    inset-block-end: calc(var(--editor-dock-inset) + var(--editor-dock-block-size) + var(--space-3));
   }
 }
 
