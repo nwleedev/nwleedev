@@ -167,7 +167,7 @@ export function Editor({ document }: EditorProps) {
           close={output.close}
           desktop={!mobile}
         />
-        <Activity key={document.project.id} mode={output.active ? "hidden" : "visible"}>
+        <Activity mode={output.active ? "hidden" : "visible"}>
           <SelectedObjectContext value={{ placement, original, memo, resizeMode, selectResizeMode }}>
             <Inspector
               panelRef={inspectorPanel}
