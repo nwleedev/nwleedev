@@ -67,7 +67,7 @@ export function Editor({ document }: EditorProps) {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
     editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed,
   } = usePlacementEditing(document)
-  const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
+  const { unsaved, session, flushMemos } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active
@@ -107,7 +107,7 @@ export function Editor({ document }: EditorProps) {
       <div className="editor-workspace">
         <ImageUpload onAdded={selectPlacement}>
           <div className="editor-workbench">
-            <MemoSession value={{ preserve, registerFlush, trackClose }}>
+            <MemoSession value={session}>
               <CanvasStage
                 document={document}
                 canvasArea={canvasArea}

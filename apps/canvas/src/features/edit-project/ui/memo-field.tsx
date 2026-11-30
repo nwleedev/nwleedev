@@ -1,6 +1,6 @@
 import { TextArea } from "react-aria-components/TextArea"
 import { Button } from "react-aria-components/Button"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 
 import { defaultMemoFontSize, memoInk, type MemoUpdate } from "@/entities/project"
 
@@ -20,15 +20,16 @@ type MemoFieldProps = {
 }
 
 export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundColor, updates, onClose }: MemoFieldProps) {
-  const { preserve, registerFlush, trackClose } = useMemoInputSession()
+  const { pending, preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
+  const write = useCallback((update: MemoUpdate) => pending.save(update, save), [pending, save])
   const element = useRef<HTMLTextAreaElement>(null)
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)
   const [failed, setFailed] = useState(false)
 
   useLayoutEffect(() => {
     if (!element.current) return
-    const input = bindMemoInput(element.current, memoId, save, setFailed)
+    const input = bindMemoInput(element.current, memoId, write, setFailed)
     binding.current = input
     const unregister = registerFlush(memoId, input.flush)
     return () => {
@@ -40,11 +41,11 @@ export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundCo
         throw error
       }))
     }
-  }, [memoId, preserve, registerFlush, trackClose, save])
+  }, [memoId, preserve, registerFlush, trackClose, write])
 
   useLayoutEffect(() => {
     binding.current?.merge(updates)
-  }, [memoId, save, updates])
+  }, [memoId, write, updates])
 
   useLayoutEffect(() => {
     const input = element.current

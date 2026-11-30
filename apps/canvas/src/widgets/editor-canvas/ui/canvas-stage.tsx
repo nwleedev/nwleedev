@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
-import { MemoField } from "@/features/edit-project"
+import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
 import { useMemoViewportOffset } from "../model/use-memo-viewport"
@@ -45,7 +45,8 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
   const editingOffset = useMemoViewportOffset(container, mobile ? memoRect : undefined, viewport.view)
   const view = { ...viewport.view, y: viewport.view.y + editingOffset }
-  const bodies = useMemo(() => readMemoBodies(document.memoUpdates), [document.memoUpdates])
+  const updates = useMemoUpdates(document.memoUpdates)
+  const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
   function fitVisibleCanvas() {
     if (!container.current || !topOverlay.current) return
@@ -158,7 +159,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           scale: view.scale,
         }}>
           <MemoField key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
-            updates={document.memoUpdates.filter(({ memoId }) => memoId === editingMemo.id)}
+            updates={updates.filter(({ memoId }) => memoId === editingMemo.id)}
             onClose={() => {
               setEditingMemoId(undefined)
               canvasArea.current?.focus({ preventScroll: true })
