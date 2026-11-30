@@ -222,6 +222,7 @@ for (const layout of [
   { name: "데스크톱", viewport: { width: 1200, height: 760 }, hasTouch: false, textSize: "100%" },
   { name: "모바일", viewport: { width: 390, height: 844 }, hasTouch: true, textSize: "100%" },
   { name: "글자를 두 배로 키운 짧은 모바일 화면", viewport: { width: 320, height: 300 }, hasTouch: true, textSize: "200%" },
+  { name: "글자를 두 배로 키운 높이 240px 모바일 화면", viewport: { width: 320, height: 240 }, hasTouch: true, textSize: "200%" },
 ]) {
   test(`${layout.name}에서 빈 캔버스의 이미지 추가로 첫 사진을 열면 내보내기가 활성화된다`, async (t) => {
     const { page } = await openEditor(t, layout.viewport, layout.hasTouch)

@@ -403,14 +403,14 @@
 }
 
 .editor-empty-canvas {
-  --editor-empty-inset: max(var(--editor-header-size), calc(var(--editor-dock-inset) + var(--editor-dock-block-size)));
+  --editor-empty-dock-clearance: calc(var(--editor-dock-inset) + var(--editor-dock-block-size));
+  --editor-empty-inset: max(var(--editor-header-size), var(--editor-empty-dock-clearance));
   --editor-empty-gap: 0.5625rem;
   position: absolute;
   inset: var(--editor-empty-inset) 0;
   display: grid;
   place-items: center;
   align-content: center;
-  padding-inline: var(--space-4);
   color: var(--editor-chrome-ink);
   text-align: center;
   pointer-events: none;
@@ -421,6 +421,7 @@
   display: grid;
   justify-items: center;
   gap: var(--editor-empty-gap);
+  padding-inline: var(--space-4);
 }
 
 .editor-empty-content > svg {
@@ -449,6 +450,12 @@
 
   .editor-empty-content p {
     line-height: 1.2;
+  }
+}
+
+@container empty-canvas (height <= 3rem) {
+  .editor-empty-content {
+    padding-inline: 0;
   }
 }
 
@@ -674,7 +681,8 @@
     --editor-edge: var(--space-2);
     --editor-dock-control: var(--control-touch);
     --editor-dock-inset: max(calc(var(--space-3) + 0.0625rem), env(safe-area-inset-bottom));
-    --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + max(2.625rem, var(--control-touch) + var(--space-2)));
+    --editor-header-offset: max(var(--editor-edge), env(safe-area-inset-top));
+    --editor-header-size: calc(var(--editor-header-offset) + max(2.625rem, var(--control-touch) + var(--space-2)));
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
     container: mobile-editor / inline-size;
@@ -683,7 +691,7 @@
 
   .editor-header {
     --download-toast-top: max(4.375rem, calc(var(--editor-header-size) + var(--space-2)));
-    inset-block-start: max(var(--editor-edge), env(safe-area-inset-top));
+    inset-block-start: var(--editor-header-offset);
     inset-inline-start: max(var(--editor-edge), env(safe-area-inset-left));
     inset-inline-end: max(var(--editor-edge), env(safe-area-inset-right));
     gap: var(--space-2);
@@ -782,6 +790,12 @@
 
   .editor-canvas {
     min-block-size: 0;
+  }
+
+  .editor-empty-canvas {
+    --editor-empty-center-inset: min(var(--editor-empty-inset), calc(50% - 3rem));
+    inset-block-start: max(var(--editor-empty-center-inset), calc(var(--editor-header-offset) + var(--control-touch)));
+    inset-block-end: max(var(--editor-empty-center-inset), var(--editor-empty-dock-clearance));
   }
 
   .editor-dock {
