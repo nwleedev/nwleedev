@@ -18,11 +18,11 @@ function percent(value: number, size: number) {
   return `${100 * value / size}%`
 }
 
-function nearestEdge(bounds: DOMRect, x: number, y: number): Handle {
-  const left = Math.abs(x - bounds.left)
-  const right = Math.abs(x - bounds.right)
-  const top = Math.abs(y - bounds.top)
-  const bottom = Math.abs(y - bounds.bottom)
+function nearestEdge(rect: Rect, x: number, y: number): Handle {
+  const left = Math.abs(x - rect.x)
+  const right = Math.abs(x - (rect.x + rect.width))
+  const top = Math.abs(y - rect.y)
+  const bottom = Math.abs(y - (rect.y + rect.height))
   if (Math.min(left, right) <= Math.min(top, bottom)) return [left <= right ? -1 : 1, 0]
   return [0, top <= bottom ? -1 : 1]
 }
@@ -32,15 +32,24 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
   const drag = useRef<Drag>(null)
   const [draft, setDraft] = useState<Rect>()
   const rect = draft ?? region
+  const left = rect.x - source.x
+  const top = rect.y - source.y
 
-  function start(event: PointerEvent<Element>, handle: Handle) {
+  function start(event: PointerEvent<Element>, handle?: Handle) {
     if (!event.isPrimary || event.button !== 0 || !surface.current) return
     const bounds = surface.current.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
+    const scaleX = source.width / bounds.width
+    const scaleY = source.height / bounds.height
+    const edge = handle ?? nearestEdge({
+      x: bounds.left + (left / scaleX),
+      y: bounds.top + (top / scaleY),
+      width: rect.width / scaleX,
+      height: rect.height / scaleY,
+    }, event.clientX, event.clientY)
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = {
-      id: event.pointerId, x: event.clientX, y: event.clientY, handle, region,
-      scaleX: source.width / bounds.width, scaleY: source.height / bounds.height,
+      id: event.pointerId, x: event.clientX, y: event.clientY, handle: edge, region, scaleX, scaleY,
     }
   }
 
@@ -77,8 +86,6 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     apply(resizeSelection(region, source, [horizontal, vertical], dx * step, dy * step))
   }
 
-  const left = rect.x - source.x
-  const top = rect.y - source.y
   const leftPercent = percent(left, source.width)
   const topPercent = percent(top, source.height)
   const widthPercent = percent(rect.width, source.width)
@@ -91,9 +98,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
         <rect x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent} />
         <rect className="export-selection-edge" data-export-selection-control
           x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent}
-          onPointerDown={(event) => start(event, nearestEdge(
-            event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY,
-          ))}
+          onPointerDown={start}
           onPointerMove={move}
           onPointerUp={(event) => finish(event, true)}
           onPointerCancel={(event) => finish(event, false)}
