@@ -10,10 +10,9 @@ type SheetHandleProps = {
   onExpandedChange: (expanded: boolean) => void
 }
 
-type Drag = { pointer: number; startY: number; height: number }
+type Drag = { pointer: number; startY: number }
 
 const dragThreshold = 14
-const minimumDragHeight = 156
 
 export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExpandedChange }: SheetHandleProps) {
   const drag = useRef<Drag | null>(null)
@@ -37,7 +36,7 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
       viewport?.removeEventListener("scroll", updateViewport)
       element.style.removeProperty("--sheet-viewport")
       element.style.removeProperty("--sheet-offset")
-      element.style.removeProperty("--sheet-drag-height")
+      element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])
 
@@ -47,7 +46,6 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     drag.current = {
       pointer: event.pointerId,
       startY: event.clientY,
-      height: sheet.current.getBoundingClientRect().height,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -58,16 +56,14 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     const movement = active.startY - event.clientY
     if (Math.abs(movement) >= dragThreshold) skipClick.current = true
     if (!skipClick.current) return
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight
-    const height = Math.min(viewportHeight, Math.max(minimumDragHeight, active.height + movement))
-    sheet.current?.style.setProperty("--sheet-drag-height", `${height}px`)
+    sheet.current?.style.setProperty("--sheet-drag-offset", `${movement}px`)
   }
 
   function finish(event: PointerEvent<HTMLButtonElement>) {
     const active = drag.current
     if (active?.pointer !== event.pointerId) return
     drag.current = null
-    sheet.current?.style.removeProperty("--sheet-drag-height")
+    sheet.current?.style.removeProperty("--sheet-drag-offset")
     if (event.type !== "pointerup") return
     const movement = active.startY - event.clientY
     if (Math.abs(movement) < dragThreshold) return

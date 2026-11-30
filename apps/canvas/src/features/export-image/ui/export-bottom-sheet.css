@@ -7,14 +7,14 @@
 
 .export-bottom-sheet-modal {
   --sheet-handle-size: 25px;
-  --resting-height: min(69dvh, 630px);
+  --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-sheet-ink: #2e2229;
   --export-settings-gap: 1.125rem;
   position: absolute;
   inset-inline: 0;
   inset-block-end: var(--sheet-offset, 0px);
-  block-size: min(var(--sheet-viewport, 100dvh), var(--sheet-drag-height, var(--resting-height)));
+  block-size: var(--sheet-height);
   overflow: clip;
   border-radius: 15px 15px 0 0;
   background: var(--export-panel-surface);
@@ -22,7 +22,6 @@
 }
 
 .export-bottom-sheet-modal[data-expanded="true"] {
-  block-size: var(--sheet-drag-height, var(--sheet-viewport, 100dvh));
   border-radius: 0;
 }
 
@@ -173,7 +172,7 @@
 
 @media (orientation: landscape) {
   .export-bottom-sheet-modal {
-    --resting-height: min(85dvh, calc(100dvh - 24px));
+    --sheet-resting-height: min(85dvh, calc(100dvh - 24px));
     --export-preview-height: clamp(139px, calc(100dvh - 143px), 270px);
   }
 

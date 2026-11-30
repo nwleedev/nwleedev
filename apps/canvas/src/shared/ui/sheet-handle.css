@@ -1,3 +1,19 @@
+.draggable-sheet {
+  --sheet-available-height: var(--sheet-viewport, 100dvh);
+  --sheet-base-height: min(var(--sheet-available-height), var(--sheet-resting-height));
+  --sheet-min-drag-height: min(156px, var(--sheet-available-height));
+  --sheet-drag-height: clamp(
+    var(--sheet-min-drag-height),
+    calc(var(--sheet-base-height) + var(--sheet-drag-offset)),
+    var(--sheet-available-height)
+  );
+  --sheet-height: var(--sheet-drag-height, var(--sheet-base-height));
+}
+
+.draggable-sheet[data-expanded="true"] {
+  --sheet-base-height: var(--sheet-available-height);
+}
+
 .sheet-handle {
   display: grid;
   place-items: center;

@@ -37,7 +37,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
 
   return (
-    <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성"
+    <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
       data-open={open} data-mobile={mobile} data-expanded={expanded}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
         expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
