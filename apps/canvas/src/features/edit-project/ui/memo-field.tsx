@@ -2,7 +2,7 @@ import { TextArea } from "react-aria-components/TextArea"
 import { Button } from "react-aria-components/Button"
 import { useLayoutEffect, useRef, useState } from "react"
 
-import { defaultMemoFontSize, type MemoUpdate } from "@/entities/project"
+import { defaultMemoFontSize, memoInk, type MemoUpdate } from "@/entities/project"
 
 import { useSaveMemo } from "../operations"
 
@@ -14,11 +14,12 @@ import "./memo-field.css"
 type MemoFieldProps = {
   memoId: string
   fontSize?: number
+  backgroundColor?: string
   updates: readonly MemoUpdate[]
   onClose: () => void
 }
 
-export function MemoField({ memoId, fontSize = defaultMemoFontSize, updates, onClose }: MemoFieldProps) {
+export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundColor, updates, onClose }: MemoFieldProps) {
   const { preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
   const element = useRef<HTMLTextAreaElement>(null)
@@ -44,6 +45,13 @@ export function MemoField({ memoId, fontSize = defaultMemoFontSize, updates, onC
   useLayoutEffect(() => {
     binding.current?.merge(updates)
   }, [memoId, save, updates])
+
+  useLayoutEffect(() => {
+    const input = element.current
+    if (!input) return
+    const preferredInk = getComputedStyle(input).getPropertyValue("--text").trim()
+    input.style.color = memoInk(backgroundColor, preferredInk)
+  }, [backgroundColor])
 
   useLayoutEffect(() => {
     element.current?.focus({ preventScroll: !window.matchMedia("(pointer: coarse)").matches })

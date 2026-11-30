@@ -1,4 +1,4 @@
-import { defaultMemoBackgroundColor, type Rect } from "@/entities/project"
+import { defaultMemoBackgroundColor, memoInk, type Rect } from "@/entities/project"
 import type { ExportImage, ExportRequest, ExportResult } from "./request"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
@@ -208,20 +208,21 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const box = memo.rect
     const layout = layoutMemo(context, memo, format, request.memoTypography)
     const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
+    const textInk = memoInk(backgroundColor, ink)
     const { textBox, lines, clipped, fontFamily, fontSize, lineHeight } = layout
     clippedMemo ||= clipped
     if (svg) {
       if (clip || extendsOutside(box, bounds)) {
-        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink })))
+        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk })))
         continue
       }
       const id = `memo-${markup.length}`
       markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
-      markup.push(`<g clip-path="url(#${id})" fill="${xml(ink)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
+      markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
       lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
       markup.push("</g>")
     } else {
-      drawMemo(context, box, layout, { backgroundColor, ink })
+      drawMemo(context, box, layout, { backgroundColor, ink: textInk })
     }
   }
   if (svg) {

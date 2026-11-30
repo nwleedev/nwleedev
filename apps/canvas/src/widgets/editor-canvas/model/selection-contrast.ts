@@ -1,26 +1,10 @@
 import type { Rect } from "@/entities/project"
+import { contrastRatio, hexChannels, relativeLuminance } from "@/shared/color"
 
 const samples = 8
 const contrastThreshold = 3
 const darkLine = "#211D20"
 const lightLine = "#FFFFFF"
-
-function luminance(red: number, green: number, blue: number) {
-  function linear(channel: number) {
-    const value = channel / 255
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-}
-
-function contrast(first: number, second: number) {
-  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
-}
-
-function channels(color: string) {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu.exec(color)
-  if (match) return [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] as const
-}
 
 export function sampleSelectionImage(image: HTMLImageElement, crop?: Rect) {
   const tile = document.createElement("canvas")
@@ -39,10 +23,10 @@ export function sampleSelectionImage(image: HTMLImageElement, crop?: Rect) {
 
 export function selectionContrast(pixels: Uint8ClampedArray, frame: Rect, outline: Rect,
   colors: { accent: string; background: string }, opacity: number) {
-  const accent = channels(colors.accent)
-  const background = channels(colors.background)
+  const accent = hexChannels(colors.accent)
+  const background = hexChannels(colors.background)
   if (!accent || !background) return []
-  const accentLight = luminance(...accent)
+  const accentLight = relativeLuminance(...accent)
   const right = frame.x + frame.width
   const bottom = frame.y + frame.height
   const sides = [
@@ -60,13 +44,13 @@ export function selectionContrast(pixels: Uint8ClampedArray, frame: Rect, outlin
       const index = (row * samples + column) * 4
       const alpha = (pixels[index + 3] / 255) * opacity
       if (alpha === 0) continue
-      const light = luminance(
+      const light = relativeLuminance(
         pixels[index] * alpha + background[0] * (1 - alpha),
         pixels[index + 1] * alpha + background[1] * (1 - alpha),
         pixels[index + 2] * alpha + background[2] * (1 - alpha),
       )
-      if (contrast(light, accentLight) >= contrastThreshold) continue
-      const color = contrast(light, 0) > contrast(light, 1) ? darkLine : lightLine
+      if (contrastRatio(light, accentLight) >= contrastThreshold) continue
+      const color = contrastRatio(light, 0) > contrastRatio(light, 1) ? darkLine : lightLine
       const origin = side.horizontal ? frame.x : frame.y
       const step = (side.horizontal ? frame.width : frame.height) / samples
       const start = origin + sample * step
