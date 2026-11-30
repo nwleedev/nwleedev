@@ -1243,6 +1243,7 @@
     --sheet-handle-size: 25px;
     --inspector-padding: min(15px, 5vw);
     --inspector-radius: 0.875rem;
+    --inspector-visible-sheet-height: calc(var(--sheet-available-height) * 0.55);
     --sheet-resting-height: clamp(13rem, 55dvh, 30rem);
     --inspector-header-height: max(var(--sheet-handle-size), calc(var(--editor-header-size) - (var(--sheet-available-height) - var(--sheet-height))));
     display: flex;
@@ -1374,7 +1375,7 @@
     }
 
     .editor-workspace > .editor-inspector[data-open="true"] {
-      --sheet-resting-height: calc(var(--sheet-available-height) - var(--editor-header-size));
+      --sheet-resting-height: var(--inspector-visible-sheet-height);
     }
 
     .editor-inspector-tab-list {
@@ -1455,7 +1456,7 @@
 
   @media (orientation: portrait), (width < 580px) {
     .editor-workspace > .editor-inspector[data-open="true"][data-page-zoomed] {
-      --sheet-resting-height: calc(var(--sheet-available-height) * 0.55);
+      --sheet-resting-height: var(--inspector-visible-sheet-height);
     }
   }
 }
