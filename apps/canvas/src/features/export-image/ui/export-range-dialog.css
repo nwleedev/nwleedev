@@ -10,10 +10,13 @@
 .export-range-modal {
   --range-height-limit: calc(100dvb - 2 * var(--space-3));
   --range-minimum-height: 16rem;
+  --range-ink: #2e2229;
+  --range-reset-surface: #f5e2e6;
+  --range-reset-ink: #7b2541;
   inline-size: max(50vw, min(32rem, calc(100vw - 2 * var(--space-3))));
   block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)), 50dvb, var(--range-height-limit));
   border-radius: var(--preview-radius);
-  background: var(--surface);
+  background: var(--export-panel-surface);
   box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
 }
 
@@ -23,8 +26,8 @@
   grid-template-rows: minmax(var(--control-touch), auto) minmax(0, 1fr);
   gap: var(--space-2);
   block-size: 100%;
-  padding: var(--space-3);
-  color: var(--text);
+  padding: var(--space-3) 0.8125rem;
+  color: var(--range-ink);
   outline: none;
 }
 
@@ -32,14 +35,14 @@
   display: grid;
   grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--control-primary-gap);
   min-inline-size: 0;
 }
 
 .export-range-heading h2 {
   overflow: hidden;
   margin: 0;
-  font-size: var(--text-control);
+  font-size: 0.9375rem;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -50,46 +53,51 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: var(--control-primary-gap);
   min-block-size: var(--control-desktop);
-  padding-inline: var(--space-2);
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--control-primary-radius);
   background: transparent;
   color: inherit;
-  font-size: var(--text-meta);
+  font-size: 0.75rem;
+  font-weight: var(--control-primary-weight);
   white-space: nowrap;
 }
 
 .export-range-reset {
-  background: var(--placeholder);
+  background: var(--range-reset-surface);
+  color: var(--range-reset-ink);
 }
 
 .export-range-reset svg {
   inline-size: 1rem;
   block-size: 1rem;
+  stroke-width: var(--control-primary-stroke);
 }
 
 .export-range-actions {
   display: flex;
   grid-column: 3;
   justify-content: end;
-  gap: var(--space-1);
+  gap: var(--control-primary-gap);
 }
 
 .export-range-actions button:last-child {
-  background: var(--accent-ink);
-  color: var(--on-accent);
-  font-weight: 600;
+  background: var(--accent);
+  color: var(--text);
 }
 
-.export-range-reset:is([data-hovered], [data-pressed]),
+.export-range-reset:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--range-reset-surface), var(--range-ink) 6%);
+}
+
 .export-range-actions button:first-child:is([data-hovered], [data-pressed]) {
   background: color-mix(in srgb, var(--placeholder), var(--text) 6%);
 }
 
 .export-range-actions button:last-child:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
+  background: var(--accent-hover);
 }
 
 .export-range-dialog .export-preview:not([hidden]) {
@@ -104,6 +112,27 @@
 
 .export-range-dialog .export-preview-viewport {
   --preview-inset: max(12px, var(--space-3));
+}
+
+.export-range-dialog .export-preview-actions {
+  inset-block-start: 0.375rem;
+  inset-inline: 0.375rem;
+}
+
+.export-range-dialog .export-preview-icon {
+  inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  border-radius: var(--control-primary-radius);
+  background: var(--export-panel-surface);
+  color: var(--range-ink);
+}
+
+.export-range-dialog .export-preview-icon:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
+}
+
+.export-range-dialog .export-preview-icon svg {
+  stroke-width: var(--control-primary-stroke);
 }
 
 .export-range-dialog .export-preview-tools {
