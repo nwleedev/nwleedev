@@ -13,6 +13,7 @@ import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
+import { useToastRail } from "../model/use-toast-rail"
 import { ProjectDownload } from "@/features/project-archive"
 import { IconButton, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
@@ -68,6 +69,7 @@ export function Editor({ document }: EditorProps) {
   const mobileExportOpen = mobile && output.active
   const inspectorOpen = inspector.open && Boolean(placement)
   const mobileInspectorOpen = (mobile && inspectorOpen) && !output.active
+  const toastRail = useToastRail(inspectorPanel, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -82,7 +84,8 @@ export function Editor({ document }: EditorProps) {
   return (
     <ObjectActionsContext value={objectActions}>
       <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
-        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}>
+        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}
+        data-toast-rail={toastRail}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />

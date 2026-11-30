@@ -90,6 +90,7 @@
 
 .editor-page:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-header {
   inset-inline-end: calc(var(--editor-inspector-width) + 2 * var(--editor-edge));
+  --download-toast-end: calc(var(--editor-inspector-width) + 2 * var(--editor-edge));
 }
 
 .editor-document,
@@ -704,7 +705,7 @@
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
     --editor-edge: var(--space-2);
-    --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + var(--control-touch) + var(--space-2));
+    --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + max(2.625rem, var(--control-touch) + var(--space-2)));
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
     container: mobile-editor / inline-size;
@@ -712,6 +713,7 @@
   }
 
   .editor-header {
+    --download-toast-top: max(4.375rem, calc(var(--editor-header-size) + var(--space-2)));
     inset-block-start: max(var(--editor-edge), env(safe-area-inset-top));
     inset-inline-start: max(var(--editor-edge), env(safe-area-inset-left));
     inset-inline-end: max(var(--editor-edge), env(safe-area-inset-right));
@@ -745,10 +747,19 @@
     inset-inline: 0 auto;
   }
 
-  .editor-page:not(:has(.canvas-memo-editor, .editor-inspector[data-open="true"])) .project-download-toast {
-    position: fixed;
-    inset-inline-end: var(--space-4);
-    inset-block-end: calc(2 * var(--control-touch) + 3 * var(--space-2) + env(safe-area-inset-bottom));
+  .editor-header[data-toast-rail="true"] {
+    --download-toast-top: max(var(--editor-edge), env(safe-area-inset-top));
+    --download-toast-end: var(--editor-edge);
+    --download-toast-max-width: calc((100vw - var(--inspector-grip-width)) / 2 - var(--editor-edge) - 4px);
+  }
+
+  @media (max-width: 26rem) {
+    .editor-header[data-toast-rail="true"] {
+      --download-toast-text-size: min(var(--text-meta), 3.75vw);
+      --download-toast-gap: 4px;
+      --download-toast-padding: 3px 4px;
+      --download-toast-icon-size: 14px;
+    }
   }
 
   .editor-tools > div:has(.editor-image-upload) {

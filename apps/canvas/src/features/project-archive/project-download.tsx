@@ -24,7 +24,7 @@ const downloadErrors = {
   "limit-exceeded": "편집용 ZIP의 파일 용량 또는 원본 이미지 픽셀 수가 한도를 넘었습니다.",
 }
 
-const savedNoticeDuration = 5000
+const downloadNoticeDuration = 2400
 const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
@@ -48,7 +48,7 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
 
   useEffect(() => {
     if (status !== "requested") return
-    const timer = window.setTimeout(() => setStatus("idle"), savedNoticeDuration)
+    const timer = window.setTimeout(() => setStatus("idle"), downloadNoticeDuration)
     return () => window.clearTimeout(timer)
   }, [status])
 
@@ -88,7 +88,10 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
   return (
     <div className="project-download">
       {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
-        if (open) setMenuEdge(getMenuEdge(menuAnchor.current))
+        if (open) {
+          setMenuEdge(getMenuEdge(menuAnchor.current))
+          setStatus((current) => current === "requested" ? "idle" : current)
+        }
         setMenuOpen(open)
       }}>
         <Button ref={trigger} className="project-download-menu-trigger" type="button" aria-label="파일 메뉴" isPending={pending}>
@@ -113,10 +116,10 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
           {status === "failed" && <Button type="button" className="project-download-retry"
             aria-label="편집용 ZIP 저장 다시 시도" onPress={retry}>다시 시도</Button>}
         </div>}
-        {status === "requested" && <p role="status" className="project-download-toast">
-          <Check aria-hidden="true" />편집용 ZIP 다운로드를 요청했습니다
-        </p>}
       </div>
+      <p role="status" className="project-download-toast">
+        {status === "requested" && <><Check aria-hidden="true" />편집용 ZIP 다운로드를 요청했습니다.</>}
+      </p>
     </div>
   )
 }

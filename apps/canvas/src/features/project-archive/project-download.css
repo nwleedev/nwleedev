@@ -102,6 +102,37 @@
   pointer-events: auto;
 }
 
+.project-download-toast {
+  position: fixed;
+  box-sizing: border-box;
+  inset-block-start: var(--download-toast-top, 4.375rem);
+  inset-inline-end: max(var(--download-toast-end, 1.3125rem), env(safe-area-inset-right));
+  inline-size: max-content;
+  max-inline-size: var(--download-toast-max-width, calc(100vw - var(--space-8)));
+  margin: 0;
+  pointer-events: none;
+}
+
+.project-download-toast:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: var(--download-toast-gap, var(--space-2));
+  padding: var(--download-toast-padding, var(--space-3));
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 16%);
+  font-size: var(--download-toast-text-size, var(--text-control));
+  line-height: 1.25;
+}
+
+.project-download-toast svg {
+  flex: none;
+  inline-size: var(--download-toast-icon-size, 1.0625rem);
+  block-size: var(--download-toast-icon-size, 1.0625rem);
+  color: var(--success);
+}
+
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .project-download .project-download-retry {
