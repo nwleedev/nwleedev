@@ -706,6 +706,7 @@
     --editor-edge: var(--space-2);
     --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + var(--control-touch) + var(--space-2));
     --editor-title-size: 0.875rem;
+    --inspector-grip-width: min(4.75rem, 30vw);
     container: mobile-editor / inline-size;
     block-size: 100dvh;
   }
@@ -738,6 +739,16 @@
 
   .editor-header[data-inspector-open="true"] .editor-archive-slot {
     position: static;
+  }
+
+  .editor-header[data-inspector-open="true"] .project-download-status {
+    inset-inline: 0 auto;
+  }
+
+  .editor-page:not(:has(.canvas-memo-editor, .editor-inspector[data-open="true"])) .project-download-toast {
+    position: fixed;
+    inset-inline-end: var(--space-4);
+    inset-block-end: calc(2 * var(--control-touch) + 3 * var(--space-2) + env(safe-area-inset-bottom));
   }
 
   .editor-tools > div:has(.editor-image-upload) {
@@ -1048,7 +1059,7 @@
     inset-block-start: 0;
     inset-inline: 0;
     block-size: var(--inspector-header-height);
-    inline-size: min(4.75rem, 30vw);
+    inline-size: var(--inspector-grip-width);
     margin-inline: auto;
   }
 
@@ -1163,6 +1174,44 @@
 
     .editor-workbench > .editor-canvas {
       min-block-size: 0;
+    }
+  }
+
+  @media (min-width: 580px) and (orientation: landscape) {
+    .editor-page {
+      --inspector-landscape-width: min(22.5rem, 55vw);
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"][data-expanded="false"] {
+      --inspector-resting-height: min(55dvh, 30rem);
+      inset-inline-start: auto;
+      inline-size: var(--inspector-landscape-width);
+    }
+
+    .editor-header[data-inspector-open="true"] {
+      inset-inline-start: max(var(--editor-edge), env(safe-area-inset-left));
+      inset-inline-end: calc(var(--inspector-landscape-width) + var(--editor-edge));
+    }
+
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="false"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="false"] .editor-header-tools {
+      display: flex;
+    }
+
+    .editor-header[data-inspector-open="true"] .editor-file-actions {
+      justify-self: end;
+    }
+
+    .editor-header[data-inspector-open="true"] .project-download-status {
+      inset-inline: auto 0;
+    }
+
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="true"] {
+      inset-inline-end: max(calc(var(--inspector-landscape-width) + var(--editor-edge)),
+        calc(50vw + var(--inspector-grip-width) / 2 + var(--space-2)));
     }
   }
 }

@@ -82,7 +82,7 @@ export function Editor({ document }: EditorProps) {
   return (
     <ObjectActionsContext value={objectActions}>
       <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
-        data-inspector-open={mobileInspectorOpen}>
+        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />
@@ -93,7 +93,7 @@ export function Editor({ document }: EditorProps) {
             triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
             <ProjectDownload beforeDownload={readReadyRevision}
-              menu={mobile ? { anchor: fileActions, align: mobileInspectorOpen ? "start" : "end" } : undefined} />
+              menuAnchor={mobile ? fileActions : undefined} />
           </div>
         </div>
       </header>

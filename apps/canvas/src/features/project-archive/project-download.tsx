@@ -12,10 +12,11 @@ import "./project-download.css"
 
 type ProjectDownloadProps = {
   beforeDownload: () => Promise<unknown>
-  menu?: { anchor: RefObject<HTMLElement | null>; align: "start" | "end" }
+  menuAnchor?: RefObject<HTMLElement | null>
 }
 
 type DownloadStatus = "idle" | "pending" | "failed" | "too-many-images" | "limit-exceeded" | "requested"
+type MenuEdge = "start" | "end"
 
 const downloadErrors = {
   failed: "편집용 ZIP을 저장하지 못했습니다.",
@@ -27,10 +28,20 @@ const savedNoticeDuration = 5000
 const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
-export function ProjectDownload({ beforeDownload, menu }: ProjectDownloadProps) {
+function getMenuEdge(anchor: HTMLElement | null | undefined): MenuEdge {
+  if (!anchor) return "end"
+  const bounds = anchor.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const viewportCenter = (viewport?.offsetLeft ?? 0) + ((viewport?.width ?? window.innerWidth) / 2)
+  return (bounds.left + (bounds.width / 2)) < viewportCenter ? "start" : "end"
+}
+
+export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadProps) {
   const prepare = usePrepareArchive()
   const trigger = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<DownloadStatus>("idle")
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuEdge, setMenuEdge] = useState<MenuEdge>("end")
   const pending = status === "pending"
   const error = (status === "failed" || status === "too-many-images" || status === "limit-exceeded")
     ? downloadErrors[status] : undefined
@@ -40,6 +51,20 @@ export function ProjectDownload({ beforeDownload, menu }: ProjectDownloadProps) 
     const timer = window.setTimeout(() => setStatus("idle"), savedNoticeDuration)
     return () => window.clearTimeout(timer)
   }, [status])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const viewport = window.visualViewport
+    const align = () => setMenuEdge(getMenuEdge(menuAnchor?.current))
+    window.addEventListener("resize", align)
+    viewport?.addEventListener("resize", align)
+    viewport?.addEventListener("scroll", align)
+    return () => {
+      window.removeEventListener("resize", align)
+      viewport?.removeEventListener("resize", align)
+      viewport?.removeEventListener("scroll", align)
+    }
+  }, [menuAnchor, menuOpen])
 
   async function download() {
     setStatus("pending")
@@ -61,13 +86,16 @@ export function ProjectDownload({ beforeDownload, menu }: ProjectDownloadProps) 
   }
 
   return (
-    <div className="project-download" data-menu-align={menu?.align}>
-      {menu ? <MenuTrigger>
+    <div className="project-download">
+      {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
+        if (open) setMenuEdge(getMenuEdge(menuAnchor.current))
+        setMenuOpen(open)
+      }}>
         <Button ref={trigger} className="project-download-menu-trigger" type="button" aria-label="파일 메뉴" isPending={pending}>
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
         </Button>
-        <Popover className="project-download-menu" triggerRef={menu.anchor} containerPadding={menuViewportPadding}
-          placement={menu.align === "start" ? "bottom start" : "bottom end"}>
+        <Popover className="project-download-menu" triggerRef={menuAnchor} containerPadding={menuViewportPadding}
+          placement={menuEdge === "start" ? "bottom start" : "bottom end"}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
               <FileArchive aria-hidden="true" />{archiveLabel}

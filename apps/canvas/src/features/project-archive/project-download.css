@@ -70,10 +70,6 @@
   font-size: var(--text-control);
 }
 
-.project-download[data-menu-align="start"] .project-download-status {
-  inset-inline: 0 auto;
-}
-
 .project-download-pending:not(:empty),
 .project-download-status p,
 .project-download-error {
@@ -92,7 +88,7 @@
   gap: var(--space-1);
 }
 
-.editor-archive-slot .project-download-status [role="alert"] {
+.project-download-status .project-download-error [role="alert"] {
   position: static;
   inline-size: auto;
   margin: 0;
@@ -112,9 +108,4 @@
     min-block-size: var(--control-touch);
   }
 
-  .editor-page:not(:has(.canvas-memo-editor, .editor-inspector[data-open="true"])) .project-download-toast {
-    position: fixed;
-    inset-inline-end: var(--space-4);
-    inset-block-end: calc(2 * var(--control-touch) + 3 * var(--space-2) + env(safe-area-inset-bottom));
-  }
 }
