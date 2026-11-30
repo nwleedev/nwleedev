@@ -161,6 +161,29 @@
   min-inline-size: var(--control-touch);
 }
 
+.export-bottom-sheet-dialog .image-export-controls .percent-slider {
+  row-gap: var(--space-1);
+}
+
+.export-bottom-sheet-dialog .image-export-controls .percent-slider > :is(label, span) {
+  line-height: 1.0625rem;
+}
+
+.export-bottom-sheet-dialog .image-export-controls .percent-track {
+  margin-block: min(0px, calc((1.625rem - var(--control-touch)) / 2));
+  margin-inline: var(--percent-thumb-radius);
+}
+
+.export-bottom-sheet-dialog .image-export-notices {
+  font-size: 0.75rem;
+}
+
+@container export-file (width >= 22rem) {
+  .export-bottom-sheet-dialog .image-export-notices {
+    grid-template-rows: repeat(2, minmax(1lh, auto));
+  }
+}
+
 .export-bottom-sheet-dialog .export-preview-frame {
   block-size: var(--export-preview-height);
 }
