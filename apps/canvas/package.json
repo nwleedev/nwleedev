@@ -19,6 +19,7 @@
     "@zip.js/zip.js": "2.24.0",
     "idb": "8.0.3",
     "konva": "10.9.1",
+    "linebreak": "2.1.0",
     "lucide-react": "1.70.0",
     "react": "19.2.8",
     "react-aria-components": "1.22.1",

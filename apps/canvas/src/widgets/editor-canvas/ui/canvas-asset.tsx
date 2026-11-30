@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react"
-import { Group, Image, Line, Rect, Text } from "react-konva"
+import { Group, Image, Line, Rect } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
@@ -9,6 +9,7 @@ import { sampleSelectionImage, selectionContrast } from "../model/selection-cont
 import { useOriginal } from "../model/use-original"
 import { usePendingGeometry } from "../model/use-pending-geometry"
 import type { CanvasPaint } from "./canvas-paint"
+import { MemoText } from "./memo-text"
 import { ResizeHandle } from "./resize-handle"
 
 const sides = ["left", "right", "top", "bottom"] as const
@@ -271,13 +272,10 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
               onDblClick={editMemo} onDblTap={mobile ? undefined : editMemo}
               fill={memoBackground} />
             {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}
+              <MemoText rect={textBox} body={noteText} hint={showMemoHint}
                 fill={memoInk(memoBackground, ink)}
-                fontFamily={paint.memo.fontFamily}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
-                lineHeight={paint.memo.lineHeightRatio}
-                verticalAlign={showMemoHint ? "middle" : "top"}
-                listening={false} />
+                typography={paint.memo} />
             )}
           </>
         )}
