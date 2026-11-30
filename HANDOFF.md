@@ -563,6 +563,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+편집기 및 출력 범위 팝업의 휠과 Safari 형식 핀치 검증은 [출력 범위 미리보기의 휠과 핀치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#출력-범위-미리보기의-휠과-핀치)에 있다. 자동 입력과 실제 터치패드 확인을 구분한다.
+
 모바일 슬라이더 양 끝의 잘림과 내보내기 배율에 따른 트랙 이동을 확인한 기록은 [슬라이더 양 끝의 손잡이와 배율 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#슬라이더-양-끝의-손잡이와-배율-표시)에 있다.
 
 프레임 바깥의 반투명 원본과 비활성 배치 비율의 검증은 [자르기 모드에서 프레임 바깥의 원본 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#자르기-모드에서-프레임-바깥의-원본-표시)에 있다.

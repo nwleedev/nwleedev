@@ -1,7 +1,8 @@
 import { CircleAlert, Crop, LoaderCircle, RotateCcw } from "lucide-react"
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
+import { listenForPinch, wheelUnitInPixels } from "@/shared/input"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
@@ -53,6 +54,33 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   const maximumZoom = rangeEditor ? rangeMaximumZoom : maximumPreviewZoom
   const sliderStep = mobile ? touchSliderStep : (rangeEditor ? rangeZoomStep : zoomStep)
   const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
+  const scaleRange = useEffectEvent((factor: number) => {
+    setScale((current) => {
+      const previous = current.contentKey === contentKey ? current.zoom : fitZoom
+      const zoom = Math.max(minimumPreviewZoom, Math.min(rangeMaximumZoom, previous * factor))
+      return { contentKey, zoom }
+    })
+  })
+
+  useEffect(() => {
+    const element = viewport.current
+    if (!rangeEditor || !element) return
+    const pinch = listenForPinch(element, (factor) => scaleRange(factor))
+    const pageSize = () => element.clientHeight
+    const wheel = (event: WheelEvent) => {
+      const { deltaMode, deltaY } = event
+      if (deltaY === 0) return
+      event.preventDefault()
+      if (pinch.active && (event.ctrlKey || event.metaKey)) return
+      const unit = wheelUnitInPixels(deltaMode, pageSize)
+      scaleRange(Math.exp(-deltaY * unit * wheelRate))
+    }
+    element.addEventListener("wheel", wheel, { passive: false })
+    return () => {
+      element.removeEventListener("wheel", wheel)
+      pinch.dispose()
+    }
+  }, [rangeEditor])
 
   useLayoutEffect(() => {
     drag.current = null
@@ -116,11 +144,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
     viewport.current?.scrollTo(0, 0)
   }
 
-  function wheel(event: WheelEvent<HTMLDivElement>) {
-    const next = zoom * Math.exp(-event.deltaY * wheelRate)
-    setZoom(Math.max(minimumPreviewZoom, Math.min(rangeMaximumZoom, next)))
-  }
-
   function openRange() {
     rangeTrigger.current?.focus({ preventScroll: true })
     onOpenRange?.()
@@ -131,7 +154,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
       <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
         tabIndex={0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
         onClick={onOpenRange ? () => { if (!suppressPointerActivation.current) openRange() } : undefined}
-        onKeyDown={pan} onWheel={rangeEditor ? wheel : undefined} onPointerDownCapture={mobile ? gestures.start : start}
+        onKeyDown={pan} onPointerDownCapture={mobile ? gestures.start : start}
         onPointerMoveCapture={mobile ? gestures.move : move} onPointerUpCapture={mobile ? gestures.finish : end}
         onPointerCancelCapture={mobile ? gestures.finish : end} onLostPointerCaptureCapture={mobile ? gestures.finish : end}>
         <div className="export-preview-inset">

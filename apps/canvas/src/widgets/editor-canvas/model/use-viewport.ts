@@ -2,13 +2,13 @@ import type { Selection } from "./selection"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 import type { Rect } from "@/entities/project"
+import { listenForPinch, wheelUnitInPixels } from "@/shared/input"
 
 import { classifyPointerStart, fitViewport, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
 
 const wheelRate = 0.002
 const zoomStep = 1.25
 const tapSlop = 6
-const linePixels = 16
 const wheelPixelSteps = [40, 100, 120]
 
 type Contact = {
@@ -49,7 +49,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const suspended = useRef<Konva.Node[]>([])
   const cancelled = useRef(false)
   const space = useRef(false)
-  const nativePinchScale = useRef<number | undefined>(undefined)
+  const pinch = useRef<ReturnType<typeof listenForPinch>>(null)
   const [view, setView] = useState<Viewport>(initialViewport)
   const [hand, setHand] = useState(false)
   const dragCancelled = useCallback(() => cancelled.current, [])
@@ -82,35 +82,16 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const canvas = stage.current
     if (!stageReady || !canvas) return
     const surface = canvas.container()
-    function start(event: Event) {
-      event.preventDefault()
-      nativePinchScale.current = 1
-    }
-    function change(event: Event) {
-      const previous = nativePinchScale.current
-      if (previous === undefined) return
-      event.preventDefault()
-      if (!("scale" in event) || typeof event.scale !== "number" || !Number.isFinite(event.scale) || event.scale <= 0) return
-      const factor = event.scale / previous
-      nativePinchScale.current = event.scale
+    const listener = listenForPinch(surface, (factor, event) => {
       const rect = surface.getBoundingClientRect()
       const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
       const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
       setView((current) => scaled(current, { x, y }, factor))
-    }
-    function end(event: Event) {
-      if (nativePinchScale.current === undefined) return
-      event.preventDefault()
-      nativePinchScale.current = undefined
-    }
-    surface.addEventListener("gesturestart", start)
-    surface.addEventListener("gesturechange", change)
-    surface.addEventListener("gestureend", end)
+    })
+    pinch.current = listener
     return () => {
-      nativePinchScale.current = undefined
-      surface.removeEventListener("gesturestart", start)
-      surface.removeEventListener("gesturechange", change)
-      surface.removeEventListener("gestureend", end)
+      pinch.current = null
+      listener.dispose()
     }
   }, [stageReady])
 
@@ -223,10 +204,9 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   function wheel(event: WheelEvent) {
     event.preventDefault()
-    if (nativePinchScale.current !== undefined && (event.ctrlKey || event.metaKey)) return
+    if (pinch.current?.active && (event.ctrlKey || event.metaKey)) return
     const { deltaMode } = event
-    const unit = deltaMode === WheelEvent.DOM_DELTA_LINE ? linePixels :
-      deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.current?.height() ?? 1 : 1
+    const unit = wheelUnitInPixels(deltaMode, () => stage.current?.height() ?? 1)
     if (!isWheelZoom(event, deltaMode)) {
       setView((current) => ({ ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit }))
       return
