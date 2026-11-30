@@ -6,7 +6,7 @@ import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMod
 import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
-import { useMemoViewportOffset } from "../model/use-memo-viewport"
+import { useMemoViewportFrame } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
@@ -43,8 +43,8 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const currentMemo = selected ? memos.get(selected) : undefined
   const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
-  const editingOffset = useMemoViewportOffset(container, mobile ? memoRect : undefined, viewport.view)
-  const view = { ...viewport.view, y: viewport.view.y + editingOffset }
+  const memoFrame = useMemoViewportFrame(container, mobile ? memoRect : undefined, viewport.view)
+  const view = { ...viewport.view, y: viewport.view.y + (memoFrame?.offset ?? 0) }
   const updates = useMemoUpdates(document.memoUpdates)
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
@@ -155,7 +155,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           left: view.x + memoRect.x * view.scale,
           top: view.y + memoRect.y * view.scale,
           width: memoRect.width,
-          height: memoRect.height,
+          height: memoFrame?.height ?? memoRect.height,
           scale: view.scale,
         }}>
           <MemoField key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
