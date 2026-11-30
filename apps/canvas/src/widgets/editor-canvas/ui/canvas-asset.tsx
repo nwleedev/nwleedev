@@ -276,7 +276,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             )}
           </>
         )}
-        {support.map(({ points, color }) => <Line key={points.join(",")} points={points} stroke={color}
+        {support.map(({ id, points, color }) => <Line key={id} points={points} stroke={color}
           strokeWidth={selectionStroke + 2} strokeScaleEnabled={false} listening={false} />)}
         <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
           fillEnabled={false} stroke={selected ? accent : line} strokeWidth={selected ? selectionStroke : 1}
