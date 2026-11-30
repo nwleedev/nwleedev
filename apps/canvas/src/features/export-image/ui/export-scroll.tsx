@@ -24,8 +24,8 @@ export function ExportScroll({ mobile, hidden, children }: ExportScrollProps) {
     }
   }, [hidden, mobile])
 
-  return <div ref={scroll} className="image-export-scroll" hidden={hidden} role={mobile ? "region" : undefined}
-    aria-label={mobile ? "내보내기 설정" : undefined} tabIndex={mobile ? 0 : undefined}>
+  return <div ref={scroll} className="image-export-scroll" hidden={hidden} role="region"
+    aria-label="내보내기 설정" tabIndex={0}>
     {children}
     {mobile && <span ref={end} className="image-export-scroll-end" aria-hidden="true" />}
   </div>

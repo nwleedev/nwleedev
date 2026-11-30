@@ -75,12 +75,16 @@
 }
 
 .image-export-modal .image-export {
+  --offcanvas-padding: 0.9375rem;
   box-sizing: border-box;
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
   block-size: 100%;
   min-block-size: 0;
-  padding: var(--space-4);
+}
+
+.image-export-modal .panel-heading {
+  padding: var(--space-3) var(--offcanvas-padding);
 }
 
 .image-export-modal .panel-heading button {
@@ -88,28 +92,43 @@
   min-block-size: var(--control-desktop);
 }
 
-.image-export-modal :is(.image-export-scroll:not([hidden]), .image-export-layout) {
-  display: contents;
-}
-
 .image-export-modal .image-export-content {
-  align-content: start;
-  grid-template-rows: auto minmax(0, max-content) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
   block-size: 100%;
 }
 
-@media (width > 48rem) {
-  .image-export-modal .panel-heading {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-    background: var(--export-panel-surface);
-  }
+.image-export-modal .image-export-scroll {
+  min-block-size: 0;
+  padding: 0 var(--offcanvas-padding) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
 }
 
-.image-export-modal .image-export-settings {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.image-export-modal .image-export-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.image-export-modal .image-export-layout {
+  display: grid;
+}
+
+.image-export-modal :is(.image-export-layout, .image-export-settings) {
+  gap: var(--space-6);
+}
+
+.image-export-modal .image-export-content .image-export-controls {
+  gap: var(--space-3);
+}
+
+.image-export-modal .image-export-content .image-export-footer,
+.image-export-modal .image-export-notices {
+  gap: 0;
+}
+
+.image-export-modal .image-export-content .image-export-save {
+  min-block-size: calc(var(--control-desktop) + 0.125rem);
 }
 
 .image-export-modal .export-preview-frame {

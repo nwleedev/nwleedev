@@ -39,6 +39,7 @@ export function ExportFile({ filename, bounds, bytes, calculating, openLimits, l
           <span className="image-export-detailed-metadata">{bounds.width} × {bounds.height} px</span>
           <span className="image-export-compact-metadata" aria-hidden="true">{bounds.width}×{bounds.height}px</span>
         </>}
+        {bounds && (calculating || bytes !== undefined) && <span aria-hidden="true">/</span>}
         {calculating && <span className="image-export-calculating" role="status">
           <LoaderCircle className="status-progress" aria-hidden="true" />계산 중
         </span>}

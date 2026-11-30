@@ -55,6 +55,7 @@
 
 .export-bottom-sheet-dialog .panel-heading {
   position: static;
+  min-block-size: calc(var(--control-touch) + var(--space-1));
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
 }
 
@@ -124,11 +125,6 @@
   gap: var(--space-3);
 }
 
-.export-bottom-sheet-dialog .image-export-content .image-export-footer {
-  container: export-file / inline-size;
-  padding-block-start: 0;
-}
-
 .export-bottom-sheet-dialog .image-export-content :is(
   .radio-choices[data-layout="row"] .react-aria-Radio, .image-export-save, .image-export-limits, .export-preview-retry, .percent-track
 ) {
@@ -170,24 +166,6 @@
     .export-bottom-sheet-dialog .image-export-content .image-export-footer {
       grid-area: 2 / 2;
     }
-  }
-}
-
-@container export-file (width <= 18rem) {
-  .export-bottom-sheet-dialog .image-export-content .image-export-metadata {
-    font-size: min(var(--text-meta), 5dvw);
-  }
-
-  .export-bottom-sheet-dialog .image-export-detailed-metadata {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .export-bottom-sheet-dialog .image-export-compact-metadata {
-    display: inline;
   }
 }
 
