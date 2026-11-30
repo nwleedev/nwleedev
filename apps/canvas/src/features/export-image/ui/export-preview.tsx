@@ -1,21 +1,19 @@
 import { CircleAlert, Crop, LoaderCircle, RotateCcw } from "lucide-react"
-import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { listenForPinch, wheelUnitInPixels } from "@/shared/input"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import type { ExportFormat } from "../model/request"
 import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
+import { maximumRangePreviewZoom, useRangePreview } from "./use-range-preview"
 import { PreviewSession } from "./preview-session"
 import "./export-preview.css"
 
 const zoomStep = 25
-const rangeMaximumZoom = 300
 const rangeZoomStep = 5
 const touchSliderStep = 1
-const wheelRate = 0.003
 const panStep = 32
 const direction = {
   ArrowLeft: [-panStep, 0],
@@ -43,47 +41,18 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
   const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom } = session
-  const [scale, setScale] = useState({ contentKey, zoom: fitZoom })
   const viewport = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
   const drag = useRef<Drag>(null)
   const suppressPointerActivation = useRef(false)
-  const contentChanged = scale.contentKey !== contentKey
-  if (rangeEditor && contentChanged) setScale({ contentKey, zoom: fitZoom })
-  const zoom = rangeEditor ? (contentChanged ? fitZoom : scale.zoom) : sessionZoom
+  const range = useRangePreview({ viewport, contentKey, enabled: rangeEditor })
+  const zoom = rangeEditor ? range.zoom : sessionZoom
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
-  const maximumZoom = rangeEditor ? rangeMaximumZoom : maximumPreviewZoom
+  const maximumZoom = rangeEditor ? maximumRangePreviewZoom : maximumPreviewZoom
   const sliderStep = mobile ? touchSliderStep : (rangeEditor ? rangeZoomStep : zoomStep)
   const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
-  const scaleRange = useEffectEvent((factor: number) => {
-    setScale((current) => {
-      const previous = current.contentKey === contentKey ? current.zoom : fitZoom
-      const zoom = Math.max(minimumPreviewZoom, Math.min(rangeMaximumZoom, previous * factor))
-      return { contentKey, zoom }
-    })
-  })
-
-  useEffect(() => {
-    const element = viewport.current
-    if (!rangeEditor || !element) return
-    const pinch = listenForPinch(element, (factor) => scaleRange(factor))
-    const pageSize = () => element.clientHeight
-    const wheel = (event: WheelEvent) => {
-      const { deltaMode, deltaY } = event
-      if (deltaY === 0) return
-      const browserZoom = event.ctrlKey || event.metaKey
-      if (browserZoom && event.cancelable) event.preventDefault()
-      if (browserZoom && pinch.active) return
-      const unit = wheelUnitInPixels(deltaMode, pageSize)
-      scaleRange(Math.exp(-deltaY * unit * wheelRate))
-    }
-    element.addEventListener("wheel", wheel, { passive: false })
-    return () => {
-      element.removeEventListener("wheel", wheel)
-      pinch.dispose()
-    }
-  }, [rangeEditor])
+  const offset = rangeEditor ? range.offset : (mobile ? gestures.offset : undefined)
 
   useLayoutEffect(() => {
     drag.current = null
@@ -96,16 +65,21 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       setSessionZoom(zoom)
       return
     }
-    setScale({ contentKey, zoom })
+    range.setZoom(zoom)
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return
     suppressPointerActivation.current = false
-    if (zoom === fitZoom && !onOpenRange) return
+    if (!rangeEditor && zoom === fitZoom && !onOpenRange) return
     if (event.target instanceof Element && event.target.closest("[data-export-selection-control]")) return
     const target = event.currentTarget
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: target.scrollLeft, top: target.scrollTop, captured: false }
+    drag.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: rangeEditor ? range.offset.x : target.scrollLeft,
+      top: rangeEditor ? range.offset.y : target.scrollTop,
+      captured: false,
+    }
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -116,12 +90,15 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       const distanceY = event.clientY - origin.y
       if (Math.hypot(distanceX, distanceY) < 3) return
       suppressPointerActivation.current = true
-      if (zoom === fitZoom) return
+      if (!rangeEditor && zoom === fitZoom) return
       event.currentTarget.setPointerCapture(event.pointerId)
       origin = { ...origin, captured: true }
       drag.current = origin
     }
-    event.currentTarget.scrollTo(origin.left + origin.x - event.clientX, origin.top + origin.y - event.clientY)
+    const dx = event.clientX - origin.x
+    const dy = event.clientY - origin.y
+    if (rangeEditor) range.moveTo(origin.left + dx, origin.top + dy)
+    else event.currentTarget.scrollTo(origin.left - dx, origin.top - dy)
   }
 
   function end(event: PointerEvent<HTMLDivElement>) {
@@ -137,11 +114,16 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     }
     if (!(event.key in direction)) return
     const [left, top] = direction[event.key as keyof typeof direction]
-    if (mobile) gestures.translate(-left, -top)
+    if (rangeEditor) range.translate(-left, -top)
+    else if (mobile) gestures.translate(-left, -top)
     else event.currentTarget.scrollBy(left, top)
   }
 
   function fit() {
+    if (rangeEditor) {
+      range.reset()
+      return
+    }
     setZoom(fitZoom)
     if (mobile) gestures.reset()
     viewport.current?.scrollTo(0, 0)
@@ -165,8 +147,8 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
             style={{
               "--preview-scale": zoom / fitZoom,
               "--preview-aspect": aspectRatio,
-              "--preview-x": mobile ? `${gestures.offset.x}px` : undefined,
-              "--preview-y": mobile ? `${gestures.offset.y}px` : undefined,
+              "--preview-x": offset ? `${offset.x}px` : undefined,
+              "--preview-y": offset ? `${offset.y}px` : undefined,
             } as CSSProperties}>
             {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
             {url && children}

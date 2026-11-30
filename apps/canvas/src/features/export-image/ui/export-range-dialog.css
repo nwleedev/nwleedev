@@ -111,7 +111,26 @@
 }
 
 .export-range-dialog .export-preview-viewport {
-  --preview-inset: max(12px, var(--space-3));
+  --preview-inset: max(1.4375rem, var(--space-3));
+  position: relative;
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+}
+
+.export-range-dialog .export-preview-inset {
+  position: absolute;
+  inset: 0;
+}
+
+.export-range-dialog .export-preview-image {
+  --preview-double-inset: calc(2 * var(--preview-inset));
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  inline-size: calc(min(max(0px, 100% - var(--preview-double-inset)),
+    max(0px, var(--preview-height) - var(--preview-double-inset)) * var(--preview-aspect)) * var(--preview-scale));
+  translate: calc(-50% + var(--preview-x)) calc(-50% + var(--preview-y));
 }
 
 .export-range-dialog .export-preview-tools {
