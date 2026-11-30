@@ -52,7 +52,7 @@ export function ProjectsError() {
       <div className="projects-content">
         <div className="projects-list-status" data-error>
           <CircleAlert aria-hidden="true" />
-          <p role="alert">브라우저에 저장된 프로젝트를 불러오지 못했습니다.</p>
+          <p role="alert">프로젝트를 불러오지 못했습니다.</p>
           <IconButton className="projects-action projects-reset" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
             {retrying && <ProjectsProgress label="프로젝트를 다시 불러오는 중입니다." />}
             다시 시도
@@ -79,7 +79,7 @@ export function ProjectsPage({ projects, onCreate, createFailed }: ProjectsPageP
         </IconButton>
       </ProjectCatalog>
       <p className="projects-create-status" role="status">
-        {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.</>}
+        {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 만들지 못했습니다. 다시 시도해 주세요.</>}
       </p>
     </main>
   )

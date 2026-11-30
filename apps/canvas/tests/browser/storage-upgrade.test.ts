@@ -188,7 +188,7 @@ test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정
   const { connection, bytes } = await seed(page, 2, true)
   await connection.evaluate((db) => db.close())
   await page.goto(origin)
-  await page.getByRole("alert").filter({ hasText: "브라우저에 저장된 프로젝트를 불러오지 못했습니다." }).waitFor()
+  await page.getByRole("alert").filter({ hasText: "프로젝트를 불러오지 못했습니다." }).waitFor()
 
   const repair = await context.newPage()
   await repair.goto(setupUrl)

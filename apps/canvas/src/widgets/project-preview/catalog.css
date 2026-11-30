@@ -109,7 +109,7 @@
 }
 
 .projects-list-status[data-error] > svg {
-  color: var(--error);
+  color: var(--catalog-feedback-ink);
 }
 
 @media (max-width: 48rem), (pointer: coarse),

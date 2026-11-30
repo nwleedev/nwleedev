@@ -19,7 +19,7 @@ type ProjectListProps = { projects: readonly ProjectCard[] }
 
 export function ProjectList({ projects }: ProjectListProps) {
   return (
-    <ul className="project-grid">
+    <ul className="project-grid" aria-label="프로젝트 목록">
       {projects.map(({ id, href, title, updatedAt, revision }) => (
         <li key={id}>
           <Link className="project-card" to={href} aria-labelledby={`project-${id}-title`} aria-describedby={`project-${id}-time`}>
