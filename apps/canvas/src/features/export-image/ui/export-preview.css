@@ -142,8 +142,8 @@
 
 .export-preview-actions {
   position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline: var(--space-2);
+  inset-block-start: var(--preview-action-inset, var(--space-2));
+  inset-inline: var(--preview-action-inset, var(--space-2));
   display: flex;
   justify-content: end;
   gap: var(--space-1);
@@ -171,17 +171,25 @@
   z-index: 0;
   inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
+  border-radius: var(--control-primary-radius);
   background: transparent;
+  color: inherit;
 }
 
 .export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon::before {
   position: absolute;
   z-index: -1;
-  inset: var(--space-1);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  inset: var(--preview-action-inset, var(--space-1));
+  border-radius: var(--control-primary-radius);
+  background: var(--export-panel-surface);
   box-shadow: 0 2px 6px rgb(36 23 34 / 16%);
   content: "";
+}
+
+.export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon svg {
+  inline-size: 17px;
+  block-size: 17px;
+  stroke-width: var(--control-primary-stroke);
 }
 
 .export-preview-open:is([data-hovered], [data-pressed]),
