@@ -9,7 +9,7 @@
   inline-size: 0.4375rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--accent-ink);
+  background: var(--accent-solid);
 }
 
 .project-filter-popover,

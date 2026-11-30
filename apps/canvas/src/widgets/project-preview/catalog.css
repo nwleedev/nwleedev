@@ -24,6 +24,15 @@
 .projects-heading svg,
 .projects-action svg {
   flex: none;
+  stroke-width: var(--catalog-icon-stroke);
+}
+
+.projects-heading svg {
+  inline-size: var(--catalog-mark-icon-size);
+  block-size: var(--catalog-mark-icon-size);
+}
+
+.projects-action svg {
   inline-size: 1.0625rem;
   block-size: 1.0625rem;
 }
@@ -61,15 +70,46 @@
 }
 
 .projects-reset {
-  color: var(--accent-ink);
+  min-block-size: var(--control-touch);
+  padding-inline: 0.8125rem;
+  color: var(--accent-solid);
 }
 
 .projects-count {
-  margin: 0 0 1.125rem;
+  display: flex;
+  align-items: center;
+  min-block-size: 1.75rem;
+  margin: 0 0 0.8125rem;
   color: var(--catalog-meta-ink);
   font-size: var(--catalog-meta-size);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+}
+
+.projects-list-status {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-block-size: 15rem;
+  gap: 0.5625rem;
+  color: var(--catalog-meta-ink);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.projects-list-status p {
+  margin: 0;
+}
+
+.projects-list-status > svg,
+.projects-list-status > .projects-progress svg {
+  inline-size: var(--catalog-status-icon-size);
+  block-size: var(--catalog-status-icon-size);
+  stroke-width: var(--catalog-icon-stroke);
+}
+
+.projects-list-status[data-error] > svg {
+  color: var(--error);
 }
 
 @media (max-width: 48rem), (pointer: coarse),

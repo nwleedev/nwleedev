@@ -1,4 +1,4 @@
-import { Image, Layers } from "lucide-react"
+import { Image, Layers2 } from "lucide-react"
 import { useRef, useState, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 
@@ -12,7 +12,7 @@ type ProjectCatalogProps = { projects: readonly ProjectCard[]; children: ReactNo
 export function ProjectHeading() {
   return (
     <div className="projects-heading">
-      <span aria-hidden="true"><Layers /></span>
+      <span aria-hidden="true"><Layers2 /></span>
       <h1>프로젝트</h1>
     </div>
   )
