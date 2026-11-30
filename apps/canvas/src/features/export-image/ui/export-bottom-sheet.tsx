@@ -20,7 +20,7 @@ export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape 
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape" || event.nativeEvent.isComposing || !onDetailEscape) return
-    event.preventDefault()
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
     onDetailEscape()
   }
 

@@ -73,8 +73,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
 
   function handleSheetKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape" || event.nativeEvent.isComposing) return
-    event.preventDefault()
-    event.stopPropagation()
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
     changeOpen(false)
   }
 
