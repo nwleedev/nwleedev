@@ -563,6 +563,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+프레임 바깥의 반투명 원본과 비활성 배치 비율의 검증은 [자르기 모드에서 프레임 바깥의 원본 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#자르기-모드에서-프레임-바깥의-원본-표시)에 있다.
+
 메모 본문에 적용하는 시스템 산세리프, 기본 줄 높이 16px와 파일 검증 결과는 [메모 본문의 글꼴과 줄 높이](docs/designs/image-annotation-canvas-2cb1ec/plan.md#메모-본문의-글꼴과-줄-높이)에 있다.
 
 ZIP 확인 창의 재선택 포커스와 목록의 생성 진행 표시는 [ZIP 파일 재선택의 포커스와 목록 진행 상태](docs/designs/image-annotation-canvas-2cb1ec/plan.md#zip-파일-재선택의-포커스와-목록-진행-상태)에서 확인한다.

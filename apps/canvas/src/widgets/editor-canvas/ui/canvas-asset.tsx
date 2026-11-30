@@ -65,25 +65,27 @@ type CanvasAssetProps = {
   revision: number
 }
 
-type CanvasCropGuideProps = { asset: Asset; placement: Placement }
+type CropGuideProps = { image: HTMLImageElement; frame: Frame; source: Frame }
 
-export function CanvasCropGuide({ asset, placement }: CanvasCropGuideProps) {
-  const image = useOriginal(asset)
-  if (!image) return null
+function CropGuide({ image, frame, source }: CropGuideProps) {
+  if (source.width === image.naturalWidth && source.height === image.naturalHeight) return null
 
-  const source = placement.crop ?? {
-    x: 0,
-    y: 0,
-    width: asset.originalWidth,
-    height: asset.originalHeight,
-  }
-  const scale = Math.max(placement.width / source.width, placement.height / source.height)
-  const width = source.width * scale
-  const height = source.height * scale
+  const scale = frame.width / source.width
+  const x = frame.x - (source.x * scale)
+  const y = frame.y - (source.y * scale)
+  const width = image.naturalWidth * scale
+  const height = image.naturalHeight * scale
 
-  return <Image image={image} x={placement.x + (placement.width - width) / 2}
-    y={placement.y + (placement.height - height) / 2} width={width} height={height}
-    crop={placement.crop} opacity={cropGuideOpacity} listening={false} />
+  return (
+    <Group listening={false} clipFunc={(context) => {
+      context.rect(x, y, width, height)
+      context.rect(frame.x, frame.y, frame.width, frame.height)
+      return ["evenodd"]
+    }}>
+      <Image image={image} x={x} y={y} width={width} height={height}
+        opacity={cropGuideOpacity} globalCompositeOperation="destination-over" />
+    </Group>
+  )
 }
 
 export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, onEditMemo, selected, resizeMode,
@@ -110,6 +112,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const baseRect = { x: 0, y: 0, width: displayedPlacement.width, height: displayedPlacement.height }
   const savedCrop = displayedPlacement.crop
   const cropSource = cropping ? cropSourceAtFrame(baseRect, asset, savedCrop) : undefined
+  const visibleCrop = cropping ? (cropPreview?.value.source ?? cropSource) : undefined
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
   const textBox = note && memoTextRect(note)
@@ -254,8 +257,9 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
           setDragOrigin(undefined)
         }}
       >
+        {image && visibleCrop && <CropGuide image={image} frame={imageRect} source={visibleCrop} />}
         <Image image={image} x={imageRect.x} y={imageRect.y} width={imageRect.width} height={imageRect.height}
-          crop={(cropping && cropPreview?.value.source) || cropSource || displayedPlacement.crop}
+          crop={visibleCrop ?? savedCrop}
           opacity={opacity} onDblClick={openInspector} />
         {note && (
           <>

@@ -8,7 +8,7 @@ import { MemoField } from "@/features/edit-project"
 import type { Selection } from "../model/selection"
 import { useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
-import { CanvasAsset, CanvasCropGuide } from "./canvas-asset"
+import { CanvasAsset } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
 
@@ -121,11 +121,6 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
         >
           <Stage ref={viewport.stage} width={size.width} height={size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
-              {showSelection && cropping && currentPlacement && currentAsset && (
-                <Group x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
-                  <CanvasCropGuide asset={currentAsset} placement={currentPlacement} />
-                </Group>
-              )}
               <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                   {document.placements.map((placement) => {
                     const asset = assets.get(placement.assetId)

@@ -283,8 +283,12 @@ body {
   background: var(--accent);
 }
 
-.percent-slider[data-disabled] .percent-thumb {
-  background: var(--line-strong);
+.percent-slider[data-disabled] .percent-track::before {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.percent-slider[data-disabled] :is(.percent-track-fill, .percent-thumb) {
+  background: var(--line);
 }
 
 .percent-thumb[data-focus-visible] {
