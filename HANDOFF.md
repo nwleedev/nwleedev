@@ -563,6 +563,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+속성 패널의 치수 입력 복원과 불투명도 저장 오류를 확인한 결과는 [이미지 치수와 불투명도 오류 안내](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-치수와-불투명도-오류-안내)에 있다.
+
 편집기 및 출력 범위 팝업의 휠과 Safari 형식 핀치 검증은 [출력 범위 미리보기의 휠과 핀치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#출력-범위-미리보기의-휠과-핀치)에 있다. 자동 입력과 실제 터치패드 확인을 구분한다.
 
 모바일 슬라이더 양 끝의 잘림과 내보내기 배율에 따른 트랙 이동을 확인한 기록은 [슬라이더 양 끝의 손잡이와 배율 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#슬라이더-양-끝의-손잡이와-배율-표시)에 있다.

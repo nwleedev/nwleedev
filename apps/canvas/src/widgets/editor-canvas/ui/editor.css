@@ -356,10 +356,6 @@
   text-align: end;
 }
 
-.editor-image-opacity .editor-size-status {
-  min-block-size: var(--space-1);
-}
-
 .editor-stage {
   position: absolute;
   inset: 0;

@@ -52,10 +52,9 @@
 }
 
 .editor-size-fields {
-  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5625rem;
+  gap: var(--space-1) 0.5625rem;
   margin-block-start: calc(var(--space-2) - 0.125rem);
 }
 
@@ -107,33 +106,13 @@
   font-size: 0.6875rem;
 }
 
-.image-size-error {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline: 0;
-  z-index: 1;
-  display: flex;
-  align-items: start;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-1);
-  border-radius: var(--space-1);
-  background: var(--surface);
-  color: var(--error);
-  font-size: var(--text-meta);
-  pointer-events: none;
-}
-
-.image-size-error svg {
-  flex: none;
-  inline-size: 1em;
-  block-size: 1em;
+.editor-size-fields > .editor-field-error {
+  grid-column: 1 / -1;
 }
 
 .editor-image-width .percent-slider {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  margin-block-start: var(--space-2);
   row-gap: 0;
 }
 
@@ -153,10 +132,6 @@
 
   .image-dimension .image-dimension-value .control-field {
     font-size: var(--text-item);
-  }
-
-  .editor-image-width .percent-slider {
-    margin-block-start: var(--space-1);
   }
 
   :is(.editor-image-modes button, .editor-image-reset) {

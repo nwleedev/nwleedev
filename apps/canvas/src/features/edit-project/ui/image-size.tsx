@@ -4,11 +4,12 @@ import { TextField } from "react-aria-components/TextField"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { CircleAlert, Crop, Lock, LockOpen, RotateCcw } from "lucide-react"
+import { Crop, Lock, LockOpen, RotateCcw } from "lucide-react"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
 import { IconButton, PercentSlider } from "@/shared/ui"
 
+import { FieldError } from "./field-error"
 import "./image-size.css"
 
 const fullScale = 100
@@ -45,17 +46,25 @@ type ImageDimensionFieldProps = {
 function ImageDimensionField({ dimension, placement, mode, draft, errorId, onDraftChange, onCommit }: ImageDimensionFieldProps) {
   const label = dimension === "width" ? "이미지 너비 (px)" : "이미지 높이 (px)"
   const caption = dimension === "width" ? "너비" : "높이"
+  function commit(input: HTMLInputElement) {
+    if (draft !== undefined || input.validity.badInput) onCommit(dimension, input)
+  }
+
   return <TextField className="image-dimension" aria-label={label} value={draft ?? String(placement[dimension])} onChange={onDraftChange}>
     <span aria-hidden="true">{caption}</span>
     <div className="image-dimension-value">
       <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? placement[dimension] : undefined} step="any"
         aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
-        onBlur={({ currentTarget }) => onCommit(dimension, currentTarget)}
+        onBlur={({ currentTarget }) => commit(currentTarget)}
         onKeyDown={(event) => {
           if (event.key !== "Enter") return
           const input = event.currentTarget
-          if (input.validity.valid && Number.isFinite(input.valueAsNumber)) input.blur()
-          else onCommit(dimension, input)
+          if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) {
+            onCommit(dimension, input)
+            return
+          }
+          if (draft === undefined) onCommit(dimension, input)
+          input.blur()
         }} />
       <span aria-hidden="true">px</span>
     </div>
@@ -66,8 +75,9 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
   const [widthDraft, setWidthDraft] = useState<string>()
   const [heightDraft, setHeightDraft] = useState<string>()
   const [draft, setDraft] = useState<number>()
-  const [invalidDimension, setInvalidDimension] = useState<Dimension>()
+  const [invalidDimensions, setInvalidDimensions] = useState<Partial<Record<Dimension, boolean>>>({})
   const errorId = useId()
+  const errorMessage = mode === "crop" ? "1px 이상, 현재 치수 이하로 입력해 주세요." : "1px 이상의 값을 입력해 주세요."
   const minimumRatio = (minimumWidth / original.originalWidth) * fullScale
   const minimum = Math.floor(minimumRatio / ratioStep) * ratioStep
   const percent = (placement.width / original.originalWidth) * fullScale
@@ -85,10 +95,11 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
     const value = input.valueAsNumber
     const setDraftValue = dimension === "width" ? setWidthDraft : setHeightDraft
     if (!input.validity.valid || !Number.isFinite(value)) {
-      setInvalidDimension(dimension)
+      setInvalidDimensions((current) => ({ ...current, [dimension]: true }))
+      setDraftValue(undefined)
       return
     }
-    setInvalidDimension((current) => current === dimension ? undefined : current)
+    setInvalidDimensions((current) => current[dimension] ? { ...current, [dimension]: false } : current)
     if (value === placement[dimension]) {
       setDraftValue(undefined)
       return
@@ -126,12 +137,10 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
     </div>
     <div className="editor-size-fields">
       <ImageDimensionField dimension="width" placement={placement} mode={mode} draft={widthDraft}
-        errorId={invalidDimension === "width" ? errorId : undefined} onDraftChange={setWidthDraft} onCommit={saveDimension} />
+        errorId={invalidDimensions.width ? errorId : undefined} onDraftChange={setWidthDraft} onCommit={saveDimension} />
       <ImageDimensionField dimension="height" placement={placement} mode={mode} draft={heightDraft}
-        errorId={invalidDimension === "height" ? errorId : undefined} onDraftChange={setHeightDraft} onCommit={saveDimension} />
-      {invalidDimension && <p className="image-size-error" id={errorId} role="alert"><CircleAlert aria-hidden="true" />
-        {mode === "crop" ? "현재 치수 이하의 양수를 입력해 주세요." : "1px 이상의 값을 입력해 주세요."}
-      </p>}
+        errorId={invalidDimensions.height ? errorId : undefined} onDraftChange={setHeightDraft} onCommit={saveDimension} />
+      <FieldError id={errorId} message={errorMessage} visible={Boolean(invalidDimensions.width || invalidDimensions.height)} />
     </div>
     <PercentSlider isDisabled={mode === "crop"} label="배치 비율" value={Math.max(minimum, draft ?? percent)} minValue={minimum} maxValue={Math.max(defaultMaximumRatio, Math.ceil(percent / fullScale) * fullScale + fullScale)}
       step={ratioStep} formatValue={(value) => `${dimensions.format(value)}%`}

@@ -7,6 +7,7 @@ const formatPercent = (value: number) => `${value}%`
 
 type PercentSliderProps = {
   label: string
+  "aria-describedby"?: string
   isDisabled?: boolean
   hideLabel?: boolean
   hideValue?: boolean
@@ -20,7 +21,8 @@ type PercentSliderProps = {
   onChangeEnd?: (value: number) => void
 }
 
-export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step, formatValue = formatPercent, children, onChange, onChangeEnd }: PercentSliderProps) {
+export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step,
+  formatValue = formatPercent, children, onChange, onChangeEnd, "aria-describedby": describedBy }: PercentSliderProps) {
   return (
     <Slider isDisabled={isDisabled} className="percent-slider" minValue={minValue} maxValue={maxValue} step={step} value={value}
       aria-label={hideLabel ? label : undefined}
@@ -30,7 +32,7 @@ export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, 
       {children}
       <SliderTrack className="percent-track">
         <SliderFill className="percent-track-fill" aria-hidden="true" />
-        <SliderThumb className="percent-thumb" />
+        <SliderThumb className="percent-thumb" aria-describedby={describedBy} />
       </SliderTrack>
     </Slider>
   )
