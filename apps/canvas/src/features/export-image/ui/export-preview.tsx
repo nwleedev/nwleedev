@@ -1,4 +1,4 @@
-import { CircleAlert, Crop, LoaderCircle, RotateCcw } from "lucide-react"
+import { Crop, RotateCcw } from "lucide-react"
 import { use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
@@ -9,6 +9,7 @@ import type { ExportFormat } from "../model/request"
 import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
 import { maximumRangePreviewZoom, useRangePreview } from "./use-range-preview"
 import { PreviewSession } from "./preview-session"
+import { PreviewFeedback } from "./preview-feedback"
 import "./export-preview.css"
 
 const zoomStep = 25
@@ -155,16 +156,10 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
           </div>
         </div>
       </div>
-      {loading && !url && <div className="export-preview-state" role="status" aria-label="미리보기를 생성하는 중입니다.">
-        <LoaderCircle className="status-progress" aria-hidden="true" />
-      </div>}
-      {retry && <div className="export-preview-state">
-        <p role="alert"><CircleAlert aria-hidden="true" />미리보기를 생성하지 못했습니다.</p>
-        <Button className="export-preview-retry" type="button" onPress={() => {
-          viewport.current?.focus({ preventScroll: true })
-          retry()
-        }}>다시 시도</Button>
-      </div>}
+      <PreviewFeedback loading={loading && !url} onRetry={retry && (() => {
+        viewport.current?.focus({ preventScroll: true })
+        retry()
+      })} />
       {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
         {onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
           출력 범위 초기화

@@ -30,6 +30,7 @@
 }
 
 .export-bottom-sheet-dialog {
+  --preview-retry-height: var(--control-touch);
   display: grid;
   grid-template-rows: var(--sheet-handle-size) minmax(0, 1fr);
   block-size: 100%;
@@ -143,7 +144,7 @@
 }
 
 .export-bottom-sheet-dialog .image-export-content :is(
-  .radio-choices[data-layout="row"] .react-aria-Radio, .image-export-save, .image-export-limits, .export-preview-retry, .percent-track
+  .radio-choices[data-layout="row"] .react-aria-Radio, .image-export-save, .image-export-limits, .percent-track
 ) {
   min-block-size: var(--control-touch);
 }

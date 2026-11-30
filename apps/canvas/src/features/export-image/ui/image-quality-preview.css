@@ -1,6 +1,8 @@
 .image-quality-preview {
   --preview-height: clamp(4.375rem, 11dvh, 6.5625rem);
   --preview-mat: #efe5df;
+  --preview-feedback-surface: var(--preview-mat);
+  position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
@@ -10,27 +12,9 @@
   background: var(--preview-mat);
 }
 
-.image-quality-preview > :is(img, p) {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-}
-
 .image-quality-preview img {
+  min-inline-size: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
-}
-
-.image-quality-preview p {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--space-1);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: var(--text-meta);
-  text-align: center;
-}
-
-.image-quality-preview [role="alert"] {
-  color: var(--error);
 }

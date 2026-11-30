@@ -1238,6 +1238,7 @@
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
 
   .editor-workspace > .editor-inspector[data-open="true"] {
+    --preview-retry-height: var(--control-touch);
     --sheet-handle-size: 25px;
     --inspector-padding: min(15px, 5vw);
     --inspector-radius: 0.875rem;
