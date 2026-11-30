@@ -78,8 +78,8 @@
 }
 
 .export-range-actions button:last-child {
-  background: var(--accent);
-  color: var(--text);
+  background: var(--accent-ink);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -89,7 +89,7 @@
 }
 
 .export-range-actions button:last-child:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent), var(--text) 5%);
+  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
 }
 
 .export-range-dialog .export-preview:not([hidden]) {

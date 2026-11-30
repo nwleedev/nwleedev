@@ -155,7 +155,7 @@
   padding-inline: var(--space-2);
   border: 0;
   border-radius: var(--control-radius);
-  background: var(--accent);
+  background: var(--accent-ink);
   color: var(--on-accent);
   font-size: var(--text-control);
   font-weight: 650;
@@ -638,6 +638,7 @@
     inline-size: var(--control-touch);
     min-block-size: var(--control-touch);
     padding-inline: 0;
+    background: var(--accent);
   }
 
   .editor-file-label {

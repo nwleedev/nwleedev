@@ -254,8 +254,8 @@
   padding-inline: var(--space-4);
   border: 0;
   border-radius: var(--control-radius);
-  background: var(--accent);
-  color: var(--text);
+  background: var(--accent-ink);
+  color: var(--on-accent);
   font-size: var(--text-control);
   font-weight: 700;
 }
@@ -266,7 +266,7 @@
 }
 
 .image-export-content .image-export-save:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent), var(--surface) 8%);
+  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
 }
 
 .image-export-content .image-export-save:disabled {
