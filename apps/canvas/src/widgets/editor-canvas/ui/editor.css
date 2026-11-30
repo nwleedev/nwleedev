@@ -8,17 +8,18 @@
 
 .editor-page {
   --editor-ink: var(--text);
-  --editor-tool-surface: var(--surface);
   --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
   --editor-tool-radius: var(--control-radius);
-  --editor-dock-block-size: calc(var(--space-8) + 2 * var(--space-1));
-  --editor-dock-inset: var(--editor-edge);
+  --editor-dock-control: 2.375rem;
+  --editor-dock-block-size: calc(var(--editor-dock-control) + 2 * var(--space-1));
+  --editor-dock-inset: calc(var(--editor-edge) + 0.125rem);
   --editor-header-size: 4rem;
   --editor-edge: var(--space-4);
   --editor-board: #27232b;
   --editor-board-dot: rgb(255 227 236 / 18%);
   --editor-title-size: 0.9375rem;
-  --editor-inspector-width: 20.75rem;
+  --editor-inspector-width: min(20.75rem, 45vw);
+  --editor-inspector-clearance: calc(var(--editor-inspector-width) + 2 * var(--editor-edge));
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 100dvh;
@@ -90,8 +91,8 @@
 }
 
 .editor-page:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-header {
-  inset-inline-end: calc(var(--editor-inspector-width) + 2 * var(--editor-edge));
-  --download-toast-end: calc(var(--editor-inspector-width) + 2 * var(--editor-edge));
+  inset-inline-end: var(--editor-inspector-clearance);
+  --download-toast-end: var(--editor-inspector-clearance);
 }
 
 .editor-document,
@@ -120,15 +121,12 @@
 .editor-header-tools > a {
   display: grid;
   place-items: center;
-  min-block-size: var(--control-desktop);
-  border-radius: var(--editor-tool-radius);
-  color: inherit;
-}
-
-.editor-header-tools > a {
   flex: none;
   inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
   padding: 0;
+  border-radius: var(--editor-tool-radius);
+  color: inherit;
 }
 
 .editor-back-icon,
@@ -170,6 +168,11 @@
   background: var(--editor-chrome-hover);
 }
 
+.editor-file-actions .project-download .project-download-menu-trigger[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .editor-archive-slot {
   position: relative;
 }
@@ -188,10 +191,11 @@
 .editor-properties-trigger {
   display: grid;
   place-items: center;
-  min-inline-size: var(--space-8);
-  min-block-size: var(--space-8);
+  min-inline-size: var(--editor-dock-control);
+  min-block-size: var(--editor-dock-control);
   padding: 0;
   border: 0;
+  border-radius: var(--editor-tool-radius);
   background: transparent;
   color: inherit;
 }
@@ -209,11 +213,7 @@
 
 .editor-mode {
   flex-wrap: nowrap;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--editor-tool-radius);
-  background: var(--editor-tool-surface);
+  gap: 0;
 }
 
 .editor-dock > .editor-tools {
@@ -233,30 +233,9 @@
   box-shadow: var(--editor-floating-shadow);
 }
 
-.editor-tools .editor-mode,
-.editor-tool-menu .editor-mode {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.editor-mode button,
-.editor-zoom button {
-  border-radius: var(--editor-tool-radius);
-}
-
-.editor-mode button[data-selected] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.editor-tools button[data-hovered]:not([data-selected]),
+.editor-tools button[data-hovered],
 .editor-zoom button[data-hovered]:has(svg) {
   background: var(--editor-chrome-hover);
-}
-
-.editor-mode {
-  gap: 0;
 }
 
 .editor-upload {
@@ -270,6 +249,8 @@
 .editor-zoom button:has(svg) {
   display: grid;
   place-items: center;
+  min-inline-size: var(--control-desktop);
+  min-block-size: var(--editor-dock-control);
   border: 0;
   background: transparent;
   padding: 0;
@@ -285,11 +266,13 @@
   place-items: center;
   min-inline-size: 4ch;
   line-height: 1;
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
 
 .editor-workspace {
   display: grid;
+  container: editor-workspace / inline-size;
   grid-template-columns: minmax(0, 1fr);
   min-height: 75vh;
 }
@@ -517,6 +500,18 @@
   justify-self: end;
 }
 
+@container editor-workspace (max-width: 65.625rem) {
+  .editor-workspace:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-dock {
+    inset-inline-end: var(--editor-inspector-clearance);
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .editor-workspace:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-dock > .editor-tools {
+    margin-inline-start: auto;
+  }
+}
+
 .editor-tool-label,
 .editor-dock[data-compact="true"] .editor-image-upload span {
   display: none;
@@ -568,13 +563,14 @@
   block-size: 1.25rem;
 }
 
-.editor-tool-menu button[data-hovered]:not([data-selected]) {
+.editor-tool-menu button[data-hovered] {
   background: var(--editor-chrome-hover);
 }
 
 .editor-tools .editor-image-upload {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   padding-inline: var(--space-2);
   border-radius: var(--control-radius);
@@ -624,8 +620,18 @@
   white-space: nowrap;
 }
 
-.editor-properties-trigger[aria-expanded="true"] {
-  box-shadow: inset 0 -2px var(--focus);
+.editor-tools :is(
+  .editor-mode button[data-selected],
+  .editor-properties-trigger[aria-expanded="true"],
+  .editor-more-tools[aria-expanded="true"]
+) {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.editor-tool-menu :is(.editor-mode button[data-selected], .editor-properties-trigger[aria-expanded="true"]) {
+  background: var(--accent-ink);
+  color: var(--on-accent);
 }
 
 :is(.editor-header, .editor-dock)[data-export-open="true"] {
@@ -651,8 +657,8 @@
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
     --editor-edge: var(--space-2);
-    --editor-dock-block-size: calc(var(--control-touch) + 2 * var(--space-1));
-    --editor-dock-inset: max(var(--space-3), env(safe-area-inset-bottom));
+    --editor-dock-control: var(--control-touch);
+    --editor-dock-inset: max(calc(var(--space-3) + 0.0625rem), env(safe-area-inset-bottom));
     --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + max(2.625rem, var(--control-touch) + var(--space-2)));
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
@@ -766,6 +772,10 @@
   .editor-dock {
     display: flex;
     justify-content: center;
+  }
+
+  .editor-tools {
+    gap: 0.3125rem;
   }
 
   .editor-workspace:has(.editor-inspector[data-open="true"]) .editor-dock {
@@ -1095,14 +1105,6 @@
   @media (max-height: 26rem) {
     .editor-page {
       --editor-compact-gap: 3px;
-    }
-
-    .editor-tools .editor-mode {
-      padding: 0;
-    }
-
-    .editor-tools .editor-mode {
-      border: 0;
     }
 
     :is(.editor-inspector-tabs, .editor-inspector-heading, .editor-inspector-actions, .editor-inspector-tab-list) {

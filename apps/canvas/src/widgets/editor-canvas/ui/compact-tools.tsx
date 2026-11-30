@@ -35,7 +35,9 @@ export function CompactTools({ compact, children, trigger }: CompactToolsProps) 
 
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
-      <IconButton ref={trigger} aria-label="캔버스 도구 더보기"><Ellipsis aria-hidden="true" /></IconButton>
+      <IconButton ref={trigger} className="editor-more-tools" aria-label="캔버스 도구 더보기">
+        <Ellipsis aria-hidden="true" />
+      </IconButton>
       <Popover className="editor-tool-popover" placement="top end" isNonModal>
         <Dialog aria-label="캔버스 도구">
           <div className="editor-tool-menu" ref={menu}>{children}</div>
