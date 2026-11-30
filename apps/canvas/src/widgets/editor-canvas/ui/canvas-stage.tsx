@@ -52,9 +52,10 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
     if (!container.current || !topOverlay.current) return
     const canvas = container.current.getBoundingClientRect()
     const topInset = topOverlay.current.getBoundingClientRect().bottom - canvas.top
-    const dockBounds = dock.current?.getBoundingClientRect()
+    const inspector = inspectorPanel.current
+    const panel = inspector?.dataset.open === "true" ? inspector.getBoundingClientRect() : undefined
+    const dockBounds = mobile && panel ? undefined : dock.current?.getBoundingClientRect()
     const bottomInset = dockBounds?.height ? Math.max(0, canvas.bottom - dockBounds.top) : 0
-    const panel = inspectorPanel.current?.getBoundingClientRect()
     const obstruction = panel && {
       x: panel.left - canvas.left,
       y: panel.top - canvas.top,
