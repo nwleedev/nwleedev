@@ -6,6 +6,7 @@ import { defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, type Mem
 import { NumberInput, RadioChoices, Switch } from "@/shared/ui"
 
 import { MemoBackgroundColor } from "./memo-background-color"
+import { useNumericEdit } from "../model/use-numeric-edit"
 import { useEditMemo } from "../operations"
 
 import "./memo-attachment.css"
@@ -22,16 +23,20 @@ type MemoAttachmentProps = {
 export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
   const { setMemoVisibility, updateMemoFontSize, updateMemoSide } = useEditMemo()
   const writing = useRef(false)
-  const [pending, setPending] = useState<{ fontSize?: number }>()
+  const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const disabled = pending !== undefined
-  const fontSize = pending?.fontSize ?? memo?.fontSize ?? defaultMemoFontSize
   const visibleMemo = memo && !memo.hidden ? memo : undefined
+  const { value: fontSize, failed: fontSizeFailed, commit: commitFontSize } = useNumericEdit(
+    memo?.fontSize ?? defaultMemoFontSize,
+    async (size) => {
+      if (visibleMemo) await updateMemoFontSize(visibleMemo.id, size)
+    },
+  )
 
-  async function commit(operation: () => Promise<void>, fontSize?: number) {
+  async function commit(operation: () => Promise<void>) {
     if (writing.current) return
     writing.current = true
-    setPending({ fontSize })
+    setPending(true)
     setFailed(false)
     try {
       await operation()
@@ -39,19 +44,19 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
       setFailed(true)
     } finally {
       writing.current = false
-      setPending(undefined)
+      setPending(false)
     }
   }
 
   return (
     <div>
       <div className="memo-attachment-settings">
-        <Switch isSelected={!!memo && !memo.hidden} isDisabled={disabled}
+        <Switch isSelected={!!memo && !memo.hidden} isDisabled={pending}
           onChange={(visible) => void commit(() => setMemoVisibility(placementId, visible))}>
           메모 표시
         </Switch>
         {visibleMemo && (
-          <RadioChoices label="부착 방향" layout="grid" value={visibleMemo.side} isDisabled={disabled}
+          <RadioChoices label="부착 방향" layout="grid" value={visibleMemo.side} isDisabled={pending}
             onChange={(value) => {
               const side = directions.find((direction) => direction === value)
               if (side) void commit(() => updateMemoSide(visibleMemo.id, side))
@@ -67,14 +72,14 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
         )}
         {visibleMemo && <NumberInput label="메모 글자 크기" unit="px" stepControls
           minValue={minimumMemoFontSize} maxValue={maximumMemoFontSize} step={1}
-          value={fontSize} isDisabled={disabled}
+          value={fontSize}
           onChange={(size) => {
-            if (size !== fontSize) void commit(() => updateMemoFontSize(visibleMemo.id, size), size)
+            if (size !== fontSize) void commitFontSize(size)
           }} />}
         {visibleMemo && <MemoBackgroundColor key={"background:" + visibleMemo.id} memo={visibleMemo} />}
       </div>
       <div className="editor-size-status">
-        {failed && <p role="alert"><CircleAlert aria-hidden="true" />메모 설정을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
+        {(failed || fontSizeFailed) && <p role="alert"><CircleAlert aria-hidden="true" />메모 설정을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { startTransition, useRef, useState } from "react"
 
 export function useNumericEdit(saved: number, save: (value: number) => Promise<void>) {
   const [draft, setDraft] = useState<number>()
@@ -17,10 +17,13 @@ export function useNumericEdit(saved: number, save: (value: number) => Promise<v
     try {
       await save(value)
     } catch {
-      if (latest.current === edit) setFailed(true)
-    } finally {
-      if (latest.current === edit) setDraft(undefined)
+      if (latest.current === edit) {
+        setFailed(true)
+        setDraft(undefined)
+      }
+      return
     }
+    if (latest.current === edit) startTransition(() => setDraft(undefined))
   }
 
   return { value: draft ?? saved, failed, change, commit }
