@@ -58,7 +58,8 @@ export function ExportLimits({ anchor, bounds, bytes, calculating }: ExportLimit
       <Popover className="image-export-limits-popover" triggerRef={anchor} placement="start bottom"
         offset={limitsGap} crossOffset={-limitsViewportInset} containerPadding={limitsViewportInset}>
         <Dialog className="image-export-limits-dialog" aria-label="한도 상세">
-          <PanelHeading title="한도 상세" close="dialog" closeIcon="back" autoFocus />
+          <PanelHeading title="한도 상세" close="dialog" closeIcon="back"
+            closeLabel="내보내기 설정으로 돌아가기" autoFocus />
           <ExportLimitList bounds={bounds} bytes={bytes} calculating={calculating} />
         </Dialog>
       </Popover>

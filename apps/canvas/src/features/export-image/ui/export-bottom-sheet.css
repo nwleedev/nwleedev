@@ -9,7 +9,6 @@
   --sheet-handle-size: 25px;
   --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
-  --export-sheet-ink: #2e2229;
   --export-settings-gap: 1.125rem;
   position: absolute;
   inset-inline: 0;
@@ -64,7 +63,6 @@
   position: static;
   min-block-size: var(--control-touch);
   padding-inline: max(17px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
-  color: var(--export-sheet-ink);
 }
 
 .export-bottom-sheet-dialog .panel-heading button {
@@ -77,21 +75,10 @@
   margin-inline-start: auto;
 }
 
-.export-bottom-sheet-dialog .image-export-content .panel-heading svg {
-  inline-size: 18px;
-  block-size: 18px;
-  stroke-width: var(--control-primary-stroke);
-}
-
 .export-bottom-sheet-dialog .panel-heading:has(> button + h2) {
   justify-content: start;
   gap: var(--space-1);
-}
-
-.export-bottom-sheet-dialog .panel-heading h2 {
-  font-size: 1.0625rem;
-  font-weight: 750;
-  line-height: 1.3;
+  padding-block-end: var(--space-1);
 }
 
 .export-bottom-sheet-dialog :is(.image-export-scroll, .image-export-limit-screen):not([hidden]) {
@@ -105,6 +92,11 @@
 
 .export-bottom-sheet-dialog :is(.image-export-scroll, .image-export-limit-screen)::-webkit-scrollbar {
   display: none;
+}
+
+.export-bottom-sheet-dialog .image-export-limit-screen:not([hidden]) {
+  padding-block-start: calc(var(--space-3) + 0.125rem);
+  padding-inline: max(17px, env(safe-area-inset-left)) max(17px, env(safe-area-inset-right));
 }
 
 .export-bottom-sheet-dialog .image-export-scroll:not([hidden]) {
@@ -194,7 +186,7 @@
 
 .export-bottom-sheet-dialog .export-preview-actions {
   --preview-action-inset: 6px;
-  color: var(--export-sheet-ink);
+  color: var(--export-panel-ink);
 }
 
 @media (orientation: landscape) {

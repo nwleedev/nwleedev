@@ -1,5 +1,6 @@
 :is(.image-export-modal, .export-bottom-sheet-modal, .image-export-limits-popover, .export-range-modal) {
   --export-panel-surface: #fffcf8;
+  --export-panel-ink: #2e2229;
 }
 
 .image-export {
@@ -46,11 +47,19 @@
 
 .image-export-content .panel-heading {
   margin-block-end: 0;
+  color: var(--export-panel-ink);
 }
 
-.image-export-content .panel-heading svg {
-  inline-size: 20px;
-  block-size: 20px;
+:is(.image-export-content, .image-export-limits-dialog) .panel-heading h2 {
+  font-size: 1.0625rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+:is(.image-export-content, .image-export-limits-dialog) .panel-heading svg {
+  inline-size: 18px;
+  block-size: 18px;
+  stroke-width: var(--control-primary-stroke);
 }
 
 .image-export-content .image-export-controls {
@@ -246,7 +255,7 @@
   padding: var(--space-3);
   border-radius: calc(var(--control-radius) + 0.0625rem);
   background: var(--export-panel-surface);
-  color: var(--text);
+  color: var(--export-panel-ink);
   box-shadow: 0 0.5rem 1.5rem rgb(33 29 32 / 20%);
   font-size: var(--text-control);
 }
@@ -256,34 +265,31 @@
 }
 
 .image-export-limits-dialog .panel-heading {
-  margin-block-end: calc(var(--space-2) + 0.1875rem);
+  margin-block-end: calc(var(--space-2) + 0.0625rem);
 }
 
-.image-export-limits-dialog .panel-heading button {
-  --limits-close-size: calc(var(--control-desktop) + 0.125rem);
-  min-inline-size: var(--limits-close-size);
-  min-block-size: var(--limits-close-size);
-}
-
-.image-export-limits-dialog .panel-heading svg {
-  inline-size: 1rem;
-  block-size: 1rem;
+:is(.image-export-modal, .image-export-limits-dialog) .panel-heading button {
+  min-inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  border-radius: var(--control-primary-radius);
 }
 
 .image-export-limit-list {
+  --export-detail-muted: #655761;
   display: grid;
-  gap: var(--space-3);
+  gap: calc(var(--space-3) + 0.0625rem);
   margin: 0;
+  color: var(--export-panel-ink);
   font-size: var(--text-meta);
 }
 
 .image-export-limit-list dt {
-  font-weight: 700;
+  font-weight: 730;
 }
 
 .image-export-limit-list dd {
   margin: 0.125rem 0 0;
-  color: var(--muted);
+  color: var(--export-detail-muted);
 }
 
 .image-export-notices {

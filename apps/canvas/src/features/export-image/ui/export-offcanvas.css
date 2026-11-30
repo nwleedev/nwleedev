@@ -85,12 +85,7 @@
 }
 
 .image-export-modal .panel-heading {
-  padding: var(--space-3) var(--offcanvas-padding);
-}
-
-.image-export-modal .panel-heading button {
-  min-inline-size: var(--control-desktop);
-  min-block-size: var(--control-desktop);
+  padding: calc(var(--space-3) - 0.0625rem) var(--offcanvas-padding);
 }
 
 .image-export-modal .image-export-content {
