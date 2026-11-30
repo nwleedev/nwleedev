@@ -1,5 +1,5 @@
 import { Check, CircleAlert, LoaderCircle, Pencil } from "lucide-react"
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import { Input } from "react-aria-components/Input"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
@@ -59,28 +59,26 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    void completeEditing()
-  }
-
   return (
     <div className="project-title" data-editing={editing}>
       <h1 className="project-title-heading" aria-hidden={editing || undefined}>{title}</h1>
       {editing && (
-        <form className="project-title-form" onSubmit={submit}>
+        <div className="project-title-form" role="group" aria-label="프로젝트 제목 편집">
           <LabeledTextField className="project-title-field" label="프로젝트 제목" value={draft} onChange={setDraft}>
             <Input ref={input} autoFocus className="project-title-input" readOnly={saving}
-              aria-describedby={failed ? errorId : undefined} />
+              aria-describedby={failed ? errorId : undefined} onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || event.key !== "Enter" || event.nativeEvent.isComposing) return
+                void completeEditing()
+              }} />
           </LabeledTextField>
           <TooltipTrigger>
-            <IconButton className="project-title-action" type="submit" aria-label="제목 변경 완료"
-              isDisabled={!canSubmit} isPending={saving}>
+            <IconButton className="project-title-action" type="button" aria-label="제목 변경 완료"
+              isDisabled={!canSubmit} isPending={saving} onPress={completeEditing}>
               {saving ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Check aria-hidden="true" />}
             </IconButton>
             <Tooltip className="control-tooltip">제목 변경 완료</Tooltip>
           </TooltipTrigger>
-        </form>
+        </div>
       )}
       <IconButton ref={editButton} className="project-title-action project-title-edit-action"
         aria-label="프로젝트 제목 수정" onPress={startEditing}>

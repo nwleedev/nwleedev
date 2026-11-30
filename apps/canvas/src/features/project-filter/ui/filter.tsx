@@ -44,8 +44,7 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   const [draft, setDraft] = useState(applied)
 
   return (
-    <form className="project-filter-form" onSubmit={(event) => {
-      event.preventDefault()
+    <form className="project-filter-form" action={() => {
       onApply({ ...draft, query: draft.query.trim() })
       close()
     }}>
