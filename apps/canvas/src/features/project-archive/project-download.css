@@ -1,6 +1,6 @@
 .project-download .project-download-button,
 .project-download .project-download-menu-trigger,
-.project-download .project-download-retry {
+.project-download-retry {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -75,14 +75,15 @@
   outline-offset: 3px;
 }
 
-.project-download button[data-hovered] {
+.project-download button[data-hovered],
+.project-download-retry[data-hovered] {
   background: var(--work-surface);
 }
 
 .project-download-status svg {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--editor-notice-icon-size);
+  block-size: var(--editor-notice-icon-size);
 }
 
 .project-download-menu svg {
@@ -94,13 +95,13 @@
 }
 
 .project-download-status {
+  inline-size: min(16rem, 100%);
+  margin-inline-start: auto;
+}
+
+.project-download-status[data-active="false"] {
   position: absolute;
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-end: 0;
-  inline-size: min(16rem, calc(100vw - var(--space-8)));
-  min-block-size: 3rem;
-  pointer-events: none;
-  font-size: var(--text-control);
+  inline-size: 0;
 }
 
 .project-download-pending:not(:empty),
@@ -108,11 +109,11 @@
 .project-download-error {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--control-primary-gap);
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  padding: var(--editor-notice-padding);
+  border-radius: var(--control-primary-radius);
+  background: var(--editor-notice-surface);
   color: var(--text);
 }
 
@@ -130,9 +131,8 @@
   color: var(--error);
 }
 
-.project-download .project-download-retry {
+.project-download-retry {
   margin-inline-start: auto;
-  pointer-events: auto;
 }
 
 .project-download-toast {
@@ -168,7 +168,7 @@
 
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
-  .project-download .project-download-retry {
+  .project-download-retry {
     min-block-size: var(--control-touch);
   }
 

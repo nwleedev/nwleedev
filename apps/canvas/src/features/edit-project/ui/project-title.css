@@ -91,28 +91,24 @@
 }
 
 .project-title-status {
-  position: absolute;
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-start: 0;
-  inline-size: min(18rem, 72vw);
-  pointer-events: none;
-  font-size: var(--text-control);
-  font-weight: 400;
-}
-
-.project-title-status p {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  order: -1;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  gap: var(--control-primary-gap);
   margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  padding: var(--editor-notice-padding);
+  border-radius: var(--control-primary-radius);
+  background: var(--editor-notice-surface);
   color: var(--error);
+  box-shadow: var(--editor-notice-shadow);
+  overflow-wrap: anywhere;
 }
 
 .project-title-status svg {
   flex: none;
-  inline-size: 1em;
-  block-size: 1em;
+  inline-size: var(--editor-notice-icon-size);
+  block-size: var(--editor-notice-icon-size);
 }

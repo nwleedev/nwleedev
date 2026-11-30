@@ -31,8 +31,9 @@
 .editor-header {
   --editor-header-edge: 1.125rem;
   --editor-header-button-size: var(--control-primary);
+  --editor-header-top: var(--editor-header-edge);
   position: absolute;
-  inset-block-start: var(--editor-header-edge);
+  inset-block-start: var(--editor-header-top);
   inset-inline: var(--editor-header-edge);
   z-index: 5;
   display: grid;
@@ -50,6 +51,32 @@
   background: var(--editor-chrome);
   color: var(--editor-chrome-ink);
   box-shadow: var(--editor-floating-shadow);
+  pointer-events: auto;
+}
+
+.editor-header-notices {
+  --editor-notice-surface: #fffcf8;
+  --editor-notice-shadow: 0 10px 40px rgb(39 25 38 / 20%);
+  --editor-notice-padding: 10px 13px;
+  --editor-notice-icon-size: 15px;
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: start;
+  gap: 8px;
+  max-block-size: calc(100dvh - var(--editor-header-top) - var(--editor-header-button-size) - 2 * var(--space-2));
+  overflow: auto;
+  font-size: 0.75rem;
+}
+
+.editor-header-notices:has(.project-title-status) {
+  inset-block-start: calc(var(--editor-header-button-size) + var(--space-2));
+}
+
+.editor-header-notices > * {
   pointer-events: auto;
 }
 
@@ -154,12 +181,6 @@
   background: var(--accent);
   color: var(--text);
 }
-
-.editor-archive-slot {
-  position: relative;
-}
-
-
 
 .editor-write-notices [role="alert"] {
   padding: var(--space-3);
@@ -819,7 +840,7 @@
     --download-toast-top: max(4.375rem, calc(var(--editor-header-size) + var(--space-2)));
     --editor-header-edge: 11px;
     --editor-header-button-size: var(--control-touch);
-    inset-block-start: var(--editor-header-offset);
+    --editor-header-top: var(--editor-header-offset);
     inset-inline-start: max(var(--editor-header-edge), env(safe-area-inset-left));
     inset-inline-end: max(var(--editor-header-edge), env(safe-area-inset-right));
     column-gap: var(--editor-header-edge);
@@ -847,7 +868,7 @@
     }
   }
 
-  .editor-header[data-inspector-open="true"] .editor-header-tools {
+  .editor-header[data-inspector-open="true"] :is(.editor-header-tools, .project-title-status) {
     display: none;
   }
 
@@ -855,12 +876,8 @@
     justify-self: start;
   }
 
-  .editor-header[data-inspector-open="true"] .editor-archive-slot {
-    position: static;
-  }
-
   .editor-header[data-inspector-open="true"] .project-download-status {
-    inset-inline: 0 auto;
+    margin-inline-start: 0;
   }
 
   .editor-header[data-toast-rail] {
@@ -1400,12 +1417,16 @@
       display: flex;
     }
 
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="false"] .project-title-status {
+      display: flex;
+    }
+
     .editor-header[data-inspector-open="true"] .editor-file-actions {
       justify-self: end;
     }
 
     .editor-header[data-inspector-open="true"] .project-download-status {
-      inset-inline: auto 0;
+      margin-inline-start: auto;
     }
 
     .editor-header[data-inspector-open="true"][data-inspector-expanded="true"] {

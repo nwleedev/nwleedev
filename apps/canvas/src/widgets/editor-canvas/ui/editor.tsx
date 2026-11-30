@@ -60,6 +60,7 @@ export function Editor({ document }: EditorProps) {
   const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
   const dock = useRef<HTMLDivElement>(null)
+  const [headerNotices, setHeaderNotices] = useState<HTMLDivElement | null>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
   const inspector = useInspectorPanel(mobile, canvasArea)
@@ -92,7 +93,7 @@ export function Editor({ document }: EditorProps) {
         data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}>
         <EditorToolbar>
           <div className="editor-document">
-            <ProjectTitle key={document.project.id} title={document.project.title} />
+            <ProjectTitle key={document.project.id} title={document.project.title} noticeHost={headerNotices} />
           </div>
         </EditorToolbar>
         <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
@@ -100,9 +101,10 @@ export function Editor({ document }: EditorProps) {
             triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
             <ProjectDownload beforeDownload={readReadyRevision}
-              menuAnchor={mobile ? fileActions : undefined} />
+              menuAnchor={mobile ? fileActions : undefined} noticeHost={headerNotices} />
           </div>
         </div>
+        <div className="editor-header-notices" ref={setHeaderNotices} />
       </header>
       <div className="editor-workspace">
         <ImageUpload onAdded={selectPlacement}>

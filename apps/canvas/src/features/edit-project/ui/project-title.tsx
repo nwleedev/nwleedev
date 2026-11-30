@@ -1,5 +1,6 @@
 import { Check, CircleAlert, LoaderCircle, Pencil } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Input } from "react-aria-components/Input"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
@@ -9,9 +10,9 @@ import { useSaveProjectTitle } from "../operations"
 
 import "./project-title.css"
 
-type ProjectTitleProps = { title: string }
+type ProjectTitleProps = { title: string; noticeHost: HTMLDivElement | null }
 
-export function ProjectTitle({ title }: ProjectTitleProps) {
+export function ProjectTitle({ title, noticeHost }: ProjectTitleProps) {
   const save = useSaveProjectTitle()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState("")
@@ -84,9 +85,12 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
         aria-label="프로젝트 제목 수정" onPress={startEditing}>
         <Pencil aria-hidden="true" />
       </IconButton>
-      {editing && <div className="project-title-status">
-        {failed && <p id={errorId} role="alert"><CircleAlert aria-hidden="true" />프로젝트 제목을 저장하지 못했습니다.</p>}
-      </div>}
+      {failed && noticeHost && createPortal(
+        <p className="project-title-status" id={errorId} role="alert">
+          <CircleAlert aria-hidden="true" />제목을 저장하지 못했습니다. 다시 시도해 주세요.
+        </p>,
+        noticeHost,
+      )}
     </div>
   )
 }
