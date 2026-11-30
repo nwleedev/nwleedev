@@ -1,6 +1,8 @@
 import { useRef } from "react"
 import { Rect } from "react-konva"
 
+import type { Memo } from "@/entities/project"
+
 type Point = { x: number; y: number }
 
 type ResizeGesture = {
@@ -15,6 +17,7 @@ type ResizeHandleProps = {
   stroke: string
   scale: number
   mobile: boolean
+  touchDirection?: Memo["side"]
   neighbors: readonly Point[]
   draggable: boolean
   placementId: string
@@ -22,19 +25,26 @@ type ResizeHandleProps = {
   gesture: ResizeGesture
 }
 
-const desktopSize = 8
-const mobileSize = 10
+const markerSize = 8
 const desktopTarget = 24
 const mobileTarget = 44
+const touchOverlap = 4
+const directions = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  top: { x: 0, y: -1 },
+  bottom: { x: 0, y: 1 },
+}
 
 function movement(position: Point, start: Point): Point {
   return { x: position.x - start.x, y: position.y - start.y }
 }
 
-function hitArea(point: Point, neighbors: readonly Point[], radius: number) {
+function hitArea(point: Point, neighbors: readonly Point[], radius: number, center: Point) {
+  const { x, y } = center
   let polygon = [
-    { x: -radius, y: -radius }, { x: radius, y: -radius },
-    { x: radius, y: radius }, { x: -radius, y: radius },
+    { x: x - radius, y: y - radius }, { x: x + radius, y: y - radius },
+    { x: x + radius, y: y + radius }, { x: x - radius, y: y + radius },
   ]
   for (const neighbor of neighbors) {
     const offset = movement(neighbor, point)
@@ -54,12 +64,15 @@ function hitArea(point: Point, neighbors: readonly Point[], radius: number) {
   return polygon
 }
 
-export function ResizeHandle({ point, fill, stroke, scale, mobile, neighbors, draggable, placementId,
+export function ResizeHandle({ point, fill, stroke, scale, mobile, touchDirection, neighbors, draggable, placementId,
   dragCancelled, gesture }: ResizeHandleProps) {
   const activeDrag = useRef<{ point: Point; gesture: ResizeGesture }>(undefined)
-  const radius = (mobile ? mobileSize : desktopSize) / (2 * scale)
+  const radius = markerSize / (2 * scale)
   const target = (mobile ? mobileTarget : desktopTarget) / (2 * scale)
-  const polygon = hitArea(point, neighbors, target)
+  const direction = mobile && touchDirection ? directions[touchDirection] : undefined
+  const shift = target - (touchOverlap / scale)
+  const center = direction ? { x: direction.x * shift, y: direction.y * shift } : { x: 0, y: 0 }
+  const polygon = hitArea(point, neighbors, target, center)
 
   return (
     <Rect
@@ -85,12 +98,10 @@ export function ResizeHandle({ point, fill, stroke, scale, mobile, neighbors, dr
       name="resize-handle"
       placementId={placementId}
       draggable={draggable}
-      onDragStart={(event) => {
-        event.cancelBubble = true
+      onDragStart={() => {
         activeDrag.current = { point, gesture }
       }}
       onDragMove={(event) => {
-        event.cancelBubble = true
         const start = activeDrag.current
         if (!start) return
         const delta = movement(event.target.position(), start.point)
@@ -98,7 +109,6 @@ export function ResizeHandle({ point, fill, stroke, scale, mobile, neighbors, dr
         event.target.position(position)
       }}
       onDragEnd={(event) => {
-        event.cancelBubble = true
         const start = activeDrag.current
         activeDrag.current = undefined
         if (!start) return

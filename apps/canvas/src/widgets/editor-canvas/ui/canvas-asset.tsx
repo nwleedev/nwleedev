@@ -12,6 +12,7 @@ import type { CanvasPaint } from "./canvas-paint"
 import { ResizeHandle } from "./resize-handle"
 
 const sides = ["left", "right", "top", "bottom"] as const
+const oppositeSide = { left: "right", right: "left", top: "bottom", bottom: "top" } as const
 const corners = [
   { key: "top-left", horizontalEdge: "left", verticalEdge: "top" },
   { key: "top-right", horizontalEdge: "right", verticalEdge: "top" },
@@ -104,7 +105,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
   const pendingMemoChanges = memoChanges.visible
     .filter(({ memoId }) => memoId === memo?.id)
     .map(({ size }) => size)
-  const displayedMemo = memo && Object.assign({ ...memo }, ...pendingMemoChanges)
+  const displayedMemo: Memo | undefined = memo && Object.assign({ ...memo }, ...pendingMemoChanges)
   const { id, x, y } = displayedPlacement
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number }>()
   const { width, height } = preview?.value ?? displayedPlacement
@@ -116,6 +117,8 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
   const visibleCrop = cropping ? (cropPreview?.value.source ?? cropSource) : undefined
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
+  const memoSide = displayedMemo?.side
+  const inward = memoSide && oppositeSide[memoSide]
   const textBox = note && memoTextRect(note)
   const selectionRect = outline(imageRect, note)
   const handlePoints = selected ? [
@@ -237,9 +240,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
         name="placement"
         id={id}
         draggable={movable}
-        onDragStart={() => setDragOrigin({ x, y })}
+        onDragStart={(event) => {
+          if (event.target === event.currentTarget) setDragOrigin({ x, y })
+        }}
         onDragEnd={(event) => {
-          const node = event.target
+          const node = event.currentTarget
+          if (event.target !== node) return
           const offset = node.position()
           const origin = dragOrigin ?? { x, y }
           if (dragCancelled()) {
@@ -284,8 +290,9 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
             const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
+            const touchesMemo = memoSide === horizontalEdge || memoSide === verticalEdge
             return <ResizeHandle key={key} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={touchesMemo ? inward : undefined}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {sides.map((side) => {
@@ -294,12 +301,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
             const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
             return <ResizeHandle key={side} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={side === memoSide ? inward : undefined}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
             <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints}
+              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={memoSide}
               placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}
         </>}
