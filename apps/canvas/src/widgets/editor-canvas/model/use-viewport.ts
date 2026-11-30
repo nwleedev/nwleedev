@@ -83,8 +83,8 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     if (!stageReady || !canvas) return
     const active = contacts.current
     const surface = canvas.container()
-    const listener = listenForPinch(surface, (factor, event) => {
-      const rect = surface.getBoundingClientRect()
+    const listener = listenForPinch(surface, (factor, event, readBounds) => {
+      const rect = readBounds()
       const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
       const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
       setView((current) => scaled(current, { x, y }, factor))

@@ -1,4 +1,6 @@
-export { trackBounds } from "./track-bounds"
+import { trackBounds } from "./track-bounds"
+
+export { trackBounds }
 
 const pixelsPerWheelLine = 16
 
@@ -8,12 +10,25 @@ export function wheelUnitInPixels(deltaMode: number, pageSize: () => number) {
   return 1
 }
 
-export function listenForPinch(surface: HTMLElement, onScale: (factor: number, event: Event) => void) {
+export function listenForPinch(surface: HTMLElement, onScale: (factor: number, event: Event, bounds: () => DOMRect) => void) {
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let previousScale: number | undefined
+  let surfaceBounds: ReturnType<typeof trackBounds> | undefined
+
+  function readBounds() {
+    surfaceBounds ??= trackBounds(surface)
+    return surfaceBounds.read()
+  }
+
+  function reset() {
+    previousScale = undefined
+    surfaceBounds?.dispose()
+    surfaceBounds = undefined
+  }
 
   surface.addEventListener("gesturestart", (event) => {
+    reset()
     event.preventDefault()
     previousScale = 1
   }, options)
@@ -23,18 +38,14 @@ export function listenForPinch(surface: HTMLElement, onScale: (factor: number, e
     if (!("scale" in event) || typeof event.scale !== "number" || !Number.isFinite(event.scale) || event.scale <= 0) return
     const factor = event.scale / previousScale
     previousScale = event.scale
-    onScale(factor, event)
+    onScale(factor, event, readBounds)
   }, options)
-  surface.addEventListener("gestureend", (event) => {
-    if (previousScale === undefined) return
-    event.preventDefault()
-    previousScale = undefined
-  }, options)
+  surface.addEventListener("gestureend", reset, { ...options, passive: true })
 
   return {
     get active() { return previousScale !== undefined },
     dispose() {
-      previousScale = undefined
+      reset()
       listeners.abort()
     },
   }
