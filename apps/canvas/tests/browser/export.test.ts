@@ -301,6 +301,18 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
   await panel.waitFor({ state: "hidden" })
   await trigger.and(page.locator(":focus")).waitFor()
+
+  await trigger.press("Enter")
+  await panel.waitFor()
+  const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
+  await close.and(page.locator(":focus")).waitFor()
+  await page.keyboard.press("Shift+Tab")
+  await divider.and(page.locator(":focus")).waitFor()
+  await page.keyboard.press("Tab")
+  await close.and(page.locator(":focus")).waitFor()
+  await page.keyboard.press("Escape")
+  await panel.waitFor({ state: "hidden" })
+  await trigger.and(page.locator(":focus")).waitFor()
 })
 
 async function narrowExportRange(page: Page, panel: Locator) {

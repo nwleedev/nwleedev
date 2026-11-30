@@ -27,7 +27,7 @@ async function openEditor(t: TestContext, viewport: { width: number; height: num
   return { context, page }
 }
 
-async function upload(page: Page, images: readonly Image[], size = { width: 120, height: 90 }) {
+async function imageFiles(page: Page, images: readonly Image[], size = { width: 120, height: 90 }) {
   const encoded = await page.evaluate(({ items, size }) => items.map(({ name, color }) => {
     const canvas = document.createElement("canvas")
     canvas.width = size.width
@@ -38,11 +38,15 @@ async function upload(page: Page, images: readonly Image[], size = { width: 120,
     context.fillRect(0, 0, canvas.width, canvas.height)
     return { name, data: canvas.toDataURL("image/png").split(",")[1] }
   }), { items: images, size })
-  const files = encoded.map(({ name, data }) => ({
+  return encoded.map(({ name, data }) => ({
     name,
     mimeType: "image/png",
     buffer: Buffer.from(data, "base64"),
   }))
+}
+
+async function upload(page: Page, images: readonly Image[], size?: { width: number; height: number }) {
+  const files = await imageFiles(page, images, size)
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles(files)
@@ -212,6 +216,51 @@ async function relayNotices(tab: Page, notices: readonly ProjectNotice[]) {
       sender.close()
     }
   }, notices)
+}
+
+for (const layout of [
+  { name: "데스크톱", viewport: { width: 1200, height: 760 }, hasTouch: false, textSize: "100%" },
+  { name: "모바일", viewport: { width: 390, height: 844 }, hasTouch: true, textSize: "100%" },
+  { name: "글자를 두 배로 키운 짧은 모바일 화면", viewport: { width: 320, height: 300 }, hasTouch: true, textSize: "200%" },
+]) {
+  test(`${layout.name}에서 빈 캔버스의 이미지 추가로 첫 사진을 열면 내보내기가 활성화된다`, async (t) => {
+    const { page } = await openEditor(t, layout.viewport, layout.hasTouch)
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size }, layout.textSize)
+    const canvas = page.getByRole("region", { name: "캔버스", exact: true })
+    const empty = canvas.getByText("캔버스에 이미지가 없습니다.", { exact: true })
+    const add = canvas.getByRole("button", { name: "캔버스에 이미지 추가", exact: true })
+    const toolbarAdd = page.getByRole("button", { name: "이미지 추가", exact: true })
+    const exportImage = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+    await empty.waitFor()
+    await toolbarAdd.waitFor()
+    assert.equal(await exportImage.isDisabled(), true)
+    const [addBox, toolbarBox, fileBox] = await Promise.all([
+      add.boundingBox(), toolbarAdd.boundingBox(), exportImage.boundingBox(),
+    ])
+    assert.ok(addBox && toolbarBox && fileBox)
+    assert.ok(fileBox.y + fileBox.height <= addBox.y)
+    assert.ok(addBox.y + addBox.height <= toolbarBox.y)
+
+    const activate = () => layout.hasTouch ? add.tap() : add.press("Enter")
+    const [cancelled] = await Promise.all([page.waitForEvent("filechooser"), activate()])
+    await cancelled.setFiles([])
+    assert.equal(await empty.isVisible(), true)
+    assert.equal(await exportImage.isDisabled(), true)
+
+    const color: Color = [145, 65, 185]
+    const files = await imageFiles(page, [{ name: "first-photo.png", color }])
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), activate()])
+    await chooser.setFiles(files)
+    await imageBounds(page, color)
+    await empty.waitFor({ state: "hidden" })
+    await add.waitFor({ state: "hidden" })
+    assert.equal(await toolbarAdd.isVisible(), true)
+    assert.equal(await exportImage.isEnabled(), true)
+    if (layout.hasTouch) await exportImage.tap()
+    else await exportImage.click()
+    await page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+      .getByRole("img", { name: "내보내기 미리보기", exact: true }).waitFor()
+  })
 }
 
 test("데스크톱에서 이미지 선택으로 속성을 열고 닫으면 진입 버튼에 초점을 돌린다", async (t) => {
@@ -610,6 +659,35 @@ test("모바일 속성 시트는 펼치고 접을 수 있고 파일 메뉴와 �
   assert.equal(await memo.evaluate((element) => document.activeElement === element), true)
   await memo.fill("모바일 메모")
   assert.equal(await memo.inputValue(), "모바일 메모")
+})
+
+test("모바일에서 선택하지 않은 메모를 한 번 탭해 편집하고 다시 열면 입력이 남아 있다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "memo.png", color }])
+  const image = await fitImage(page, color)
+  const memoAction = page.getByRole("button", { name: "메모 편집", exact: true })
+  const canvas = await page.getByRole("region", { name: "캔버스", exact: true }).boundingBox()
+  const note = await memoAction.boundingBox()
+  assert.ok(canvas && note)
+  const clear = { x: (canvas.x + image.left) / 2, y: center(image).y }
+  const target = { x: note.x + note.width / 2, y: note.y + note.height / 2 }
+  await page.touchscreen.tap(clear.x, clear.y)
+  await memoAction.waitFor({ state: "hidden" })
+
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  const focusedMemo = memo.and(page.locator(":focus"))
+  const text = "한 번 탭해 저장한 메모"
+  await page.touchscreen.tap(target.x, target.y)
+  await focusedMemo.waitFor()
+  await memo.fill(text)
+  await page.touchscreen.tap(clear.x, clear.y)
+  await memo.waitFor({ state: "hidden" })
+  await waitForMemoSave(page)
+
+  await page.touchscreen.tap(target.x, target.y)
+  await focusedMemo.waitFor()
+  assert.equal(await memo.inputValue(), text)
 })
 
 test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스와 함께 올리고 닫을 때 복귀한다", async (t) => {

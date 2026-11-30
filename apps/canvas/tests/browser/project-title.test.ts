@@ -8,15 +8,18 @@ import { chromium, type BrowserContext, type Page } from "playwright"
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openProject(t: TestContext) {
+async function openProject(t: TestContext, mobile = false) {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-title-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+  const context = await chromium.launchPersistentContext(profile, { viewport, hasTouch: mobile })
   const page = context.pages()[0]
   page.setDefaultTimeout(5000)
   await page.goto(origin)
-  await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+  const create = page.getByRole("button", { name: "새 프로젝트", exact: true })
+  if (mobile) await create.tap()
+  else await create.click()
   await page.waitForURL("**/projects/*")
   return { context, page, projectUrl: page.url(), projectId: page.url().split("/").at(-1) ?? "" }
 }
@@ -132,6 +135,52 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
     assert.equal(await done.isEnabled(), true)
     await done.click()
     await page.getByRole("heading", { name: "새 캔버스", exact: true }).waitFor()
+  } finally {
+    await context.close()
+  }
+})
+
+test("모바일에서 현재 위치의 제목을 탭으로 편집하고 저장한 제목을 목록에서 다시 연다", async (t) => {
+  const { context, page, projectUrl } = await openProject(t, true)
+  try {
+    const initialTitle = "제목 없는 프로젝트"
+    const title = "모바일에서 저장한 제목"
+    const heading = page.getByRole("heading", { name: initialTitle, exact: true })
+    const edit = page.getByRole("button", { name: "프로젝트 제목 수정", exact: true })
+    const back = page.getByRole("link", { name: "프로젝트 목록", exact: true })
+    const files = page.getByRole("group", { name: "파일 작업", exact: true })
+    const [titleBefore, backBefore, filesBefore] = await Promise.all([
+      heading.boundingBox(), back.boundingBox(), files.boundingBox(),
+    ])
+    assert.ok(titleBefore && backBefore && filesBefore)
+    await edit.tap()
+
+    const input = page.getByRole("textbox", { name: "프로젝트 제목", exact: true })
+    await input.and(page.locator(":focus")).waitFor()
+    const selected = await input.evaluate((element: HTMLInputElement) =>
+      element.value.slice(element.selectionStart ?? 0, element.selectionEnd ?? 0),
+    )
+    assert.equal(selected, initialTitle)
+    const inputBox = await input.boundingBox()
+    assert.ok(inputBox && inputBox.x >= backBefore.x + backBefore.width)
+    assert.ok(inputBox.x < titleBefore.x + titleBefore.width)
+    assert.deepEqual(await files.boundingBox(), filesBefore)
+
+    const done = page.getByRole("button", { name: "제목 변경 완료", exact: true })
+    await input.fill("")
+    assert.equal(await done.isDisabled(), true)
+    await input.fill("   ")
+    assert.equal(await done.isDisabled(), true)
+    await input.fill(title)
+    await done.tap()
+    await page.getByRole("heading", { name: title, exact: true }).waitFor()
+    await edit.and(page.locator(":focus")).waitFor()
+
+    await back.tap()
+    await page.waitForURL(origin + "/")
+    await page.getByRole("link", { name: title, exact: true }).tap()
+    await page.waitForURL(projectUrl)
+    await page.getByRole("heading", { name: title, exact: true }).waitFor()
   } finally {
     await context.close()
   }

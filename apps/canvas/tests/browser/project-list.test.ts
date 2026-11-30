@@ -483,6 +483,81 @@ test("project filters sort both layouts, apply name searches, and preserve missi
   }
 })
 
+for (const layout of [
+  { name: "데스크톱", viewport: { width: 1200, height: 760 }, hasTouch: false },
+  { name: "모바일", viewport: { width: 390, height: 844 }, hasTouch: true },
+]) {
+  test(`${layout.name}에서 필터를 확인하기 전 닫으면 적용값을 유지하고 초기화 후 확인하면 전체 목록을 복원한다`, async (t) => {
+    await mkdir(temporaryRoot, { recursive: true })
+    const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-filter-", temporaryRoot)))
+    const context = await chromium.launchPersistentContext(profile, {
+      viewport: layout.viewport,
+      hasTouch: layout.hasTouch,
+    })
+    t.after(async () => {
+      await context.close()
+      await rm(profile, { recursive: true, force: true })
+    })
+
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const first = "DUNE 아침"
+    const second = "바다"
+    const third = "Dune 저녁"
+    for (const title of [first, second, third]) {
+      await createProject(page)
+      await renameProject(page, "제목 없는 프로젝트", title)
+      await returnToList(page)
+    }
+    const recent = [third, second, first]
+    const matched = [first, third]
+    const trigger = page.getByRole("button", { name: "필터", exact: true })
+    const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+    const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
+    const sort = filter.getByRole("button", { name: /정렬/ })
+    const apply = filter.getByRole("button", { name: "확인", exact: true })
+    const reset = filter.getByRole("button", { name: "초기화", exact: true })
+    const count = page.getByRole("region", { name: "저장된 프로젝트", exact: true }).getByRole("status")
+
+    const activate = (control: Locator) => layout.hasTouch ? control.tap() : control.click()
+    await expectCardTitles(page, recent)
+    await activate(trigger)
+    await search.fill("  dune  ")
+    await activate(sort)
+    await activate(page.getByRole("option", { name: "생성 날짜순", exact: true }))
+    await activate(apply)
+    await filter.waitFor({ state: "hidden" })
+    await expectCardTitles(page, matched)
+    assert.equal(await count.textContent(), `${matched.length}개`)
+
+    await activate(trigger)
+    assert.equal(await search.inputValue(), "dune")
+    await activate(reset)
+    assert.equal(await search.inputValue(), "")
+    await filter.getByRole("button", { name: /최신 업데이트순/ }).waitFor()
+    if (layout.hasTouch) {
+      await activate(filter.getByRole("button", { name: "필터 닫기", exact: true }))
+    } else {
+      const heading = await page.getByRole("heading", { name: "프로젝트", exact: true }).boundingBox()
+      assert.ok(heading)
+      await page.mouse.click(heading.x + heading.width / 2, heading.y + heading.height / 2)
+    }
+    await filter.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
+    await expectCardTitles(page, matched)
+
+    await activate(trigger)
+    assert.equal(await search.inputValue(), "dune")
+    await filter.getByRole("button", { name: /생성 날짜순/ }).waitFor()
+    await activate(reset)
+    await activate(apply)
+    await filter.waitFor({ state: "hidden" })
+    await expectCardTitles(page, recent)
+    assert.equal(await count.textContent(), `${recent.length}개`)
+  })
+}
+
 test("upload commits a millisecond timestamp for each image placement", async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-upload-", temporaryRoot)))
