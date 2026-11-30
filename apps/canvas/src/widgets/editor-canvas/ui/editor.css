@@ -907,6 +907,10 @@
   border-block-start: 1px solid var(--inspector-divider);
 }
 
+.editor-inspector-group:has(.memo-attachment-settings) {
+  gap: 0.6875rem;
+}
+
 .editor-inspector-group-heading {
   margin: 0;
   color: var(--inspector-ink);
@@ -937,14 +941,23 @@
   font-size: var(--text-meta);
 }
 
-.editor-inspector .control-switch-track {
+.editor-inspector .memo-attachment-settings .control-switch {
+  --inspector-switch-off: #aa969f;
+  --inspector-switch-on: #a03250;
+  min-block-size: var(--inspector-switch-height, var(--control-primary));
+  font-size: var(--text-control);
+  font-weight: var(--control-primary-weight);
+}
+
+.editor-inspector .memo-attachment-settings .control-switch-track {
   inline-size: var(--control-desktop);
   block-size: 1.375rem;
   padding-inline: 0.1875rem;
+  background: var(--inspector-switch-off);
 }
 
-.editor-inspector .control-switch[data-selected] .control-switch-track {
-  background: var(--accent-ink);
+.editor-inspector .memo-attachment-settings .control-switch[data-selected] .control-switch-track {
+  background: var(--inspector-switch-on);
 }
 
 .editor-inspector .control-field {
@@ -972,7 +985,7 @@
   flex: none;
   flex-wrap: wrap;
   min-block-size: 4.25rem;
-  margin: 0 0 0.875rem;
+  margin: 0;
   padding-block: var(--space-2);
   padding-inline: var(--inspector-gutter) var(--inspector-heading-end);
   border-block-end: 1px solid var(--inspector-divider);
@@ -1048,7 +1061,7 @@
 .editor-inspector-body {
   flex: 1;
   min-block-size: 0;
-  padding: 0 var(--inspector-gutter) var(--space-4);
+  padding: 0.875rem var(--inspector-gutter) var(--space-4);
   overflow-y: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
@@ -1085,21 +1098,6 @@
   .editor-workbench > .editor-canvas {
     min-block-size: 0;
   }
-
-  .editor-workspace > .editor-inspector {
-    min-block-size: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scroll-padding-block-start: var(--control-touch);
-  }
-
-  .editor-inspector .panel-heading {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-    background: var(--inspector-surface);
-  }
-
 }
 
 @media (max-width: 48rem), (pointer: coarse),
@@ -1177,23 +1175,8 @@
     padding: 14px 0 0;
   }
 
-  .editor-inspector-tab-panel .editor-inspector-group:has(.memo-attachment-settings) {
-    gap: 0.6875rem;
-  }
-
   .editor-inspector .memo-attachment-settings .control-switch {
-    --inspector-switch-off: #aa969f;
-    --inspector-switch-on: #a03250;
-    font-size: var(--text-control);
-    font-weight: var(--control-primary-weight);
-  }
-
-  .editor-inspector .control-switch-track {
-    background: var(--inspector-switch-off);
-  }
-
-  .editor-inspector .control-switch[data-selected] .control-switch-track {
-    background: var(--inspector-switch-on);
+    --inspector-switch-height: var(--control-touch);
   }
 
   .editor-image-appearance {
