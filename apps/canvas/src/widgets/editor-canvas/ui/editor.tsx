@@ -64,6 +64,7 @@ export function Editor({ document }: EditorProps) {
   const { unsaved, registerFlush, preserve, flushMemos, trackClose } = useMemoSession()
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
+  const mobileExportOpen = mobile && output.active
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -77,7 +78,7 @@ export function Editor({ document }: EditorProps) {
 
   return (
     <ObjectActionsContext value={objectActions}>
-      <header className="editor-header" ref={header}>
+      <header className="editor-header" ref={header} data-export-open={mobileExportOpen}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />
@@ -98,7 +99,7 @@ export function Editor({ document }: EditorProps) {
               document={document}
               canvasArea={canvasArea}
               mobile={mobile}
-              shortcutsEnabled={!output.active}
+              exportOpen={output.active}
               topOverlay={header}
               dock={dock}
               inspectorPanel={inspectorPanel}
@@ -119,7 +120,7 @@ export function Editor({ document }: EditorProps) {
               </div>}
             </CanvasStage>
           </MemoSession>
-          <div className="editor-dock" ref={dock} data-compact={compact}>
+          <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
             {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
             <div className="editor-tools">
               <ImageUpload onAdded={selectPlacement} empty={document.placements.length === 0} />

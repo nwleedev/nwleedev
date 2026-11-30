@@ -16,7 +16,7 @@ type CanvasStageProps = {
   document: ProjectDocument
   canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
-  shortcutsEnabled: boolean
+  exportOpen: boolean
   zoomHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLElement | null>
@@ -27,13 +27,14 @@ type CanvasStageProps = {
   onSelect: (target: Selection | undefined) => void
 }
 
-export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+  const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const [editingMemoId, setEditingMemoId] = useState<string>()
   const [size, setSize] = useState<Size>()
   const [pointerFocused, setPointerFocused] = useState(false)
-  const viewport = useViewport(selected, onSelect, size !== undefined, shortcutsEnabled)
+  const viewport = useViewport(selected, onSelect, size !== undefined, !exportOpen)
   const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
   const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
   const currentPlacement = document.placements.find(({ id }) => id === selected)
@@ -119,7 +120,7 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
         >
           <Stage ref={viewport.stage} width={size.width} height={size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
-              {cropping && currentPlacement && currentAsset && (
+              {showSelection && cropping && currentPlacement && currentAsset && (
                 <Group x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                   <CanvasCropGuide asset={currentAsset} placement={currentPlacement} />
                 </Group>
@@ -138,10 +139,10 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : undefined}
                         onEditMemo={!viewport.hand && !cropping ? setEditingMemoId : undefined}
-                        selected={selected === placement.id}
-                        selectionScale={selected === placement.id ? view.scale : undefined}
+                        selected={showSelection && selected === placement.id}
+                        selectionScale={showSelection && selected === placement.id ? view.scale : undefined}
                         mobile={mobile}
-                        resizeMode={selected === placement.id ? resizeMode : undefined}
+                        resizeMode={showSelection && selected === placement.id ? resizeMode : undefined}
                         movable={!viewport.hand}
                         dragCancelled={viewport.dragCancelled}
                       />
@@ -152,7 +153,7 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
           </Stage>
         </div>
       )}
-      {shortcutsEnabled && currentPlacement && currentAsset && !viewport.hand && <CanvasKeys
+      {!exportOpen && currentPlacement && currentAsset && !viewport.hand && <CanvasKeys
         placement={currentPlacement} asset={currentAsset} memo={currentMemo} mode={resizeMode} view={view}
         onEditMemo={!cropping && !editingMemo ? setEditingMemoId : undefined} />}
       {editingMemo && memoRect && (

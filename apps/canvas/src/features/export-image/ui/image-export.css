@@ -12,6 +12,10 @@
   min-block-size: var(--control-desktop);
 }
 
+.image-export-modal :is(.image-export-scroll:not([hidden]), .image-export-layout) {
+  display: contents;
+}
+
 .image-export-content .editor-panel-heading svg {
   inline-size: 20px;
   block-size: 20px;
@@ -41,10 +45,11 @@
   border: 0;
   border-radius: var(--control-radius);
   font-size: var(--text-control);
+  background: var(--work-surface);
 }
 
 .image-export-content .radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio[data-selected] {
-  background: transparent;
+  background: color-mix(in srgb, var(--accent), var(--surface) 86%);
   color: var(--text);
   font-weight: 700;
 }
@@ -179,17 +184,17 @@
   outline: none;
 }
 
-.image-export-limits-dialog dl {
+.image-export-limit-list {
   display: grid;
   gap: var(--space-1);
   margin: 0;
 }
 
-.image-export-limits-dialog dt {
+.image-export-limit-list dt {
   font-weight: 700;
 }
 
-.image-export-limits-dialog dd {
+.image-export-limit-list dd {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -197,7 +202,7 @@
   margin: 0 0 var(--space-2);
 }
 
-.image-export-limits-dialog dd span {
+.image-export-limit-list dd span {
   color: var(--muted);
 }
 
@@ -224,17 +229,26 @@
 }
 
 .image-export-content .image-export-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   min-block-size: var(--control-desktop);
   border: 0;
   border-radius: var(--control-radius);
-  background: var(--accent-ink);
-  color: var(--on-accent);
+  background: var(--accent);
+  color: var(--text);
   font-size: var(--text-control);
   font-weight: 700;
 }
 
+.image-export-save svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
 .image-export-content .image-export-save:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
+  background: color-mix(in srgb, var(--accent), var(--surface) 8%);
 }
 
 .image-export-content .image-export-save:disabled {

@@ -6,9 +6,9 @@ import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import type { ExportFormat } from "../model/request"
+import { clampPreviewZoom, maximumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
 import "./export-preview.css"
 
-const maximumZoom = 400
 const zoomStep = 25
 const rangeMinimumZoom = 50
 const rangeMaximumZoom = 300
@@ -35,10 +35,11 @@ type ExportPreviewProps = {
   onOpenRange?: () => void
   onResetRange?: () => void
   rangeEditor?: boolean
+  mobile?: boolean
   children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, retry, format, aspectRatio, contentKey, zoomControl, onOpenRange, onResetRange, rangeEditor, children }: ExportPreviewProps) {
+export function ExportPreview({ url, loading, retry, format, aspectRatio, contentKey, zoomControl, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
   const [scale, setScale] = useState({ contentKey, zoom: fitZoom })
   const viewport = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
@@ -47,6 +48,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   const contentChanged = scale.contentKey !== contentKey
   if (!zoomControl && contentChanged) setScale({ contentKey, zoom: fitZoom })
   const zoom = zoomControl?.value ?? (contentChanged ? fitZoom : scale.zoom)
+  const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
 
   useLayoutEffect(() => {
     drag.current = null
@@ -91,14 +93,22 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   }
 
   function pan(event: KeyboardEvent<HTMLDivElement>) {
+    if (mobile && ["+", "=", "-"].includes(event.key)) {
+      event.preventDefault()
+      const change = event.key === "-" ? -zoomStep : zoomStep
+      setZoom(clampPreviewZoom(zoom + change))
+      return
+    }
     if (!(event.key in direction)) return
     const [left, top] = direction[event.key as keyof typeof direction]
     event.preventDefault()
-    event.currentTarget.scrollBy(left, top)
+    if (mobile) gestures.translate(-left, -top)
+    else event.currentTarget.scrollBy(left, top)
   }
 
   function fit() {
     setZoom(fitZoom)
+    if (mobile) gestures.reset()
     viewport.current?.scrollTo(0, 0)
   }
 
@@ -115,14 +125,19 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   return <div className="export-preview">
     <div className="export-preview-frame">
       <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
-        tabIndex={0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)}
-        onClick={() => { if (!suppressPointerActivation.current) openRange() }}
-        onKeyDown={pan} onWheel={rangeEditor ? wheel : undefined} onPointerDownCapture={start}
-        onPointerMoveCapture={move} onPointerUpCapture={end} onPointerCancelCapture={end}
-        onLostPointerCaptureCapture={end}>
+        tabIndex={0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
+        onClick={onOpenRange ? () => { if (!suppressPointerActivation.current) openRange() } : undefined}
+        onKeyDown={pan} onWheel={rangeEditor ? wheel : undefined} onPointerDownCapture={mobile ? gestures.start : start}
+        onPointerMoveCapture={mobile ? gestures.move : move} onPointerUpCapture={mobile ? gestures.finish : end}
+        onPointerCancelCapture={mobile ? gestures.finish : end} onLostPointerCaptureCapture={mobile ? gestures.finish : end}>
         <div className="export-preview-inset">
           <div className="export-preview-image"
-            style={{ "--preview-scale": zoom / fitZoom, "--preview-aspect": aspectRatio } as CSSProperties}>
+            style={{
+              "--preview-scale": zoom / fitZoom,
+              "--preview-aspect": aspectRatio,
+              "--preview-x": mobile ? `${gestures.offset.x}px` : undefined,
+              "--preview-y": mobile ? `${gestures.offset.y}px` : undefined,
+            } as CSSProperties}>
             {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
             {url && children}
           </div>
@@ -138,7 +153,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
           retry()
         }}>다시 시도</Button>
       </div>}
-      {(onOpenRange || rangeEditor) && <div className="export-preview-actions">
+      {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
         {onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
           출력 범위 초기화
         </Button>}
@@ -146,26 +161,28 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
           aria-label="출력 범위 조절" onPress={openRange}>
           <Pencil aria-hidden="true" />
         </IconButton>}
-        {rangeEditor && <IconButton className="export-preview-open export-preview-icon" aria-label="미리보기 초기화" onPress={fit}>
+        {(rangeEditor || mobile) && <IconButton className="export-preview-open export-preview-icon" aria-label="미리보기 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />
         </IconButton>}
       </div>}
     </div>
-    {rangeEditor ? (
+    {mobile && <output className="export-preview-zoom-status" aria-label="현재 미리보기 배율">{Math.round(zoom)}%</output>}
+    {rangeEditor && (
       <div className="range-preview-tools">
         <PercentSlider label="미리보기 배율" hideValue minValue={rangeMinimumZoom} maxValue={rangeMaximumZoom}
           step={rangeZoomStep} value={zoom} onChange={setZoom} />
         <output aria-label="현재 미리보기 배율">{Math.round(zoom)}%</output>
       </div>
-    ) : <div className="export-preview-tools">
+    )}
+    {!mobile && !rangeEditor && <div className="export-preview-tools">
       <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 축소"
         isDisabled={zoom === fitZoom} onPress={() => setZoom(Math.max(fitZoom, zoom - zoomStep))}>
         <ZoomOut aria-hidden="true" />
       </IconButton>
-      <PercentSlider label="미리보기 배율" hideLabel hideValue minValue={fitZoom} maxValue={maximumZoom} step={zoomStep}
+      <PercentSlider label="미리보기 배율" hideLabel hideValue minValue={fitZoom} maxValue={maximumPreviewZoom} step={zoomStep}
         value={zoom} onChange={setZoom} />
       <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 확대"
-        isDisabled={zoom === maximumZoom} onPress={() => setZoom(Math.min(maximumZoom, zoom + zoomStep))}>
+        isDisabled={zoom === maximumPreviewZoom} onPress={() => setZoom(Math.min(maximumPreviewZoom, zoom + zoomStep))}>
         <ZoomIn aria-hidden="true" />
       </IconButton>
       <output aria-label="현재 미리보기 배율">{zoom}%</output>

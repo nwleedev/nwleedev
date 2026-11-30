@@ -1,6 +1,7 @@
 import { Info, LoaderCircle } from "lucide-react"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Popover } from "react-aria-components/Popover"
+import type { Ref } from "react"
 
 import type { Rect } from "@/entities/project"
 import { maximumExportBytes, maximumExportDimension, maximumExportPixels } from "@/shared/export"
@@ -11,6 +12,8 @@ type ExportFileProps = {
   bounds?: Rect
   bytes?: number
   calculating: boolean
+  openLimits?: () => void
+  limitsTrigger?: Ref<HTMLButtonElement>
 }
 
 type ExportLimitsProps = Pick<ExportFileProps, "bounds" | "bytes" | "calculating">
@@ -18,7 +21,7 @@ type ExportLimitsProps = Pick<ExportFileProps, "bounds" | "bytes" | "calculating
 const applicationExtension = ".nwlee."
 const number = new Intl.NumberFormat("ko-KR")
 
-export function ExportFile({ filename, bounds, bytes, calculating }: ExportFileProps) {
+export function ExportFile({ filename, bounds, bytes, calculating, openLimits, limitsTrigger }: ExportFileProps) {
   const extensionStart = filename.lastIndexOf(applicationExtension)
 
   return (
@@ -27,7 +30,10 @@ export function ExportFile({ filename, bounds, bytes, calculating }: ExportFileP
         <span className="image-export-filename-stem" aria-hidden="true">{filename.slice(0, extensionStart)}</span>
         <span className="image-export-filename-extension" aria-hidden="true">{filename.slice(extensionStart)}</span>
       </div>
-      <ExportLimits bounds={bounds} bytes={bytes} calculating={calculating} />
+      {openLimits ? (
+        <IconButton ref={limitsTrigger} className="image-export-limits" aria-label="한도 상세"
+          onPress={openLimits}><Info aria-hidden="true" /></IconButton>
+      ) : <ExportLimits bounds={bounds} bytes={bytes} calculating={calculating} />}
       <div className="image-export-metadata">
         {bounds && <>
           <span className="image-export-detailed-metadata">{bounds.width} × {bounds.height} px</span>
@@ -46,27 +52,33 @@ export function ExportFile({ filename, bounds, bytes, calculating }: ExportFileP
 }
 
 function ExportLimits({ bounds, bytes, calculating }: ExportLimitsProps) {
-  const dimensionLimit = number.format(maximumExportDimension)
-  const dimensions = bounds ? `${number.format(bounds.width)} × ${number.format(bounds.height)} px` : "없음"
-  const pixels = bounds ? `${number.format(bounds.width * bounds.height)}픽셀` : "없음"
-  const capacity = bytes === undefined ? (calculating ? "계산 중" : "없음") : `${number.format(bytes)}바이트`
-
   return (
     <DialogTrigger>
       <IconButton className="image-export-limits" aria-label="한도 상세"><Info aria-hidden="true" /></IconButton>
       <Popover className="image-export-limits-popover" placement="top end">
         <Dialog className="image-export-limits-dialog" aria-label="한도 상세">
           <PanelHeading title="한도 상세" close="dialog" autoFocus />
-          <dl>
-            <dt>출력 치수</dt>
-            <dd>{dimensions}<span>최대 {dimensionLimit} × {dimensionLimit} px</span></dd>
-            <dt>출력 픽셀 수</dt>
-            <dd>{pixels}<span>최대 {number.format(maximumExportPixels)}픽셀</span></dd>
-            <dt>파일 용량</dt>
-            <dd>{capacity}<span>최대 {number.format(maximumExportBytes)}바이트</span></dd>
-          </dl>
+          <ExportLimitList bounds={bounds} bytes={bytes} calculating={calculating} />
         </Dialog>
       </Popover>
     </DialogTrigger>
+  )
+}
+
+export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitsProps) {
+  const dimensionLimit = number.format(maximumExportDimension)
+  const dimensions = bounds ? `${number.format(bounds.width)} × ${number.format(bounds.height)} px` : "없음"
+  const pixels = bounds ? `${number.format(bounds.width * bounds.height)}픽셀` : "없음"
+  const capacity = bytes === undefined ? (calculating ? "계산 중" : "없음") : `${number.format(bytes)}바이트`
+
+  return (
+    <dl className="image-export-limit-list">
+      <dt>출력 치수</dt>
+      <dd>{dimensions}<span>최대 {dimensionLimit} × {dimensionLimit} px</span></dd>
+      <dt>출력 픽셀 수</dt>
+      <dd>{pixels}<span>최대 {number.format(maximumExportPixels)}픽셀</span></dd>
+      <dt>파일 용량</dt>
+      <dd>{capacity}<span>최대 {number.format(maximumExportBytes)}바이트</span></dd>
+    </dl>
   )
 }

@@ -42,6 +42,29 @@
   cursor: grab;
 }
 
+.export-preview-viewport[data-mobile="true"] {
+  --preview-check-dark: color-mix(in srgb, var(--accent-ink), var(--placeholder) 90%);
+  --preview-check-light: color-mix(in srgb, var(--accent-ink), var(--surface) 96%);
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+}
+
+.export-preview-viewport[data-mobile="true"] .export-preview-image {
+  inline-size: min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect));
+  translate: var(--preview-x) var(--preview-y);
+  scale: var(--preview-scale);
+}
+
+.export-preview-zoom-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .export-preview-image {
   position: relative;
   margin-inline: auto;
@@ -154,6 +177,24 @@
 .export-preview-icon svg {
   inline-size: 1.125rem;
   block-size: 1.125rem;
+}
+
+.export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon {
+  position: relative;
+  z-index: 0;
+  inline-size: var(--control-touch);
+  min-block-size: var(--control-touch);
+  background: transparent;
+}
+
+.export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--space-1);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgb(36 23 34 / 16%);
+  content: "";
 }
 
 .export-preview-open:is([data-hovered], [data-pressed]),
