@@ -24,6 +24,8 @@
 
 .project-download-menu {
   z-index: 7;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 2 * var(--space-2));
   padding: var(--space-1);
   border-radius: var(--control-radius);
   background: var(--surface);
@@ -38,6 +40,8 @@
   padding-inline: var(--space-2);
   border-radius: var(--control-radius);
   font-size: var(--text-control);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .project-download-menu [role="menuitem"][data-focused],
@@ -52,6 +56,10 @@
   block-size: 1.25rem;
 }
 
+.project-download-menu svg {
+  color: var(--accent);
+}
+
 .project-download-status {
   position: absolute;
   inset-block-start: calc(100% + var(--space-2));
@@ -60,6 +68,10 @@
   min-block-size: 3rem;
   pointer-events: none;
   font-size: var(--text-control);
+}
+
+.project-download[data-menu-align="start"] .project-download-status {
+  inset-inline: 0 auto;
 }
 
 .project-download-pending:not(:empty),
@@ -72,6 +84,7 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
   background: var(--surface);
+  color: var(--text);
 }
 
 .project-download-error {

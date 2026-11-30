@@ -1,4 +1,4 @@
-import { Download, SlidersHorizontal } from "lucide-react"
+import { ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import type { Ref } from "react"
 import { useMemo, useRef, useState } from "react"
@@ -39,7 +39,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
         isDisabled={isDisabled}
         onPress={onPress}
       >
-        <Download aria-hidden="true" />
+        <ImageDown aria-hidden="true" />
       </IconButton>
       <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>
@@ -51,6 +51,7 @@ export function Editor({ document }: EditorProps) {
   const narrow = useMediaQuery("(max-width: 1050px)")
   const compact = !mobile && narrow
   const header = useRef<HTMLElement>(null)
+  const fileActions = useRef<HTMLDivElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
   const dock = useRef<HTMLDivElement>(null)
@@ -65,6 +66,8 @@ export function Editor({ document }: EditorProps) {
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active
+  const inspectorOpen = inspector.open && Boolean(placement)
+  const mobileInspectorOpen = (mobile && inspectorOpen) && !output.active
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -78,17 +81,19 @@ export function Editor({ document }: EditorProps) {
 
   return (
     <ObjectActionsContext value={objectActions}>
-      <header className="editor-header" ref={header} data-export-open={mobileExportOpen}>
+      <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
+        data-inspector-open={mobileInspectorOpen}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />
           </div>
         </EditorToolbar>
-        <div className="editor-file-actions" role="group" aria-label="파일 작업">
+        <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
           <ImageExportTrigger active={output.active} isDisabled={output.pending}
             triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
-            <ProjectDownload beforeDownload={readReadyRevision} mobile={mobile} />
+            <ProjectDownload beforeDownload={readReadyRevision}
+              menu={mobile ? { anchor: fileActions, align: mobileInspectorOpen ? "start" : "end" } : undefined} />
           </div>
         </div>
       </header>
@@ -150,7 +155,7 @@ export function Editor({ document }: EditorProps) {
             <Inspector
               panelRef={inspectorPanel}
               mobile={mobile}
-              open={inspector.open && Boolean(placement)}
+              open={inspectorOpen}
               expanded={inspector.expanded}
               onExpandedChange={inspector.setExpanded}
               closeRef={inspector.closeButton}

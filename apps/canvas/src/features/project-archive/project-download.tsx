@@ -2,7 +2,7 @@ import { Check, CircleAlert, Ellipsis, FileArchive, LoaderCircle } from "lucide-
 import { Button } from "react-aria-components/Button"
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu"
 import { Popover } from "react-aria-components/Popover"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 
 import { downloadBlob, downloadName } from "@/shared/download"
 
@@ -12,7 +12,7 @@ import "./project-download.css"
 
 type ProjectDownloadProps = {
   beforeDownload: () => Promise<unknown>
-  mobile: boolean
+  menu?: { anchor: RefObject<HTMLElement | null>; align: "start" | "end" }
 }
 
 type DownloadStatus = "idle" | "pending" | "failed" | "too-many-images" | "limit-exceeded" | "requested"
@@ -24,9 +24,10 @@ const downloadErrors = {
 }
 
 const savedNoticeDuration = 5000
+const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
-export function ProjectDownload({ beforeDownload, mobile }: ProjectDownloadProps) {
+export function ProjectDownload({ beforeDownload, menu }: ProjectDownloadProps) {
   const prepare = usePrepareArchive()
   const trigger = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<DownloadStatus>("idle")
@@ -60,12 +61,13 @@ export function ProjectDownload({ beforeDownload, mobile }: ProjectDownloadProps
   }
 
   return (
-    <div className="project-download">
-      {mobile ? <MenuTrigger>
+    <div className="project-download" data-menu-align={menu?.align}>
+      {menu ? <MenuTrigger>
         <Button ref={trigger} className="project-download-menu-trigger" type="button" aria-label="파일 메뉴" isPending={pending}>
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
         </Button>
-        <Popover className="project-download-menu" placement="bottom end">
+        <Popover className="project-download-menu" triggerRef={menu.anchor} containerPadding={menuViewportPadding}
+          placement={menu.align === "start" ? "bottom start" : "bottom end"}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
               <FileArchive aria-hidden="true" />{archiveLabel}
