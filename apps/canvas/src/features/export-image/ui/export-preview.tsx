@@ -133,7 +133,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
     }
     if (!(event.key in direction)) return
     const [left, top] = direction[event.key as keyof typeof direction]
-    if (!rangeEditor) event.preventDefault()
     if (mobile) gestures.translate(-left, -top)
     else event.currentTarget.scrollBy(left, top)
   }

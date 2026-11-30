@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
-import { chromium, type Page } from "playwright"
+import { chromium, type Locator, type Page } from "playwright"
 
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
@@ -85,6 +85,17 @@ async function openSheet(page: Page) {
   return { sheet, trigger, address }
 }
 
+async function scrollSettings(body: Locator, key: "Home" | "End") {
+  await body.press(key)
+  await body.page().waitForFunction(({ element, key }) => {
+    const target = key === "Home" ? 0 : element.scrollHeight - element.clientHeight
+    return Math.abs(target - element.scrollTop) <= 1
+  }, { element: await body.elementHandle(), key })
+  await body.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  }))
+}
+
 async function downloadImage(page: Page) {
   const ready = page.waitForEvent("download")
   await page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -143,9 +154,8 @@ async function openMemo(page: Page) {
   const memoX = target.x + target.width / 2
   const memoY = target.y + target.height / 2
   await page.touchscreen.tap(memoX, memoY)
-  await page.touchscreen.tap(memoX, memoY)
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
-  await memo.waitFor({ state: "visible" })
+  await memo.and(page.locator(":focus")).waitFor()
   return memo
 }
 
@@ -165,9 +175,10 @@ test("짧은 모바일 화면에서 메모 경고와 저장 오류가 함께 표
   const warning = sheet.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." })
   const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
   const save = sheet.getByRole("button", { name: "이미지 저장", exact: true })
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   await warning.waitFor()
   await preview.waitFor()
-  await save.scrollIntoViewIfNeeded()
+  await scrollSettings(body, "End")
   const before = [await preview.boundingBox(), await save.boundingBox()]
   await page.evaluate(() => {
     const click = HTMLAnchorElement.prototype.click
@@ -227,8 +238,9 @@ for (const viewport of viewports) {
       const capacity = viewport.width === 320 ? sheet.getByText(/^\d+ B$/) : sheet.getByText(/^예상 용량 [\d,]+바이트/)
       const save = sheet.getByRole("button", { name: "이미지 저장" })
       await capacity.waitFor()
+      await scrollSettings(body, "Home")
       for (const control of [previewRegion, reset, formats, save, filename, resolution, capacity]) {
-        await control.scrollIntoViewIfNeeded()
+        if (control !== previewRegion && control !== reset) await control.scrollIntoViewIfNeeded()
         const box = await control.boundingBox()
         assert.ok(box)
         assert.ok(box.x >= 0 && box.x + box.width <= viewport.width)
@@ -364,9 +376,10 @@ for (const viewport of viewports) {
 
     const preview = sheet.getByRole("img", { name: "내보내기 미리보기" })
     await preview.waitFor()
+    const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
     const viewportRegion = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
     const fit = sheet.getByRole("button", { name: "미리보기 초기화" })
-    await viewportRegion.scrollIntoViewIfNeeded()
+    await scrollSettings(body, "Home")
     const previewBox = await viewportRegion.boundingBox()
     const fitBox = await fit.boundingBox()
     assert.ok(previewBox && fitBox && fitBox.width >= 44 && fitBox.height >= 44)
@@ -435,7 +448,7 @@ test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거
   assert.equal(await quality.inputValue(), "100")
 })
 
-test("모바일 미리보기를 한 손가락으로 옮기고 두 손가락으로 확대해도 시트와 PNG 파일이 유지된다", async (t) => {
+test("모바일에서 PNG를 저장한 뒤 본문을 위로 되돌려 미리보기를 옮기고 확대해도 같은 파일을 저장한다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
   const save = sheet.getByRole("button", { name: "이미지 저장" })
@@ -456,16 +469,38 @@ test("모바일 미리보기를 한 손가락으로 옮기고 두 손가락으�
   const sheetBefore = await sheet.boundingBox()
   assert.ok(sheetBefore)
   const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
   const image = preview.getByRole("img", { name: "내보내기 미리보기" })
-  await preview.scrollIntoViewIfNeeded()
-  const box = await preview.boundingBox()
-  const original = await image.boundingBox()
-  assert.ok(box && original)
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
   const session = await page.context().newCDPSession(page)
+  const swipeBackToPreview = async () => {
+    const bodyBox = await body.boundingBox()
+    const scrolledPreview = await preview.boundingBox()
+    assert.ok(bodyBox && scrolledPreview)
+    assert.ok(await body.evaluate((element) => element.scrollTop > 0))
+    const swipeX = (bodyBox.x + scrolledPreview.x) / 2
+    const swipeStart = bodyBox.y + bodyBox.height / 5
+
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: swipeX, y: swipeStart }] })
+    for (const fraction of [0.2, 0.4, 0.6]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove", touchPoints: [{ x: swipeX, y: swipeStart + bodyBox.height * fraction }],
+      })
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await page.waitForFunction((element) => element?.scrollTop === 0, await body.elementHandle())
+  }
+
   try {
+    await swipeBackToPreview()
+    const box = await preview.boundingBox()
+    const original = await image.boundingBox()
+    assert.ok(box && original)
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    assert.equal(await preview.evaluate((element, point) =>
+      element.contains(document.elementFromPoint(point.x, point.y)), { x, y }), true)
+
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 35, y: y - 25 }] })
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
@@ -480,21 +515,67 @@ test("모바일 미리보기를 한 손가락으로 옮기고 두 손가락으�
     ] })
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     const enlarged = await image.boundingBox()
+    const enlargedZoom = await zoom.textContent()
     assert.ok(enlarged && enlarged.width > original.width)
-    assert.ok(Number.parseInt(await zoom.textContent() ?? "") > 100)
+    assert.ok(Number.parseInt(enlargedZoom ?? "") > 100)
+    assert.equal(await body.evaluate((element) => element.scrollTop), 0)
+    assert.equal(await sheet.getByText(/^\d+ × \d+ px$/).textContent(), size)
+    assert.equal(await sheet.getByText(/^예상 용량 [\d,]+바이트/).textContent(), capacity)
+    assert.equal(await save.isEnabled(), true)
+
+    const after = await downloadImage(page)
+    assert.equal(after.name, before.name)
+    assert.deepEqual(after.bytes, before.bytes)
+
+    await swipeBackToPreview()
+    assert.equal(await zoom.textContent(), enlargedZoom)
+    await sheet.getByRole("button", { name: "미리보기 초기화" }).tap()
+    assert.deepEqual(await image.boundingBox(), original)
+    assert.equal(await zoom.textContent(), "100%")
+    assert.deepEqual(await sheet.boundingBox(), sheetBefore)
   } finally {
     await session.detach()
   }
-  await sheet.getByRole("button", { name: "미리보기 초기화" }).tap()
-  assert.deepEqual(await image.boundingBox(), original)
-  assert.equal(await zoom.textContent(), "100%")
-  assert.deepEqual(await sheet.boundingBox(), sheetBefore)
-  assert.equal(await sheet.getByText(/^\d+ × \d+ px$/).textContent(), size)
-  assert.equal(await sheet.getByText(/^예상 용량 [\d,]+바이트/).textContent(), capacity)
-  assert.equal(await save.isEnabled(), true)
-  const after = await downloadImage(page)
-  assert.equal(after.name, before.name)
-  assert.deepEqual(after.bytes, before.bytes)
+})
+
+test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을 각각 움직인다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const { sheet } = await openSheet(page)
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
+  const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
+  const image = preview.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  const close = sheet.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
+  const slider = sheet.getByRole("slider", { name: "미리보기 배율", exact: true })
+  const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율", exact: true })
+  const scrollOffset = () => body.evaluate((element) => element.scrollTop)
+
+  await image.waitFor()
+  await slider.press("End")
+  await zoom.getByText("400%", { exact: true }).waitFor()
+  await scrollSettings(body, "End")
+  const bottomOffset = await scrollOffset()
+
+  await close.focus()
+  await page.keyboard.press("Tab")
+  await preview.and(page.locator(":focus")).waitFor()
+  const previewOffset = await scrollOffset()
+  assert.ok(previewOffset < bottomOffset)
+  const viewportBefore = await preview.boundingBox()
+  const imageBefore = await image.boundingBox()
+  assert.ok(viewportBefore && imageBefore)
+  await page.keyboard.press("ArrowDown")
+  const imageAfter = await image.boundingBox()
+  assert.ok(imageAfter && imageAfter.y < imageBefore.y)
+  assert.equal(await scrollOffset(), previewOffset)
+  assert.deepEqual(await preview.boundingBox(), viewportBefore)
+
+  await scrollSettings(body, "End")
+  const viewportAfter = await preview.boundingBox()
+  const imageAfterScroll = await image.boundingBox()
+  assert.ok(viewportAfter && viewportAfter.y < viewportBefore.y)
+  assert.ok(imageAfterScroll)
+  assert.ok(Math.abs((imageAfterScroll.y - viewportAfter.y) - (imageAfter.y - viewportBefore.y)) < 1)
+  assert.equal(await zoom.textContent(), "400%")
 })
 
 test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용으로 PNG를 내려받는다", async (t) => {
