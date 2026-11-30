@@ -179,7 +179,7 @@
 
 .editor-file-actions .project-download .project-download-menu-trigger[aria-expanded="true"] {
   background: var(--accent);
-  color: var(--on-accent);
+  color: var(--text);
 }
 
 .editor-archive-slot {
@@ -713,10 +713,13 @@
     --editor-edge: var(--space-2);
     --editor-dock-control: var(--control-touch);
     --editor-dock-inset: max(calc(var(--space-3) + 0.0625rem), env(safe-area-inset-bottom));
-    --editor-header-offset: max(var(--editor-edge), env(safe-area-inset-top));
+    --editor-header-offset: max(calc(var(--editor-edge) + 0.0625rem), env(safe-area-inset-top));
     --editor-header-size: calc(var(--editor-header-offset) + max(2.625rem, var(--control-touch) + var(--space-2)));
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
+    --editor-file-actions-gap: calc(var(--space-1) / 2);
+    --editor-file-actions-width: calc(2 * var(--control-touch) + var(--editor-file-actions-gap));
+    --editor-inspector-file-inset: calc(var(--editor-edge) + 0.6875rem);
     container: mobile-editor / inline-size;
     block-size: 100dvh;
   }
@@ -725,19 +728,26 @@
     --download-toast-top: max(4.375rem, calc(var(--editor-header-size) + var(--space-2)));
     inset-block-start: var(--editor-header-offset);
     inset-inline-start: max(var(--editor-edge), env(safe-area-inset-left));
-    inset-inline-end: max(var(--editor-edge), env(safe-area-inset-right));
+    inset-inline-end: max(calc(var(--editor-edge) + 0.1875rem), env(safe-area-inset-right));
     gap: var(--space-2);
   }
 
   .editor-header .editor-file-actions {
     position: relative;
-    gap: calc(var(--space-1) / 2);
+    gap: var(--editor-file-actions-gap);
     padding: 0;
   }
 
   .editor-header[data-inspector-open="true"] {
-    inset-inline-start: max(calc(var(--editor-edge) + var(--space-3)), env(safe-area-inset-left));
+    inset-inline-start: max(var(--editor-inspector-file-inset), env(safe-area-inset-left));
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (orientation: portrait), (width < 580px) {
+    .editor-header[data-inspector-open="true"][data-inspector-expanded="true"] {
+      --editor-file-inset-limit: calc((100vw - var(--inspector-grip-width)) / 2 - var(--editor-file-actions-width) - var(--space-1));
+      inset-inline-start: max(env(safe-area-inset-left), min(var(--editor-inspector-file-inset), var(--editor-file-inset-limit)));
+    }
   }
 
   .editor-header[data-inspector-open="true"] .editor-header-tools {

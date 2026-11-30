@@ -31,33 +31,44 @@
 }
 
 .project-download-menu {
+  --file-menu-surface: #fffcf8;
+  --file-menu-ink: #2e2229;
+  --file-menu-focus: #aa3150;
   z-index: 7;
   inline-size: max-content;
   max-inline-size: calc(100vw - 2 * var(--space-2));
-  padding: var(--space-1);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 16%);
+  padding: 0.3125rem;
+  border-radius: 0.375rem;
+  background: var(--file-menu-surface);
+  color: var(--file-menu-ink);
+  box-shadow: 0 0.625rem 2.5rem rgb(39 25 38 / 20%);
 }
 
 .project-download-menu [role="menuitem"] {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--control-primary-gap);
   min-block-size: var(--control-touch);
-  padding-inline: var(--space-2);
-  border-radius: var(--control-radius);
+  padding-inline: var(--space-3);
+  border-radius: var(--control-primary-radius);
   font-size: var(--text-control);
-  font-weight: 650;
+  font-weight: var(--control-primary-weight);
   overflow-wrap: anywhere;
 }
 
-.project-download-menu [role="menuitem"][data-focused],
+.project-download-menu [role="menuitem"][data-hovered] {
+  background: rgb(132 87 107 / 12%);
+}
+
+.project-download-menu [role="menuitem"][data-focus-visible] {
+  outline: 2px solid var(--file-menu-focus);
+  outline-offset: 3px;
+}
+
 .project-download button[data-hovered] {
   background: var(--work-surface);
 }
 
-.project-download-menu svg,
 .project-download-status svg {
   flex: none;
   inline-size: 1.25rem;
@@ -65,6 +76,10 @@
 }
 
 .project-download-menu svg {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
   color: var(--accent);
 }
 
