@@ -1,7 +1,6 @@
 import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import type { Ref } from "react"
-import { useMemo, useRef, useState } from "react"
+import { Activity, useMemo, useRef, useState, type Ref } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -73,7 +72,8 @@ export function Editor({ document }: EditorProps) {
   const output = useExportSession(document.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active
   const inspectorOpen = inspector.open && Boolean(placement)
-  const mobileInspectorOpen = (mobile && inspectorOpen) && !output.active
+  const inspectorVisible = inspectorOpen && !output.active
+  const mobileInspectorOpen = mobile && inspectorVisible
   const toastRail = useToastRail(inspectorPanel, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
@@ -167,21 +167,21 @@ export function Editor({ document }: EditorProps) {
           close={output.close}
           desktop={!mobile}
         />
-        {!output.active && (
+        <Activity key={document.project.id} mode={output.active ? "hidden" : "visible"}>
           <SelectedObjectContext value={{ placement, original, memo, resizeMode, selectResizeMode }}>
             <Inspector
               panelRef={inspectorPanel}
               mobile={mobile}
-              open={inspectorOpen}
+              open={inspectorVisible}
               expanded={inspector.expanded}
               onExpandedChange={inspector.setExpanded}
               closeRef={inspector.closeButton}
               close={inspector.close}
             >
-              {!inspector.expanded && mobile && inspector.open && <div ref={setZoomHost} />}
+              {!inspector.expanded && mobileInspectorOpen && <div ref={setZoomHost} />}
             </Inspector>
           </SelectedObjectContext>
-        )}
+        </Activity>
       </div>
       <UnsavedMemos values={unsaved} />
     </ObjectActionsContext>
