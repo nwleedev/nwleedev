@@ -97,6 +97,7 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
   try {
     const heading = page.getByRole("heading", { name: "제목 없는 프로젝트", exact: true })
     const initial = await heading.boundingBox()
+    const titleSize = await heading.evaluate((node) => getComputedStyle(node).fontSize)
     const back = await page.getByRole("link", { name: "프로젝트 목록", exact: true }).boundingBox()
     const actions = await page.getByRole("group", { name: "파일 작업", exact: true }).boundingBox()
     assert.ok(initial && back && actions)
@@ -117,10 +118,11 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
     assert.equal(await input.evaluate((node) => node.matches(":focus-visible")), true)
     const fieldStyle = await input.evaluate((node) => {
       const style = getComputedStyle(node)
-      return { background: style.backgroundColor, border: style.borderWidth }
+      return { fontSize: style.fontSize, blockStart: style.borderBlockStartWidth, blockEnd: style.borderBlockEndWidth }
     })
-    assert.equal(fieldStyle.background, "rgb(255, 255, 255)")
-    assert.equal(fieldStyle.border, "1px")
+    assert.equal(fieldStyle.fontSize, titleSize)
+    assert.equal(fieldStyle.blockStart, "0px")
+    assert.ok(Number.parseFloat(fieldStyle.blockEnd) > 0)
     assert.equal(await page.getByRole("button", { name: /취소/ }).count(), 0)
     await input.fill("")
     assert.equal(await done.isDisabled(), true)

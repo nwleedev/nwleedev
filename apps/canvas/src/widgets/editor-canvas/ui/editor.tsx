@@ -22,12 +22,11 @@ type EditorProps = { document: ProjectDocument }
 type ImageExportTriggerProps = {
   active: boolean
   isDisabled: boolean
-  mobile: boolean
   triggerRef: Ref<HTMLButtonElement>
   onPress: () => void
 }
 
-function ImageExportTrigger({ active, isDisabled, mobile, triggerRef, onPress }: ImageExportTriggerProps) {
+function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
   return (
     <TooltipTrigger>
       <IconButton
@@ -40,7 +39,6 @@ function ImageExportTrigger({ active, isDisabled, mobile, triggerRef, onPress }:
         onPress={onPress}
       >
         <Download aria-hidden="true" />
-        <span>{mobile ? "내보내기" : "이미지 내보내기"}</span>
       </IconButton>
       <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>
@@ -49,7 +47,7 @@ function ImageExportTrigger({ active, isDisabled, mobile, triggerRef, onPress }:
 
 export function Editor({ document }: EditorProps) {
   const mobile = useMobileLayout()
-  const titleArea = useRef<HTMLDivElement>(null)
+  const header = useRef<HTMLElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
   const inspectorPanel = useRef<HTMLElement>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
@@ -76,14 +74,14 @@ export function Editor({ document }: EditorProps) {
 
   return (
     <ObjectActionsContext value={objectActions}>
-      <header className="editor-header">
+      <header className="editor-header" ref={header}>
         <EditorToolbar>
-          <div className="editor-document" ref={titleArea}>
+          <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />
           </div>
         </EditorToolbar>
         <div className="editor-file-actions" role="group" aria-label="파일 작업">
-          <ImageExportTrigger active={output.active} isDisabled={output.pending} mobile={mobile}
+          <ImageExportTrigger active={output.active} isDisabled={output.pending}
             triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
             <ProjectDownload beforeDownload={readReadyRevision} mobile={mobile} />
@@ -98,7 +96,7 @@ export function Editor({ document }: EditorProps) {
               canvasArea={canvasArea}
               mobile={mobile}
               shortcutsEnabled={!output.active}
-              topOverlay={titleArea}
+              topOverlay={header}
               inspectorPanel={inspectorPanel}
               zoomHost={zoomHost}
               scaleHost={scaleHost}

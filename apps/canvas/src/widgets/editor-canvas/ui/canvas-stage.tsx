@@ -20,7 +20,7 @@ type CanvasStageProps = {
   zoomHost: HTMLDivElement | null
   scaleHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
-  topOverlay: RefObject<HTMLDivElement | null>
+  topOverlay: RefObject<HTMLElement | null>
   inspectorPanel: RefObject<HTMLElement | null>
   selected?: Selection
   resizeMode: PlacementResizeMode
@@ -48,9 +48,7 @@ export function CanvasStage({ document, canvasArea, mobile, shortcutsEnabled, zo
   function fitVisibleCanvas() {
     if (!container.current || !topOverlay.current) return
     const canvas = container.current.getBoundingClientRect()
-    const titleBottom = topOverlay.current.getBoundingClientRect().bottom
-    const headerBottom = topOverlay.current.parentElement?.getBoundingClientRect().bottom ?? titleBottom
-    const topInset = Math.max(headerBottom, titleBottom) - canvas.top
+    const topInset = topOverlay.current.getBoundingClientRect().bottom - canvas.top
     const panel = inspectorPanel.current?.getBoundingClientRect()
     const obstruction = panel && {
       x: panel.left - canvas.left,
