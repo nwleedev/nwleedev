@@ -1009,6 +1009,7 @@
 
   .editor-workspace > .editor-inspector[data-open="true"] {
     --sheet-handle-size: 24px;
+    --inspector-padding: min(var(--space-4), 16px);
     --inspector-resting-height: clamp(13rem, 55dvh, 30rem);
     --inspector-available: var(--sheet-viewport, 100dvh);
     --inspector-height: min(var(--inspector-available), var(--sheet-drag-height, var(--inspector-resting-height)));
@@ -1019,7 +1020,7 @@
     inset-inline: 0;
     inline-size: 100%;
     block-size: var(--inspector-height);
-    padding: var(--inspector-header-offset) min(var(--space-4), 16px) max(var(--space-2), env(safe-area-inset-bottom));
+    padding: var(--inspector-header-offset) var(--inspector-padding) max(var(--space-2), env(safe-area-inset-bottom));
     border: 0;
     border-radius: var(--preview-radius) var(--preview-radius) 0 0;
     overflow: clip;
@@ -1042,6 +1043,21 @@
     display: grid;
     grid-template-rows: 48px auto minmax(0, 1fr);
     gap: min(var(--space-2), 8px);
+  }
+
+  .editor-inspector-subview {
+    position: absolute;
+    inset-block-start: calc(var(--inspector-header-offset) + var(--sheet-handle-size));
+    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
+    inset-inline: var(--inspector-padding);
+  }
+
+  .editor-inspector-subview:empty {
+    display: none;
+  }
+
+  .editor-inspector:has(.editor-inspector-subview:not(:empty)) .editor-inspector-tabs {
+    visibility: hidden;
   }
 
   .editor-inspector-heading {
@@ -1135,8 +1151,8 @@
 }
 
 @media (max-width: 22rem) {
-  .editor-workspace > .editor-inspector {
-    padding-inline: min(var(--space-6), 5vw);
+  .editor-workspace > .editor-inspector[data-open="true"] {
+    --inspector-padding: min(var(--space-6), 5vw);
   }
 }
 

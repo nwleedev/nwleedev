@@ -3,7 +3,7 @@ import { useState, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
-import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
+import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
 import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
@@ -34,50 +34,54 @@ type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef" | "childr
 
 export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef, children }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
+  const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
 
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성"
       data-open={open} data-mobile={mobile} data-expanded={expanded}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
         expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
-      {mobile ? (
-        <Tabs className="editor-inspector-tabs" selectedKey={section}
-          onSelectionChange={(key) => {
-            if (key === "image" || key === "memo") setSection(key)
-          }}>
-          <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
-          <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
-            <Tab id="image">이미지</Tab>
-            <Tab id="memo">메모</Tab>
-          </TabList>
-          <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
-            <TabPanels className="editor-inspector-tab-panels">
-              <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
-                <InspectorGroup label="이미지 설정">
-                  <ImageSettings />
-                </InspectorGroup>
-              </TabPanel>
-              <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
-                <InspectorGroup title="메모" label="메모 설정">
-                  <MemoSettings />
-                </InspectorGroup>
-              </TabPanel>
-            </TabPanels>
-          </div>
-        </Tabs>
-      ) : (
-        <>
-          <InspectorHeading close={close} closeRef={closeRef} />
-          <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
-            <InspectorGroup label="이미지 설정">
-              <ImageSettings />
-            </InspectorGroup>
-            <InspectorGroup title="메모" label="메모 설정">
-              <MemoSettings />
-            </InspectorGroup>
-          </div>
-        </>
-      )}
+      <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
+        {mobile ? (
+          <Tabs className="editor-inspector-tabs" selectedKey={section}
+            onSelectionChange={(key) => {
+              if (key === "image" || key === "memo") setSection(key)
+            }}>
+            <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
+            <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
+              <Tab id="image">이미지</Tab>
+              <Tab id="memo">메모</Tab>
+            </TabList>
+            <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
+              <TabPanels className="editor-inspector-tab-panels">
+                <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
+                  <InspectorGroup label="이미지 설정">
+                    <ImageSettings />
+                  </InspectorGroup>
+                </TabPanel>
+                <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
+                  <InspectorGroup title="메모" label="메모 설정">
+                    <MemoSettings />
+                  </InspectorGroup>
+                </TabPanel>
+              </TabPanels>
+            </div>
+          </Tabs>
+        ) : (
+          <>
+            <InspectorHeading close={close} closeRef={closeRef} />
+            <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
+              <InspectorGroup label="이미지 설정">
+                <ImageSettings />
+              </InspectorGroup>
+              <InspectorGroup title="메모" label="메모 설정">
+                <MemoSettings />
+              </InspectorGroup>
+            </div>
+          </>
+        )}
+      </MemoBackgroundLayout>
+      {mobile && <div ref={setColorSheet} className="editor-inspector-subview" />}
     </aside>
   )
 }

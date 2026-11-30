@@ -764,12 +764,17 @@ for (const { viewport, touch } of [
     await trigger.click()
     const picker = page.getByRole("dialog", { name: "메모 배경색", exact: true })
     await picker.waitFor({ state: "visible" })
-    const [pickerBox, triggerBox] = await Promise.all([picker.boundingBox(), trigger.boundingBox()])
-    assert.ok(pickerBox && triggerBox)
+    const [pickerBox, panelBox] = await Promise.all([picker.boundingBox(), panel.boundingBox()])
+    assert.ok(pickerBox && panelBox)
     assert.ok(pickerBox.x >= 0 && pickerBox.x + pickerBox.width <= viewport.width)
     assert.ok(pickerBox.y >= 0 && pickerBox.y + pickerBox.height <= viewport.height)
-    assert.ok(touch || pickerBox.x + pickerBox.width <= triggerBox.x || pickerBox.x >= triggerBox.x + triggerBox.width,
-      JSON.stringify({ viewport, picker: pickerBox, trigger: triggerBox }))
+    if (touch) {
+      assert.equal(await panel.getByRole("dialog", { name: "메모 배경색", exact: true }).isVisible(), true)
+      assert.equal(await panel.getByRole("tab", { name: "메모", exact: true }).isVisible(), false)
+      assert.ok(pickerBox.y >= panelBox.y && pickerBox.y + pickerBox.height <= panelBox.y + panelBox.height)
+    } else {
+      assert.ok(pickerBox.x + pickerBox.width < panelBox.x, JSON.stringify({ viewport, pickerBox, panelBox }))
+    }
     await page.keyboard.press("Escape")
     await picker.waitFor({ state: "hidden" })
     assert.equal(await panel.isVisible(), true)
