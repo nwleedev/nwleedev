@@ -11,6 +11,7 @@ type PreviewGestures = {
 const origin = { x: 0, y: 0 }
 const minimumPinchDistance = 1
 const maximumContacts = 2
+const geometryAttributes = ["style", "class", "hidden", "data-expanded", "data-entering", "data-exiting"]
 export const minimumPreviewZoom = 50
 export const maximumPreviewZoom = 400
 
@@ -26,22 +27,70 @@ function distance(first: Point, second: Point) {
   return Math.hypot(first.x - second.x, first.y - second.y)
 }
 
+function trackCenter(surface: HTMLElement) {
+  let center: Point | undefined
+  const invalidate = () => { center = undefined }
+  const resize = new ResizeObserver(invalidate)
+  const placement = new MutationObserver(invalidate)
+  const events = new AbortController()
+  const options = { passive: true, signal: events.signal }
+  const sheet = surface.closest('[role="dialog"]')
+  const modal = sheet?.parentElement
+  let animations = modal?.getAnimations() ?? []
+
+  resize.observe(surface)
+  if (sheet) resize.observe(sheet)
+  for (let element: HTMLElement | null = surface; element; element = element.parentElement) {
+    placement.observe(element, { attributeFilter: geometryAttributes })
+  }
+  modal?.addEventListener("transitionrun", (event) => {
+    if (event.target === modal) animations = modal.getAnimations()
+  }, options)
+  window.addEventListener("scroll", invalidate, { ...options, capture: true })
+  window.addEventListener("resize", invalidate, options)
+  window.visualViewport?.addEventListener("scroll", invalidate, options)
+  window.visualViewport?.addEventListener("resize", invalidate, options)
+
+  return {
+    read() {
+      const moved = placement.takeRecords().length > 0
+      if (!center || moved || animations.length) {
+        const { x, y, width, height } = surface.getBoundingClientRect()
+        center = { x: x + width / 2, y: y + height / 2 }
+        animations = animations.filter((animation) => animation.pending || animation.playState === "running")
+      }
+      return center
+    },
+    dispose() {
+      resize.disconnect()
+      placement.disconnect()
+      events.abort()
+    },
+  }
+}
+
+type Pinch = ReturnType<typeof trackCenter> & { zoom: number }
+
 export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures) {
   const contacts = useRef(new Map<number, Point>())
-  const pinchZoom = useRef(zoom)
+  const pinch = useRef<Pinch>(null)
   const [position, setPosition] = useState({ contentKey, offset: origin })
   if (position.contentKey !== contentKey) setPosition({ contentKey, offset: origin })
   const offset = position.contentKey === contentKey ? position.offset : origin
 
   useLayoutEffect(() => {
     const active = contacts.current
-    return () => active.clear()
+    return () => {
+      active.clear()
+      pinch.current?.dispose()
+      pinch.current = null
+    }
   }, [contentKey])
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || contacts.current.size >= maximumContacts) return
     contacts.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (contacts.current.size === maximumContacts) pinchZoom.current = zoom
+    if (contacts.current.size === maximumContacts) pinch.current = { ...trackCenter(event.currentTarget), zoom }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -59,8 +108,10 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
 
     const next = { x: event.clientX, y: event.clientY }
     active.set(event.pointerId, next)
-    const other = [...active].find(([id]) => id !== event.pointerId)?.[1]
-    if (!other) {
+    const gesture = pinch.current
+    const [first, second] = active.values()
+    const other = first === next ? second : first
+    if (!gesture || !other) {
       translate(next.x - previous.x, next.y - previous.y)
       return
     }
@@ -68,13 +119,11 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
     const start = midpoint(previous, other)
     const end = midpoint(next, other)
     const startDistance = Math.max(minimumPinchDistance, distance(previous, other))
-    const currentZoom = pinchZoom.current
+    const currentZoom = gesture.zoom
     const nextZoom = clampPreviewZoom(currentZoom * (distance(next, other) / startDistance))
     const factor = nextZoom / currentZoom
-    pinchZoom.current = nextZoom
-    const bounds = event.currentTarget.getBoundingClientRect()
-    const centerX = bounds.x + bounds.width / 2
-    const centerY = bounds.y + bounds.height / 2
+    gesture.zoom = nextZoom
+    const { x: centerX, y: centerY } = gesture.read()
     setPosition((previous) => {
       const offset = previous.contentKey === contentKey ? previous.offset : origin
       return {
@@ -89,7 +138,9 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
   }
 
   function finish(event: PointerEvent<HTMLDivElement>) {
-    contacts.current.delete(event.pointerId)
+    if (!contacts.current.delete(event.pointerId)) return
+    pinch.current?.dispose()
+    pinch.current = null
   }
 
   function reset() {
