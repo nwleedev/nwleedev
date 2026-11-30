@@ -216,7 +216,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, applied, draf
             </RadioChoices>
             <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality} formatValue={String}
               isDisabled={format !== "jpg"} onChange={setQuality} />
-            {format === "jpg" && <p className="image-export-jpg-note">손실 압축으로 화질이 낮아질 수 있습니다.</p>}
+            {format === "jpg" && <p className="image-export-jpg-note">JPG는 손실 압축으로 이미지 품질이 달라질 수 있습니다.</p>}
           </div>
           <footer className="image-export-footer">
             <ExportFile filename={filename} bounds={bounds} bytes={output?.size} calculating={calculating}>

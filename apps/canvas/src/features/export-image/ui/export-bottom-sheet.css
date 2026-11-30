@@ -43,7 +43,6 @@
 .export-bottom-sheet-dialog .image-export {
   --export-format-gap: 0.3125rem;
   --export-format-inset: 2.5px;
-  --export-quality-reserve: 0px;
   display: block;
   block-size: 100%;
   min-block-size: 0;

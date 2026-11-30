@@ -122,10 +122,9 @@
 }
 
 .image-export-content .image-export-jpg-note {
-  min-block-size: var(--export-quality-reserve, 2lh);
   color: var(--muted);
-  font-size: var(--text-meta);
-  line-height: 1.25;
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 
 .image-export-content .image-export-footer {
@@ -228,12 +227,12 @@
   grid-column: 2;
   grid-row: 1 / span 2;
   place-items: center;
-  min-inline-size: var(--control-desktop);
-  min-block-size: var(--control-desktop);
+  min-inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
   padding: 0;
-  color: var(--muted);
+  color: var(--export-panel-ink);
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--control-primary-radius);
   background: transparent;
 }
 
@@ -242,8 +241,9 @@
 }
 
 .image-export-limits svg {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
 }
 
 .image-export-limits-popover {

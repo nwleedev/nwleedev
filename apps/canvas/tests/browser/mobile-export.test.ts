@@ -231,7 +231,7 @@ for (const viewport of viewports) {
       await formats.getByText(format, { exact: true }).tap()
       assert.equal(await formats.getByRole("radio", { name: format }).isChecked(), true)
       assert.equal(await sheet.getByRole("slider", { name: "전체 JPG 품질" }).isEnabled(), format === "JPG")
-      const note = sheet.getByText("손실 압축으로 화질이 낮아질 수 있습니다.")
+      const note = sheet.getByText("JPG는 손실 압축으로 이미지 품질이 달라질 수 있습니다.", { exact: true })
       assert.equal(await note.isVisible(), format === "JPG")
       const filename = sheet.getByText(new RegExp(`\\.nwlee\\.${format.toLowerCase()}$`))
       const resolution = viewport.width === 320 ? sheet.getByText(/^\d+×\d+px$/) : sheet.getByText(/^\d+ × \d+ px$/)

@@ -8,8 +8,8 @@ import "./export-offcanvas.css"
 
 const defaultPanelWidth = 400
 const minimumPanelWidth = 320
-const minimumCanvasWidth = 320
-const keyboardStep = 24
+const maximumPanelWidth = 700
+const keyboardStep = 14
 const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as const
 
 type ExportOffcanvasProps = {
@@ -21,7 +21,7 @@ type ExportOffcanvasProps = {
 type Resize = { pointerId: number; clientX: number; width: number }
 
 function availablePanelWidth() {
-  return Math.max(0, window.innerWidth - minimumCanvasWidth)
+  return Math.min(maximumPanelWidth, window.innerWidth)
 }
 
 export function ExportOffcanvas({ close, labelledBy, children }: ExportOffcanvasProps) {
