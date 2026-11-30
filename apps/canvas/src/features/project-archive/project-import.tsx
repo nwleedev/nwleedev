@@ -1,25 +1,28 @@
-import { CircleAlert, ImageOff, LoaderCircle, Upload, X } from "lucide-react"
+import { CircleAlert, LoaderCircle, Upload, X } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
 
-import { BlobImage, FilePicker, IconButton } from "@/shared/ui"
+import { FilePicker, IconButton, ImageThumbnail, useMobileLayout } from "@/shared/ui"
 
 import { useProjectImport } from "./model/use-project-import"
 import "./project-import.css"
 
 const archiveTypes = [".zip", "application/zip"]
 const fileErrors = {
-  invalid: "편집 파일을 읽을 수 없습니다.",
-  "unsupported-version": "이 버전의 편집 파일은 열 수 없습니다.",
+  invalid: "프로젝트 편집 정보를 읽지 못했습니다.",
+  "unsupported-version": "지원하지 않는 ZIP 버전입니다.",
   "limit-exceeded": "편집용 ZIP의 파일 한도를 넘었습니다.",
 }
 
 export function ProjectImport() {
-  const { status, filename, hasProject, original, inspect, confirm, reset } = useProjectImport()
+  const { status, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
+  const mobile = useMobileLayout()
+  const reading = status === "reading"
+  const preparingPreview = hasProject && preview === undefined
   const saving = status === "saving"
-  const busy = status === "reading" || saving
+  const busy = reading || saving
   const fileError = status === "invalid" || status === "unsupported-version" || status === "limit-exceeded"
     ? fileErrors[status] : undefined
 
@@ -34,7 +37,7 @@ export function ProjectImport() {
         <Upload aria-hidden="true" />
         <span className="projects-action-label">ZIP 불러오기</span>
       </FilePicker>
-      <ModalOverlay className="project-import-overlay" isOpen={status !== undefined}
+      <ModalOverlay className="project-import-overlay" data-mobile={mobile} isOpen={status !== undefined}
         isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
           if (!open) reset()
         }}>
@@ -42,23 +45,29 @@ export function ProjectImport() {
           <Dialog className="project-import-dialog">
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
-              <IconButton aria-label="프로젝트 불러오기 닫기" isDisabled={saving} onPress={reset}>
+              <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
+                isDisabled={saving} onPress={reset}>
                 <X aria-hidden="true" />
               </IconButton>
             </header>
             <div className="project-import-body">
               <p className="project-import-filename">{filename}</p>
-              <div className="project-import-preview">
-                {original && <BlobImage original={original} alt="프로젝트 대표 이미지" />}
-                {hasProject && !original && <span><ImageOff aria-hidden="true" />빈 캔버스</span>}
+              <div className="canvas-preview-tile project-import-preview">
+                {(reading || preparingPreview) ? (
+                  <span aria-hidden="true"><LoaderCircle className="status-progress" /></span>
+                ) : (
+                  <ImageThumbnail original={fileError ? null : preview?.image} alt="프로젝트 캔버스 미리보기" />
+                )}
               </div>
               <div className="project-import-status">
-                {busy && <p role="status"><LoaderCircle className="status-progress" aria-hidden="true" />
+                {busy && <p role="status">{saving && <LoaderCircle className="status-progress" aria-hidden="true" />}
                   {saving ? "프로젝트를 저장하는 중입니다." : "파일을 확인하는 중입니다."}
                 </p>}
+                {preparingPreview && !saving && <p role="status">미리보기를 준비하는 중입니다.</p>}
                 {fileError && <>
                   <p role="alert"><CircleAlert aria-hidden="true" />{fileError}</p>
-                  <FilePicker accept={archiveTypes} label="파일 다시 선택" onPick={pick}>파일 다시 선택</FilePicker>
+                  <FilePicker className="project-import-retry" accept={archiveTypes}
+                    label="파일 다시 선택" onPick={pick}>파일 다시 선택</FilePicker>
                 </>}
                 {status === "failed" && <p role="alert"><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다.</p>}
               </div>

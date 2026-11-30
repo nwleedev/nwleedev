@@ -36,7 +36,7 @@ export function CardPreview({ id }: CardPreviewProps) {
   }, [id, read])
 
   return (
-    <div ref={container} className="project-card-preview">
+    <div ref={container} className="canvas-preview-tile project-card-preview">
       {preview ? <ImageThumbnail original={preview.image} alt="캔버스 미리보기" /> : (
         <span role="progressbar" aria-label="미리보기를 불러오는 중입니다.">
           <LoaderCircle className="status-progress" aria-hidden="true" />

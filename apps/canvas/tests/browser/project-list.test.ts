@@ -564,13 +564,13 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
     const retry = dialog.getByRole("button", { name: "다시 시도", exact: true })
-    const representative = dialog.getByRole("img", { name: "프로젝트 대표 이미지" })
+    const preview = dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" })
     async function chooseArchive() {
       const chooser = page.waitForEvent("filechooser")
       await open.click()
       await (await chooser).setFiles(archive)
       await dialog.getByText(archive.name, { exact: true }).waitFor()
-      await representative.waitFor()
+      await preview.waitFor()
     }
 
     await chooseArchive()

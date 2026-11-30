@@ -41,6 +41,49 @@ body {
   margin: 0;
 }
 
+.canvas-preview-tile {
+  --preview-background: #34292a;
+  --preview-grid-dot: rgb(255 234 224 / 15%);
+  --preview-foreground: #eee2e9;
+  --preview-error: #f4abb9;
+  --preview-inset: 5%;
+  position: relative;
+  overflow: clip;
+  aspect-ratio: var(--preview-ratio, 16 / 10);
+  border-radius: var(--control-radius);
+  background: var(--preview-background)
+    radial-gradient(var(--preview-grid-dot) 1px, transparent 1px) 2px 2px / 13px 13px;
+}
+
+.canvas-preview-tile > * {
+  position: absolute;
+  inset: 0;
+}
+
+.canvas-preview-tile > img {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: var(--preview-inset);
+  object-fit: contain;
+}
+
+.canvas-preview-tile > span {
+  display: grid;
+  place-items: center;
+  color: var(--preview-foreground);
+}
+
+.canvas-preview-tile > [data-error] {
+  color: var(--preview-error);
+}
+
+.canvas-preview-tile svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .status-progress {
     animation: status-spin 0.9s linear infinite;

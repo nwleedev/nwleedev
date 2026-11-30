@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { useReadArchive, useRestoreArchive } from "../archive-context"
+import { usePreviewArchive, useReadArchive, useRestoreArchive } from "../archive-context"
+
+type Preview = { image: Blob | null | undefined }
 
 type ImportState =
   | { status: "reading" | "invalid" | "unsupported-version" | "limit-exceeded"; name: string }
-  | { status: "ready" | "saving" | "failed"; name: string; project: ProjectDocument }
+  | { status: "ready" | "saving" | "failed"; name: string; project: ProjectDocument; preview?: Preview }
 
 export function useProjectImport() {
   const read = useReadArchive()
+  const renderPreview = usePreviewArchive()
   const restore = useRestoreArchive()
   const request = useRef<AbortController | null>(null)
   const [state, setState] = useState<ImportState>()
@@ -21,26 +24,36 @@ export function useProjectImport() {
     const attempt = new AbortController()
     request.current = attempt
     setState({ status: "reading", name: file.name })
-    try {
-      const inspected = await read(file, attempt.signal)
-      if (attempt.signal.aborted) return
-      if ("issue" in inspected) {
-        setState({ status: inspected.issue, name: file.name })
-        return
-      }
-      setState({ status: "ready", name: file.name, project: inspected.project })
-    } catch {
-      if (!attempt.signal.aborted) setState({ status: "invalid", name: file.name })
+    const inspected = await read(file, attempt.signal).catch(() => ({ issue: "invalid" }) as const)
+    if (attempt.signal.aborted) return
+    if ("issue" in inspected) {
+      setState({ status: inspected.issue, name: file.name })
+      return
     }
+    const project = inspected.project
+    setState({ status: "ready", name: file.name, project })
+    const image = await renderPreview(project, attempt.signal).catch(() => null)
+    if (attempt.signal.aborted) return
+    setState((current) => {
+      if (!current || !("project" in current) || current.project !== project) return current
+      return { ...current, preview: { image } }
+    })
   }
 
   async function confirm() {
     if (!state || !("project" in state) || state.status === "saving") return
-    setState({ ...state, status: "saving" })
+    setState((current) => {
+      if (current?.status !== "ready" && current?.status !== "failed") return current
+      if (current.project !== state.project) return current
+      return { ...current, status: "saving" }
+    })
     try {
       await restore(state.project)
     } catch {
-      setState({ ...state, status: "failed" })
+      setState((current) => {
+        if (current?.status !== "saving" || current.project !== state.project) return current
+        return { ...current, status: "failed" }
+      })
     }
   }
 
@@ -50,15 +63,13 @@ export function useProjectImport() {
     setState(undefined)
   }
 
-  const project = state && "project" in state ? state.project : undefined
-  const firstAssetId = project?.placements[0]?.assetId
-  const original = project?.assets.find(({ id }) => id === firstAssetId)?.original
+  const verified = state && "project" in state ? state : undefined
 
   return {
     status: state?.status,
     filename: state?.name,
-    hasProject: project !== undefined,
-    original,
+    hasProject: verified !== undefined,
+    preview: verified?.preview,
     inspect,
     confirm,
     reset,

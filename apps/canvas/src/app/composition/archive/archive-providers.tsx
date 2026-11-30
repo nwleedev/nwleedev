@@ -2,8 +2,11 @@ import { useCallback, type PropsWithChildren } from "react"
 import { useNavigate } from "react-router"
 
 import type { ProjectDocument } from "@/entities/project"
-import { ArchiveLimitExceeded, checkOriginalCount, PrepareArchiveContext, ReadArchiveContext, RestoreArchiveContext } from "@/features/project-archive/composition"
+import {
+  ArchiveLimitExceeded, checkOriginalCount, PrepareArchiveContext, PreviewArchiveContext, ReadArchiveContext, RestoreArchiveContext,
+} from "@/features/project-archive/composition"
 
+import { renderProjectThumbnail } from "../export/render-project-thumbnail"
 import { projects } from "../storage/browser-projects"
 import { prepareArchive } from "./prepare-archive"
 import { readProjectArchive, UnsupportedArchiveVersion } from "./read-project"
@@ -27,7 +30,9 @@ export function ArchiveImportProvider({ children }: PropsWithChildren) {
 
   return (
     <ReadArchiveContext value={readArchive}>
-      <RestoreArchiveContext value={restore}>{children}</RestoreArchiveContext>
+      <PreviewArchiveContext value={renderProjectThumbnail}>
+        <RestoreArchiveContext value={restore}>{children}</RestoreArchiveContext>
+      </PreviewArchiveContext>
     </ReadArchiveContext>
   )
 }

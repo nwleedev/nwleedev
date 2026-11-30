@@ -5,10 +5,12 @@ import type { ProjectDocument } from "@/entities/project"
 type ReadArchive = (file: File, signal: AbortSignal) => Promise<
   { project: ProjectDocument } | { issue: "unsupported-version" | "limit-exceeded" }
 >
+type PreviewArchive = (project: ProjectDocument, signal: AbortSignal) => Promise<Blob | undefined>
 type RestoreArchive = (project: ProjectDocument) => Promise<void>
 type PrepareArchive = () => Promise<{ blob: Blob; title: string }>
 
 export const ReadArchiveContext = createContext<ReadArchive | null>(null)
+export const PreviewArchiveContext = createContext<PreviewArchive | null>(null)
 export const RestoreArchiveContext = createContext<RestoreArchive | null>(null)
 export const PrepareArchiveContext = createContext<PrepareArchive | null>(null)
 
@@ -16,6 +18,12 @@ export function useReadArchive() {
   const read = useContext(ReadArchiveContext)
   if (!read) throw new Error("Project import requires a reader")
   return read
+}
+
+export function usePreviewArchive() {
+  const preview = useContext(PreviewArchiveContext)
+  if (!preview) throw new Error("Project import requires a preview renderer")
+  return preview
 }
 
 export function useRestoreArchive() {
