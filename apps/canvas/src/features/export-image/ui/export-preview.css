@@ -74,6 +74,7 @@
 }
 
 .export-preview-selection {
+  --range-handle-target: 24px;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -91,12 +92,12 @@
 .export-selection-edge {
   pointer-events: stroke;
   stroke: transparent;
-  stroke-width: var(--preview-inset);
+  stroke-width: calc(var(--range-handle-target) / 2);
   touch-action: none;
   cursor: grab;
 }
 
-.export-selection-shade {
+.export-selection-region {
   --preview-excluded-shade: rgb(41 29 45 / 37%);
   --preview-selection-inner-line: #fff;
   --preview-selection-outer-line: #a93353;
@@ -111,8 +112,8 @@
   position: absolute;
   display: grid;
   place-items: center;
-  inline-size: calc(2 * var(--preview-inset));
-  block-size: calc(2 * var(--preview-inset));
+  inline-size: min(var(--range-handle-target), 50%);
+  block-size: min(var(--range-handle-target), 50%);
   padding: 0;
   border: 0;
   background: transparent;
@@ -128,6 +129,7 @@
   block-size: 8px;
   outline: 1px solid var(--text);
   background: var(--accent);
+  pointer-events: none;
 }
 
 .export-preview-image img {

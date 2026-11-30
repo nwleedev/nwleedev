@@ -6,8 +6,8 @@ import { resizeSelection, type Handle } from "../model/resize-selection"
 
 const handles = [
   ["왼쪽 위", -1, -1], ["위", 0, -1], ["오른쪽 위", 1, -1],
-  ["왼쪽", -1, 0], ["오른쪽", 1, 0],
-  ["왼쪽 아래", -1, 1], ["아래", 0, 1], ["오른쪽 아래", 1, 1],
+  ["오른쪽", 1, 0], ["오른쪽 아래", 1, 1], ["아래", 0, 1],
+  ["왼쪽 아래", -1, 1], ["왼쪽", -1, 0],
 ] as const
 const edges = [
   { side: "top", direction: [0, -1], from: ["left", "top"], to: ["right", "top"] },
@@ -104,8 +104,6 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
   const heightPercent = percent(rect.height, source.height)
   return (
     <div ref={surface} className="export-preview-selection" role="group" aria-label="내보내기 범위 조절">
-      <div className="export-selection-shade" aria-hidden="true"
-        style={{ left: coordinates.left, top: coordinates.top, width: widthPercent, height: heightPercent }} />
       <svg className="export-selection-hit-area" aria-hidden="true">
         {edges.map(({ side, direction, from: [x1, y1], to: [x2, y2] }) => (
           <line key={side} className="export-selection-edge" data-export-selection-control
@@ -117,20 +115,20 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
             onLostPointerCapture={(event) => finish(event, false)} />
         ))}
       </svg>
-      {handles.map(([label, horizontal, vertical]) => (
-        <button key={label} type="button" className="export-selection-handle" data-export-selection-control
-          aria-label={`내보내기 범위 ${label} 조절`}
-          style={{
-            left: percent(left + rect.width * ((horizontal + 1) / 2), source.width),
-            top: percent(top + rect.height * ((vertical + 1) / 2), source.height),
-          }}
-          onPointerDown={(event) => start(event, [horizontal, vertical])}
-          onPointerMove={move}
-          onPointerUp={(event) => finish(event, true)}
-          onPointerCancel={(event) => finish(event, false)}
-          onLostPointerCapture={(event) => finish(event, false)}
-          onKeyDown={(event) => onKeyDown(event, [horizontal, vertical])} />
-      ))}
+      <div className="export-selection-region"
+        style={{ left: coordinates.left, top: coordinates.top, width: widthPercent, height: heightPercent }}>
+        {handles.map(([label, horizontal, vertical]) => (
+          <button key={label} type="button" className="export-selection-handle" data-export-selection-control
+            aria-label={`내보내기 범위 ${label} 조절`}
+            style={{ left: percent(horizontal + 1, 2), top: percent(vertical + 1, 2) }}
+            onPointerDown={(event) => start(event, [horizontal, vertical])}
+            onPointerMove={move}
+            onPointerUp={(event) => finish(event, true)}
+            onPointerCancel={(event) => finish(event, false)}
+            onLostPointerCapture={(event) => finish(event, false)}
+            onKeyDown={(event) => onKeyDown(event, [horizontal, vertical])} />
+        ))}
+      </div>
     </div>
   )
 }
