@@ -84,7 +84,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   useEffect(() => {
     const canvas = container.current
     if (!canvas) return
-    const paint = readCanvasPaint(canvas.ownerDocument)
+    const paint = readCanvasPaint(canvas)
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const { width, height } = entry.contentRect

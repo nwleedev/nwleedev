@@ -24,8 +24,9 @@ type PlacementPatch = Partial<Pick<Placement, "x" | "y" | "width" | "height" | "
 type MemoPatch = { memoId: string; size: ChangedSize }
 type Preview<T> = { id: symbol; value: T }
 
-const selectionStroke = 3
-const seamStroke = 2
+const selectionStroke = 2
+const edgeStroke = 1
+const contrastStroke = selectionStroke + 1
 const cropGuideOpacity = 0.35
 
 function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top" | "bottom") {
@@ -121,6 +122,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
   const inward = memoSide && oppositeSide[memoSide]
   const textBox = note && memoTextRect(note)
   const selectionRect = outline(imageRect, note)
+  const outlineStroke = selected ? selectionStroke : edgeStroke
   const handlePoints = selected ? [
     ...corners.map(({ horizontalEdge, verticalEdge }) => cornerPoint(imageRect, horizontalEdge, verticalEdge)),
     ...sides.map((side) => edgePoint(imageRect, side)),
@@ -278,13 +280,17 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
             )}
           </>
         )}
-        {support.map(({ id, points, color }) => <Line key={id} points={points} stroke={color}
-          strokeWidth={selectionStroke + 2} strokeScaleEnabled={false} listening={false} />)}
-        <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
-          fillEnabled={false} stroke={selected ? accent : line} strokeWidth={selected ? selectionStroke : 1}
-          strokeScaleEnabled={false} />
-        {displayedMemo && <Line points={seamPoints(imageRect, displayedMemo.side)} stroke={selected ? accent : line}
-          strokeWidth={selected ? seamStroke : 1} strokeScaleEnabled={false} listening={false} />}
+        <Group clipX={selectionRect.x} clipY={selectionRect.y} clipWidth={selectionRect.width} clipHeight={selectionRect.height}>
+          {support.map(({ id, points, color }) => <Line key={id} points={points} stroke={color}
+            strokeWidth={2 * contrastStroke} strokeScaleEnabled={false} listening={false} />)}
+          <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
+            fillEnabled={false} stroke={selected ? accent : line} strokeWidth={2 * outlineStroke}
+            strokeScaleEnabled={false} />
+        </Group>
+        {note && memoSide && <Group clipX={note.x} clipY={note.y} clipWidth={note.width} clipHeight={note.height} listening={false}>
+          <Line points={seamPoints(imageRect, memoSide)} stroke={selected ? accent : line}
+            strokeWidth={2 * edgeStroke} strokeScaleEnabled={false} />
+        </Group>}
         {selected && <>
           {corners.map(({ key, horizontalEdge, verticalEdge }) => {
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
