@@ -563,6 +563,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ## 편집기 정비
 
+미리보기와 설정 본문의 스크롤 분리, 합성 핀치의 브라우저 확대 결과는 [미리보기 방향키와 트랙패드 확대의 대안 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#미리보기-방향키와-트랙패드-확대의-대안-검증)에서 확인한다.
+
 저장된 이미지 치수가 극단적으로 작을 때 발생한 [이미지 선택 보조선의 React 키](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-선택-보조선의-react-키) 재현 조건을 기록했다.
 
 속성 패널의 치수 입력 복원과 불투명도 저장 오류를 확인한 결과는 [이미지 치수와 불투명도 오류 안내](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-치수와-불투명도-오류-안내)에 있다.
