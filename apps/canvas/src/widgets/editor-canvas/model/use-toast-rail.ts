@@ -1,29 +1,45 @@
-import { useLayoutEffect, useState, type RefObject } from "react"
+import { useLayoutEffect, type RefObject } from "react"
 
 const toastClearanceInRem = 7.25
 
-export function useToastRail(sheetRef: RefObject<HTMLElement | null>, open: boolean) {
-  const [useRail, setUseRail] = useState(false)
-
+export function useToastRail(sheetRef: RefObject<HTMLElement | null>, headerRef: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const sheet = sheetRef.current
-    if (!open || !sheet) return
+    const header = headerRef.current
+    if (!open || !sheet || !header) return
+
+    const viewport = window.visualViewport
+    const rootStyle = getComputedStyle(document.documentElement)
+    let sheetHeight: number | undefined
+    let viewportBottom = 0
 
     const align = () => {
-      const root = getComputedStyle(document.documentElement)
-      const clearance = Number.parseFloat(root.fontSize) * toastClearanceInRem
-      setUseRail(sheet.getBoundingClientRect().top < clearance)
+      if (sheetHeight === undefined) return
+      const clearance = Number.parseFloat(rootStyle.fontSize) * toastClearanceInRem
+      header.toggleAttribute("data-toast-rail", viewportBottom - sheetHeight < clearance)
     }
 
-    align()
-    const observer = new ResizeObserver(align)
-    observer.observe(sheet)
-    window.addEventListener("resize", align)
+    const updateViewport = () => {
+      const layoutBottom = window.innerHeight
+      viewportBottom = viewport ? Math.min(layoutBottom, viewport.offsetTop + viewport.height) : layoutBottom
+      align()
+    }
+
+    updateViewport()
+    const observer = new ResizeObserver(([entry]) => {
+      sheetHeight = entry.borderBoxSize[0].blockSize
+      align()
+    })
+    observer.observe(sheet, { box: "border-box" })
+    window.addEventListener("resize", updateViewport)
+    viewport?.addEventListener("resize", updateViewport)
+    viewport?.addEventListener("scroll", updateViewport)
     return () => {
       observer.disconnect()
-      window.removeEventListener("resize", align)
+      window.removeEventListener("resize", updateViewport)
+      viewport?.removeEventListener("resize", updateViewport)
+      viewport?.removeEventListener("scroll", updateViewport)
+      header.removeAttribute("data-toast-rail")
     }
-  }, [open, sheetRef])
-
-  return open && useRail
+  }, [open, sheetRef, headerRef])
 }

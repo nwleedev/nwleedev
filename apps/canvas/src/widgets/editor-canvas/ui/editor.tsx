@@ -74,7 +74,7 @@ export function Editor({ document }: EditorProps) {
   const inspectorOpen = inspector.open && Boolean(placement)
   const inspectorVisible = inspectorOpen && !output.active
   const mobileInspectorOpen = mobile && inspectorVisible
-  const toastRail = useToastRail(inspectorPanel, mobileInspectorOpen)
+  useToastRail(inspectorPanel, header, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -89,8 +89,7 @@ export function Editor({ document }: EditorProps) {
   return (
     <ObjectActionsContext value={objectActions}>
       <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
-        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}
-        data-toast-rail={toastRail}>
+        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} />
