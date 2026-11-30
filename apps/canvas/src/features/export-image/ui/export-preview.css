@@ -79,14 +79,13 @@
   pointer-events: none;
 }
 
-.export-selection-outline {
+.export-selection-hit-area {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
   fill: none;
-  stroke: var(--accent);
 }
 
 .export-selection-edge {
@@ -99,8 +98,13 @@
 
 .export-selection-shade {
   --preview-excluded-shade: rgb(41 29 45 / 37%);
+  --preview-selection-inner-line: #fff;
+  --preview-selection-outer-line: #a93353;
   position: absolute;
-  box-shadow: 0 0 0 300vmax var(--preview-excluded-shade);
+  outline: 1px solid var(--preview-selection-outer-line);
+  box-shadow:
+    inset 0 0 0 1px var(--preview-selection-inner-line),
+    0 0 0 300vmax var(--preview-excluded-shade);
 }
 
 .export-selection-handle {

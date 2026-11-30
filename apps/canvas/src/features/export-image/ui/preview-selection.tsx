@@ -63,7 +63,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
 
   function move(event: PointerEvent<Element>) {
     const next = draggedRect(event)
-    if (next) setDraft(next)
+    if (next) setDraft((previous) => sameRect(previous ?? region, next) ? previous : next)
   }
 
   function finish(event: PointerEvent<Element>, commit: boolean) {
@@ -94,8 +94,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     <div ref={surface} className="export-preview-selection" role="group" aria-label="내보내기 범위 조절">
       <div className="export-selection-shade" aria-hidden="true"
         style={{ left: leftPercent, top: topPercent, width: widthPercent, height: heightPercent }} />
-      <svg className="export-selection-outline" aria-hidden="true">
-        <rect x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent} />
+      <svg className="export-selection-hit-area" aria-hidden="true">
         <rect className="export-selection-edge" data-export-selection-control
           x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent}
           onPointerDown={start}
