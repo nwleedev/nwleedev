@@ -3,6 +3,7 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { SheetHandle } from "@/shared/ui"
 
+import { usePanelDismissal } from "./use-panel-dismissal"
 import "./export-bottom-sheet.css"
 
 type ExportBottomSheetProps = {
@@ -13,6 +14,7 @@ type ExportBottomSheetProps = {
 }
 
 export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape }: ExportBottomSheetProps) {
+  const { open, overlayRef, onOpenChange } = usePanelDismissal(close)
   const sheet = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
 
@@ -22,10 +24,8 @@ export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape 
     onDetailEscape()
   }
 
-  return <ModalOverlay className="export-bottom-sheet-overlay" isOpen isKeyboardDismissDisabled={Boolean(onDetailEscape)}
-    onOpenChange={(isOpen) => {
-      if (!isOpen) close()
-    }}>
+  return <ModalOverlay ref={overlayRef} className="export-bottom-sheet-overlay" isOpen={open}
+    isKeyboardDismissDisabled={Boolean(onDetailEscape)} onOpenChange={onOpenChange}>
     <Modal ref={sheet} className="export-bottom-sheet-modal" data-expanded={expanded}>
       <Dialog className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
         render={(props) => <section {...props} onKeyDownCapture={handleKeyDown} />}>

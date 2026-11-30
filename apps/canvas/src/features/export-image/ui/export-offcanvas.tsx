@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
 import { resizePanelWidth } from "../model/panel-width"
+import { usePanelDismissal } from "./use-panel-dismissal"
 import "./export-offcanvas.css"
 
 const defaultPanelWidth = 400
@@ -24,23 +25,11 @@ function availablePanelWidth() {
 }
 
 export function ExportOffcanvas({ close, labelledBy, children }: ExportOffcanvasProps) {
-  const [isOpen, setIsOpen] = useState(true)
+  const { open, overlayRef, onOpenChange } = usePanelDismissal(close)
   const [availableWidth, setAvailableWidth] = useState(availablePanelWidth)
   const [width, setWidth] = useState(() => resizePanelWidth(defaultPanelWidth, 0, minimumPanelWidth, availablePanelWidth()))
   const resize = useRef<Resize>(null)
-  const closeRequested = useRef(false)
   const minimumWidth = Math.min(minimumPanelWidth, availableWidth)
-
-  function requestClose() {
-    closeRequested.current = true
-    setIsOpen(false)
-  }
-
-  const connectOverlay = useCallback((element: HTMLDivElement | null) => {
-    if (element || !closeRequested.current) return
-    closeRequested.current = false
-    close()
-  }, [close])
 
   useEffect(() => {
     function measure() {
@@ -87,9 +76,7 @@ export function ExportOffcanvas({ close, labelledBy, children }: ExportOffcanvas
   const style = { "--export-panel-width": `${width}px` } as CSSProperties
 
   return (
-    <ModalOverlay ref={connectOverlay} className="image-export-overlay" isOpen={isOpen} onOpenChange={(nextOpen) => {
-      if (!nextOpen) requestClose()
-    }}>
+    <ModalOverlay ref={overlayRef} className="image-export-overlay" isOpen={open} onOpenChange={onOpenChange}>
       <Modal className="image-export-modal" style={style}>
         <Dialog className="image-export-dialog" aria-labelledby={labelledBy}>
           <div className="image-export-pane">
