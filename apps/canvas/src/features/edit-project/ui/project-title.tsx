@@ -1,10 +1,13 @@
 import { Check, CircleAlert, LoaderCircle, Pencil } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "react-aria-components/Input"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
 import { isValidProjectTitle } from "@/entities/project"
 import { IconButton, LabeledTextField } from "@/shared/ui"
 import { useSaveProjectTitle } from "../operations"
+
+import "./project-title.css"
 
 type ProjectTitleProps = { title: string }
 
@@ -17,11 +20,16 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
   const savingRef = useRef(false)
   const focusEditButton = useRef(false)
   const editButton = useRef<HTMLButtonElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const canSubmit = isValidProjectTitle(draft)
   const errorId = useId()
 
   useLayoutEffect(() => {
-    if (editing || !focusEditButton.current) return
+    if (editing) {
+      input.current?.select()
+      return
+    }
+    if (!focusEditButton.current) return
     editButton.current?.focus()
     focusEditButton.current = false
   }, [editing])
@@ -44,6 +52,7 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
       setEditing(false)
     } catch {
       setFailed(true)
+      input.current?.focus()
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -57,33 +66,24 @@ export function ProjectTitle({ title }: ProjectTitleProps) {
 
   return (
     <div className="project-title" data-editing={editing}>
-      <h1 className="project-title-heading" hidden={editing}>{title}</h1>
+      <h1 className="project-title-heading" aria-hidden={editing || undefined}>{title}</h1>
       {editing && (
         <form className="project-title-form" onSubmit={submit}>
           <LabeledTextField className="project-title-field" label="프로젝트 제목" value={draft} onChange={setDraft}>
-            <Input autoFocus className="project-title-input" readOnly={saving}
+            <Input ref={input} autoFocus className="project-title-input" readOnly={saving}
               aria-describedby={failed ? errorId : undefined} />
           </LabeledTextField>
-          <IconButton
-            className="project-title-action"
-            type="submit"
-            aria-label="제목 변경 완료"
-            isDisabled={!canSubmit}
-            isPending={saving}
-          >
-            {saving ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Check aria-hidden="true" />}
-            <span>완료</span>
-          </IconButton>
+          <TooltipTrigger>
+            <IconButton className="project-title-action" type="submit" aria-label="제목 변경 완료"
+              isDisabled={!canSubmit} isPending={saving}>
+              {saving ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Check aria-hidden="true" />}
+            </IconButton>
+            <Tooltip className="control-tooltip">제목 변경 완료</Tooltip>
+          </TooltipTrigger>
         </form>
       )}
-      <IconButton
-        ref={editButton}
-        className="project-title-action project-title-edit-action"
-        type="button"
-        aria-label="프로젝트 제목 수정"
-        onPress={startEditing}
-        hidden={editing}
-      >
+      <IconButton ref={editButton} className="project-title-action project-title-edit-action"
+        aria-label="프로젝트 제목 수정" onPress={startEditing}>
         <Pencil aria-hidden="true" />
       </IconButton>
       {editing && <div className="project-title-status">

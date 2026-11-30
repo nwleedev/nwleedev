@@ -27,6 +27,7 @@
   justify-content: center;
   min-inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
+  padding-inline: 0;
 }
 
 .project-download-menu {
