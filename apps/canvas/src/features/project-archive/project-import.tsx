@@ -78,7 +78,7 @@ export function ProjectImport() {
             </div>
             <footer className="project-import-actions">
               <Button type="button" isDisabled={saving} onPress={reset}>취소</Button>
-              <Button className="project-import-confirm" type="button" isDisabled={!hasProject || saving}
+              <Button className="project-import-confirm" type="button" isDisabled={!hasProject} isPending={saving}
                 onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
             </footer>
           </Dialog>
