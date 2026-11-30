@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, ChevronRight, CircleAlert } from "lucide-react"
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "react-aria-components/Button"
 import { ColorSwatch } from "react-aria-components/ColorSwatch"
@@ -20,10 +20,11 @@ import { useMemoBackgroundPlacement } from "./memo-background-layout"
 import "./memo-background-color.css"
 
 type MemoBackgroundColorProps = { memo: Pick<Memo, "id" | "backgroundColor"> }
-type ColorSurfaceProps = {
+type ColorDisclosureProps = {
   open: boolean
+  onOpenChange: (open: boolean) => void
   placement: ReturnType<typeof useMemoBackgroundPlacement>
-  children: ReactNode
+  children: readonly [trigger: ReactNode, content: ReactNode]
 }
 
 const title = "메모 배경색"
@@ -33,18 +34,23 @@ const swatches = [
   { name: "연분홍", hex: "#FBE5E8" }, { name: "연파랑", hex: "#E3EDF9" }, { name: "연초록", hex: "#E6F1E5" },
 ]
 
-function ColorSurface({ open, placement, children }: ColorSurfaceProps) {
+function ColorDisclosure({ open, onOpenChange, placement, children: [trigger, content] }: ColorDisclosureProps) {
   if (placement?.sheet) {
-    return open ? createPortal(children, placement.sheet) : null
+    return <>{trigger}{open && createPortal(content, placement.sheet)}</>
   }
-  return <Popover className="memo-background-color-popover" placement="start bottom"
-    offset={desktopGap} triggerRef={placement?.anchor}>
-    {children}
-  </Popover>
+  return <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
+    {trigger}
+    <Popover className="memo-background-color-popover" placement="start bottom"
+      offset={desktopGap} triggerRef={placement?.anchor}>
+      {content}
+    </Popover>
+  </DialogTrigger>
 }
 
 export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
   const placement = useMemoBackgroundPlacement()
+  const inSheet = Boolean(placement?.sheet)
+  const dialogId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
   const [open, setOpen] = useState(false)
@@ -63,7 +69,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
 
   function changeOpen(next: boolean) {
     if (!next) {
-      restoreFocus.current = Boolean(placement?.sheet)
+      restoreFocus.current = inSheet
       setDraft(undefined)
       setPreview(undefined)
       setInvalid(false)
@@ -97,16 +103,17 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
 
   return (
     <div className="memo-background-color">
-      <DialogTrigger isOpen={open} onOpenChange={changeOpen}>
-        <Button ref={trigger} className="memo-background-color-trigger" type="button" aria-label={title}>
+      <ColorDisclosure open={open} onOpenChange={changeOpen} placement={placement}>
+        <Button ref={trigger} className="memo-background-color-trigger" type="button" aria-label={title}
+          aria-haspopup={inSheet ? "dialog" : undefined} aria-expanded={inSheet ? open : undefined}
+          aria-controls={inSheet && open ? dialogId : undefined} onPress={inSheet ? () => changeOpen(true) : undefined}>
           <span className="memo-background-color-label">배경색</span>
           <ColorSwatch color={displayedColor} />
           <span>{displayedColor}</span>
           <ChevronRight aria-hidden="true" />
         </Button>
-        <ColorSurface open={open} placement={placement}>
-          <Dialog className="memo-color-dialog" aria-label={title} data-in-sheet={Boolean(placement?.sheet)}
-            render={placement?.sheet ? (props) => <section {...props} onKeyDownCapture={handleSheetKeyDown} /> : undefined}>
+          <Dialog className="memo-color-dialog" id={inSheet ? dialogId : undefined} aria-label={title} data-in-sheet={inSheet}
+            render={inSheet ? (props) => <section {...props} onKeyDownCapture={handleSheetKeyDown} /> : undefined}>
             <header className="memo-color-heading">
               <IconButton aria-label="메모 배경색 닫기" autoFocus onPress={() => changeOpen(false)}>
                 <ArrowLeft aria-hidden="true" />
@@ -131,8 +138,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
               </div>
             </TextField>
           </Dialog>
-        </ColorSurface>
-      </DialogTrigger>
+      </ColorDisclosure>
       {failed && !open && <p role="alert">메모 배경색을 저장하지 못했습니다. 색상을 다시 선택해 주세요.</p>}
     </div>
   )
