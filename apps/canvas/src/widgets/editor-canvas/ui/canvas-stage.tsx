@@ -110,10 +110,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
             viewport.setSpace(false)
           }}
           onKeyDown={(event) => {
-            if (event.code === "Space") {
-              event.preventDefault()
-              viewport.setSpace(true)
-            }
+            if (event.target === event.currentTarget && event.code === "Space") viewport.setSpace(true)
           }}
           onKeyUp={(event) => {
             if (event.code === "Space") viewport.setSpace(false)

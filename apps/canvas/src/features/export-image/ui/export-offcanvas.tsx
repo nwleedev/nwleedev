@@ -43,9 +43,9 @@ export function ExportOffcanvas({ close, labelledBy, children }: ExportOffcanvas
   }, [])
 
   function changeByKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return
     const delta = resizeKeyDelta[event.key as keyof typeof resizeKeyDelta]
     if (delta === undefined) return
-    event.preventDefault()
     setWidth((current) => resizePanelWidth(current, delta, minimumWidth, availableWidth))
   }
 

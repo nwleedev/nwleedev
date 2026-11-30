@@ -61,7 +61,6 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       if (event.code !== "Space" || event.defaultPrevented) return
       const target = event.target
       if (target !== document.body) return
-      event.preventDefault()
       space.current = true
     }
     function release(event: KeyboardEvent) {

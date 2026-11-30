@@ -32,8 +32,8 @@ type ResizeKeyProps = {
 
 function ResizeKey({ label, point, view, onResize }: ResizeKeyProps) {
   function resize(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.target !== event.currentTarget) return
     if (!(event.key in arrows)) return
-    event.preventDefault()
     const delta = arrows[event.key as keyof typeof arrows]
     onResize(delta)
   }
