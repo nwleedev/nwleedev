@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
-type EditorToolbarProps = { children: ReactNode }
+type EditorToolbarProps = { children?: ReactNode }
 
 export function EditorToolbar({ children }: EditorToolbarProps) {
   return (

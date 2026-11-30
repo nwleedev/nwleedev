@@ -1,8 +1,8 @@
 import { createBrowserRouter, data, isRouteErrorResponse, Outlet, redirect, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteError, useSubmit } from "react-router"
 
-import { EditorLoadError, EditorPage } from "@/pages/editor"
+import { EditorPage } from "@/pages/editor"
 import { ProjectsError, ProjectsLoading, ProjectsPage, ProjectsPending } from "@/pages/projects"
-import { Editor } from "@/widgets/editor-canvas"
+import { Editor, EditorLoadError } from "@/widgets/editor-canvas"
 import { ProjectCatalogResults } from "@/widgets/project-preview"
 
 import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
@@ -82,7 +82,11 @@ function ProjectRouteError() {
   const error: unknown = useRouteError()
   const missing = isRouteErrorResponse(error) && error.status === 404
   const { revalidate, state } = useRevalidator()
-  return <EditorLoadError missing={missing} onRetry={() => void revalidate()} retrying={state === "loading"} />
+  return (
+    <EditorPage>
+      <EditorLoadError missing={missing} onRetry={() => void revalidate()} retrying={state === "loading"} />
+    </EditorPage>
+  )
 }
 
 export const router = createBrowserRouter([
