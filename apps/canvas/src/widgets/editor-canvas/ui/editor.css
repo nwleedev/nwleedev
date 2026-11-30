@@ -11,7 +11,8 @@
   --editor-tool-surface: var(--surface);
   --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
   --editor-tool-radius: var(--control-radius);
-  --editor-dock-block-size: calc(var(--space-8) + 2 * var(--space-2) + 1px);
+  --editor-dock-block-size: calc(var(--space-8) + 2 * var(--space-1));
+  --editor-dock-inset: var(--editor-edge);
   --editor-header-size: 4rem;
   --editor-edge: var(--space-4);
   --editor-board: #27232b;
@@ -175,7 +176,6 @@
 
 
 
-.editor-tools > div:has(.editor-image-upload) [role="alert"],
 .editor-write-notices [role="alert"] {
   padding: var(--space-3);
   border: 1px solid var(--line);
@@ -259,18 +259,8 @@
   gap: 0;
 }
 
-.editor-tools > div:has(.editor-image-upload) {
+.editor-upload {
   position: relative;
-}
-
-.editor-tools > div:has(.editor-image-upload) [role="alert"] {
-  position: absolute;
-  box-sizing: border-box;
-  inset-block-end: calc(100% + var(--space-2));
-  inset-inline-start: 0;
-  inline-size: min(18rem, 80vw);
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .editor-mode-slot {
@@ -425,10 +415,86 @@
   margin: 0;
 }
 
+.editor-empty-canvas {
+  position: absolute;
+  inset: var(--editor-header-size) 0 calc(var(--editor-dock-inset) + var(--editor-dock-block-size));
+  display: grid;
+  place-items: center;
+  padding-inline: var(--space-4);
+  color: var(--editor-chrome-ink);
+  text-align: center;
+  pointer-events: none;
+  container: empty-canvas / size;
+}
+
+.editor-empty-content {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.editor-empty-content > svg {
+  inline-size: 1.8125rem;
+  block-size: 1.8125rem;
+  color: var(--editor-chrome-focus);
+}
+
+.editor-empty-canvas p {
+  margin: 0;
+  font-size: var(--text-control);
+}
+
+@container empty-canvas (height <= 6rem) {
+  .editor-empty-content {
+    gap: 0.125rem;
+  }
+
+  .editor-empty-content > svg {
+    display: none;
+  }
+
+  .editor-empty-content p {
+    line-height: 1.2;
+  }
+}
+
+.editor-empty-upload {
+  --focus: var(--editor-chrome-focus);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-touch);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--accent-ink);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-control);
+  font-weight: 650;
+  pointer-events: auto;
+}
+
+.editor-empty-upload[data-hovered] {
+  background: color-mix(in srgb, var(--accent-ink) 90%, var(--text));
+}
+
+.editor-empty-upload[data-disabled],
+.editor-file-actions .image-export-trigger[data-disabled] {
+  opacity: 0.48;
+}
+
+.editor-empty-upload svg {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
 .editor-dock {
   position: absolute;
   inset-inline: var(--editor-edge);
-  inset-block-end: var(--editor-edge);
+  inset-block-end: var(--editor-dock-inset);
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -456,8 +522,12 @@
   display: none;
 }
 
-.editor-dock[data-compact="true"] .editor-image-upload:has(span) {
+.editor-dock[data-compact="true"] .editor-image-upload {
   padding-inline: 0;
+}
+
+.editor-dock[data-compact="true"] .editor-upload-status {
+  inset-inline: auto 0;
 }
 
 .editor-tool-popover {
@@ -502,7 +572,7 @@
   background: var(--editor-chrome-hover);
 }
 
-.editor-tools .editor-image-upload:has(span) {
+.editor-tools .editor-image-upload {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -511,19 +581,20 @@
   font: inherit;
   font-size: var(--text-control);
   font-weight: 700;
-}
-
-.editor-tools .editor-image-upload {
   color: var(--accent);
 }
 
 .editor-upload-status {
   position: absolute;
+  box-sizing: border-box;
   inset-block-end: calc(100% + var(--space-2));
   inset-inline-start: 0;
   inline-size: min(18rem, 80vw);
   min-block-size: 2lh;
+  overflow-wrap: anywhere;
   pointer-events: none;
+  font-size: var(--text-meta);
+  line-height: 1.3;
 }
 
 .editor-upload-status:not(:empty) {
@@ -536,9 +607,21 @@
 
 .editor-upload-status p {
   display: flex;
-  align-items: center;
+  align-items: start;
   gap: var(--space-2);
   margin: 0;
+}
+
+.editor-upload-status p svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block-start: 0.125em;
+}
+
+.editor-upload-status button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .editor-properties-trigger[aria-expanded="true"] {
@@ -561,18 +644,14 @@
     display: none;
   }
 
-  .editor-upload-status {
-    inset-block-start: auto;
-    inset-block-end: calc(100% + var(--space-2));
-    inset-inline-start: var(--space-2);
-  }
-
 }
 
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
     --editor-edge: var(--space-2);
+    --editor-dock-block-size: calc(var(--control-touch) + 2 * var(--space-1));
+    --editor-dock-inset: max(var(--space-3), env(safe-area-inset-bottom));
     --editor-header-size: calc(max(var(--editor-edge), env(safe-area-inset-top)) + max(2.625rem, var(--control-touch) + var(--space-2)));
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
@@ -630,15 +709,28 @@
     }
   }
 
-  .editor-tools > div:has(.editor-image-upload) {
+  .editor-upload {
     position: static;
   }
 
-  .editor-tools > div:has(.editor-image-upload) [role="alert"] {
-    inset-block-start: auto;
-    inset-block-end: calc(100% + var(--control-touch) + var(--space-2));
+  .editor-upload-status {
     inset-inline-start: 50%;
-    transform: translateX(-50%);
+    translate: -50% 0;
+  }
+
+  @media (max-height: 22rem) {
+    .editor-upload-status:not(:empty) {
+      position: fixed;
+      inset-block-start: calc(max(var(--editor-edge), env(safe-area-inset-top)) + var(--control-touch) + var(--space-1));
+      inset-block-end: auto;
+      display: flex;
+      align-items: start;
+      gap: var(--space-1);
+      inline-size: min(18rem, calc(100vw - 2 * var(--editor-edge)));
+      max-block-size: 30dvb;
+      padding: var(--space-1);
+      overflow-y: auto;
+    }
   }
 
   .editor-document {
@@ -673,14 +765,13 @@
   .editor-dock {
     display: flex;
     justify-content: center;
-    inset-block-end: max(var(--editor-edge), env(safe-area-inset-bottom));
   }
 
   .editor-workspace:has(.editor-inspector[data-open="true"]) .editor-dock {
     display: none;
   }
 
-  .editor-tools .editor-image-upload:has(span) {
+  .editor-tools .editor-image-upload {
     padding-inline: 0;
   }
 

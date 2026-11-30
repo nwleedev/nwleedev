@@ -1,11 +1,14 @@
-import { ImageDown, SlidersHorizontal } from "lucide-react"
+import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import type { Ref } from "react"
 import { useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
-import { ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, useMemoSession, usePlacementEditing, useReadRevision } from "@/features/edit-project"
+import {
+  ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, UploadButton, UploadTool, useMemoSession,
+  usePlacementEditing, useReadRevision,
+} from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
 import { CanvasStage } from "./canvas-stage"
 import { CompactTools } from "./compact-tools"
@@ -50,6 +53,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 
 export function Editor({ document }: EditorProps) {
   const mobile = useMobileLayout()
+  const empty = document.placements.length === 0
   const narrow = useMediaQuery("(max-width: 1050px)")
   const compact = !mobile && narrow
   const header = useRef<HTMLElement>(null)
@@ -93,7 +97,7 @@ export function Editor({ document }: EditorProps) {
           </div>
         </EditorToolbar>
         <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
-          <ImageExportTrigger active={output.active} isDisabled={output.pending}
+          <ImageExportTrigger active={output.active} isDisabled={output.pending || empty}
             triggerRef={output.trigger} onPress={output.toggle} />
           <div className="editor-archive-slot">
             <ProjectDownload beforeDownload={readReadyRevision}
@@ -102,52 +106,61 @@ export function Editor({ document }: EditorProps) {
         </div>
       </header>
       <div className="editor-workspace">
-        <div className="editor-workbench">
-          <MemoSession value={{ preserve, registerFlush, trackClose }}>
-            <CanvasStage
-              document={document}
-              canvasArea={canvasArea}
-              mobile={mobile}
-              exportOpen={output.active}
-              topOverlay={header}
-              dock={dock}
-              inspectorPanel={inspectorPanel}
-              zoomHost={zoomHost}
-              modeHost={modeHost}
-              selected={selectedId}
-              resizeMode={resizeMode}
-              onSelect={(next) => {
-                selectPlacement(next)
-                if (!next) inspector.closeForEmptySelection()
-                else if (next !== selectedId) openInspector()
-              }}
-            >
-              {hasWriteNotice && <div className="editor-write-notices">
-                {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
-                {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
-                {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
-              </div>}
-            </CanvasStage>
-          </MemoSession>
-          <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
-            {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
-            <div className="editor-tools">
-              <ImageUpload onAdded={selectPlacement} empty={document.placements.length === 0} />
-              <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
-                <div className="editor-mode-slot" ref={setModeHost} />
-                {selectedId && !output.active && (
-                  <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
-                    aria-label="이미지 속성" aria-expanded={inspector.open} aria-controls="editor-inspector"
-                    onPress={inspector.open ? inspector.close : inspector.openPanel}>
-                    <SlidersHorizontal aria-hidden="true" />
-                    <span className="editor-tool-label">이미지 속성</span>
-                  </IconButton>
-                )}
-              </CompactTools>
-              {mobile && !inspector.open && <div ref={setZoomHost} />}
+        <ImageUpload onAdded={selectPlacement}>
+          <div className="editor-workbench">
+            <MemoSession value={{ preserve, registerFlush, trackClose }}>
+              <CanvasStage
+                document={document}
+                canvasArea={canvasArea}
+                mobile={mobile}
+                exportOpen={output.active}
+                topOverlay={header}
+                dock={dock}
+                inspectorPanel={inspectorPanel}
+                zoomHost={zoomHost}
+                modeHost={modeHost}
+                selected={selectedId}
+                resizeMode={resizeMode}
+                onSelect={(next) => {
+                  selectPlacement(next)
+                  if (!next) inspector.closeForEmptySelection()
+                  else if (next !== selectedId) openInspector()
+                }}
+              >
+                {empty && <div className="editor-empty-canvas">
+                  <div className="editor-empty-content">
+                    <Image aria-hidden="true" />
+                    <p>캔버스에 이미지가 없습니다.</p>
+                    <UploadButton surface="canvas" />
+                  </div>
+                </div>}
+                {hasWriteNotice && <div className="editor-write-notices">
+                  {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
+                  {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
+                  {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
+                </div>}
+              </CanvasStage>
+            </MemoSession>
+            <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
+              {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
+              <div className="editor-tools">
+                <UploadTool />
+                <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
+                  <div className="editor-mode-slot" ref={setModeHost} />
+                  {selectedId && !output.active && (
+                    <IconButton className="editor-properties-trigger" type="button" ref={inspector.trigger}
+                      aria-label="이미지 속성" aria-expanded={inspector.open} aria-controls="editor-inspector"
+                      onPress={inspector.open ? inspector.close : inspector.openPanel}>
+                      <SlidersHorizontal aria-hidden="true" />
+                      <span className="editor-tool-label">이미지 속성</span>
+                    </IconButton>
+                  )}
+                </CompactTools>
+                {mobile && !inspector.open && <div ref={setZoomHost} />}
+              </div>
             </div>
           </div>
-        </div>
+        </ImageUpload>
         <ImageExport key={document.project.id}
           active={output.active}
           document={document}
