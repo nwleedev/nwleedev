@@ -208,6 +208,9 @@ for (const viewport of viewports) {
     const heading = sheet.getByRole("heading", { name: "이미지 내보내기", exact: true })
     const previewRegion = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
     const reset = sheet.getByRole("button", { name: "미리보기 초기화" })
+    if (viewport.width === 320) {
+      await previewRegion.getByRole("img", { name: "내보내기 미리보기", exact: true }).waitFor()
+    }
     const headingBox = await heading.boundingBox()
     assert.ok(headingBox)
     if (viewport.width === 320) {
@@ -217,14 +220,11 @@ for (const viewport of viewports) {
       const y = box.y + box.height * 0.75
       const session = await page.context().newCDPSession(page)
       try {
-        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 35 }] })
-        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 72 }] })
-        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        await session.send("Input.synthesizeScrollGesture", { x, y, yDistance: -72, gestureSourceType: "touch" })
       } finally {
         await session.detach()
       }
-      assert.ok(await body.evaluate((element) => element.scrollTop > 0))
+      await page.waitForFunction((element) => element.scrollTop > 0, await body.elementHandle())
       assert.deepEqual(await heading.boundingBox(), headingBox)
     }
     for (const format of ["PNG", "JPG", "SVG"]) {
