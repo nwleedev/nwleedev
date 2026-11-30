@@ -5,7 +5,7 @@ import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
 import { useRef } from "react"
 
-import { FilePicker, IconButton, ImageThumbnail, useMobileLayout } from "@/shared/ui"
+import { FilePicker, IconButton, ImageThumbnail, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
@@ -25,6 +25,7 @@ export function ProjectImport() {
   const { status, fileIssue, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
   const mobile = useMobileLayout()
+  const Panel = mobile ? ViewportSheet : Modal
   const reading = status === "reading"
   const preparingPreview = hasProject && preview === undefined
   const saving = status === "saving"
@@ -48,7 +49,7 @@ export function ProjectImport() {
         isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
           if (!open) reset()
         }}>
-        <Modal className="project-import">
+        <Panel className="project-import">
           <Dialog ref={dialog} className="project-import-dialog">
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
@@ -85,7 +86,7 @@ export function ProjectImport() {
                 onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
             </footer>
           </Dialog>
-        </Modal>
+        </Panel>
       </ModalOverlay>
     </>
   )

@@ -14,12 +14,15 @@
   --import-focus: #9e2b48;
   --import-heading-inset: 1.0625rem;
   box-sizing: border-box;
-  inline-size: min(38.75rem, calc(100% - 2.25rem));
   overflow: clip;
   border-radius: var(--preview-radius);
   color: var(--import-ink);
   background: var(--import-surface);
   box-shadow: 0 1.25rem 3.75rem rgb(37 22 20 / 28%);
+}
+
+.project-import:not([data-viewport-sheet]) {
+  inline-size: min(38.75rem, calc(100% - 2.25rem));
 }
 
 .project-import-dialog {
@@ -175,12 +178,7 @@
   background: var(--accent-solid-hover);
 }
 
-.project-import-overlay[data-mobile="true"] {
-  place-items: end stretch;
-}
-
 [data-mobile="true"] .project-import {
-  inline-size: 100%;
   border-start-start-radius: 0.9375rem;
   border-start-end-radius: 0.9375rem;
   border-end-start-radius: 0;
@@ -188,7 +186,7 @@
 }
 
 [data-mobile="true"] .project-import-dialog {
-  max-block-size: min(88dvb, var(--visual-viewport-height, 100dvb));
+  max-block-size: min(88dvb, var(--sheet-viewport, 100dvb));
 }
 
 [data-mobile="true"] .project-import-body {

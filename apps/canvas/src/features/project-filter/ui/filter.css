@@ -149,16 +149,11 @@
   position: fixed;
   z-index: 5;
   inset: 0;
-  display: grid;
-  place-items: end stretch;
   background: rgb(31 21 20 / 61%);
 }
 
 .project-filter-sheet {
-  align-self: start;
-  margin-block-start: auto;
-  margin-block-end: max(0px, calc(100dvb - var(--visual-viewport-height, 100dvb)));
-  max-block-size: calc(var(--visual-viewport-height, 100dvb) - max(var(--space-3), env(safe-area-inset-top)));
+  max-block-size: calc(var(--sheet-viewport, 100dvb) - max(var(--space-3), env(safe-area-inset-top)));
   padding-block: var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   border-start-start-radius: 0.9375rem;

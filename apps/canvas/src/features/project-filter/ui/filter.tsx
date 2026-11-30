@@ -3,12 +3,12 @@ import { Button } from "react-aria-components/Button"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
-import { Modal, ModalOverlay } from "react-aria-components/Modal"
+import { ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { Choice, LabeledTextField, useMobileLayout } from "@/shared/ui"
+import { Choice, LabeledTextField, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -32,7 +32,7 @@ function FilterOverlay({ mobile, children }: FilterOverlayProps) {
   if (mobile) {
     return (
       <ModalOverlay className="project-filter-overlay">
-        <Modal className="project-filter-sheet">{children}</Modal>
+        <ViewportSheet className="project-filter-sheet">{children}</ViewportSheet>
       </ModalOverlay>
     )
   }

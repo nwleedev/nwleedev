@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react"
 
+import { observeSheetViewport } from "./sheet-viewport"
 import "./sheet-handle.css"
 
 type SheetHandleProps = {
@@ -21,23 +22,9 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
   useEffect(() => {
     const element = sheet.current
     if (!element) return
-    const viewport = window.visualViewport
-    function updateViewport() {
-      if (!element || !viewport) return
-      const bottom = Math.max(0, window.innerHeight - (viewport.offsetTop + viewport.height))
-      element.toggleAttribute("data-page-zoomed", viewport.scale > 1)
-      element.style.setProperty("--sheet-viewport", `${viewport.height}px`)
-      element.style.setProperty("--sheet-offset", `${bottom}px`)
-    }
-    updateViewport()
-    viewport?.addEventListener("resize", updateViewport)
-    viewport?.addEventListener("scroll", updateViewport)
+    const stop = observeSheetViewport(element)
     return () => {
-      viewport?.removeEventListener("resize", updateViewport)
-      viewport?.removeEventListener("scroll", updateViewport)
-      element.removeAttribute("data-page-zoomed")
-      element.style.removeProperty("--sheet-viewport")
-      element.style.removeProperty("--sheet-offset")
+      stop?.()
       element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])

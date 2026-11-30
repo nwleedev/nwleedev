@@ -1,0 +1,6 @@
+[data-viewport-sheet] {
+  position: absolute;
+  left: var(--sheet-viewport-left, 0px);
+  bottom: var(--sheet-offset, 0px);
+  inline-size: var(--sheet-viewport-width, 100%);
+}
