@@ -28,8 +28,8 @@
   overflow-wrap: anywhere;
 }
 
-.project-card:hover h2 {
-  color: var(--accent-ink);
+.project-card:hover :is(h2, .project-card-arrow) {
+  color: var(--accent-solid);
 }
 
 .project-card:focus-visible {
@@ -42,6 +42,7 @@
   font-size: 0.9375rem;
   font-weight: 750;
   line-height: 1.4;
+  letter-spacing: -0.022em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -57,7 +58,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 0.625rem;
 }
 
 .project-card-details > div {
@@ -66,10 +67,22 @@
 
 .project-card-arrow {
   flex: none;
+  margin-block-start: 0.0625rem;
   inline-size: var(--text-section);
   block-size: var(--text-section);
   color: var(--catalog-meta-ink);
   stroke-width: var(--control-primary-stroke);
+}
+
+.project-card .project-card-preview {
+  --preview-foreground: #efdfdd;
+  --preview-error: #ffbbc6;
+}
+
+.project-card .project-card-preview svg {
+  inline-size: var(--catalog-status-icon-size);
+  block-size: var(--catalog-status-icon-size);
+  stroke-width: var(--catalog-icon-stroke);
 }
 
 @media (max-width: 48rem), (pointer: coarse),
