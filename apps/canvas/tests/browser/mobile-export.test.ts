@@ -655,19 +655,31 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
 
-test("모바일 미리보기 배율은 시트를 다시 열어도 유지되고 다른 탭에서 이미지를 편집하면 초기화된다", async (t) => {
+test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 다른 탭에서 편집하면 배율과 시점만 초기화한다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
   const { sheet, address } = await openSheet(page)
   const size = sheet.getByText(/^\d+ × \d+ px$/)
   const initial = await size.textContent()
   assert.ok(initial)
-  await sheet.getByRole("region", { name: "내보내기 미리보기 이동" }).press("+")
+  const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
+  const image = preview.getByRole("img", { name: "내보내기 미리보기" })
+  await preview.press("+")
   const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
   assert.equal(await zoom.textContent(), "125%")
   await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
   await sheet.waitFor({ state: "hidden" })
   await openSheet(page)
   assert.equal(await zoom.textContent(), "125%")
+
+  await preview.press("-")
+  await image.waitFor()
+  const imageTop = () => image.evaluate((element) =>
+    element.getBoundingClientRect().y - (element.closest('[role="region"]')?.getBoundingClientRect().y ?? 0))
+  const initialTop = await imageTop()
+  const initialWidth = await image.evaluate((element) => (element as HTMLImageElement).naturalWidth)
+  await preview.press("ArrowDown")
+  assert.ok(await imageTop() < initialTop)
+  await preview.press("+")
 
   const other = await page.context().newPage()
   other.setDefaultTimeout(5000)
@@ -689,13 +701,20 @@ test("모바일 미리보기 배율은 시트를 다시 열어도 유지되고 �
   await sheet.getByText(new RegExp(`^${outputWidth} × \\d+ px$`)).waitFor()
   assert.notEqual(await size.textContent(), initial)
   assert.equal(await zoom.textContent(), "100%")
+  await preview.and(page.locator(":focus")).waitFor()
   const changed = await downloadImage(page)
   assert.equal(`${changed.bytes.readUInt32BE(16)} × ${changed.bytes.readUInt32BE(20)} px`, await size.textContent())
 
+  await preview.focus()
   await width.fill(originalWidth)
   await width.press("Enter")
   await sheet.getByText(initial, { exact: true }).waitFor()
   assert.equal(await zoom.textContent(), "100%")
+  await preview.and(page.locator(":focus")).waitFor()
+  await page.waitForFunction(({ element, width }) => element instanceof HTMLImageElement && element.naturalWidth === width, {
+    element: await image.elementHandle(), width: initialWidth,
+  })
+  assert.ok(Math.abs(await imageTop() - initialTop) < 1)
 })
 
 test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점이 유지된다", async (t) => {

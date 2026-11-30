@@ -1,35 +1,22 @@
 import { RotateCcw } from "lucide-react"
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
-import type { Rect } from "@/entities/project"
-import { sameRect } from "../model/export-selection-state"
-import type { ExportFormat } from "../model/request"
-import { ExportPreview } from "./export-preview"
-import { PreviewSelection } from "./preview-selection"
-
 import "./export-range-dialog.css"
 
 type ExportRangeDialogProps = {
   open: boolean
-  contentKey: string
-  source: Rect
-  region: Rect
-  url?: string
-  loading: boolean
-  retry?: () => void
-  format: ExportFormat
-  onChange: (region: Rect) => void
+  hasCustomRange: boolean
   onCancel: () => void
   onApply: () => void
   onReset: () => void
+  children: ReactNode
 }
 
-export function ExportRangeDialog({ open, contentKey, source, region, url, loading, retry, format, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {
-  const hasCustomRange = !sameRect(region, source)
+export function ExportRangeDialog({ open, hasCustomRange, onCancel, onApply, onReset, children }: ExportRangeDialogProps) {
   const applyButton = useRef<HTMLButtonElement>(null)
 
   function resetRange() {
@@ -54,10 +41,7 @@ export function ExportRangeDialog({ open, contentKey, source, region, url, loadi
               <Button ref={applyButton} type="button" onPress={onApply}>적용</Button>
             </div>
           </header>
-          <ExportPreview url={url} loading={loading} retry={retry} format={format} aspectRatio={source.width / source.height}
-            contentKey={contentKey} rangeEditor>
-            <PreviewSelection source={source} region={region} onChange={onChange} />
-          </ExportPreview>
+          {children}
         </Dialog>
       </Modal>
     </ModalOverlay>

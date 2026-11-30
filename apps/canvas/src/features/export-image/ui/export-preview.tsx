@@ -1,5 +1,5 @@
 import { CircleAlert, Crop, LoaderCircle, RotateCcw } from "lucide-react"
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { listenForPinch, wheelUnitInPixels } from "@/shared/input"
@@ -8,6 +8,7 @@ import { PercentSlider, IconButton } from "@/shared/ui"
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import type { ExportFormat } from "../model/request"
 import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
+import { PreviewSession } from "./preview-session"
 import "./export-preview.css"
 
 const zoomStep = 25
@@ -31,8 +32,6 @@ type ExportPreviewProps = {
   retry?: () => void
   format: ExportFormat
   aspectRatio: number
-  contentKey: string
-  zoomControl?: { value: number; onChange: (value: number) => void }
   onOpenRange?: () => void
   onResetRange?: () => void
   rangeEditor?: boolean
@@ -40,15 +39,18 @@ type ExportPreviewProps = {
   children?: ReactNode
 }
 
-export function ExportPreview({ url, loading, retry, format, aspectRatio, contentKey, zoomControl, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
+export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
+  const session = use(PreviewSession)
+  if (!session) throw new Error("Export preview requires an active session")
+  const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom } = session
   const [scale, setScale] = useState({ contentKey, zoom: fitZoom })
   const viewport = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
   const drag = useRef<Drag>(null)
   const suppressPointerActivation = useRef(false)
   const contentChanged = scale.contentKey !== contentKey
-  if (!zoomControl && contentChanged) setScale({ contentKey, zoom: fitZoom })
-  const zoom = zoomControl?.value ?? (contentChanged ? fitZoom : scale.zoom)
+  if (rangeEditor && contentChanged) setScale({ contentKey, zoom: fitZoom })
+  const zoom = rangeEditor ? (contentChanged ? fitZoom : scale.zoom) : sessionZoom
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
   const maximumZoom = rangeEditor ? rangeMaximumZoom : maximumPreviewZoom
@@ -84,12 +86,13 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
 
   useLayoutEffect(() => {
     drag.current = null
+    suppressPointerActivation.current = false
     viewport.current?.scrollTo(0, 0)
   }, [contentKey])
 
   function setZoom(zoom: number) {
-    if (zoomControl) {
-      zoomControl.onChange(zoom)
+    if (!rangeEditor) {
+      setSessionZoom(zoom)
       return
     }
     setScale({ contentKey, zoom })

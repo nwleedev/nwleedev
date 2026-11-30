@@ -25,6 +25,8 @@ import { ExportOffcanvas } from "./export-offcanvas"
 import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
 import { ExportScroll } from "./export-scroll"
+import { PreviewSelection } from "./preview-selection"
+import { PreviewSession } from "./preview-session"
 import "./image-export.css"
 
 type ImageExportProps = {
@@ -36,9 +38,8 @@ type ImageExportProps = {
 
 type ExportView = ExportSelectionState & { previewZoom: number }
 type ExportViewAction = ExportSelectionAction | { type: "zoom"; value: number }
-type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
+type ImageExportDialogProps = Omit<ImageExportProps, "active"> & Pick<ExportSelectionState, "applied" | "draft"> & {
   memoBodies: ReadonlyMap<string, string>
-  view: ExportView
   updateView: (action: ExportViewAction) => void
 }
 
@@ -76,11 +77,18 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
     })
   }
 
-  return <ImageExportDialog document={document} desktop={desktop} close={close}
-    memoBodies={content.memoBodies} view={currentView} updateView={updateView} />
+  const session = {
+    contentKey: currentView.contentKey,
+    zoom: currentView.previewZoom,
+    setZoom: (value: number) => updateView({ type: "zoom", value }),
+  }
+  return <PreviewSession value={session}>
+    <ImageExportDialog document={document} desktop={desktop} close={close}
+      memoBodies={content.memoBodies} applied={currentView.applied} draft={currentView.draft} updateView={updateView} />
+  </PreviewSession>
 }
 
-function ImageExportDialog({ document, close, desktop, memoBodies, view, updateView }: ImageExportDialogProps) {
+function ImageExportDialog({ document, close, desktop, memoBodies, applied, draft, updateView }: ImageExportDialogProps) {
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
@@ -99,13 +107,11 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
       limitsTrigger.current?.focus()
     }
   }, [limitsOpen])
-  const { contentKey, applied, draft, previewZoom } = view
   const images = useMemo(() => exportImages(document, { memoBodies }), [document, memoBodies])
   const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
   const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(applied, sourceBounds), [applied, sourceBounds])
   const bounds = desktop ? selectedBounds : sourceBounds
   const selectionRegion = (desktop && sourceBounds) && selectionInBounds(draft ?? applied, sourceBounds)
-  const zoomControl = { value: previewZoom, onChange: (value: number) => updateView({ type: "zoom", value }) }
 
   function openRangeEditor() {
     updateView({ type: "open" })
@@ -197,7 +203,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
         <ExportScroll mobile={!desktop} hidden={limitsOpen}>
           <div className="image-export-preview-host">
             <ExportPreview url={previewImage?.url} loading={previewLoading} retry={retryPreview}
-              format={previewImage?.request.format ?? format} contentKey={contentKey} zoomControl={zoomControl}
+              format={previewImage?.request.format ?? format}
               aspectRatio={previewBounds ? previewBounds.width / previewBounds.height : defaultPreviewAspect}
               mobile={!desktop}
               onOpenRange={desktop && sourceBounds ? openRangeEditor : undefined}
@@ -244,11 +250,15 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
         </section>}
       </div>
     </section>
-    {desktop && sourceBounds && selectionRegion && <ExportRangeDialog open={rangeOpen} contentKey={contentKey}
-      source={sourceBounds} region={selectionRegion} url={rangeImage?.url} loading={Boolean(sourceRequest && !sourcePreview.current)}
-      retry={sourceFailed ? sourcePreview.retry : undefined} format={rangeImage?.request.format ?? format}
-      onChange={(region) => updateView({ type: "change", region })} onCancel={cancelRangeEditor}
-      onApply={applyRangeEditor} onReset={resetRangeEditor} />}
+    {desktop && sourceBounds && selectionRegion && <ExportRangeDialog open={rangeOpen}
+      hasCustomRange={!sameRect(selectionRegion, sourceBounds)}
+      onCancel={cancelRangeEditor} onApply={applyRangeEditor} onReset={resetRangeEditor}>
+      <ExportPreview url={rangeImage?.url} loading={Boolean(sourceRequest && !sourcePreview.current)}
+        retry={sourceFailed ? sourcePreview.retry : undefined} format={rangeImage?.request.format ?? format}
+        aspectRatio={sourceBounds.width / sourceBounds.height} rangeEditor>
+        <PreviewSelection source={sourceBounds} region={selectionRegion} onChange={(region) => updateView({ type: "change", region })} />
+      </ExportPreview>
+    </ExportRangeDialog>}
   </Panel>
 }
 

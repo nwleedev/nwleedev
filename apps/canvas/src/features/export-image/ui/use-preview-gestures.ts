@@ -30,6 +30,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
   const contacts = useRef(new Map<number, Point>())
   const pinchZoom = useRef(zoom)
   const [position, setPosition] = useState({ contentKey, offset: origin })
+  if (position.contentKey !== contentKey) setPosition({ contentKey, offset: origin })
   const offset = position.contentKey === contentKey ? position.offset : origin
 
   useLayoutEffect(() => {
