@@ -1,12 +1,13 @@
 .image-quality-preview {
-  --preview-height: 5.25rem;
+  --preview-height: clamp(4.375rem, 11dvh, 6.5625rem);
+  --preview-mat: #efe5df;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   block-size: var(--preview-height);
-  border-radius: var(--space-1);
+  border-radius: 0.375rem;
   overflow: clip;
-  background: var(--work-surface);
+  background: var(--preview-mat);
 }
 
 .image-quality-preview > :is(img, p) {

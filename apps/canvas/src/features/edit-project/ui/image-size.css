@@ -1,35 +1,42 @@
 .editor-image-width {
+  --size-row-gap: 0.6875rem;
   display: grid;
-  gap: var(--space-2);
 }
 
 .editor-image-width h3 {
   margin: 0;
   font-size: var(--text-meta);
+  font-weight: 760;
 }
 
 .image-mode,
 .editor-image-modes {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 0.3125rem;
 }
 
 .image-mode {
   flex-wrap: wrap;
   justify-content: space-between;
+  margin-block-start: var(--size-row-gap);
 }
 
 :is(.editor-image-modes button, .editor-image-reset) {
   display: grid;
   place-items: center;
-  inline-size: var(--control-desktop);
-  min-block-size: var(--control-desktop);
+  inline-size: var(--size-control, var(--control-primary));
+  min-block-size: var(--size-control, var(--control-primary));
   padding: 0;
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--control-primary-radius);
   background: transparent;
   color: var(--text);
+}
+
+.editor-image-reset {
+  --size-control: 1.6875rem;
+  --size-icon: 0.9375rem;
 }
 
 .editor-image-modes button[data-hovered],
@@ -43,8 +50,9 @@
 }
 
 :is(.editor-image-modes button, .editor-image-reset) svg {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
+  inline-size: var(--size-icon, 1.125rem);
+  block-size: var(--size-icon, 1.125rem);
+  stroke-width: var(--control-primary-stroke);
 }
 
 .editor-image-reset[disabled] {
@@ -55,7 +63,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-1) 0.5625rem;
-  margin-block-start: calc(var(--space-2) - 0.125rem);
+  margin-block-start: var(--size-row-gap);
 }
 
 .image-dimension {
@@ -72,7 +80,7 @@
   gap: var(--space-1);
   padding-inline: var(--space-2);
   border: 1px solid var(--line-strong);
-  border-radius: var(--space-1);
+  border-radius: 0.3125rem;
 }
 
 .image-dimension-value:focus-within {
@@ -88,8 +96,8 @@
   border: 0;
   outline: none;
   color: var(--text);
-  font-size: var(--text-control);
-  font-weight: 650;
+  font-size: var(--text-meta);
+  font-weight: 640;
   font-variant-numeric: tabular-nums;
   text-align: end;
   appearance: textfield;
@@ -104,6 +112,7 @@
 .image-dimension-value span {
   color: var(--muted);
   font-size: 0.6875rem;
+  font-weight: 640;
 }
 
 .editor-size-fields > .editor-field-error {
@@ -113,19 +122,20 @@
 .editor-image-width .percent-slider {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  row-gap: 0;
+  gap: var(--space-1) 0.4375rem;
 }
 
 .editor-image-dimensions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-block-start: -0.375rem;
+  margin-block-start: var(--space-1);
   color: var(--muted);
   font-size: 0.6875rem;
 }
 
-@media (max-width: 48rem), (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .image-dimension-value {
     --dimension-field-height: calc(var(--control-desktop) + 2px);
   }
@@ -135,7 +145,6 @@
   }
 
   :is(.editor-image-modes button, .editor-image-reset) {
-    inline-size: var(--control-touch);
-    min-block-size: var(--control-touch);
+    --size-control: var(--control-touch);
   }
 }
