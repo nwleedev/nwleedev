@@ -34,9 +34,7 @@ function getViewportCenter() {
   return (viewport?.offsetLeft ?? 0) + ((viewport?.width ?? window.innerWidth) / 2)
 }
 
-function getMenuEdge(anchor: HTMLElement | null | undefined, viewportCenter: number): MenuEdge {
-  if (!anchor) return "end"
-  const bounds = anchor.getBoundingClientRect()
+function getMenuEdge(bounds: DOMRectReadOnly, viewportCenter: number): MenuEdge {
   return (bounds.left + (bounds.width / 2)) < viewportCenter ? "start" : "end"
 }
 
@@ -57,35 +55,33 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
   }, [status])
 
   useEffect(() => {
-    if (!menuOpen) return
+    const anchor = menuAnchor?.current
+    if (!menuOpen || !anchor) return
     const viewport = window.visualViewport
     const listeners = new AbortController()
     const options = { signal: listeners.signal }
     let viewportCenter = getViewportCenter()
-    let frame: number | undefined
-    let layoutResized = false
-    const scheduleAlignment = () => {
-      if (frame !== undefined) return
-      frame = requestAnimationFrame(() => {
-        frame = undefined
-        const center = getViewportCenter()
-        if (layoutResized || center !== viewportCenter) {
-          setMenuEdge(getMenuEdge(menuAnchor?.current, center))
-        }
-        viewportCenter = center
-        layoutResized = false
-      })
+    const position = new IntersectionObserver(([entry]) => {
+      position.unobserve(anchor)
+      if (entry && !listeners.signal.aborted) {
+        setMenuEdge(getMenuEdge(entry.boundingClientRect, getViewportCenter()))
+      }
+    })
+    const observePosition = () => position.observe(anchor)
+    const onViewportChange = () => {
+      const center = getViewportCenter()
+      if (center !== viewportCenter) observePosition()
+      viewportCenter = center
     }
-    const onLayoutResize = () => {
-      layoutResized = true
-      scheduleAlignment()
-    }
-    window.addEventListener("resize", onLayoutResize, options)
-    viewport?.addEventListener("resize", scheduleAlignment, options)
-    viewport?.addEventListener("scroll", scheduleAlignment, options)
+    const resize = new ResizeObserver(observePosition)
+    resize.observe(anchor)
+    window.addEventListener("resize", observePosition, options)
+    viewport?.addEventListener("resize", onViewportChange, options)
+    viewport?.addEventListener("scroll", onViewportChange, options)
     return () => {
+      resize.disconnect()
+      position.disconnect()
       listeners.abort()
-      if (frame !== undefined) cancelAnimationFrame(frame)
     }
   }, [menuAnchor, menuOpen])
 
@@ -112,7 +108,8 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
     <div className="project-download">
       {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
         if (open) {
-          setMenuEdge(getMenuEdge(menuAnchor.current, getViewportCenter()))
+          const anchor = menuAnchor.current
+          setMenuEdge(anchor ? getMenuEdge(anchor.getBoundingClientRect(), getViewportCenter()) : "end")
           setStatus((current) => current === "requested" ? "idle" : current)
         }
         setMenuOpen(open)
@@ -121,6 +118,7 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
         </Button>
         <Popover className="project-download-menu" triggerRef={menuAnchor} containerPadding={menuViewportPadding}
+          style={{ position: "fixed" }}
           placement={menuEdge === "start" ? "bottom start" : "bottom end"}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
