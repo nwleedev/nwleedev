@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties, type RefObject } from "react"
 
+type MenuStyle = CSSProperties & { "--file-menu-available-width"?: string }
+
 const fixedMenu: CSSProperties = { position: "fixed" }
 const zoomInset = 11
 const anchorGap = 8
@@ -17,7 +19,7 @@ function within(value: number, start: number, end: number) {
   return Math.max(start, Math.min(value, end))
 }
 
-function positionInView(anchor: DOMRectReadOnly, menu: DOMRectReadOnly, viewport: VisualViewport): CSSProperties {
+function positionInView(anchor: DOMRectReadOnly, menu: DOMRectReadOnly, viewport: VisualViewport): MenuStyle {
   const left = viewport.offsetLeft + zoomInset
   const top = viewport.offsetTop + zoomInset
   const maxWidth = Math.max(0, viewport.width - (2 * zoomInset))
@@ -40,13 +42,14 @@ function positionInView(anchor: DOMRectReadOnly, menu: DOMRectReadOnly, viewport
     maxWidth,
     maxHeight,
     overflow: "auto",
+    "--file-menu-available-width": `${maxWidth}px`,
   }
 }
 
 export function useFileMenuPosition(anchorRef: RefObject<HTMLElement | null> | undefined, open: boolean) {
   const [menu, menuRef] = useState<HTMLElement | null>(null)
   const [start, setStart] = useState(false)
-  const [visiblePosition, setVisiblePosition] = useState<CSSProperties>()
+  const [visiblePosition, setVisiblePosition] = useState<MenuStyle>()
 
   useEffect(() => {
     const anchor = anchorRef?.current

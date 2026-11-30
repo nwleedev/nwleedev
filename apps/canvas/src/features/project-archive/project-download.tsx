@@ -80,7 +80,8 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
           style={menu.style} placement={menu.placement} shouldUpdatePosition={menu.shouldUpdatePosition}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
-              <Archive aria-hidden="true" />{archiveLabel}
+              <Archive aria-hidden="true" />
+              <span>{archiveLabel}</span>
             </MenuItem>
           </Menu>
         </Popover>
