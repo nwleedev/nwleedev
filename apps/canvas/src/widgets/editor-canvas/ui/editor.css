@@ -1177,17 +1177,16 @@
     padding: 14px 0 0;
   }
 
-  .editor-inspector-group:has(> .editor-image-appearance) {
-    gap: 0.4375rem;
-  }
-
   .editor-image-appearance {
-    padding-block-start: 0.375rem;
+    row-gap: 0;
   }
 
   .editor-image-opacity {
-    --opacity-input-height: var(--control-touch);
-    margin-block-start: 0;
+    --opacity-input-height: 1.625rem;
+  }
+
+  .editor-image-opacity .number-input-value {
+    min-inline-size: calc(var(--control-touch) + 1em);
   }
 
   .editor-inspector-tab-list [role="tab"] {

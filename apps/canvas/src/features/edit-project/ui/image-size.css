@@ -136,6 +136,19 @@
 
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .editor-image-width {
+    --size-reset-overlap: max(0px, calc(var(--control-touch) - 1.6875rem));
+  }
+
+  .editor-size-fields > .editor-field-error {
+    margin-inline-end: calc(var(--control-touch) + var(--space-1));
+  }
+
+  .editor-image-width .editor-image-reset {
+    margin-block-start: calc(-1 * var(--size-reset-overlap));
+    padding-block-start: var(--size-reset-overlap);
+  }
+
   .image-dimension-value {
     --dimension-field-height: calc(var(--control-desktop) + 2px);
   }
