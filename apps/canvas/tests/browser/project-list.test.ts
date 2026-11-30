@@ -524,7 +524,7 @@ test("image quality and geometry saves update that image timestamp", async (t) =
     await openInspector(page, [80, 120, 160])
 
     const beforeQuality = Date.now()
-    const quality = page.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+    const quality = page.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
     await quality.focus()
     await quality.press("ArrowLeft")
     const qualitySaved = await waitForSavedValue(page, initial.id, "quality", 99)

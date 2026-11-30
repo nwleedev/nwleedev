@@ -211,7 +211,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
                 }}>
                   {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
                 </RadioChoices>
-                <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality}
+                <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality} formatValue={String}
                   isDisabled={format !== "jpg"} onChange={setQuality} />
                 {format === "jpg" && <p className="image-export-jpg-note">손실 압축으로 화질이 낮아질 수 있습니다.</p>}
               </div>

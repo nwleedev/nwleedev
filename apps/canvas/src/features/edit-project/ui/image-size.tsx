@@ -13,7 +13,7 @@ import "./image-size.css"
 
 const fullScale = 100
 const minimumWidth = 1
-const sliderHeadroom = 2
+const defaultMaximumRatio = 250
 const ratioStep = 0.01
 const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
 const resizeOptions = [
@@ -133,8 +133,8 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
         {mode === "crop" ? "현재 치수 이하의 양수를 입력해 주세요." : "1px 이상의 값을 입력해 주세요."}
       </p>}
     </div>
-    <PercentSlider isDisabled={mode === "crop"} label="배치 비율" value={Math.max(minimum, draft ?? percent)} minValue={minimum} maxValue={Math.max(fullScale * sliderHeadroom, Math.ceil(percent / fullScale) * fullScale + fullScale)}
-      step={ratioStep} formatValue={dimensions.format}
+    <PercentSlider isDisabled={mode === "crop"} label="배치 비율" value={Math.max(minimum, draft ?? percent)} minValue={minimum} maxValue={Math.max(defaultMaximumRatio, Math.ceil(percent / fullScale) * fullScale + fullScale)}
+      step={ratioStep} formatValue={(value) => `${dimensions.format(value)}%`}
       onChange={setDraft} onChangeEnd={(value) => {
         const result = saveWidth(widthAtRatio(value))
         if (result) void result.finally(() => setDraft(undefined))
@@ -148,6 +148,7 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
     </PercentSlider>
     <div className="editor-image-dimensions">
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
+      <span aria-hidden="true">/</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
   </section>

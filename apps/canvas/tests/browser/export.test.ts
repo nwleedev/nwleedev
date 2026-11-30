@@ -454,7 +454,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   const cropped = await sampleRight()
   assert.ok(cropped.color[0] > cropped.color[2], JSON.stringify(cropped.color))
 
-  const quality = inspector.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+  const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
   await quality.press("Home")
   assert.equal(await quality.inputValue(), "0")
   await page.waitForFunction(({ label, source }) => {
@@ -497,7 +497,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
 test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async (t) => {
   const page = await openEditor(t)
   const inspector = await openPhotoProperties(page)
-  const quality = inspector.getByRole("slider", { name: "이 이미지의 JPG 품질", exact: true })
+  const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
   const originalQuality = await quality.inputValue()
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -513,6 +513,7 @@ test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 �
     for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
     await panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
     await panel.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
     return Buffer.concat(chunks)
   }
 

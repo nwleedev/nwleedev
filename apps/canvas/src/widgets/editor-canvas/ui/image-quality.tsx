@@ -16,7 +16,7 @@ export function ImageQuality({ placement, original }: ImageQualityProps) {
 
   return (
     <div className="editor-image-quality">
-      <PercentSlider label="이 이미지의 JPG 품질" minValue={0} value={value}
+      <PercentSlider label="이미지별 JPG 품질" minValue={0} value={value} formatValue={String}
         onChange={showQuality} onChangeEnd={saveQuality} />
       <ImageQualityPreview original={source} width={placement.width}
         height={placement.height} quality={preview / maximumQuality} crop={placement.crop} />

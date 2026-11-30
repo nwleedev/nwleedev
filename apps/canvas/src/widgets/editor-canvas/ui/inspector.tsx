@@ -92,7 +92,7 @@ function InspectorHeading({ close, closeRef, children }: InspectorHeadingProps) 
     {original && <SelectionSummary key={original.id} asset={original} />}
     <div className="editor-inspector-actions">
       {children}
-      <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
+      <IconButton ref={closeRef} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={close}>
         <X aria-hidden="true" />
       </IconButton>
     </div>
