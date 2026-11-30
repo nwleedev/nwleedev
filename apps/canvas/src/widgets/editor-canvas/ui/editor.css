@@ -1329,22 +1329,27 @@
     }
   }
 
+  .editor-inspector-subview {
+    position: absolute;
+    inset-block-start: var(--inspector-header-height);
+    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
+    inset-inline: var(--inspector-padding);
+  }
+
   @container zoomed-inspector (width < 7.5rem) {
     .editor-inspector[data-page-zoomed] > .sheet-handle {
       inset-block-start: var(--inspector-grip-offset);
       block-size: var(--sheet-handle-size);
     }
 
-    .editor-inspector-tabs {
+    .editor-inspector-tabs,
+    .editor-inspector-subview {
       margin-block-start: max(0px, calc(var(--inspector-grip-offset) + var(--sheet-handle-size) - var(--inspector-header-height)));
     }
-  }
 
-  .editor-inspector-subview {
-    position: absolute;
-    inset-block-start: var(--inspector-header-height);
-    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
-    inset-inline: var(--inspector-padding);
+    .editor-inspector-subview {
+      inset-inline: min(var(--inspector-padding), 5cqi);
+    }
   }
 
   .editor-inspector-subview:empty {

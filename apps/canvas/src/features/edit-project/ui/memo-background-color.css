@@ -78,6 +78,7 @@
 }
 
 .memo-color-dialog[data-in-sheet="true"] {
+  container: memo-colors / inline-size;
   align-content: start;
   block-size: 100%;
   overflow-y: auto;
@@ -118,6 +119,7 @@
 }
 
 .memo-color-dialog[data-in-sheet="true"] .memo-color-heading button {
+  flex: none;
   inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
 }
@@ -126,6 +128,27 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
+}
+
+.memo-color-dialog[data-in-sheet="true"] .memo-color-swatches {
+  --memo-swatch-width: max(var(--control-touch), calc(100% / 3 - var(--space-2)));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--memo-swatch-width)), 1fr));
+}
+
+@container memo-colors (inline-size < 6rem) {
+  .memo-color-heading {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+  }
+
+  .memo-color-dialog[data-in-sheet="true"] .memo-color-field .control-field {
+    padding-inline: var(--space-1);
+  }
+
+  .memo-color-status {
+    overflow-wrap: anywhere;
+  }
 }
 
 .memo-color-swatches .react-aria-ColorSwatchPickerItem {
