@@ -1,4 +1,4 @@
-:is(.image-export-modal, .export-bottom-sheet-modal) {
+:is(.image-export-modal, .export-bottom-sheet-modal, .image-export-limits-popover) {
   --export-panel-surface: #fffcf8;
 }
 
@@ -215,12 +215,12 @@
 .image-export-limits-popover {
   z-index: 9;
   box-sizing: border-box;
-  inline-size: min(21rem, calc(100dvw - var(--space-8)));
+  inline-size: min(15.25rem, calc(100dvw - var(--space-8)));
   max-block-size: calc(100dvh - var(--space-4));
   overflow: auto;
-  padding: var(--space-4);
-  border-radius: var(--preview-radius);
-  background: var(--surface);
+  padding: var(--space-3);
+  border-radius: calc(var(--control-radius) + 0.0625rem);
+  background: var(--export-panel-surface);
   color: var(--text);
   box-shadow: 0 0.5rem 1.5rem rgb(33 29 32 / 20%);
   font-size: var(--text-control);
@@ -228,6 +228,21 @@
 
 .image-export-limits-dialog {
   outline: none;
+}
+
+.image-export-limits-dialog .panel-heading {
+  margin-block-end: calc(var(--space-2) + 0.1875rem);
+}
+
+.image-export-limits-dialog .panel-heading button {
+  --limits-close-size: calc(var(--control-desktop) + 0.125rem);
+  min-inline-size: var(--limits-close-size);
+  min-block-size: var(--limits-close-size);
+}
+
+.image-export-limits-dialog .panel-heading svg {
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .image-export-limit-list {

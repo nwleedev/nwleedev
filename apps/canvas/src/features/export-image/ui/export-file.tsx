@@ -1,7 +1,7 @@
 import { Info, LoaderCircle } from "lucide-react"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Popover } from "react-aria-components/Popover"
-import type { Ref } from "react"
+import type { ReactNode, RefObject } from "react"
 
 import type { Rect } from "@/entities/project"
 import { maximumExportBytes, maximumExportDimension, maximumExportPixels } from "@/shared/export"
@@ -12,16 +12,18 @@ type ExportFileProps = {
   bounds?: Rect
   bytes?: number
   calculating: boolean
-  openLimits?: () => void
-  limitsTrigger?: Ref<HTMLButtonElement>
+  children: ReactNode
 }
 
-type ExportLimitsProps = Pick<ExportFileProps, "bounds" | "bytes" | "calculating">
+type ExportLimitListProps = Pick<ExportFileProps, "bounds" | "bytes" | "calculating">
+type ExportLimitsProps = ExportLimitListProps & { anchor: RefObject<HTMLElement | null> }
 
 const applicationExtension = ".nwlee."
 const number = new Intl.NumberFormat("ko-KR")
+const limitsGap = 11
+const limitsViewportInset = 14
 
-export function ExportFile({ filename, bounds, bytes, calculating, openLimits, limitsTrigger }: ExportFileProps) {
+export function ExportFile({ filename, bounds, bytes, calculating, children }: ExportFileProps) {
   const extensionStart = filename.lastIndexOf(applicationExtension)
 
   return (
@@ -30,10 +32,7 @@ export function ExportFile({ filename, bounds, bytes, calculating, openLimits, l
         <span className="image-export-filename-stem" aria-hidden="true">{filename.slice(0, extensionStart)}</span>
         <span className="image-export-filename-extension" aria-hidden="true">{filename.slice(extensionStart)}</span>
       </div>
-      {openLimits ? (
-        <IconButton ref={limitsTrigger} className="image-export-limits" aria-label="한도 상세"
-          onPress={openLimits}><Info aria-hidden="true" /></IconButton>
-      ) : <ExportLimits bounds={bounds} bytes={bytes} calculating={calculating} />}
+      {children}
       <div className="image-export-metadata">
         {bounds && <>
           <span className="image-export-detailed-metadata">{bounds.width} × {bounds.height} px</span>
@@ -52,13 +51,14 @@ export function ExportFile({ filename, bounds, bytes, calculating, openLimits, l
   )
 }
 
-function ExportLimits({ bounds, bytes, calculating }: ExportLimitsProps) {
+export function ExportLimits({ anchor, bounds, bytes, calculating }: ExportLimitsProps) {
   return (
     <DialogTrigger>
       <IconButton className="image-export-limits" aria-label="한도 상세"><Info aria-hidden="true" /></IconButton>
-      <Popover className="image-export-limits-popover" placement="top end">
+      <Popover className="image-export-limits-popover" triggerRef={anchor} placement="start bottom"
+        offset={limitsGap} crossOffset={-limitsViewportInset} containerPadding={limitsViewportInset}>
         <Dialog className="image-export-limits-dialog" aria-label="한도 상세">
-          <PanelHeading title="한도 상세" close="dialog" autoFocus />
+          <PanelHeading title="한도 상세" close="dialog" closeIcon="back" autoFocus />
           <ExportLimitList bounds={bounds} bytes={bytes} calculating={calculating} />
         </Dialog>
       </Popover>
@@ -66,7 +66,7 @@ function ExportLimits({ bounds, bytes, calculating }: ExportLimitsProps) {
   )
 }
 
-export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitsProps) {
+export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitListProps) {
   const dimensionLimit = number.format(maximumExportDimension)
   const dimensions = bounds ? `${number.format(bounds.width)} × ${number.format(bounds.height)} px` : "없음"
   const pixels = bounds ? number.format(bounds.width * bounds.height) : "없음"

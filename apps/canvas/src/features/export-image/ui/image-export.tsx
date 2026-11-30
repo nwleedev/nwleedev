@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleAlert, Download, TriangleAlert } from "lucide-react"
+import { ChevronLeft, CircleAlert, Download, Info, TriangleAlert } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -19,7 +19,7 @@ import {
 import { exportRequestFormat } from "../model/export-quality"
 import { usePreview } from "../model/use-preview"
 import { ExportBottomSheet } from "./export-bottom-sheet"
-import { ExportFile, ExportLimitList } from "./export-file"
+import { ExportFile, ExportLimitList, ExportLimits } from "./export-file"
 import { ExportOffcanvas } from "./export-offcanvas"
 import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
@@ -85,6 +85,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
   const [quality, setQuality] = useState(maximumQuality)
   const [rangeOpen, setRangeOpen] = useState(false)
   const [showLimits, setShowLimits] = useState(false)
+  const panel = useRef<HTMLElement>(null)
   const limitsTrigger = useRef<HTMLButtonElement>(null)
   const limitsBack = useRef<HTMLButtonElement>(null)
   const restoreLimitsFocus = useRef(false)
@@ -185,7 +186,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
 
   const Panel = desktop ? ExportOffcanvas : ExportBottomSheet
   return <Panel close={close} labelledBy={titleId} onDetailEscape={limitsOpen ? closeLimits : undefined}>
-    <section id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
+    <section ref={panel} id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
         <PanelHeading title={limitsOpen ? "파일 한도 상세" : "이미지 내보내기"} titleId={titleId}
           close="dialog" closeLabel="이미지 내보내기 닫기" autoFocus>
@@ -217,8 +218,12 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
               </div>
             </div>
             <footer className="image-export-footer">
-              <ExportFile filename={filename} bounds={bounds} bytes={output?.size} calculating={calculating}
-                openLimits={desktop ? undefined : () => setShowLimits(true)} limitsTrigger={desktop ? undefined : limitsTrigger} />
+              <ExportFile filename={filename} bounds={bounds} bytes={output?.size} calculating={calculating}>
+                {desktop ? <ExportLimits anchor={panel} bounds={bounds} bytes={output?.size} calculating={calculating} /> :
+                  <IconButton ref={limitsTrigger} className="image-export-limits" aria-label="한도 상세" onPress={() => setShowLimits(true)}>
+                    <Info aria-hidden="true" />
+                  </IconButton>}
+              </ExportFile>
               <div className="image-export-notices">
                 <p role="alert">{clippedMemo && <><TriangleAlert aria-hidden="true" />메모가 일부 잘립니다.</>}</p>
                 <p role={bounds ? "alert" : undefined}>{notice && <><CircleAlert aria-hidden="true" />{notice}</>}</p>
