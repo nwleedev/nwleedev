@@ -72,8 +72,9 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     const wheel = (event: WheelEvent) => {
       const { deltaMode, deltaY } = event
       if (deltaY === 0) return
-      event.preventDefault()
-      if (pinch.active && (event.ctrlKey || event.metaKey)) return
+      const browserZoom = event.ctrlKey || event.metaKey
+      if (browserZoom && event.cancelable) event.preventDefault()
+      if (browserZoom && pinch.active) return
       const unit = wheelUnitInPixels(deltaMode, pageSize)
       scaleRange(Math.exp(-deltaY * unit * wheelRate))
     }

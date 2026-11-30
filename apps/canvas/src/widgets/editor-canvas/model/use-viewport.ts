@@ -202,15 +202,17 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function wheel(event: WheelEvent) {
-    event.preventDefault()
-    if (pinch.current?.active && (event.ctrlKey || event.metaKey)) return
+    const browserZoom = event.ctrlKey || event.metaKey
+    if (browserZoom && event.cancelable) event.preventDefault()
+    if (browserZoom && pinch.current?.active) return
     const { deltaMode } = event
     const unit = wheelUnitInPixels(deltaMode, () => stage.current?.height() ?? 1)
     if (!isWheelZoom(event, deltaMode)) {
       setView((current) => ({ ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit }))
       return
     }
-    const point = local(event)
+    const point = stage.current?.getPointerPosition()
+    if (!point) return
     const factor = Math.exp(-event.deltaY * unit * wheelRate)
     setView((current) => scaled(current, point, factor))
   }

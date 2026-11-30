@@ -565,6 +565,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 미리보기와 설정 본문의 스크롤 분리, 합성 핀치의 브라우저 확대 결과는 [미리보기 방향키와 트랙패드 확대의 대안 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#미리보기-방향키와-트랙패드-확대의-대안-검증)에서 확인한다.
 
+일반 휠의 변경 범위와 트랙패드 핀치에서 남은 기본 동작 취소는 [데스크톱 일반 휠의 기본 동작](docs/designs/image-annotation-canvas-2cb1ec/plan.md#데스크톱-일반-휠의-기본-동작)에 기록했다.
+
 터치와 키보드로 저장 버튼에서 미리보기로 돌아오는 검증은 [모바일 내보내기 저장 후 미리보기 복귀 시나리오](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-내보내기-저장-후-미리보기-복귀-시나리오)에 기록했다.
 
 다른 탭에서 이미지 너비를 바꿨다가 되돌릴 때에도 이전 시점은 복원되지 않는다. [내보내기 미리보기의 배율과 시점 초기화](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-미리보기의-배율과-시점-초기화)
