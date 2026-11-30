@@ -122,7 +122,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
               </ColorSwatchPickerItem>)}
             </ColorSwatchPicker>
             <TextField className="memo-color-field" isInvalid={invalid} value={draft ?? displayedColor} onChange={setDraft}>
-              <Label>색상 코드</Label>
+              <Label>색 코드</Label>
               <Input className="control-field" placeholder="#RRGGBB" onBlur={commitDraft} onKeyDown={(event) => {
                 if (event.key === "Enter") commitDraft()
               }} />

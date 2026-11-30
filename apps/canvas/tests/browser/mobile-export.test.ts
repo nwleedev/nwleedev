@@ -324,7 +324,7 @@ test("모바일 내보내기 시트를 펼쳐도 미리보기 높이가 유지�
   await detail.waitFor()
   assert.equal(await detail.getByRole("heading", { name: "파일 한도 상세" }).count(), 1)
   assert.equal(await detail.getByRole("radiogroup", { name: "파일 형식" }).count(), 0)
-  for (const name of ["출력 치수", "출력 픽셀 수", "파일 용량"]) {
+  for (const name of ["출력 치수", "총 픽셀 수", "파일 용량"]) {
     assert.equal(await detail.getByText(name, { exact: true }).isVisible(), true)
   }
   const back = detail.getByRole("button", { name: "내보내기 설정으로 돌아가기" })
@@ -685,7 +685,7 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
   await panel.getByRole("tab", { name: "메모", exact: true }).tap()
   await panel.getByRole("button", { name: "메모 배경색", exact: true }).tap()
   const code = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-    .getByRole("textbox", { name: "색상 코드", exact: true })
+    .getByRole("textbox", { name: "색 코드", exact: true })
   await code.fill("#2A6BCD")
   await code.press("Tab")
   await page.keyboard.press("Escape")

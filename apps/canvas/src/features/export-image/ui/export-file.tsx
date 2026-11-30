@@ -68,17 +68,24 @@ function ExportLimits({ bounds, bytes, calculating }: ExportLimitsProps) {
 export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitsProps) {
   const dimensionLimit = number.format(maximumExportDimension)
   const dimensions = bounds ? `${number.format(bounds.width)} × ${number.format(bounds.height)} px` : "없음"
-  const pixels = bounds ? `${number.format(bounds.width * bounds.height)}픽셀` : "없음"
-  const capacity = bytes === undefined ? (calculating ? "계산 중" : "없음") : `${number.format(bytes)}바이트`
+  const pixels = bounds ? number.format(bounds.width * bounds.height) : "없음"
+  const capacity = bytes === undefined ? (calculating ? "계산 중" : "없음") : `${number.format(bytes)} 바이트`
+  const capacityLimit = number.format(maximumExportBytes / (1024 ** 2))
 
   return (
     <dl className="image-export-limit-list">
-      <dt>출력 치수</dt>
-      <dd>{dimensions}<span>최대 {dimensionLimit} × {dimensionLimit} px</span></dd>
-      <dt>출력 픽셀 수</dt>
-      <dd>{pixels}<span>최대 {number.format(maximumExportPixels)}픽셀</span></dd>
-      <dt>파일 용량</dt>
-      <dd>{capacity}<span>최대 {number.format(maximumExportBytes)}바이트</span></dd>
+      <div>
+        <dt>출력 치수</dt>
+        <dd>{dimensions} / 각 {dimensionLimit} px</dd>
+      </div>
+      <div>
+        <dt>총 픽셀 수</dt>
+        <dd>{pixels} / {number.format(maximumExportPixels)}</dd>
+      </div>
+      <div>
+        <dt>파일 용량</dt>
+        <dd>{capacity} / {capacityLimit} MiB</dd>
+      </div>
     </dl>
   )
 }

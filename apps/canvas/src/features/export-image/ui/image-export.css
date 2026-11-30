@@ -214,8 +214,9 @@
 
 .image-export-limit-list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
   margin: 0;
+  font-size: var(--text-meta);
 }
 
 .image-export-limit-list dt {
@@ -223,14 +224,7 @@
 }
 
 .image-export-limit-list dd {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  margin: 0 0 var(--space-2);
-}
-
-.image-export-limit-list dd span {
+  margin: 0.125rem 0 0;
   color: var(--muted);
 }
 

@@ -376,7 +376,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
     async (inspector: Locator) => {
       await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
       const color = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-      const code = color.getByRole("textbox", { name: "색상 코드", exact: true })
+      const code = color.getByRole("textbox", { name: "색 코드", exact: true })
       await code.fill("#2A6BCD")
       await code.press("Tab")
       await page.keyboard.press("Escape")
@@ -660,7 +660,7 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
   await opacity.press("Enter")
   await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
   const code = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-    .getByRole("textbox", { name: "색상 코드", exact: true })
+    .getByRole("textbox", { name: "색 코드", exact: true })
   await code.fill("#2A6BCD")
   await code.press("Tab")
   await page.keyboard.press("Escape")

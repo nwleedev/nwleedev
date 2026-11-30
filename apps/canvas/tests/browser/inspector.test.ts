@@ -798,7 +798,7 @@ test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시�
   const trigger = panel.getByRole("button", { name: "메모 배경색", exact: true })
   await trigger.click()
   const picker = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-  const code = picker.getByRole("textbox", { name: "색상 코드", exact: true })
+  const code = picker.getByRole("textbox", { name: "색 코드", exact: true })
   await code.fill("#2A6BCD")
   await code.press("Tab")
   await page.keyboard.press("Escape")
