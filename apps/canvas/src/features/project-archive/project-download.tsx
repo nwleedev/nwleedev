@@ -9,6 +9,7 @@ import { downloadBlob, downloadName } from "@/shared/download"
 
 import { usePrepareArchive } from "./archive-context"
 import { ArchiveLimitExceeded, maxOriginals, OriginalCountExceeded } from "./model/limits"
+import { useFileMenuPosition } from "./use-file-menu-position"
 import "./project-download.css"
 
 type ProjectDownloadProps = {
@@ -17,7 +18,6 @@ type ProjectDownloadProps = {
 }
 
 type DownloadStatus = "idle" | "pending" | "failed" | "too-many-images" | "limit-exceeded" | "requested"
-type MenuEdge = "start" | "end"
 
 const downloadErrors = {
   failed: "편집용 ZIP을 저장하지 못했습니다.",
@@ -29,21 +29,12 @@ const downloadNoticeDuration = 2400
 const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
-function getViewportCenter() {
-  const viewport = window.visualViewport
-  return (viewport?.offsetLeft ?? 0) + ((viewport?.width ?? window.innerWidth) / 2)
-}
-
-function getMenuEdge(bounds: DOMRectReadOnly, viewportCenter: number): MenuEdge {
-  return (bounds.left + (bounds.width / 2)) < viewportCenter ? "start" : "end"
-}
-
 export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadProps) {
   const prepare = usePrepareArchive()
   const trigger = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<DownloadStatus>("idle")
   const [menuOpen, setMenuOpen] = useState(false)
-  const [menuEdge, setMenuEdge] = useState<MenuEdge>("end")
+  const menu = useFileMenuPosition(menuAnchor, menuOpen)
   const pending = status === "pending"
   const error = (status === "failed" || status === "too-many-images" || status === "limit-exceeded")
     ? downloadErrors[status] : undefined
@@ -53,37 +44,6 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
     const timer = window.setTimeout(() => setStatus("idle"), downloadNoticeDuration)
     return () => window.clearTimeout(timer)
   }, [status])
-
-  useEffect(() => {
-    const anchor = menuAnchor?.current
-    if (!menuOpen || !anchor) return
-    const viewport = window.visualViewport
-    const listeners = new AbortController()
-    const options = { signal: listeners.signal }
-    let viewportCenter = getViewportCenter()
-    const position = new IntersectionObserver(([entry]) => {
-      position.unobserve(anchor)
-      if (entry && !listeners.signal.aborted) {
-        setMenuEdge(getMenuEdge(entry.boundingClientRect, getViewportCenter()))
-      }
-    })
-    const observePosition = () => position.observe(anchor)
-    const onViewportChange = () => {
-      const center = getViewportCenter()
-      if (center !== viewportCenter) observePosition()
-      viewportCenter = center
-    }
-    const resize = new ResizeObserver(observePosition)
-    resize.observe(anchor)
-    window.addEventListener("resize", observePosition, options)
-    viewport?.addEventListener("resize", onViewportChange, options)
-    viewport?.addEventListener("scroll", onViewportChange, options)
-    return () => {
-      resize.disconnect()
-      position.disconnect()
-      listeners.abort()
-    }
-  }, [menuAnchor, menuOpen])
 
   async function download() {
     setStatus("pending")
@@ -108,8 +68,7 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
     <div className="project-download">
       {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
         if (open) {
-          const anchor = menuAnchor.current
-          setMenuEdge(anchor ? getMenuEdge(anchor.getBoundingClientRect(), getViewportCenter()) : "end")
+          menu.prepareToOpen()
           setStatus((current) => current === "requested" ? "idle" : current)
         }
         setMenuOpen(open)
@@ -117,9 +76,8 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
         <Button ref={trigger} className="project-download-menu-trigger" type="button" aria-label="파일 메뉴" isPending={pending}>
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
         </Button>
-        <Popover className="project-download-menu" triggerRef={menuAnchor} containerPadding={menuViewportPadding}
-          style={{ position: "fixed" }}
-          placement={menuEdge === "start" ? "bottom start" : "bottom end"}>
+        <Popover ref={menu.menuRef} className="project-download-menu" triggerRef={menuAnchor} containerPadding={menuViewportPadding}
+          style={menu.style} placement={menu.placement} shouldUpdatePosition={menu.shouldUpdatePosition}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
               <Archive aria-hidden="true" />{archiveLabel}
