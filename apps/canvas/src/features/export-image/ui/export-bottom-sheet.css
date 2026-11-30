@@ -112,6 +112,10 @@
   container: export-body / inline-size;
 }
 
+.export-bottom-sheet-dialog .image-export-scroll[data-preview-navigation] {
+  overflow-y: hidden;
+}
+
 .image-export-scroll-end {
   display: block;
   block-size: 1px;
@@ -185,7 +189,7 @@
       display: contents;
     }
 
-    .export-bottom-sheet-dialog .image-export-preview-slot {
+    .export-bottom-sheet-dialog .image-export-layout .export-preview {
       grid-area: 1 / 1 / span 2;
       align-self: start;
     }

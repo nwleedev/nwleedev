@@ -74,10 +74,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
     const gesture = pinch.current
     const [first, second] = active.values()
     const other = first === next ? second : first
-    if (!gesture || !other) {
-      translate(next.x - previous.x, next.y - previous.y)
-      return
-    }
+    if (!gesture || !other) return
 
     const start = midpoint(previous, other)
     const end = midpoint(next, other)

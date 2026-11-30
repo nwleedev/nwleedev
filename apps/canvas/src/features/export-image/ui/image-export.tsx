@@ -201,49 +201,39 @@ function ImageExportDialog({ document, close, desktop, memoBodies, applied, draf
           )}
         </PanelHeading>
         <ExportScroll mobile={!desktop} hidden={limitsOpen}>
-          <div className="image-export-preview-host">
-            <ExportPreview url={previewImage?.url} loading={previewLoading} retry={retryPreview}
-              format={previewImage?.request.format ?? format}
-              aspectRatio={previewBounds ? previewBounds.width / previewBounds.height : defaultPreviewAspect}
-              mobile={!desktop}
-              onOpenRange={desktop && sourceBounds ? openRangeEditor : undefined}
-              onResetRange={desktop && applied ? () => updateView({ type: "reset" }) : undefined} />
+          <ExportPreview url={previewImage?.url} loading={previewLoading} retry={retryPreview}
+            format={previewImage?.request.format ?? format}
+            aspectRatio={previewBounds ? previewBounds.width / previewBounds.height : defaultPreviewAspect}
+            mobile={!desktop}
+            onOpenRange={desktop && sourceBounds ? openRangeEditor : undefined}
+            onResetRange={desktop && applied ? () => updateView({ type: "reset" }) : undefined} />
+          <div className="image-export-controls">
+            <RadioChoices label="파일 형식" value={format} onChange={(value) => {
+              const next = (Object.keys(formats) as ExportFormat[]).find((key) => key === value)
+              if (next) setFormat(next)
+            }}>
+              {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
+            </RadioChoices>
+            <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality} formatValue={String}
+              isDisabled={format !== "jpg"} onChange={setQuality} />
+            {format === "jpg" && <p className="image-export-jpg-note">손실 압축으로 화질이 낮아질 수 있습니다.</p>}
           </div>
-          <div className="image-export-scroll" role="region" aria-label="내보내기 설정" tabIndex={0}>
-            <div className="image-export-layout">
-              <div className="image-export-settings">
-                <div className="image-export-preview-slot" aria-hidden="true" />
-                <div className="image-export-controls">
-                  <RadioChoices label="파일 형식" value={format} onChange={(value) => {
-                    const next = (Object.keys(formats) as ExportFormat[]).find((key) => key === value)
-                    if (next) setFormat(next)
-                  }}>
-                    {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
-                  </RadioChoices>
-                  <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality} formatValue={String}
-                    isDisabled={format !== "jpg"} onChange={setQuality} />
-                  {format === "jpg" && <p className="image-export-jpg-note">손실 압축으로 화질이 낮아질 수 있습니다.</p>}
-                </div>
-              </div>
-              <footer className="image-export-footer">
-                <ExportFile filename={filename} bounds={bounds} bytes={output?.size} calculating={calculating}>
-                  {desktop ? <ExportLimits anchor={panel} bounds={bounds} bytes={output?.size} calculating={calculating} /> :
-                    <IconButton ref={limitsTrigger} className="image-export-limits" aria-label="한도 상세" onPress={() => setShowLimits(true)}>
-                      <Info aria-hidden="true" />
-                    </IconButton>}
-                </ExportFile>
-                <div className="image-export-notices">
-                  <p role="alert">{clippedMemo && <><TriangleAlert aria-hidden="true" />메모가 일부 잘립니다.</>}</p>
-                  <p role={bounds ? "alert" : undefined}>{notice && <><CircleAlert aria-hidden="true" />{notice}</>}</p>
-                </div>
-                <Button className="image-export-save" type="button" isDisabled={!output || tooLarge} onPress={saveImage}>
-                  <Download aria-hidden="true" />
-                  이미지 저장
-                </Button>
-              </footer>
+          <footer className="image-export-footer">
+            <ExportFile filename={filename} bounds={bounds} bytes={output?.size} calculating={calculating}>
+              {desktop ? <ExportLimits anchor={panel} bounds={bounds} bytes={output?.size} calculating={calculating} /> :
+                <IconButton ref={limitsTrigger} className="image-export-limits" aria-label="한도 상세" onPress={() => setShowLimits(true)}>
+                  <Info aria-hidden="true" />
+                </IconButton>}
+            </ExportFile>
+            <div className="image-export-notices">
+              <p role="alert">{clippedMemo && <><TriangleAlert aria-hidden="true" />메모가 일부 잘립니다.</>}</p>
+              <p role={bounds ? "alert" : undefined}>{notice && <><CircleAlert aria-hidden="true" />{notice}</>}</p>
             </div>
-            {!desktop && <span className="image-export-scroll-end" aria-hidden="true" />}
-          </div>
+            <Button className="image-export-save" type="button" isDisabled={!output || tooLarge} onPress={saveImage}>
+              <Download aria-hidden="true" />
+              이미지 저장
+            </Button>
+          </footer>
         </ExportScroll>
         {limitsOpen && <section className="image-export-limit-screen" aria-label="파일 한도 상세">
           <ExportLimitList bounds={bounds} bytes={output?.size} calculating={calculating} />
