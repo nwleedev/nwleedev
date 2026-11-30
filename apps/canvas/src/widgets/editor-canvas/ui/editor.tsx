@@ -41,6 +41,7 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
         onPress={onPress}
       >
         <ImageDown aria-hidden="true" />
+        <span className="editor-file-label">내보내기</span>
       </IconButton>
       <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
     </TooltipTrigger>

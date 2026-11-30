@@ -1,4 +1,4 @@
-import { House } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
@@ -8,7 +8,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   return (
     <div className="editor-header-tools">
       <Link to="/" aria-label="프로젝트 목록" title="프로젝트 목록">
-        <House className="editor-home-icon" aria-hidden="true" />
+        <ArrowLeft className="editor-back-icon" aria-hidden="true" />
       </Link>
       {children}
     </div>

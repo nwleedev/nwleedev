@@ -1,7 +1,8 @@
-import { Check, CircleAlert, Ellipsis, FileArchive, LoaderCircle } from "lucide-react"
+import { Archive, Check, CircleAlert, Ellipsis, LoaderCircle } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu"
 import { Popover } from "react-aria-components/Popover"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
 import { downloadBlob, downloadName } from "@/shared/download"
@@ -101,14 +102,17 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
           placement={menuEdge === "start" ? "bottom start" : "bottom end"}>
           <Menu aria-label="파일 메뉴">
             <MenuItem textValue={archiveLabel} onAction={() => void download()}>
-              <FileArchive aria-hidden="true" />{archiveLabel}
+              <Archive aria-hidden="true" />{archiveLabel}
             </MenuItem>
           </Menu>
         </Popover>
-      </MenuTrigger> : <Button ref={trigger} className="project-download-button" type="button" isPending={pending} onPress={() => void download()}>
-        {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <FileArchive aria-hidden="true" />}
-        <span>{archiveLabel}</span>
-      </Button>}
+      </MenuTrigger> : <TooltipTrigger>
+        <Button ref={trigger} className="project-download-button" type="button"
+          aria-label={archiveLabel} isPending={pending} onPress={() => void download()}>
+          {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Archive aria-hidden="true" />}
+        </Button>
+        <Tooltip className="control-tooltip">{archiveLabel}</Tooltip>
+      </TooltipTrigger>}
       <div className="project-download-status">
         <span role="status" className="project-download-pending">{pending && "편집용 ZIP 준비 중"}</span>
         {error && <div className="project-download-error">

@@ -16,6 +16,13 @@
   white-space: nowrap;
 }
 
+.project-download .project-download-button {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-desktop);
+  padding-inline: 0;
+}
+
 .project-download .project-download-menu-trigger {
   justify-content: center;
   min-inline-size: var(--control-touch);

@@ -130,7 +130,7 @@
   padding: 0;
 }
 
-.editor-home-icon,
+.editor-back-icon,
 .editor-archive-slot svg,
 .image-export-trigger svg {
   inline-size: 1.125rem;
@@ -283,15 +283,20 @@
 }
 
 .editor-file-actions .image-export-trigger {
-  display: grid;
-  place-items: center;
-  inline-size: var(--control-desktop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  inline-size: auto;
   min-block-size: var(--control-desktop);
-  padding: 0;
+  padding-inline: var(--space-2);
   border: 0;
   border-radius: var(--control-radius);
   background: var(--accent);
   color: var(--on-accent);
+  font-size: var(--text-control);
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .editor-file-actions .project-download :is(.project-download-button, .project-download-menu-trigger) {
@@ -687,6 +692,11 @@
   .editor-header .image-export-trigger {
     inline-size: var(--control-touch);
     min-block-size: var(--control-touch);
+    padding-inline: 0;
+  }
+
+  .editor-file-label {
+    display: none;
   }
 
   .editor-header .project-title-edit-action:not([hidden]) {
@@ -800,17 +810,6 @@
   }
 
 
-
-  @container mobile-editor (width <= 15rem) {
-
-    .editor-archive-slot .archive-download-label {
-      display: inline;
-    }
-
-    .editor-archive-slot .archive-download-compact {
-      display: none;
-    }
-  }
 
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr);
