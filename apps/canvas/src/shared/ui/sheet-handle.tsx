@@ -25,6 +25,7 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     function updateViewport() {
       if (!element || !viewport) return
       const bottom = Math.max(0, window.innerHeight - (viewport.offsetTop + viewport.height))
+      element.toggleAttribute("data-page-zoomed", viewport.scale > 1)
       element.style.setProperty("--sheet-viewport", `${viewport.height}px`)
       element.style.setProperty("--sheet-offset", `${bottom}px`)
     }
@@ -34,6 +35,7 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     return () => {
       viewport?.removeEventListener("resize", updateViewport)
       viewport?.removeEventListener("scroll", updateViewport)
+      element.removeAttribute("data-page-zoomed")
       element.style.removeProperty("--sheet-viewport")
       element.style.removeProperty("--sheet-offset")
       element.style.removeProperty("--sheet-drag-offset")

@@ -1364,6 +1364,12 @@
         calc(50vw + var(--inspector-grip-width) / 2 + var(--space-2)));
     }
   }
+
+  @media (orientation: portrait), (width < 580px) {
+    .editor-workspace > .editor-inspector[data-open="true"][data-page-zoomed] {
+      --sheet-resting-height: calc(var(--sheet-available-height) * 0.55);
+    }
+  }
 }
 
 .canvas-memo-editor {

@@ -58,13 +58,24 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
     viewport.fit(() => {
       if (!container.current || !topOverlay.current) return undefined
       const canvas = container.current.getBoundingClientRect()
-      const topInset = Math.max(0, topOverlay.current.getBoundingClientRect().bottom - canvas.top)
+      let left = canvas.left
+      let right = canvas.right
+      let top = Math.max(canvas.top, topOverlay.current.getBoundingClientRect().bottom)
+      let bottom = canvas.bottom
+      const visible = window.visualViewport
+      if (visible && visible.scale > 1) {
+        left = Math.max(left, visible.offsetLeft)
+        right = Math.min(right, visible.offsetLeft + visible.width)
+        top = Math.max(top, visible.offsetTop)
+        bottom = Math.min(bottom, visible.offsetTop + visible.height)
+      }
       const inspector = inspectorPanel.current
       const panel = inspector?.dataset.open === "true" ? inspector.getBoundingClientRect() : undefined
       const dockBounds = mobile && panel ? undefined : dock.current?.getBoundingClientRect()
-      const bottomInset = dockBounds?.height ? Math.max(0, canvas.bottom - dockBounds.top) : 0
+      if (dockBounds?.height && dockBounds.bottom > top) bottom = Math.min(bottom, dockBounds.top)
+      if (right <= left || bottom <= top) return undefined
       return {
-        area: { x: 0, y: topInset, width: canvas.width, height: Math.max(0, (canvas.height - topInset) - bottomInset) },
+        area: { x: left - canvas.left, y: top - canvas.top, width: right - left, height: bottom - top },
         panel: panel && { x: panel.left - canvas.left, y: panel.top - canvas.top, width: panel.width, height: panel.height },
       }
     })
