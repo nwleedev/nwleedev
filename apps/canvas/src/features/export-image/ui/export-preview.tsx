@@ -72,7 +72,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     if (!event.isPrimary || event.button !== 0) return
     suppressPointerActivation.current = false
     if (!rangeEditor && zoom === fitZoom && !onOpenRange) return
-    if (event.target instanceof Element && event.target.closest("[data-export-selection-control]")) return
+    if (range.trackSelectionPointer(event.target, event.pointerId)) return
     const target = event.currentTarget
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react"
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 import { listenForPinch, observeKeyboardFocusBounds, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
@@ -7,6 +7,7 @@ import { minimumPreviewZoom } from "./use-preview-gestures"
 
 type Point = { x: number; y: number }
 type View = { contentKey: string; zoom: number; offset: Point }
+type SelectionPointer = { control: Element; id: number }
 type RangePreviewOptions = {
   viewport: RefObject<HTMLDivElement | null>
   contentKey: string
@@ -17,6 +18,7 @@ const center = { x: 0, y: 0 }
 const initialView = { zoom: defaultPreviewZoom, offset: center }
 const wheelRate = 0.003
 const focusClearance = 4
+const selectionControl = "[data-export-selection-control]"
 export const maximumRangePreviewZoom = 300
 
 function zoomAt(view: View, requestedZoom: number, point: Point): View {
@@ -50,6 +52,11 @@ function translateView(view: View, x: number, y: number): View {
 
 export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewOptions) {
   const [view, setView] = useState<View>({ contentKey, ...initialView })
+  const selectionPointer = useRef<SelectionPointer>(null)
+  const isAdjustingSelection = useCallback(() => {
+    const pointer = selectionPointer.current
+    return pointer?.control.hasPointerCapture(pointer.id) ?? false
+  }, [])
   const current = view.contentKey === contentKey ? view : { contentKey, ...initialView }
   if (enabled && current !== view) setView(current)
 
@@ -61,6 +68,7 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       setView((previous) => zoomAt(previous, previous.zoom * factor, point))
     }
     const pinch = listenForPinch(element, (factor, event, readBounds) => {
+      if (isAdjustingSelection()) return
       zoomBy(factor, pointFromCenter(event, readBounds))
     })
     const wheel = (event: WheelEvent) => {
@@ -68,11 +76,12 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       if (deltaY === 0) return
       const browserZoom = event.ctrlKey || event.metaKey
       if (browserZoom && event.cancelable) event.preventDefault()
-      if (browserZoom && pinch.active) return
+      if (isAdjustingSelection() || (browserZoom && pinch.active)) return
       const unit = wheelUnitInPixels(deltaMode, () => element.clientHeight)
       zoomBy(Math.exp(-deltaY * unit * wheelRate), pointFromCenter(event, bounds.read))
     }
-    const stopRevealing = observeKeyboardFocusBounds(element, "[data-export-selection-control]", (area, control) => {
+    const stopRevealing = observeKeyboardFocusBounds(element, selectionControl, (area, control) => {
+      if (isAdjustingSelection()) return
       const x = revealShift(control.left, control.right, area.left + focusClearance, area.right - focusClearance)
       const y = revealShift(control.top, control.bottom, area.top + focusClearance, area.bottom - focusClearance)
       if (x || y) setView((previous) => translateView(previous, x, y))
@@ -83,24 +92,36 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       stopRevealing()
       bounds.dispose()
       pinch.dispose()
+      selectionPointer.current = null
     }
-  }, [enabled, viewport])
+  }, [enabled, isAdjustingSelection, viewport])
+
+  function trackSelectionPointer(target: EventTarget, id: number) {
+    const control = target instanceof Element ? target.closest(selectionControl) : null
+    if (!control) return false
+    selectionPointer.current = { control, id }
+    return true
+  }
+
+  function changeView(update: (previous: View) => View) {
+    if (!isAdjustingSelection()) setView(update)
+  }
 
   function setZoom(zoom: number) {
-    setView((previous) => zoomAt(previous, zoom, center))
+    changeView((previous) => zoomAt(previous, zoom, center))
   }
 
   function moveTo(x: number, y: number) {
-    setView((previous) => ({ ...previous, offset: { x, y } }))
+    changeView((previous) => ({ ...previous, offset: { x, y } }))
   }
 
   function translate(x: number, y: number) {
-    setView((previous) => translateView(previous, x, y))
+    changeView((previous) => translateView(previous, x, y))
   }
 
   function reset() {
-    setView({ contentKey, ...initialView })
+    changeView(() => ({ contentKey, ...initialView }))
   }
 
-  return { zoom: current.zoom, offset: current.offset, setZoom, moveTo, translate, reset }
+  return { zoom: current.zoom, offset: current.offset, trackSelectionPointer, setZoom, moveTo, translate, reset }
 }
