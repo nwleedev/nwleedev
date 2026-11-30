@@ -50,7 +50,11 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
   const memoFrame = useMemoViewportFrame(container, mobile ? memoRect : undefined, viewport.view)
-  const view = { ...viewport.view, y: viewport.view.y + (memoFrame?.offset ?? 0) }
+  const view = {
+    ...viewport.view,
+    x: viewport.view.x + (memoFrame?.offsetX ?? 0),
+    y: viewport.view.y + (memoFrame?.offsetY ?? 0),
+  }
   const updates = useMemoUpdates(document.memoUpdates)
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
@@ -174,7 +178,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
         <div className="canvas-memo-editor" style={{
           left: view.x + memoRect.x * view.scale,
           top: view.y + memoRect.y * view.scale,
-          width: memoRect.width,
+          width: memoFrame?.width ?? memoRect.width,
           height: memoFrame?.height ?? memoRect.height,
           scale: view.scale,
         }}>
