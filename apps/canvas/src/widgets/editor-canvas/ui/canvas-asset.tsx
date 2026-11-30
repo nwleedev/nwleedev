@@ -129,13 +129,13 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
     ...(note && displayedMemo ? [edgePoint(note, displayedMemo.side)] : []),
   ] : []
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
-  const { accent, ink, line, background, muted } = paint
+  const { accent, ink, line, background } = paint
   const sample = useMemo(() => (selected && image ? sampleSelectionImage(image, savedCrop) : undefined),
     [image, savedCrop, selected])
   const opacity = (displayedPlacement.opacity ?? defaultOpacity) / 100
   const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
-  const hint = selected && memoBody === "" && (mobile ? "한 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
-  const noteText = hint || memoBody
+  const showMemoHint = selected && memoBody === ""
+  const noteText = showMemoHint ? "메모 입력" : memoBody
   const memoBackground = displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor
 
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
@@ -272,10 +272,11 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
               fill={memoBackground} />
             {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
               <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}
-                fill={memoInk(memoBackground, hint ? muted : ink)}
+                fill={memoInk(memoBackground, ink)}
                 fontFamily={paint.memo.fontFamily}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
                 lineHeight={paint.memo.lineHeightRatio}
+                verticalAlign={showMemoHint ? "middle" : "top"}
                 listening={false} />
             )}
           </>
