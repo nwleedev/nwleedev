@@ -1,0 +1,39 @@
+.memo-attachment-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio {
+  justify-content: start;
+  padding-inline: var(--space-2);
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio[data-selected] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.memo-attachment-settings .react-aria-NumberField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.memo-attachment-settings .number-input-value {
+  gap: var(--space-1);
+}
+
+.memo-attachment-settings .number-input-field {
+  flex: 0 0 4rem;
+}

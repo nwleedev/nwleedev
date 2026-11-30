@@ -1,10 +1,10 @@
-import { Image as ImageIcon, StickyNote, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useState, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment } from "@/features/edit-project"
-import { IconButton, ImageThumbnail, PanelHeading, SheetHandle } from "@/shared/ui"
+import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -23,20 +23,21 @@ type InspectorProps = {
 }
 
 type InspectorGroupProps = {
-  title: string
+  title?: string
   label: string
   children: ReactNode
 }
 
 type SelectionSummaryProps = { asset: Asset }
 
+type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef" | "children">
+
 export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef, children }: InspectorProps) {
-  const { original } = useSelectedObject()
   const [section, setSection] = useState<InspectorSection>("image")
 
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성"
-      data-open={open} data-expanded={expanded}>
+      data-open={open} data-mobile={mobile} data-expanded={expanded}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
         expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
       {mobile ? (
@@ -44,23 +45,15 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
           onSelectionChange={(key) => {
             if (key === "image" || key === "memo") setSection(key)
           }}>
-          <header className="panel-heading editor-inspector-heading">
-            {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
-            <div className="editor-inspector-actions">
-              {children}
-              <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
-                <X aria-hidden="true" />
-              </IconButton>
-            </div>
-          </header>
+          <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
           <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
-            <Tab id="image"><ImageIcon aria-hidden="true" />이미지</Tab>
-            <Tab id="memo"><StickyNote aria-hidden="true" />메모</Tab>
+            <Tab id="image">이미지</Tab>
+            <Tab id="memo">메모</Tab>
           </TabList>
           <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
             <TabPanels className="editor-inspector-tab-panels">
               <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
-                <InspectorGroup title="이미지" label="이미지 설정">
+                <InspectorGroup label="이미지 설정">
                   <ImageSettings />
                 </InspectorGroup>
               </TabPanel>
@@ -74,10 +67,9 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
         </Tabs>
       ) : (
         <>
-          <PanelHeading title="이미지 속성" close={close} closeRef={closeRef} />
-          {original && <SelectionSummary key={"summary:" + original.id} asset={original} />}
+          <InspectorHeading close={close} closeRef={closeRef} />
           <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
-            <InspectorGroup title="이미지" label="이미지 설정">
+            <InspectorGroup label="이미지 설정">
               <ImageSettings />
             </InspectorGroup>
             <InspectorGroup title="메모" label="메모 설정">
@@ -90,10 +82,23 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   )
 }
 
+function InspectorHeading({ close, closeRef, children }: InspectorHeadingProps) {
+  const { original } = useSelectedObject()
+  return <header className="panel-heading editor-inspector-heading">
+    {original && <SelectionSummary key={original.id} asset={original} />}
+    <div className="editor-inspector-actions">
+      {children}
+      <IconButton ref={closeRef} aria-label="이미지 속성 닫기" onPress={close}>
+        <X aria-hidden="true" />
+      </IconButton>
+    </div>
+  </header>
+}
+
 function InspectorGroup({ title, label, children }: InspectorGroupProps) {
   return (
     <div className="editor-inspector-group" role="group" aria-label={label}>
-      <h3 className="editor-inspector-group-heading">{title}</h3>
+      {title && <h3 className="editor-inspector-group-heading">{title}</h3>}
       {children}
     </div>
   )
@@ -107,8 +112,11 @@ function ImageSettings() {
     <>
       <ImageSize key={"size:" + placement.id} original={original} placement={placement}
         mode={resizeMode} save={editPlacement} onModeChange={selectResizeMode} />
-      <ImageOpacity key={"opacity:" + placement.id} placement={placement} />
-      <ImageQuality key={"quality:" + placement.id} placement={placement} original={original.original} />
+      <section key={placement.id} className="editor-image-appearance" aria-label="표시와 품질">
+        <h3 className="editor-inspector-group-heading">표시와 품질</h3>
+        <ImageOpacity placement={placement} />
+        <ImageQuality placement={placement} original={original.original} />
+      </section>
     </>
   )
 }
@@ -124,7 +132,7 @@ function SelectionSummary({ asset }: SelectionSummaryProps) {
   return (
     <div className="editor-selection">
       <ImageThumbnail original={original} alt="선택한 이미지" />
-      <div><strong>{name || "이름 없는 이미지"}</strong></div>
+      <h2>{name || "이름 없는 이미지"}</h2>
     </div>
   )
 }

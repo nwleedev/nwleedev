@@ -1,3 +1,5 @@
+import { Minus, Plus } from "lucide-react"
+import { Button } from "react-aria-components/Button"
 import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField, type NumberFieldProps } from "react-aria-components/NumberField"
@@ -17,12 +19,12 @@ export function NumberInput({ label, unit, stepControls, className, minValue, ma
       <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
       <div className="number-input-value">
         {stepControls && <Button slot="decrement" aria-label={`${label} 줄이기`}><Minus aria-hidden="true" /></Button>}
-        <Input className="control-field" />
-        {unit && <span aria-hidden="true">{unit}</span>}
+        <div className="number-input-field">
+          <Input className="control-field" />
+          {unit && <span aria-hidden="true">{unit}</span>}
+        </div>
         {stepControls && <Button slot="increment" aria-label={`${label} 늘리기`}><Plus aria-hidden="true" /></Button>}
       </div>
     </NumberField>
   )
 }
-import { Minus, Plus } from "lucide-react"
-import { Button } from "react-aria-components/Button"

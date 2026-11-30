@@ -1,17 +1,26 @@
 import { useId, useState } from "react"
+import { Input } from "react-aria-components/Input"
+import { TextField } from "react-aria-components/TextField"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
-import { Check, CircleAlert, Crop, Ratio, RotateCcw, StretchHorizontal } from "lucide-react"
+import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
+import { CircleAlert, Crop, Lock, LockOpen, RotateCcw } from "lucide-react"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
-import { IconButton, LabeledTextField, PercentSlider } from "@/shared/ui"
-import { Input } from "react-aria-components/Input"
+import { IconButton, PercentSlider } from "@/shared/ui"
+
+import "./image-size.css"
 
 const fullScale = 100
 const minimumWidth = 1
 const sliderHeadroom = 2
 const ratioStep = 0.01
 const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
+const resizeOptions = [
+  { mode: "ratio", label: "비율 유지", Icon: Lock },
+  { mode: "free", label: "비율 유지하지 않음", Icon: LockOpen },
+  { mode: "crop", label: "자르기", Icon: Crop },
+] as const
 
 type ImageSizeProps = {
   original: Asset
@@ -35,18 +44,22 @@ type ImageDimensionFieldProps = {
 
 function ImageDimensionField({ dimension, placement, mode, draft, errorId, onDraftChange, onCommit }: ImageDimensionFieldProps) {
   const label = dimension === "width" ? "이미지 너비 (px)" : "이미지 높이 (px)"
-
-  return <LabeledTextField label={label} value={draft ?? String(placement[dimension])} onChange={onDraftChange}>
-    <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? placement[dimension] : undefined} step="any"
-      aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
-      onBlur={({ currentTarget }) => onCommit(dimension, currentTarget)}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter") return
-        const input = event.currentTarget
-        if (input.validity.valid && Number.isFinite(input.valueAsNumber)) input.blur()
-        else onCommit(dimension, input)
-      }} />
-  </LabeledTextField>
+  const caption = dimension === "width" ? "너비" : "높이"
+  return <TextField className="image-dimension" aria-label={label} value={draft ?? String(placement[dimension])} onChange={onDraftChange}>
+    <span aria-hidden="true">{caption}</span>
+    <div className="image-dimension-value">
+      <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? placement[dimension] : undefined} step="any"
+        aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
+        onBlur={({ currentTarget }) => onCommit(dimension, currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return
+          const input = event.currentTarget
+          if (input.validity.valid && Number.isFinite(input.valueAsNumber)) input.blur()
+          else onCommit(dimension, input)
+        }} />
+      <span aria-hidden="true">px</span>
+    </div>
+  </TextField>
 }
 
 export function ImageSize({ original, placement, mode, save, onModeChange }: ImageSizeProps) {
@@ -93,25 +106,30 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
   )
 
   return <section className="editor-image-width" aria-label="이미지 크기">
-    <ToggleButtonGroup className="editor-image-modes" aria-label="이미지 편집 모드" selectionMode="single" disallowEmptySelection
-      selectedKeys={[mode]}
-      onSelectionChange={(keys) => {
-        if (keys.has("ratio")) onModeChange("ratio")
-        else if (keys.has("free")) onModeChange("free")
-        else if (keys.has("crop")) onModeChange("crop")
-      }}>
-      <ToggleButton id="ratio"><Ratio aria-hidden="true" />비율 유지<Check className="dimension-mode-check" aria-hidden="true" /></ToggleButton>
-      <ToggleButton id="free"><StretchHorizontal aria-hidden="true" />비율 유지하지 않음<Check className="dimension-mode-check" aria-hidden="true" /></ToggleButton>
-      <ToggleButton id="crop"><Crop aria-hidden="true" />자르기<Check className="dimension-mode-check" aria-hidden="true" /></ToggleButton>
-    </ToggleButtonGroup>
+    <h3>배치</h3>
+    <div className="image-mode">
+      <span aria-hidden="true">편집 모드</span>
+      <ToggleButtonGroup className="editor-image-modes" aria-label="이미지 편집 모드" selectionMode="single" disallowEmptySelection
+        selectedKeys={[mode]}
+        onSelectionChange={(keys) => {
+          if (keys.has("ratio")) onModeChange("ratio")
+          else if (keys.has("free")) onModeChange("free")
+          else if (keys.has("crop")) onModeChange("crop")
+        }}>
+        {resizeOptions.map(({ mode, label, Icon }) => (
+          <TooltipTrigger key={mode}>
+            <ToggleButton id={mode} aria-label={label}><Icon aria-hidden="true" /></ToggleButton>
+            <Tooltip className="control-tooltip">{label}</Tooltip>
+          </TooltipTrigger>
+        ))}
+      </ToggleButtonGroup>
+    </div>
     <div className="editor-size-fields">
       <ImageDimensionField dimension="width" placement={placement} mode={mode} draft={widthDraft}
         errorId={invalidDimension === "width" ? errorId : undefined} onDraftChange={setWidthDraft} onCommit={saveDimension} />
       <ImageDimensionField dimension="height" placement={placement} mode={mode} draft={heightDraft}
         errorId={invalidDimension === "height" ? errorId : undefined} onDraftChange={setHeightDraft} onCommit={saveDimension} />
-    </div>
-    <div className="editor-size-status">
-      {invalidDimension && <p id={errorId} role="alert"><CircleAlert aria-hidden="true" />
+      {invalidDimension && <p className="image-size-error" id={errorId} role="alert"><CircleAlert aria-hidden="true" />
         {mode === "crop" ? "현재 치수 이하의 양수를 입력해 주세요." : "1px 이상의 값을 입력해 주세요."}
       </p>}
     </div>
@@ -121,15 +139,16 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
         const result = saveWidth(widthAtRatio(value))
         if (result) void result.finally(() => setDraft(undefined))
         else setDraft(undefined)
-      }} />
+      }}>
+      <IconButton className="editor-image-reset" type="button" aria-label="원본 크기로 되돌리기"
+        isDisabled={!placement.crop && placement.width === original.originalWidth && placement.height === original.originalHeight}
+        onPress={() => void save(placement.id, { kind: "restore", size: { width: original.originalWidth, height: original.originalHeight } })}>
+        <RotateCcw aria-hidden="true" />
+      </IconButton>
+    </PercentSlider>
     <div className="editor-image-dimensions">
       <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
-    <IconButton className="editor-image-reset" type="button" aria-label="원본 크기로 되돌리기"
-      isDisabled={!placement.crop && placement.width === original.originalWidth && placement.height === original.originalHeight}
-      onPress={() => void save(placement.id, { kind: "restore", size: { width: original.originalWidth, height: original.originalHeight } })}>
-      <RotateCcw aria-hidden="true" />원본 크기로 되돌리기
-    </IconButton>
   </section>
 }

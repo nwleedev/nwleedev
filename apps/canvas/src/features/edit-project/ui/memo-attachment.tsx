@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert } from "lucide-react"
 import { Radio } from "react-aria-components/RadioGroup"
 import { useRef, useState } from "react"
 
@@ -8,8 +8,10 @@ import { NumberInput, RadioChoices, Switch } from "@/shared/ui"
 import { MemoBackgroundColor } from "./memo-background-color"
 import { useEditMemo } from "../operations"
 
-const sides = { top: "위", bottom: "아래", right: "오른쪽", left: "왼쪽" } satisfies Record<Memo["side"], string>
-const chevrons = { top: ChevronUp, bottom: ChevronDown, right: ChevronRight, left: ChevronLeft }
+import "./memo-attachment.css"
+
+const sides = { top: "위", bottom: "아래", left: "왼쪽", right: "오른쪽" } satisfies Record<Memo["side"], string>
+const arrows = { top: ArrowUp, bottom: ArrowDown, left: ArrowLeft, right: ArrowRight }
 const directions = Object.keys(sides) as Memo["side"][]
 
 type MemoAttachmentProps = {
@@ -55,10 +57,10 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
               if (side) void commit(() => updateMemoSide(visibleMemo.id, side))
             }}>
             {directions.map((side) => {
-              const Icon = chevrons[side]
-              return <Radio key={side} value={side} aria-label={sides[side]}>
+              const Icon = arrows[side]
+              return <Radio key={side} value={side}>
                 <Icon aria-hidden="true" />
-                <Check className="memo-side-check" aria-hidden="true" />
+                {sides[side]}
               </Radio>
             })}
           </RadioChoices>

@@ -1,0 +1,145 @@
+.editor-image-width {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.editor-image-width h3 {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+
+.image-mode,
+.editor-image-modes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.image-mode {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+:is(.editor-image-modes button, .editor-image-reset) {
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+}
+
+.editor-image-modes button[data-hovered],
+.editor-image-reset[data-hovered] {
+  background: var(--work-surface);
+}
+
+.editor-image-modes button[data-selected] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+:is(.editor-image-modes button, .editor-image-reset) svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.editor-image-reset[disabled] {
+  color: var(--muted);
+}
+
+.editor-size-fields {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.image-dimension {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+
+.image-dimension-value {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--space-1);
+}
+
+.image-dimension-value:focus-within {
+  border-color: var(--focus);
+}
+
+.image-dimension .image-dimension-value .control-field {
+  flex: 1 1 0;
+  inline-size: 0;
+  min-inline-size: 0;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-weight: 650;
+  text-align: end;
+  appearance: textfield;
+}
+
+.image-dimension input::-webkit-inner-spin-button,
+.image-dimension input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.image-dimension-value span {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.image-size-error {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  align-items: start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border-radius: var(--space-1);
+  background: var(--surface);
+  color: var(--error);
+  font-size: var(--text-meta);
+  pointer-events: none;
+}
+
+.image-size-error svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.editor-image-width .percent-slider {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  margin-block-start: var(--space-2);
+}
+
+.editor-image-dimensions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  :is(.editor-image-modes button, .editor-image-reset) {
+    inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+}
