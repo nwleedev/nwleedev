@@ -855,22 +855,6 @@
   font-weight: 650;
 }
 
-.editor-inspector .percent-track {
-  --inspector-track-thickness: 0.5rem;
-  margin-inline: 0.125rem;
-}
-
-.editor-inspector .percent-track::before,
-.editor-inspector .percent-track-fill {
-  inset-block-start: calc((100% - var(--inspector-track-thickness)) / 2);
-  block-size: var(--inspector-track-thickness);
-  border-radius: var(--inspector-track-thickness);
-}
-
-.editor-inspector .percent-track::before {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
 .editor-inspector .control-switch-track {
   inline-size: var(--control-desktop);
   block-size: 1.375rem;
@@ -879,18 +863,6 @@
 
 .editor-inspector .control-switch[data-selected] .control-switch-track {
   background: var(--accent-ink);
-}
-
-.editor-inspector .percent-thumb {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.editor-inspector [data-disabled] .percent-thumb {
-  border-color: var(--line-strong);
-  background: var(--line-strong);
 }
 
 .editor-inspector .control-field {

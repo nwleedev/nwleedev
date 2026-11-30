@@ -9,15 +9,15 @@
   min-inline-size: 0;
   block-size: min(18rem, 43dvh);
   overflow: clip;
-  border-radius: var(--preview-radius);
+  border-radius: var(--control-radius);
   container-type: size;
 }
 
 .export-preview-viewport {
   --preview-height: 100cqh;
   --preview-inset: clamp(2px, 4cqh, 12px);
-  --preview-check-light: color-mix(in srgb, var(--accent-ink) 5%, var(--placeholder));
-  --preview-check-dark: color-mix(in srgb, var(--accent-ink) 13%, var(--placeholder));
+  --preview-check-light: color-mix(in srgb, var(--muted) 9%, var(--export-panel-surface, var(--surface)));
+  --preview-check-dark: color-mix(in srgb, var(--muted) 18%, var(--export-panel-surface, var(--surface)));
   overflow: hidden;
   overscroll-behavior: contain;
   block-size: 100%;
@@ -216,6 +216,8 @@
   min-inline-size: 4ch;
   text-align: end;
   line-height: 1;
+  color: var(--muted);
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
@@ -235,8 +237,8 @@
 }
 
 .export-preview-zoom svg {
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: 1rem;
+  block-size: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;

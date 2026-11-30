@@ -232,7 +232,7 @@ for (const viewport of viewports) {
         const box = await control.boundingBox()
         assert.ok(box)
         assert.ok(box.x >= 0 && box.x + box.width <= viewport.width)
-        assert.ok(box.y >= 0 && box.y + box.height <= viewport.height)
+        assert.ok(box.y >= 0 && box.y + box.height <= viewport.height, `${control} ${JSON.stringify(box)}`)
       }
       const filenameBox = await filename.boundingBox()
       const resolutionBox = await resolution.boundingBox()
