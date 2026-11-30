@@ -213,7 +213,7 @@
 }
 
 .export-preview-tools output {
-  min-inline-size: 4ch;
+  min-inline-size: 5ch;
   text-align: end;
   line-height: 1;
   color: var(--muted);

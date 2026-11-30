@@ -116,25 +116,10 @@
   color: var(--muted);
 }
 
+.export-range-dialog .percent-slider {
+  --percent-thumb-size: 0.9375rem;
+}
+
 .export-range-dialog .percent-track {
-  --range-track-thickness: 0.5rem;
   min-block-size: 2rem;
-}
-
-.export-range-dialog .percent-track::before,
-.export-range-dialog .percent-track-fill {
-  inset-block-start: calc((100% - var(--range-track-thickness)) / 2);
-  block-size: var(--range-track-thickness);
-  border-radius: var(--range-track-thickness);
-}
-
-.export-range-dialog .percent-track::before {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.export-range-dialog .percent-thumb {
-  inline-size: 0.9375rem;
-  block-size: 0.9375rem;
-  border: 0;
-  background: var(--accent);
 }

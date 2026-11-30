@@ -1,5 +1,5 @@
 import { Label } from "react-aria-components/Label"
-import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider"
+import { Slider, SliderFill, SliderThumb, SliderTrack } from "react-aria-components/Slider"
 import type { ReactNode } from "react"
 
 const maximumPercent = 100
@@ -21,9 +21,6 @@ type PercentSliderProps = {
 }
 
 export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, minValue, maxValue = maximumPercent, step, formatValue = formatPercent, children, onChange, onChangeEnd }: PercentSliderProps) {
-  const range = maxValue - minValue
-  const progress = range > 0 ? (value - minValue) / range : 1
-  const fill = Math.min(1, Math.max(0, progress)) * maximumPercent
   return (
     <Slider isDisabled={isDisabled} className="percent-slider" minValue={minValue} maxValue={maxValue} step={step} value={value}
       aria-label={hideLabel ? label : undefined}
@@ -32,7 +29,7 @@ export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, 
       {!hideValue && <span aria-hidden="true">{formatValue(value)}</span>}
       {children}
       <SliderTrack className="percent-track">
-        <span className="percent-track-fill" aria-hidden="true" style={{ inlineSize: `${fill}%` }} />
+        <SliderFill className="percent-track-fill" aria-hidden="true" />
         <SliderThumb className="percent-thumb" />
       </SliderTrack>
     </Slider>
