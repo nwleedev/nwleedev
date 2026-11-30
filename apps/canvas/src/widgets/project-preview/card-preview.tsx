@@ -15,23 +15,32 @@ export function CardPreview({ id }: CardPreviewProps) {
   useEffect(() => {
     const element = container.current
     if (!element) return
-    const controller = new AbortController()
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return
-      observer.disconnect()
-      void read(id, controller.signal).then(
-        (image) => {
-          if (!controller.signal.aborted) setPreview({ image })
-        },
-        () => {
-          if (!controller.signal.aborted) setPreview({ image: null })
-        },
-      )
+    let pending: AbortController | undefined
+    let disposed = false
+    const observer = new IntersectionObserver((entries) => {
+      if (disposed) return
+      if (!entries.at(-1)?.isIntersecting) {
+        pending?.abort()
+        pending = undefined
+        return
+      }
+      if (pending) return
+
+      const controller = new AbortController()
+      pending = controller
+      void read(id, controller.signal).catch(() => null).then((image) => {
+        if (controller.signal.aborted) return
+        pending = undefined
+        observer.disconnect()
+        setPreview({ image })
+      })
     })
+
     observer.observe(element)
     return () => {
+      disposed = true
       observer.disconnect()
-      controller.abort()
+      pending?.abort()
     }
   }, [id, read])
 
