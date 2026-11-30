@@ -168,6 +168,32 @@
 .export-preview-icon svg {
   inline-size: 1.125rem;
   block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
+}
+
+:is(.image-export-modal, .export-range-dialog) .export-preview-actions {
+  --preview-action-inset: 0.375rem;
+  --preview-action-ink: #2e2229;
+  --preview-action-highlight: rgb(132 87 107 / 12%);
+  --preview-action-shadow: 0 2px 7px rgb(36 23 34 / 14%);
+}
+
+:is(.image-export-modal, .export-range-dialog) .export-preview-icon {
+  --focus: #aa3150;
+  inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  border-radius: var(--control-primary-radius);
+  background: var(--export-panel-surface);
+  color: var(--preview-action-ink);
+  box-shadow: var(--preview-action-shadow);
+}
+
+:is(.image-export-modal, .export-range-dialog) .export-preview-icon:is([data-hovered], [data-pressed]) {
+  background: var(--preview-action-highlight);
+}
+
+:is(.image-export-modal, .export-range-dialog) .export-preview-icon:focus-visible {
+  outline-offset: 3px;
 }
 
 .export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon {
@@ -193,7 +219,6 @@
 .export-preview-viewport[data-mobile="true"] ~ .export-preview-actions .export-preview-icon svg {
   inline-size: 17px;
   block-size: 17px;
-  stroke-width: var(--control-primary-stroke);
 }
 
 .export-preview-open:is([data-hovered], [data-pressed]),
