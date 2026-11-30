@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react"
+import { useRef } from "react"
 import { Button } from "react-aria-components/Button"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
@@ -29,6 +30,12 @@ type ExportRangeDialogProps = {
 
 export function ExportRangeDialog({ open, contentKey, source, region, url, loading, retry, format, onChange, onCancel, onApply, onReset }: ExportRangeDialogProps) {
   const hasCustomRange = !sameRect(region, source)
+  const applyButton = useRef<HTMLButtonElement>(null)
+
+  function resetRange() {
+    applyButton.current?.focus({ preventScroll: true })
+    onReset()
+  }
 
   return (
     <ModalOverlay className="export-range-overlay" isOpen={open} onOpenChange={(isOpen) => {
@@ -38,13 +45,13 @@ export function ExportRangeDialog({ open, contentKey, source, region, url, loadi
         <Dialog className="export-range-dialog">
           <header className="export-range-heading">
             <Heading slot="title">출력 범위 조절</Heading>
-            {hasCustomRange && <Button className="export-range-reset" onPress={onReset}>
+            {hasCustomRange && <Button type="button" className="export-range-reset" onPress={resetRange}>
               <RotateCcw aria-hidden="true" />
               범위 재설정
             </Button>}
             <div className="export-range-actions">
               <Button type="button" onPress={onCancel}>취소</Button>
-              <Button type="button" onPress={onApply}>적용</Button>
+              <Button ref={applyButton} type="button" onPress={onApply}>적용</Button>
             </div>
           </header>
           <ExportPreview url={url} loading={loading} retry={retry} format={format} aspectRatio={source.width / source.height}

@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 
 import type { Rect } from "@/entities/project"
+import { sameRect } from "../model/export-selection-state"
 import { resizeSelection, type Handle } from "../model/resize-selection"
 
 const handles = [
@@ -66,7 +67,7 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
   }
 
   function apply(next: Rect) {
-    if (next.x === region.x && next.y === region.y && next.width === region.width && next.height === region.height) return
+    if (sameRect(next, region)) return
     onChange(next)
   }
 
@@ -83,15 +84,12 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
   const top = rect.y - source.y
   const leftPercent = percent(left, source.width)
   const topPercent = percent(top, source.height)
-  const rightPercent = percent(left + rect.width, source.width)
-  const bottomPercent = percent(top + rect.height, source.height)
   const widthPercent = percent(rect.width, source.width)
   const heightPercent = percent(rect.height, source.height)
   return (
     <div ref={surface} className="export-preview-selection" role="group" aria-label="내보내기 범위 조절">
-      <div className="export-selection-shade" style={{
-        clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${leftPercent} ${topPercent}, ${rightPercent} ${topPercent}, ${rightPercent} ${bottomPercent}, ${leftPercent} ${bottomPercent}, ${leftPercent} ${topPercent})`,
-      }} />
+      <div className="export-selection-shade" aria-hidden="true"
+        style={{ left: leftPercent, top: topPercent, width: widthPercent, height: heightPercent }} />
       <svg className="export-selection-outline" aria-hidden="true">
         <rect x={leftPercent} y={topPercent} width={widthPercent} height={heightPercent} />
         <rect className="export-selection-edge" data-export-selection-control

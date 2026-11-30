@@ -96,8 +96,7 @@
 
 .export-selection-shade {
   position: absolute;
-  inset: 0;
-  background: rgb(0 0 0 / 38%);
+  box-shadow: 0 0 0 300vmax rgb(43 34 46 / 36%);
 }
 
 .export-selection-handle {

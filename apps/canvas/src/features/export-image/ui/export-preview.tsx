@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, Pencil, RotateCcw } from "lucide-react"
+import { CircleAlert, Crop, LoaderCircle, RotateCcw } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
@@ -163,7 +163,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
         </Button>}
         {onOpenRange && <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
           aria-label="출력 범위 조절" onPress={openRange}>
-          <Pencil aria-hidden="true" />
+          <Crop aria-hidden="true" />
         </IconButton>}
         {(rangeEditor || mobile) && <IconButton className="export-preview-open export-preview-icon" aria-label="미리보기 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />
