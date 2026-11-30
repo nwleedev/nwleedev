@@ -1,0 +1,130 @@
+.export-range-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  background: rgb(17 13 19 / 76%);
+}
+
+.export-range-modal {
+  inline-size: max(50vw, min(32rem, calc(100vw - 2 * var(--space-3))));
+  block-size: 50dvh;
+  max-block-size: calc(100dvh - 2 * var(--space-3));
+  border-radius: var(--preview-radius);
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+}
+
+.export-range-dialog {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  gap: var(--space-2);
+  block-size: 100%;
+  padding: var(--space-3);
+  color: var(--text);
+  outline: none;
+}
+
+.export-range-heading {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.export-range-heading h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-control);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-range-reset,
+.export-range-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.export-range-reset {
+  background: var(--placeholder);
+}
+
+.export-range-reset svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.export-range-actions {
+  display: flex;
+  grid-column: 3;
+  justify-content: end;
+  gap: var(--space-1);
+}
+
+.export-range-actions button:last-child {
+  background: var(--accent-ink);
+  color: var(--on-accent);
+}
+
+.export-range-reset:is([data-hovered], [data-pressed]),
+.export-range-actions button:first-child:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--placeholder), var(--text) 6%);
+}
+
+.export-range-actions button:last-child:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
+}
+
+.export-range-dialog .export-preview:not([hidden]) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+.export-range-dialog .export-preview-frame {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.export-range-dialog .export-preview-viewport {
+  --preview-inset: max(12px, var(--space-3));
+}
+
+.range-preview-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: min(23rem, 100%);
+  margin-inline: auto;
+  font-size: var(--text-meta);
+}
+
+.range-preview-tools .percent-slider {
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.range-preview-tools .percent-track {
+  grid-area: 1 / 2;
+}
+
+.range-preview-tools output {
+  min-inline-size: 4ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

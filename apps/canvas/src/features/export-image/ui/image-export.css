@@ -162,7 +162,7 @@
 }
 
 .image-export-limits-popover {
-  z-index: 8;
+  z-index: 9;
   box-sizing: border-box;
   inline-size: min(21rem, calc(100dvw - var(--space-8)));
   max-block-size: calc(100dvh - var(--space-4));
@@ -223,52 +223,21 @@
   margin-block-start: 0.125em;
 }
 
-.image-export-content .image-export-save,
-.export-range-dialog .export-range-actions button:last-child {
+.image-export-content .image-export-save {
   min-block-size: var(--control-desktop);
   border: 0;
   border-radius: var(--control-radius);
-  background: var(--accent);
-  color: var(--text);
+  background: var(--accent-ink);
+  color: var(--on-accent);
   font-size: var(--text-control);
   font-weight: 700;
 }
 
-.image-export-content .image-export-save:is([data-hovered], [data-pressed]),
-.export-range-dialog .export-range-actions button:last-child:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--accent), var(--text) 6%);
+.image-export-content .image-export-save:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--accent-ink), var(--text) 12%);
 }
 
 .image-export-content .image-export-save:disabled {
   background: var(--placeholder);
   color: var(--muted);
-}
-
-.export-range-dialog .export-range-heading .export-range-reset,
-.export-range-dialog .export-range-actions button:first-child {
-  min-block-size: var(--control-desktop);
-  border: 0;
-  border-radius: var(--control-radius);
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-control);
-}
-
-.export-range-dialog .export-range-heading .export-range-reset {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  inline-size: auto;
-  padding-inline: var(--space-2);
-  font-weight: 600;
-}
-
-.export-range-dialog .export-range-heading .export-range-reset:is([data-hovered], [data-pressed]),
-.export-range-dialog .export-range-actions button:first-child:is([data-hovered], [data-pressed]) {
-  background: var(--placeholder);
-}
-
-.export-range-dialog .export-preview-frame .export-preview-viewport {
-  --preview-height: 100cqh;
-  --preview-inset: max(12px, var(--space-3));
 }

@@ -10,6 +10,8 @@ import type { ExportFormat } from "../model/request"
 import { ExportPreview } from "./export-preview"
 import { PreviewSelection } from "./preview-selection"
 
+import "./export-range-dialog.css"
+
 type ExportRangeDialogProps = {
   open: boolean
   contentKey: string
@@ -38,7 +40,7 @@ export function ExportRangeDialog({ open, contentKey, source, region, url, loadi
             <Heading slot="title">출력 범위 조절</Heading>
             {hasCustomRange && <Button className="export-range-reset" onPress={onReset}>
               <RotateCcw aria-hidden="true" />
-              출력 범위 초기화
+              범위 재설정
             </Button>}
             <div className="export-range-actions">
               <Button type="button" onPress={onCancel}>취소</Button>
@@ -46,7 +48,7 @@ export function ExportRangeDialog({ open, contentKey, source, region, url, loadi
             </div>
           </header>
           <ExportPreview url={url} loading={loading} retry={retry} format={format} aspectRatio={source.width / source.height}
-            contentKey={contentKey}>
+            contentKey={contentKey} rangeEditor>
             <PreviewSelection source={source} region={region} onChange={onChange} />
           </ExportPreview>
         </Dialog>

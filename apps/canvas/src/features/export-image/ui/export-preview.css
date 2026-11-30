@@ -144,6 +144,18 @@
   pointer-events: auto;
 }
 
+.export-preview-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-desktop);
+  padding: 0;
+}
+
+.export-preview-icon svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
 .export-preview-open:is([data-hovered], [data-pressed]),
 .export-preview-retry:is([data-hovered], [data-pressed]) {
   background: var(--placeholder);
