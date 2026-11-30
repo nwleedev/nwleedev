@@ -7,6 +7,12 @@
 }
 
 .editor-page {
+  --editor-notice-surface: #fffcf8;
+  --editor-notice-shadow: 0 10px 40px rgb(39 25 38 / 20%);
+  --editor-notice-padding-block: 10px;
+  --editor-notice-padding: var(--editor-notice-padding-block) 13px;
+  --editor-notice-icon-size: 15px;
+  --editor-notice-text-size: 0.75rem;
   --editor-ink: var(--text);
   --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
   --editor-tool-radius: var(--control-radius);
@@ -55,10 +61,6 @@
 }
 
 .editor-header-notices {
-  --editor-notice-surface: #fffcf8;
-  --editor-notice-shadow: 0 10px 40px rgb(39 25 38 / 20%);
-  --editor-notice-padding: 10px 13px;
-  --editor-notice-icon-size: 15px;
   position: absolute;
   inset-block-start: calc(100% + var(--space-2));
   inset-inline: 0;
@@ -67,9 +69,12 @@
   align-items: flex-start;
   align-content: start;
   gap: 8px;
-  max-block-size: calc(100dvh - var(--editor-header-top) - var(--editor-header-button-size) - 2 * var(--space-2));
+  max-block-size: calc(
+    100dvh - var(--editor-header-top) - var(--editor-header-button-size) - 2 * var(--space-2)
+    - var(--editor-notice-bottom-clearance, 0px)
+  );
   overflow: auto;
-  font-size: 0.75rem;
+  font-size: var(--editor-notice-text-size);
 }
 
 .editor-header-notices:has(.project-title-status) {
@@ -241,7 +246,7 @@
   background: var(--editor-chrome-hover);
 }
 
-.editor-upload {
+.editor-tools {
   position: relative;
 }
 
@@ -690,6 +695,7 @@
 
 .editor-dock[data-compact="true"] .editor-upload-status {
   inset-inline: auto 0;
+  translate: none;
 }
 
 .editor-tool-popover {
@@ -751,40 +757,68 @@
   position: absolute;
   box-sizing: border-box;
   inset-block-end: calc(100% + var(--space-2));
-  inset-inline-start: 0;
-  inline-size: min(18rem, 80vw);
-  min-block-size: 2lh;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: max-content;
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--editor-edge)));
   overflow-wrap: anywhere;
   pointer-events: none;
-  font-size: var(--text-meta);
-  line-height: 1.3;
+  font-size: var(--editor-notice-text-size);
 }
 
 .editor-upload-status:not(:empty) {
-  padding: var(--space-2);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-primary-gap);
+  padding: var(--editor-notice-padding);
+  border-radius: var(--control-primary-radius);
+  background: var(--editor-notice-surface);
   color: var(--error);
+  box-shadow: var(--editor-notice-shadow);
   pointer-events: auto;
+}
+
+.editor-upload-status:has(.editor-upload-retry) {
+  padding-block: 0;
+}
+
+.editor-header-notices .editor-upload-status:not(:empty) {
+  position: static;
+  translate: none;
+  max-inline-size: 100%;
 }
 
 .editor-upload-status p {
   display: flex;
-  align-items: start;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--control-primary-gap);
   margin: 0;
+  padding-block: var(--editor-notice-padding-block);
 }
 
 .editor-upload-status p svg {
   flex: none;
-  inline-size: 1em;
-  block-size: 1em;
-  margin-block-start: 0.125em;
+  inline-size: var(--editor-notice-icon-size);
+  block-size: var(--editor-notice-icon-size);
 }
 
-.editor-upload-status button {
+.editor-upload-status .editor-upload-retry {
   flex: none;
+  min-inline-size: var(--editor-dock-control);
+  min-block-size: var(--editor-dock-control);
+  padding-inline: var(--space-1);
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--control-primary-weight);
   white-space: nowrap;
+}
+
+.editor-upload-retry[data-hovered] {
+  background: var(--work-surface);
 }
 
 .editor-tools :is(
@@ -880,6 +914,12 @@
     margin-inline-start: 0;
   }
 
+  @media (max-height: 22rem) {
+    .editor-header[data-inspector-open="false"] .editor-header-notices:has(.editor-upload-status:not(:empty)) {
+      --editor-notice-bottom-clearance: calc(var(--editor-dock-inset) + var(--editor-dock-block-size));
+    }
+  }
+
   .editor-header[data-toast-rail] {
     --download-toast-top: max(var(--editor-edge), env(safe-area-inset-top));
     --download-toast-end: var(--editor-edge);
@@ -892,30 +932,6 @@
       --download-toast-gap: 4px;
       --download-toast-padding: 3px 4px;
       --download-toast-icon-size: 14px;
-    }
-  }
-
-  .editor-upload {
-    position: static;
-  }
-
-  .editor-upload-status {
-    inset-inline-start: 50%;
-    translate: -50% 0;
-  }
-
-  @media (max-height: 22rem) {
-    .editor-upload-status:not(:empty) {
-      position: fixed;
-      inset-block-start: calc(max(var(--editor-edge), env(safe-area-inset-top)) + var(--control-touch) + var(--space-1));
-      inset-block-end: auto;
-      display: flex;
-      align-items: start;
-      gap: var(--space-1);
-      inline-size: min(18rem, calc(100vw - 2 * var(--editor-edge)));
-      max-block-size: 30dvb;
-      padding: var(--space-1);
-      overflow-y: auto;
     }
   }
 

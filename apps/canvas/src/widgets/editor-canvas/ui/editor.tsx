@@ -54,6 +54,7 @@ export function Editor({ document }: EditorProps) {
   const mobile = useMobileLayout()
   const empty = document.placements.length === 0
   const narrow = useMediaQuery("(max-width: 1050px)")
+  const short = useMediaQuery("(max-height: 22rem)")
   const compact = !mobile && narrow
   const header = useRef<HTMLElement>(null)
   const fileActions = useRef<HTMLDivElement>(null)
@@ -75,6 +76,7 @@ export function Editor({ document }: EditorProps) {
   const inspectorOpen = inspector.open && Boolean(placement)
   const inspectorVisible = inspectorOpen && !output.active
   const mobileInspectorOpen = mobile && inspectorVisible
+  const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
   useToastRail(inspectorPanel, header, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop
@@ -132,7 +134,7 @@ export function Editor({ document }: EditorProps) {
                   <div className="editor-empty-content">
                     <Image aria-hidden="true" />
                     <p>캔버스에 이미지가 없습니다.</p>
-                    <UploadButton surface="canvas" />
+                    <UploadButton />
                   </div>
                 </div>}
                 {hasWriteNotice && <div className="editor-write-notices">
@@ -145,7 +147,7 @@ export function Editor({ document }: EditorProps) {
             <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
               {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
               <div className="editor-tools">
-                <UploadTool />
+                <UploadTool noticeHost={uploadNoticeHost} />
                 <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
                   <div className="editor-mode-slot" ref={setModeHost} />
                   {selectedId && !output.active && (

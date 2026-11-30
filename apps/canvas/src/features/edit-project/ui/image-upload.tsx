@@ -1,7 +1,9 @@
 import { CircleAlert, ImagePlus, LoaderCircle } from "lucide-react"
 import { createContext, useContext, useRef, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
+import { FileTrigger } from "react-aria-components/FileTrigger"
 
-import { FilePicker } from "@/shared/ui"
+import { FilePicker, IconButton } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
@@ -43,38 +45,50 @@ export function ImageUpload({ onAdded, children }: ImageUploadProps) {
   return <UploadContext value={{ pending, failedCount, upload }}>{children}</UploadContext>
 }
 
-type UploadButtonProps = { surface: "canvas" | "toolbar" }
-
-const uploadActions = {
-  canvas: { className: "editor-empty-upload", label: "캔버스에 이미지 추가" },
-  toolbar: { className: "editor-image-upload", label: "이미지 추가" },
-} as const
-
-export function UploadButton({ surface }: UploadButtonProps) {
+export function UploadButton() {
   const { pending, upload } = useUpload()
-  const { className, label } = uploadActions[surface]
   return (
-    <FilePicker accept={imageTypes} className={className} label={label} disabled={pending} multiple
+    <FilePicker accept={imageTypes} className="editor-empty-upload" label="캔버스에 이미지 추가" disabled={pending} multiple
       onPick={(files) => void upload(files)}>
-      {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
-      <span>이미지 추가</span>
+      <UploadLabel pending={pending} />
     </FilePicker>
   )
 }
 
-export function UploadTool() {
-  const { pending, failedCount, upload } = useUpload()
+function UploadLabel({ pending }: Pick<UploadState, "pending">) {
+  return <>
+    {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+    <span>이미지 추가</span>
+  </>
+}
+
+type UploadToolProps = { noticeHost: HTMLDivElement | null }
+
+export function UploadTool({ noticeHost }: UploadToolProps) {
+  const { pending, upload } = useUpload()
+  function selectFiles(files: FileList | null) {
+    if (files) void upload(Array.from(files))
+  }
+
   return (
-    <div className="editor-upload">
-      <UploadButton surface="toolbar" />
-      <div className="editor-upload-status" role="status">
-        {pending && <span>이미지를 추가하는 중입니다.</span>}
-        {failedCount > 0 && <>
-          <p><CircleAlert aria-hidden="true" />{failedCount}개 이미지를 추가하지 못했습니다.</p>
-          <FilePicker accept={imageTypes} label="이미지 추가 다시 시도" multiple
-            onPick={(files) => void upload(files)}>다시 시도</FilePicker>
-        </>}
-      </div>
+    <FileTrigger acceptedFileTypes={imageTypes} allowsMultiple onSelect={selectFiles}>
+      <IconButton className="editor-image-upload" aria-label="이미지 추가" isDisabled={pending}>
+        <UploadLabel pending={pending} />
+      </IconButton>
+      {noticeHost ? createPortal(<UploadNotice />, noticeHost) : <UploadNotice />}
+    </FileTrigger>
+  )
+}
+
+function UploadNotice() {
+  const { pending, failedCount } = useUpload()
+  return (
+    <div className="editor-upload-status" role="status">
+      {pending && <span>이미지를 추가하는 중입니다.</span>}
+      {failedCount > 0 && <>
+        <p><CircleAlert aria-hidden="true" />이미지 {failedCount}개를 추가하지 못했습니다.</p>
+        <IconButton className="editor-upload-retry" aria-label="이미지 추가 다시 시도">다시 시도</IconButton>
+      </>}
     </div>
   )
 }
