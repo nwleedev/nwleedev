@@ -21,6 +21,8 @@ type Contact = {
   moved: boolean
 }
 
+type FitTarget = { area: Rect; panel?: Rect }
+
 function isWheelZoom(event: WheelEvent, deltaMode: number) {
   if (event.deltaY === 0) return false
   if (event.ctrlKey || event.metaKey) return true
@@ -244,16 +246,14 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
-  function fit(topInset: number, bottomInset: number, panel?: Rect) {
-    const canvas = stage.current
+  function fit(readTarget: () => FitTarget | undefined) {
     const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
-    if (!canvas || !bounds?.width || !bounds.height) {
+    if (!stage.current || !bounds?.width || !bounds.height) {
       setView(initialViewport)
       return
     }
-    const { width, height } = canvas.size()
-    const area = { x: 0, y: topInset, width, height: Math.max(0, (height - topInset) - bottomInset) }
-    setView(fitViewport(bounds, area, panel))
+    const target = readTarget()
+    if (target) setView(fitViewport(bounds, target.area, target.panel))
   }
 
   return {

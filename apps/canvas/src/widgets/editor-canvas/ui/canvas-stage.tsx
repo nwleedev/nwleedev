@@ -49,20 +49,19 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
   function fitVisibleCanvas() {
-    if (!container.current || !topOverlay.current) return
-    const canvas = container.current.getBoundingClientRect()
-    const topInset = topOverlay.current.getBoundingClientRect().bottom - canvas.top
-    const inspector = inspectorPanel.current
-    const panel = inspector?.dataset.open === "true" ? inspector.getBoundingClientRect() : undefined
-    const dockBounds = mobile && panel ? undefined : dock.current?.getBoundingClientRect()
-    const bottomInset = dockBounds?.height ? Math.max(0, canvas.bottom - dockBounds.top) : 0
-    const obstruction = panel && {
-      x: panel.left - canvas.left,
-      y: panel.top - canvas.top,
-      width: panel.width,
-      height: panel.height,
-    }
-    viewport.fit(Math.max(0, topInset), bottomInset, obstruction)
+    viewport.fit(() => {
+      if (!container.current || !topOverlay.current) return undefined
+      const canvas = container.current.getBoundingClientRect()
+      const topInset = Math.max(0, topOverlay.current.getBoundingClientRect().bottom - canvas.top)
+      const inspector = inspectorPanel.current
+      const panel = inspector?.dataset.open === "true" ? inspector.getBoundingClientRect() : undefined
+      const dockBounds = mobile && panel ? undefined : dock.current?.getBoundingClientRect()
+      const bottomInset = dockBounds?.height ? Math.max(0, canvas.bottom - dockBounds.top) : 0
+      return {
+        area: { x: 0, y: topInset, width: canvas.width, height: Math.max(0, (canvas.height - topInset) - bottomInset) },
+        panel: panel && { x: panel.left - canvas.left, y: panel.top - canvas.top, width: panel.width, height: panel.height },
+      }
+    })
   }
 
   useEffect(() => {
