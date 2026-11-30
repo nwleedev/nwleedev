@@ -29,11 +29,14 @@ const downloadNoticeDuration = 2400
 const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
-function getMenuEdge(anchor: HTMLElement | null | undefined): MenuEdge {
+function getViewportCenter() {
+  const viewport = window.visualViewport
+  return (viewport?.offsetLeft ?? 0) + ((viewport?.width ?? window.innerWidth) / 2)
+}
+
+function getMenuEdge(anchor: HTMLElement | null | undefined, viewportCenter: number): MenuEdge {
   if (!anchor) return "end"
   const bounds = anchor.getBoundingClientRect()
-  const viewport = window.visualViewport
-  const viewportCenter = (viewport?.offsetLeft ?? 0) + ((viewport?.width ?? window.innerWidth) / 2)
   return (bounds.left + (bounds.width / 2)) < viewportCenter ? "start" : "end"
 }
 
@@ -56,14 +59,33 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
   useEffect(() => {
     if (!menuOpen) return
     const viewport = window.visualViewport
-    const align = () => setMenuEdge(getMenuEdge(menuAnchor?.current))
-    window.addEventListener("resize", align)
-    viewport?.addEventListener("resize", align)
-    viewport?.addEventListener("scroll", align)
+    const listeners = new AbortController()
+    const options = { signal: listeners.signal }
+    let viewportCenter = getViewportCenter()
+    let frame: number | undefined
+    let layoutResized = false
+    const scheduleAlignment = () => {
+      if (frame !== undefined) return
+      frame = requestAnimationFrame(() => {
+        frame = undefined
+        const center = getViewportCenter()
+        if (layoutResized || center !== viewportCenter) {
+          setMenuEdge(getMenuEdge(menuAnchor?.current, center))
+        }
+        viewportCenter = center
+        layoutResized = false
+      })
+    }
+    const onLayoutResize = () => {
+      layoutResized = true
+      scheduleAlignment()
+    }
+    window.addEventListener("resize", onLayoutResize, options)
+    viewport?.addEventListener("resize", scheduleAlignment, options)
+    viewport?.addEventListener("scroll", scheduleAlignment, options)
     return () => {
-      window.removeEventListener("resize", align)
-      viewport?.removeEventListener("resize", align)
-      viewport?.removeEventListener("scroll", align)
+      listeners.abort()
+      if (frame !== undefined) cancelAnimationFrame(frame)
     }
   }, [menuAnchor, menuOpen])
 
@@ -90,7 +112,7 @@ export function ProjectDownload({ beforeDownload, menuAnchor }: ProjectDownloadP
     <div className="project-download">
       {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
         if (open) {
-          setMenuEdge(getMenuEdge(menuAnchor.current))
+          setMenuEdge(getMenuEdge(menuAnchor.current, getViewportCenter()))
           setStatus((current) => current === "requested" ? "idle" : current)
         }
         setMenuOpen(open)
