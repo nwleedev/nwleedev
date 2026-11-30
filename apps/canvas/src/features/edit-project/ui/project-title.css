@@ -1,5 +1,5 @@
 .project-title {
-  --title-action-size: var(--control-desktop);
+  --title-action-size: var(--editor-header-button-size, var(--control-primary));
   position: relative;
   display: flex;
   align-items: center;
@@ -14,6 +14,7 @@
   margin: 0;
   overflow: hidden;
   font: inherit;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -30,14 +31,14 @@
   block-size: var(--title-action-size);
   padding: 0;
   border: 0;
-  border-radius: var(--editor-tool-radius, var(--control-radius));
+  border-radius: var(--control-primary-radius);
   background: transparent;
   color: inherit;
 }
 
 .project-title-action svg {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
 }
 
 .project-title-action:is([data-hovered], [data-pressed]) {
@@ -73,7 +74,7 @@
 .project-title-input {
   box-sizing: border-box;
   inline-size: 100%;
-  block-size: min(1.875rem, var(--title-action-size));
+  block-size: min(1.8125rem, var(--title-action-size));
   padding: 0;
   border: 0;
   border-block-end: 1px solid var(--focus);
@@ -114,11 +115,4 @@
   flex: none;
   inline-size: 1em;
   block-size: 1em;
-}
-
-@media (max-width: 48rem), (pointer: coarse),
-  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
-  .project-title {
-    --title-action-size: var(--control-touch);
-  }
 }
