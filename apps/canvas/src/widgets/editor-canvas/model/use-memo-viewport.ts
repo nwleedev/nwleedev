@@ -5,11 +5,9 @@ import type { Rect } from "@/entities/project"
 import type { Viewport } from "./viewport"
 
 type VisibleArea = { canvasTop: number; top: number; bottom: number }
-type MemoFrame = { offset: number; height: number }
 
 function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: boolean) {
   let area: VisibleArea | undefined
-  let memoFrame: MemoFrame | undefined
 
   function subscribe(change: () => void) {
     const element = canvas.current
@@ -21,9 +19,8 @@ function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: b
     let canvasTop: number | undefined
     let frame: number | undefined
 
-    const measure = () => {
-      frame = undefined
-      canvasTop ??= element.getBoundingClientRect().top
+    const update = () => {
+      if (canvasTop === undefined) return
       const top = viewport?.offsetTop ?? 0
       const bottom = top + (viewport?.height ?? window.innerHeight)
       const sameCanvas = area?.canvasTop === canvasTop
@@ -33,47 +30,53 @@ function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: b
       change()
     }
 
-    const schedule = () => { frame ??= requestAnimationFrame(measure) }
-    const layoutChanged = () => {
-      canvasTop = undefined
-      schedule()
+    const schedule = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined
+        update()
+      })
     }
-    const resize = new ResizeObserver(layoutChanged)
+    const bounds = new IntersectionObserver(([entry]) => {
+      if (!entry) return
+      canvasTop = entry.boundingClientRect.top
+      update()
+    })
+    const refreshBounds = () => {
+      bounds.takeRecords()
+      bounds.unobserve(element)
+      bounds.observe(element)
+    }
+    bounds.observe(element)
+    const resize = new ResizeObserver(refreshBounds)
     resize.observe(element)
-    window.addEventListener("resize", layoutChanged, options)
-    window.addEventListener("scroll", layoutChanged, options)
+    window.addEventListener("resize", refreshBounds, options)
+    window.addEventListener("scroll", refreshBounds, options)
     viewport?.addEventListener("resize", schedule, options)
     viewport?.addEventListener("scroll", schedule, options)
-    measure()
 
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame)
+      bounds.disconnect()
       resize.disconnect()
       listeners.abort()
     }
   }
 
-  function getFrame(memo: Rect | undefined, view: Viewport) {
-    if (!memo || !area) return undefined
-
-    const { canvasTop, top, bottom } = area
-    const visibleTop = Math.max(canvasTop, top)
-    if (bottom <= visibleTop) return undefined
-
-    const memoTop = canvasTop + view.y + (memo.y * view.scale)
-    const height = Math.min(memo.height, (bottom - visibleTop) / view.scale)
-    const targetTop = Math.min(Math.max(memoTop, visibleTop), bottom - (height * view.scale))
-    const offset = targetTop - memoTop
-    if (memoFrame?.height === height && memoFrame.offset === offset) return memoFrame
-    memoFrame = { offset, height }
-    return memoFrame
-  }
-
-  return { subscribe, getFrame }
+  return { subscribe, getArea: () => area }
 }
 
 export function useMemoViewportFrame(canvas: RefObject<HTMLDivElement | null>, memo: Rect | undefined, view: Viewport) {
   const active = memo !== undefined
   const observer = useMemo(() => observeMemoViewport(canvas, active), [canvas, active])
-  return useSyncExternalStore(observer.subscribe, () => observer.getFrame(memo, view))
+  const area = useSyncExternalStore(observer.subscribe, observer.getArea)
+  if (!memo || !area) return undefined
+
+  const { canvasTop, top, bottom } = area
+  const visibleTop = Math.max(canvasTop, top)
+  if (bottom <= visibleTop) return undefined
+
+  const memoTop = canvasTop + view.y + (memo.y * view.scale)
+  const height = Math.min(memo.height, (bottom - visibleTop) / view.scale)
+  const targetTop = Math.min(Math.max(memoTop, visibleTop), bottom - (height * view.scale))
+  return { offset: targetTop - memoTop, height }
 }
