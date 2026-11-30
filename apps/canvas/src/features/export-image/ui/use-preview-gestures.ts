@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react"
 
+import { trackBounds } from "@/shared/input"
+
 type Point = { x: number; y: number }
 
 type PreviewGestures = {
@@ -11,7 +13,6 @@ type PreviewGestures = {
 const origin = { x: 0, y: 0 }
 const minimumPinchDistance = 1
 const maximumContacts = 2
-const geometryAttributes = ["style", "class", "hidden", "data-expanded", "data-entering", "data-exiting"]
 export const minimumPreviewZoom = 50
 export const maximumPreviewZoom = 400
 
@@ -27,49 +28,7 @@ function distance(first: Point, second: Point) {
   return Math.hypot(first.x - second.x, first.y - second.y)
 }
 
-function trackCenter(surface: HTMLElement) {
-  let center: Point | undefined
-  const invalidate = () => { center = undefined }
-  const resize = new ResizeObserver(invalidate)
-  const placement = new MutationObserver(invalidate)
-  const events = new AbortController()
-  const options = { passive: true, signal: events.signal }
-  const sheet = surface.closest('[role="dialog"]')
-  const modal = sheet?.parentElement
-  let animations = modal?.getAnimations() ?? []
-
-  resize.observe(surface)
-  if (sheet) resize.observe(sheet)
-  for (let element: HTMLElement | null = surface; element; element = element.parentElement) {
-    placement.observe(element, { attributeFilter: geometryAttributes })
-  }
-  modal?.addEventListener("transitionrun", (event) => {
-    if (event.target === modal) animations = modal.getAnimations()
-  }, options)
-  window.addEventListener("scroll", invalidate, { ...options, capture: true })
-  window.addEventListener("resize", invalidate, options)
-  window.visualViewport?.addEventListener("scroll", invalidate, options)
-  window.visualViewport?.addEventListener("resize", invalidate, options)
-
-  return {
-    read() {
-      const moved = placement.takeRecords().length > 0
-      if (!center || moved || animations.length) {
-        const { x, y, width, height } = surface.getBoundingClientRect()
-        center = { x: x + width / 2, y: y + height / 2 }
-        animations = animations.filter((animation) => animation.pending || animation.playState === "running")
-      }
-      return center
-    },
-    dispose() {
-      resize.disconnect()
-      placement.disconnect()
-      events.abort()
-    },
-  }
-}
-
-type Pinch = ReturnType<typeof trackCenter> & { zoom: number }
+type Pinch = ReturnType<typeof trackBounds> & { zoom: number }
 
 export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures) {
   const contacts = useRef(new Map<number, Point>())
@@ -90,7 +49,11 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || contacts.current.size >= maximumContacts) return
     contacts.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (contacts.current.size === maximumContacts) pinch.current = { ...trackCenter(event.currentTarget), zoom }
+    if (contacts.current.size === maximumContacts) {
+      const surface = event.currentTarget
+      const modal = surface.closest('[role="dialog"]')?.parentElement
+      pinch.current = { ...trackBounds(surface, modal ?? undefined), zoom }
+    }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -123,7 +86,9 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
     const nextZoom = clampPreviewZoom(currentZoom * (distance(next, other) / startDistance))
     const factor = nextZoom / currentZoom
     gesture.zoom = nextZoom
-    const { x: centerX, y: centerY } = gesture.read()
+    const { x, y, width, height } = gesture.read()
+    const centerX = x + width / 2
+    const centerY = y + height / 2
     setPosition((previous) => {
       const offset = previous.contentKey === contentKey ? previous.offset : origin
       return {

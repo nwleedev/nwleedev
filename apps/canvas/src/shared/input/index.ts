@@ -1,3 +1,5 @@
+export { trackBounds } from "./track-bounds"
+
 const pixelsPerWheelLine = 16
 
 export function wheelUnitInPixels(deltaMode: number, pageSize: () => number) {

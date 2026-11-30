@@ -2,7 +2,7 @@ import type { Selection } from "./selection"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 import type { Rect } from "@/entities/project"
-import { listenForPinch, wheelUnitInPixels } from "@/shared/input"
+import { listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
 import { classifyPointerStart, fitViewport, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
 
@@ -46,6 +46,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const stage = useRef<Konva.Stage>(null)
   const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
+  const pointerBounds = useRef<ReturnType<typeof trackBounds>>(null)
   const suspended = useRef<Konva.Node[]>([])
   const cancelled = useRef(false)
   const space = useRef(false)
@@ -80,6 +81,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   useEffect(() => {
     const canvas = stage.current
     if (!stageReady || !canvas) return
+    const active = contacts.current
     const surface = canvas.container()
     const listener = listenForPinch(surface, (factor, event) => {
       const rect = surface.getBoundingClientRect()
@@ -91,11 +93,14 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     return () => {
       pinch.current = null
       listener.dispose()
+      active.clear()
+      pointerBounds.current?.dispose()
+      pointerBounds.current = null
     }
   }, [stageReady])
 
   function local(event: { clientX: number; clientY: number }) {
-    const rect = stage.current?.container().getBoundingClientRect()
+    const rect = pointerBounds.current?.read()
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
   }
 
@@ -120,6 +125,8 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     if (event.button !== 0) return
     const active = contacts.current
     if (!active.size) {
+      const surface = stage.current?.container()
+      if (surface) pointerBounds.current = trackBounds(surface)
       for (const node of suspended.current) if (node.getStage()) node.draggable(!hand)
       suspended.current = []
       cancelled.current = false
@@ -178,25 +185,33 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function end(event: ReactPointerEvent<HTMLDivElement>) {
-    const contact = contacts.current.get(event.pointerId)
+    const active = contacts.current
+    const contact = active.get(event.pointerId)
     if (!contact) return
-    contacts.current.delete(event.pointerId)
-    const phase = event.type === "pointerup" ? "up" : "cancel"
-    if (shouldCancelGesture(phase, contacts.current.size)) {
-      cancelDrags()
-      return
-    }
-    if (cancelled.current || contact.moved || hand || space.current) return
-    if (event.pointerType === "touch" || !contact.hit) {
-      const point = local(event)
-      if (distance(contact.origin, point) >= contact.tapDistance) return
-      const shape = stage.current?.getIntersection(point)
-      const released = hitTarget(shape)
-      if (shape?.hasName("resize-handle")) return
-      if (contact.hit !== released) return
-      select(released)
-      if (contact.memoId && shape?.hasName("memo") && shape.id() === contact.memoId) {
-        onMemoTap?.(contact.memoId)
+    active.delete(event.pointerId)
+    try {
+      const phase = event.type === "pointerup" ? "up" : "cancel"
+      if (shouldCancelGesture(phase, active.size)) {
+        cancelDrags()
+        return
+      }
+      if (cancelled.current || contact.moved || hand || space.current) return
+      if (event.pointerType === "touch" || !contact.hit) {
+        const point = local(event)
+        if (distance(contact.origin, point) >= contact.tapDistance) return
+        const shape = stage.current?.getIntersection(point)
+        const released = hitTarget(shape)
+        if (shape?.hasName("resize-handle")) return
+        if (contact.hit !== released) return
+        select(released)
+        if (contact.memoId && shape?.hasName("memo") && shape.id() === contact.memoId) {
+          onMemoTap?.(contact.memoId)
+        }
+      }
+    } finally {
+      if (!active.size) {
+        pointerBounds.current?.dispose()
+        pointerBounds.current = null
       }
     }
   }

@@ -573,6 +573,8 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 미리보기 핀치에서 좌표를 다시 읽어야 하는 조건과 스크롤 및 전환 검증은 [모바일 미리보기 핀치의 중심 좌표](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-미리보기-핀치의-중심-좌표)에 기록했다.
 
+작업면과 미리보기의 공용 좌표 처리 및 조회 횟수는 [편집 캔버스의 터치 좌표 재사용](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-캔버스의-터치-좌표-재사용)에 기록했다.
+
 저장된 이미지 치수가 극단적으로 작을 때 발생한 [이미지 선택 보조선의 React 키](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-선택-보조선의-react-키) 재현 조건을 기록했다.
 
 속성 패널의 치수 입력 복원과 불투명도 저장 오류를 확인한 결과는 [이미지 치수와 불투명도 오류 안내](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-치수와-불투명도-오류-안내)에 있다.

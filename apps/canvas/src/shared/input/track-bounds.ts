@@ -1,0 +1,40 @@
+const placementAttributes = ["style", "class", "hidden", "data-expanded", "data-entering", "data-exiting"]
+
+export function trackBounds(surface: HTMLElement, animatedContainer?: HTMLElement) {
+  let bounds: DOMRect | undefined
+  const invalidate = () => { bounds = undefined }
+  const resize = new ResizeObserver(invalidate)
+  const placement = new MutationObserver(invalidate)
+  const events = new AbortController()
+  const options = { passive: true, signal: events.signal }
+  let animations = animatedContainer?.getAnimations() ?? []
+
+  resize.observe(surface)
+  if (animatedContainer) resize.observe(animatedContainer)
+  for (let element: HTMLElement | null = surface; element; element = element.parentElement) {
+    placement.observe(element, { attributeFilter: placementAttributes })
+  }
+  animatedContainer?.addEventListener("transitionrun", (event) => {
+    if (event.target === animatedContainer) animations = animatedContainer.getAnimations()
+  }, options)
+  window.addEventListener("scroll", invalidate, { ...options, capture: true })
+  window.addEventListener("resize", invalidate, options)
+  window.visualViewport?.addEventListener("scroll", invalidate, options)
+  window.visualViewport?.addEventListener("resize", invalidate, options)
+
+  return {
+    read() {
+      const moved = placement.takeRecords().length > 0
+      if (!bounds || moved || animations.length) {
+        bounds = surface.getBoundingClientRect()
+        animations = animations.filter((animation) => animation.pending || animation.playState === "running")
+      }
+      return bounds
+    },
+    dispose() {
+      resize.disconnect()
+      placement.disconnect()
+      events.abort()
+    },
+  }
+}
