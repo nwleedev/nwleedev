@@ -26,7 +26,7 @@ export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape 
 
   return <ModalOverlay ref={overlayRef} className="export-bottom-sheet-overlay" isOpen={open}
     isKeyboardDismissDisabled={Boolean(onDetailEscape)} onOpenChange={onOpenChange}>
-    <Modal ref={sheet} className="export-bottom-sheet-modal draggable-sheet" data-expanded={expanded}>
+    <Modal ref={sheet} className="export-bottom-sheet-modal draggable-sheet" data-expanded={expanded} data-viewport-sheet="">
       <Dialog className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
         render={(props) => <section {...props} onKeyDownCapture={handleKeyDown} />}>
         <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}

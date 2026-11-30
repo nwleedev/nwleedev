@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { Modal } from "react-aria-components/Modal"
 
 import { observeSheetViewport } from "./sheet-viewport"
-import "./viewport-sheet.css"
 
 type ViewportSheetProps = { className: string; children: ReactNode }
 

@@ -10,9 +10,6 @@
   --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-settings-gap: 1.125rem;
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: var(--sheet-offset, 0px);
   block-size: var(--sheet-height);
   overflow: clip;
   border-radius: 15px 15px 0 0;

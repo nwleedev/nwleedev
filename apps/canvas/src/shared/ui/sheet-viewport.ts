@@ -1,3 +1,5 @@
+import "./viewport-sheet.css"
+
 export function observeSheetViewport(sheet: HTMLElement | null) {
   const viewport = window.visualViewport
   if (!sheet || !viewport) return
