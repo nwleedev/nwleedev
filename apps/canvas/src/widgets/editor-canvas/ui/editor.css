@@ -1056,7 +1056,7 @@
 
   .editor-inspector-tabs {
     display: grid;
-    grid-template-rows: 48px auto minmax(0, 1fr);
+    grid-template-rows: minmax(48px, auto) auto minmax(0, 1fr);
     gap: min(var(--space-2), 8px);
   }
 
@@ -1103,12 +1103,21 @@
       --editor-compact-gap: 3px;
     }
 
+    .editor-inspector-tabs {
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
     :is(.editor-inspector-tabs, .editor-inspector-heading, .editor-inspector-actions, .editor-inspector-tab-list) {
       gap: var(--editor-compact-gap);
     }
 
     .editor-inspector-heading {
       flex-wrap: nowrap;
+    }
+
+    .editor-inspector-heading .editor-selection :is(img, .image-thumbnail-placeholder) {
+      inline-size: min(2.5rem, var(--control-touch));
+      block-size: min(2.5rem, var(--control-touch));
     }
 
     .editor-inspector-heading .editor-selection h2 {
