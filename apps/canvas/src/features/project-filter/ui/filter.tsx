@@ -5,7 +5,7 @@ import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
-import { useState, type Ref } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
 import { Choice, LabeledTextField, useMobileLayout } from "@/shared/ui"
@@ -26,6 +26,19 @@ type ProjectFilterProps = {
 }
 
 type FilterFormProps = Omit<ProjectFilterProps, "triggerRef"> & { mobile: boolean; close: () => void }
+type FilterOverlayProps = { mobile: boolean; children: ReactNode }
+
+function FilterOverlay({ mobile, children }: FilterOverlayProps) {
+  if (mobile) {
+    return (
+      <ModalOverlay className="project-filter-overlay">
+        <Modal className="project-filter-sheet">{children}</Modal>
+      </ModalOverlay>
+    )
+  }
+
+  return <Popover className="project-filter-popover" placement="bottom end">{children}</Popover>
+}
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   const [draft, setDraft] = useState(applied)
@@ -63,11 +76,6 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
 export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterProps) {
   const mobile = useMobileLayout()
   const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
-  const dialog = (
-    <Dialog className="project-filter-dialog">
-      {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={mobile} close={close} />}
-    </Dialog>
-  )
 
   return (
     <DialogTrigger>
@@ -77,13 +85,11 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
         <span className="projects-action-label">필터</span>
         {filtered && <span className="project-filter-indicator" aria-hidden="true" />}
       </Button>
-      {mobile ? (
-        <ModalOverlay className="project-filter-overlay">
-          <Modal className="project-filter-sheet">{dialog}</Modal>
-        </ModalOverlay>
-      ) : (
-        <Popover className="project-filter-popover" placement="bottom end">{dialog}</Popover>
-      )}
+      <FilterOverlay mobile={mobile}>
+        <Dialog className="project-filter-dialog">
+          {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={mobile} close={close} />}
+        </Dialog>
+      </FilterOverlay>
     </DialogTrigger>
   )
 }

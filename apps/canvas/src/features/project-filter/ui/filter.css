@@ -15,6 +15,8 @@
 .project-filter-popover,
 .project-filter-sheet {
   box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   color: var(--text);
 }
@@ -33,6 +35,7 @@
 
 .project-filter-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -113,29 +116,20 @@
   align-self: start;
   margin-block-start: auto;
   margin-block-end: max(0px, calc(100dvb - var(--visual-viewport-height, 100dvb)));
-  max-block-size: 88dvb;
+  max-block-size: min(88dvb, var(--visual-viewport-height, 100dvb));
   padding: var(--space-4);
   padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
   border-start-start-radius: var(--preview-radius);
   border-start-end-radius: var(--preview-radius);
 }
 
-.project-filter-sheet .project-filter-form {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  max-block-size: min(calc(88dvb - var(--space-8)),
-    calc(var(--visual-viewport-height, 100dvb) - var(--space-8)));
-}
-
-.project-filter-sheet .project-filter-fields {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 2px;
-  margin: -2px;
-}
-
 .project-filter-sheet .project-filter-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+
+.project-filter-sheet .project-filter-actions button {
+  padding-inline: min(var(--space-3), 4vi);
 }
 
 .project-filter-sheet :is(.project-filter-actions button, .choice-trigger, .control-field, .project-filter-close) {
@@ -148,6 +142,7 @@
 
 .project-filter-close {
   display: grid;
+  flex: none;
   place-items: center;
   inline-size: var(--control-touch);
   padding: 0;
