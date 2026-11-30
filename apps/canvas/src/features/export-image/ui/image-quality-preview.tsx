@@ -3,6 +3,8 @@ import { useMemo } from "react"
 import type { ExportImage, ExportRequest } from "../model/request"
 import { usePreview } from "../model/use-preview"
 
+import "./image-quality-preview.css"
+
 const previewWidth = 320
 const previewHeight = 240
 const fullQuality = 1
@@ -34,9 +36,9 @@ export function ImageQualityPreview({ original, width, height, quality, crop }: 
   }, [original, width, height, quality, cropX, cropY, cropWidth, cropHeight])
   const { current, image } = usePreview(request)
   const failed = current && "failed" in current
-  return <>
-    {image && <img className="image-quality-preview" src={image.url} alt="선택한 이미지의 JPG 품질 미리보기" />}
+  return <div className="image-quality-preview">
+    {image && <img src={image.url} alt="선택한 이미지의 JPG 품질 미리보기" />}
     {failed && <p role="alert">품질 미리보기를 만들지 못했습니다.</p>}
     {!image && !failed && <p role="status">품질 미리보기를 만드는 중입니다.</p>}
-  </>
+  </div>
 }

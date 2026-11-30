@@ -18,10 +18,8 @@ export function ImageQuality({ placement, original }: ImageQualityProps) {
     <div className="editor-image-quality">
       <PercentSlider label="이 이미지의 JPG 품질" minValue={0} value={value}
         onChange={showQuality} onChangeEnd={saveQuality} />
-      {preview !== undefined && (
-        <ImageQualityPreview original={source} width={placement.width}
-          height={placement.height} quality={preview / maximumQuality} crop={placement.crop} />
-      )}
+      <ImageQualityPreview original={source} width={placement.width}
+        height={placement.height} quality={preview / maximumQuality} crop={placement.crop} />
       {failed && <p role="alert">이미지 품질을 저장하지 못했습니다. 값을 다시 조절해 주세요.</p>}
     </div>
   )

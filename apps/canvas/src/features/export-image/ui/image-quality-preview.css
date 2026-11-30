@@ -1,0 +1,35 @@
+.image-quality-preview {
+  --preview-height: 5.25rem;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  block-size: var(--preview-height);
+  border-radius: var(--space-1);
+  overflow: clip;
+  background: var(--work-surface);
+}
+
+.image-quality-preview > :is(img, p) {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.image-quality-preview img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.image-quality-preview p {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-align: center;
+}
+
+.image-quality-preview [role="alert"] {
+  color: var(--error);
+}

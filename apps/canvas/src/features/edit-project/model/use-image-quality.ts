@@ -9,7 +9,7 @@ const previewDelay = 120
 
 export function useImageQuality({ id, quality }: Pick<Placement, "id" | "quality">) {
   const { updateQuality } = useEditPlacement()
-  const [preview, setPreview] = useState<number>()
+  const [preview, setPreview] = useState(quality)
   const { value, failed, change, commit } = useNumericEdit(quality, (next) => updateQuality(id, next))
 
   useEffect(() => {
