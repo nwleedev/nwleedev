@@ -42,17 +42,17 @@
 
 .projects-action {
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--control-primary-gap);
   min-inline-size: var(--catalog-action-size);
   min-block-size: var(--catalog-action-size);
   padding-inline: 0.625rem;
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--control-primary-radius);
   color: inherit;
   background: transparent;
   font: inherit;
   font-size: var(--text-control);
-  font-weight: 650;
+  font-weight: 670;
   white-space: nowrap;
 }
 
@@ -65,9 +65,10 @@
 }
 
 .projects-count {
-  margin: 0 0 var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-meta);
+  margin: 0 0 1.125rem;
+  color: var(--catalog-meta-ink);
+  font-size: var(--catalog-meta-size);
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,6 +81,14 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  .projects-actions {
+    gap: 0.1875rem;
+  }
+
+  .projects-actions .projects-action {
+    padding-inline: 0.8125rem;
   }
 }
 

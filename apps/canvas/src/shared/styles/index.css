@@ -1,6 +1,8 @@
 :root {
   --accent: #ee5165;
   --accent-ink: #a52b42;
+  --accent-solid: #b52b44;
+  --accent-solid-hover: #982339;
   --accent-hover: color-mix(in srgb, var(--accent), var(--surface) 8%);
   --on-accent: #fff;
   --surface: #fff;
