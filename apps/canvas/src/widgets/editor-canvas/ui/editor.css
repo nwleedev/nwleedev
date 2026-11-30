@@ -147,17 +147,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: var(--control-primary-gap);
   inline-size: auto;
-  min-block-size: var(--control-desktop);
-  padding-inline: var(--space-2);
+  min-block-size: var(--control-primary);
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--control-radius);
-  background: var(--accent-ink);
-  color: var(--on-accent);
+  border-radius: var(--control-primary-radius);
+  background: var(--accent);
+  color: var(--text);
   font-size: var(--text-control);
-  font-weight: 650;
+  font-weight: var(--control-primary-weight);
   white-space: nowrap;
+}
+
+.editor-file-actions .image-export-trigger svg {
+  stroke-width: var(--control-primary-stroke);
+}
+
+.editor-file-actions .image-export-trigger:is([data-hovered], [data-pressed]) {
+  background: var(--accent-hover);
 }
 
 .editor-file-actions .project-download :is(.project-download-button, .project-download-menu-trigger) {
@@ -640,7 +648,6 @@
     inline-size: var(--control-touch);
     min-block-size: var(--control-touch);
     padding-inline: 0;
-    background: var(--accent);
   }
 
   .editor-file-label {

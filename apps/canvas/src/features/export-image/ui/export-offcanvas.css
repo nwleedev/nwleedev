@@ -127,10 +127,6 @@
   gap: 0;
 }
 
-.image-export-modal .image-export-content .image-export-save {
-  min-block-size: calc(var(--control-desktop) + 0.125rem);
-}
-
 .image-export-modal .export-preview-frame {
   --offcanvas-preview-height: clamp(7rem, 23dvh, 11.5rem);
   block-size: var(--offcanvas-preview-height);

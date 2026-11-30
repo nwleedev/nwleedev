@@ -1,6 +1,7 @@
 :root {
   --accent: #ee5165;
   --accent-ink: #a52b42;
+  --accent-hover: color-mix(in srgb, var(--accent), var(--surface) 8%);
   --on-accent: #fff;
   --surface: #fff;
   --text: #211d20;
@@ -28,7 +29,12 @@
   --space-12: 3rem;
   --space-16: 4rem;
   --control-desktop: 36px;
+  --control-primary: calc(var(--control-desktop) + 0.125rem);
+  --control-primary-gap: 0.4375rem;
+  --control-primary-weight: 680;
+  --control-primary-stroke: 1.75;
   --control-touch: 44px;
+  --control-primary-radius: 7px;
   --control-radius: 8px;
   --preview-radius: 12px;
   font-family: system-ui, sans-serif;
