@@ -9,6 +9,7 @@
   --text: #211d20;
   --muted: #625860;
   --work-surface: #f5f3f1;
+  --catalog-hover: #eee5dc;
   --line: #e4e4e7;
   --line-strong: #887d83;
   --placeholder: #eeece8;
@@ -200,11 +201,13 @@ body {
 }
 
 .choice-popover {
+  box-sizing: border-box;
   min-width: var(--trigger-width);
-  padding: 0.25rem;
+  padding: var(--space-1);
   border: 1px solid var(--line);
-  border-radius: 0.25rem;
+  border-radius: var(--space-1);
   background: var(--surface);
+  font-size: var(--text-control);
 }
 
 .choice-popover [role="option"] {
@@ -217,25 +220,21 @@ body {
   border-radius: 0.125rem;
 }
 
-@media (max-width: 48rem), (pointer: coarse),
-  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
-  .choice-popover [role="option"] {
-    min-block-size: var(--control-touch);
-  }
-}
-
 .choice-check {
   visibility: hidden;
   inline-size: 1rem;
   block-size: 1rem;
+  stroke-width: 1.5;
 }
 
 .choice-popover [data-selected] .choice-check {
   visibility: visible;
 }
 
-.choice-popover [role="option"][data-focused] {
+.choice-popover [role="option"]:is([data-hovered], [data-focus-visible]) {
+  background: var(--work-surface);
   outline: 1px solid var(--focus);
+  outline-offset: -1px;
 }
 
 .choice-popover [role="option"][data-selected] {

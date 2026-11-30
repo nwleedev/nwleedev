@@ -5,7 +5,7 @@ import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
-import { useState, type ReactNode, type Ref } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
 import { Choice, LabeledTextField, useMobileLayout } from "@/shared/ui"
@@ -42,6 +42,11 @@ function FilterOverlay({ mobile, children }: FilterOverlayProps) {
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   const [draft, setDraft] = useState(applied)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  useLayoutEffect(() => {
+    if (mobile) title.current?.focus({ preventScroll: true })
+  }, [mobile])
 
   return (
     <form className="project-filter-form" action={() => {
@@ -49,7 +54,7 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
       close()
     }}>
       <header className="project-filter-heading">
-        <Heading slot="title">프로젝트 필터</Heading>
+        <Heading ref={title} slot="title" tabIndex={mobile ? -1 : undefined}>프로젝트 필터</Heading>
         {mobile && (
           <Button type="button" className="project-filter-close" aria-label="필터 닫기" onPress={close}>
             <X aria-hidden="true" />
@@ -59,7 +64,7 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
       <div className="project-filter-fields">
         <LabeledTextField label="프로젝트 이름" className="project-filter-search" value={draft.query}
           onChange={(query) => setDraft((current) => ({ ...current, query }))}>
-          <Input className="control-field" type="search" autoFocus={!mobile} placeholder="이름 검색" />
+          <Input className="control-field" type="search" autoComplete="off" autoFocus={!mobile} placeholder="이름 검색" />
         </LabeledTextField>
         <Choice label="정렬" value={draft.order} options={sortOptions}
           onChange={(order) => setDraft((current) => ({ ...current, order }))} />

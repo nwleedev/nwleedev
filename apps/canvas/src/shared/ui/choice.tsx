@@ -5,6 +5,8 @@ import { ListBox, ListBoxItem } from "react-aria-components/ListBox"
 import { Popover } from "react-aria-components/Popover"
 import { Select, SelectValue } from "react-aria-components/Select"
 
+const choicePopoverOffset = 4
+
 type ChoiceProps<Value extends string> = {
   label: string
   value: Value
@@ -33,7 +35,7 @@ export function Choice<Value extends string>({ label, value, options, onChange, 
         <SelectValue />
         <ChevronDown className="choice-chevron" aria-hidden="true" />
       </Button>
-      <Popover className="choice-popover">
+      <Popover className="choice-popover" offset={choicePopoverOffset}>
         <ListBox>
           {entries.map((entry) => <ListBoxItem key={entry} id={entry} textValue={options[entry]}>
             {options[entry]}
