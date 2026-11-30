@@ -39,8 +39,11 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const [pointerFocused, setPointerFocused] = useState(false)
   const tapMemo = mobile && !cropping && !exportOpen ? setEditingMemoId : undefined
   const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo)
-  const assets = new Map(document.assets.map((asset) => [asset.id, asset]))
-  const memos = new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo]))
+  const assets = useMemo(() => new Map(document.assets.map((asset) => [asset.id, asset])), [document.assets])
+  const memos = useMemo(
+    () => new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])),
+    [document.memos],
+  )
   const currentPlacement = document.placements.find(({ id }) => id === selected)
   const currentAsset = currentPlacement && assets.get(currentPlacement.assetId)
   const currentMemo = selected ? memos.get(selected) : undefined
