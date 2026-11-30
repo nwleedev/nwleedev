@@ -511,8 +511,6 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
-[웹 UI 설계와 사용성 평가 기준](docs/designs/image-annotation-canvas-2cb1ec/references/better-ui-ux-design.md)은 과업별 화면 구성, 기기별 조작과 사용성 검증을 검토할 때 참고할 수 있다.
-
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
 
 전체 및 선택 영역을 이미지로 저장할 때 원본 품질을 유지하는 방법과 확인 기준은 [이미지 내보내기 품질 조사](docs/designs/image-annotation-canvas-2cb1ec/references/image-export-quality.md)에 있다.
@@ -589,15 +587,47 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 ZIP 확인 창의 재선택 포커스와 목록의 생성 진행 표시는 [ZIP 파일 재선택의 포커스와 목록 진행 상태](docs/designs/image-annotation-canvas-2cb1ec/plan.md#zip-파일-재선택의-포커스와-목록-진행-상태)에서 확인한다.
 
+프로젝트 목록의 합성 미리보기와 검증 결과는 [프로젝트 카드 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#프로젝트-카드의-동일-높이와-캔버스-미리보기)에 있다. 다음 편집기 작업은 [최신 UI 명세에 따른 화면과 조작 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#12-최신-ui-명세에-따른-화면과-조작-갱신)의 편집기 절차에서 이어간다. 남은 제품 결정은 [백로그](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#백로그)에서 관리한다.
+
+내보내기는 [데스크톱 Offcanvas](docs/designs/image-annotation-canvas-2cb1ec/plan.md#8-데스크톱-내보내기-offcanvas와-전체-화면)와 [모바일 바텀 시트](docs/designs/image-annotation-canvas-2cb1ec/plan.md#9-모바일-내보내기-바텀-시트) 절차를 적용한다. 두 기기 모두 PNG와 SVG에서 품질 100을 표시하고 입력을 비활성화한다. 공통 저장 절과 기기별 UI의 차이는 8단계에 기록한다.
+
+독립 HTML 시안은 `temps/canvas-ui/html/`에 있다. 데스크톱 목록은 여러 열, 모바일 목록은 한 열로 배열한다. 두 목록은 캔버스 미리보기 아래에 프로젝트 이름과 마지막 편집 시각을 표시하며 항목 사이를 여백으로 구분한다. 상단 왼쪽에는 데스크톱에서 프로젝트 아이콘과 제목을, 모바일에서 프로젝트 아이콘을 표시한다. 오른쪽에는 필터, ZIP 불러오기와 새 프로젝트를 배치한다. 목록 시안에서 필터는 데스크톱 팝오버와 모바일 바텀 시트로 연다. 두 기기 모두 이름 검색과 정렬 변경은 `확인`을 누를 때 적용한다. 모바일은 필터 시트가 열려 있는 동안 목록 스크롤을 잠근다. 배치 기준은 [프로젝트 목록 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#프로젝트-목록-ui)에 있다.
+
+1,200×760 CSS px에서 데스크톱 출력 범위 조절 팝업은 600×380px이고 `범위 재설정` 표시 전후 머리글 높이는 42px다. 모바일 내보내기는 머리글 아래 본문만 세로로 스크롤하며 기본 스크롤바를 숨긴다. 390×780, 320×568과 667×320에서 설정 사이 12px, 설정 그룹 사이 24px을 적용한 채 스크롤로 JPG 저장 버튼에 도달했다. 이 세 크기에서 시트를 펼치고 접을 때 미리보기 높이는 각각 254px, 140px과 177px였다. 측정값은 Codex 내장 브라우저에서 확인한 시안의 렌더링 결과다.
+
+서비스의 출력 범위 팝업에서 확인한 미리보기 크기, 좁은 창의 조절점 및 재설정 뒤 포커스는 [출력 범위 조절 미리보기와 좁은 창](docs/designs/image-annotation-canvas-2cb1ec/plan.md#출력-범위-조절-미리보기와-좁은-창)에 기록한다. 물리 터치패드 입력과 최신 프로젝트 목록 시안의 렌더링은 추가 확인이 필요하다.
+
+내보내기 패널의 닫기 전환, 동작 줄이기와 포커스 복귀는 [내보내기 패널 닫기와 동작 줄이기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-패널-닫기와-동작-줄이기)에서 확인한다.
+
+내보내기 동안 숨긴 속성 패널의 탭, 본문 스크롤 및 썸네일 URL 정리는 [내보내기 후 이미지 속성 패널 복귀](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-후-이미지-속성-패널-복귀)에 기록한다.
+
+편집기의 콘솔 경고 재현과 수정은 [형제 컴포넌트의 중복 키](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집기-형제-컴포넌트의-중복-키)에 있다. 말단 요소의 비교는 [속성 패널](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-속성의-머리글-슬라이더와-값-표기-대조)과 [내보내기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기의-배율-파일-형식과-품질-상태-대조)에 기록한다.
+
+내보내기 버튼 대비, 파일 치수 및 용량, ZIP 복원 결과는 [파일 저장 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-버튼의-글자색과-파일-저장-확인)에 있다. 최신 목록 시안과 터치패드 확인은 [진행 조건](docs/designs/image-annotation-canvas-2cb1ec/plan.md#진행-조건)에 기록한다.
+
+속성 패널을 연 채 좁은 창과 200% 글자 크기에서 하단 도구를 사용하는 조건은 [편집 도구의 선택 표시와 좁은 데스크톱 배치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-도구의-선택-표시와-좁은-데스크톱-배치)에서 확인한다.
+
+어두운 메모의 캔버스, 입력과 저장 파일의 글자색은 [어두운 메모의 본문과 입력 글자색](docs/designs/image-annotation-canvas-2cb1ec/plan.md#어두운-메모의-본문과-입력-글자색)에 기록한다.
+
+모바일 메모의 한 번 탭, 드래그와 핀치의 구분 및 새로고침 뒤 본문 검증은 [모바일에서 한 번 탭해 메모 입력](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일에서-한-번-탭해-메모-입력)에 있다.
+
+짧은 데스크톱 창의 미리보기와 저장 접근은 [내보내기 본문 스크롤과 파일 정보 배치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-본문-스크롤과-파일-정보-배치)에서 확인한다.
+
+내보내기 패널 왼쪽 아래의 한도 상세와 포커스 복귀는 [데스크톱 파일 한도 상세 위치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#데스크톱-파일-한도-상세-위치)에 기록한다.
+
+[프로젝트 카드 미리보기 상태와 요청 취소](docs/designs/image-annotation-canvas-2cb1ec/plan.md#프로젝트-카드-미리보기-상태와-요청-취소)에 카드 표시가 유지되는 조건과 Worker 및 이미지 URL 정리 검증이 있다. 긴 제목의 카드 배치와 짧은 창에서 필터를 스크롤해 조작하는 조건은 [긴 프로젝트 제목과 짧은 창의 필터](docs/designs/image-annotation-canvas-2cb1ec/plan.md#긴-프로젝트-제목과-짧은-창의-필터)에서 확인한다.
+
 [캔버스 포커스 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-포커스-표시)는 작업 영역 둘레에 적용한다. 객체 테두리와 이미지 및 메모 사이의 구분선을 복원한 뒤 데스크톱과 모바일 크기에서 확인한 결과는 같은 플랜 절차에 있다.
 
-[앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)의 검증 기록을 기준으로 남은 배포 전 확인을 이어간다.
+독립 HTML 편집기의 데스크톱 도구 모음은 1,051px 이상에서 화면 하단 중앙에, 1,050px 이하에서 오른쪽 하단에 배치한다. 오른쪽 하단에는 이미지 추가와 캔버스 도구 더보기를 표시한다. 이미지와 메모가 닿는 선은 메모 쪽에서만 그린다. 모바일 시안의 선택 도구에서 메모를 한 번 누르면 입력 상태로 바뀐다.
+
+독립 HTML 편집기에서 이미지 추가 아이콘, 활성 도구, 슬라이더와 크기 조절 손잡이에 테마색을 적용한다. 모바일 시안은 이미지 속성 시트를 전체 화면으로 펼쳐도 파일 메뉴 버튼을 시트 위에 두고, 팝오버를 브라우저의 최상위 표시 레이어에 연다. 동작 기준은 [편집기 UI 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#기본-기준)에 있다.
+
+[앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)에 이전 저장과 내보내기 검증 결과가 있다.
 
 캔버스 테스트 실행과 타입 검사 기준은 [테스트의 TypeScript 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-테스트의-typescript-전환)에 있다.
 
-디자인과 UI 정비에 앞서 [기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링)을 진행한다. 편집 화면의 전달 전용 Props를 정리하고 저장, 탭 간 병합과 내보내기를 다시 검증한다.
-
-다음 코드 작업은 [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링)이다. 기존 Provider와 저장 및 내보내기 검증 기록을 기준으로 편집기의 책임을 정리한다. 회귀 검증 후 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 재개한다. 이후 화면 통합을 검증한다.
+[기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링), [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링), [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)에 UI 갱신 전의 편집기 구조와 회귀 검증 결과가 있다.
 
 
 AI 이미지 생성에 쓸 합성본의 식별자 표시는 검증 후 정한다. 같은 이미지, 메모, 배치와 생성 프롬프트로 식별자 없이 밀착한 안과 식별자를 추가한 안을 대상 모델별로 반복 비교한다. 비전 모델이 이미지별 메모를 올바르게 읽는지, 이미지 생성 결과가 각 참조의 지침을 따르는지, 메모 글자나 식별자가 결과에 나타나는지를 각각 기록한다. 유사한 이미지가 나란히 있거나 메모가 옆 이미지에 가까운 경우도 포함한다. [Set-of-Mark 연구](https://arxiv.org/abs/2310.11441)는 대상 식별의 근거다. [OpenAI 비전 가이드](https://developers.openai.com/api/docs/guides/images-vision#limitations)와 [이미지 프롬프트 가이드](https://developers.openai.com/api/docs/guides/image-prompting)는 글자 판독과 참조 반영의 한계를 판단할 때 참고한다.
