@@ -181,10 +181,34 @@
   vertical-align: middle;
 }
 
-@media (max-width: 48rem), (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .memo-background-color-trigger,
   .memo-color-field .control-field,
   .memo-color-swatches .react-aria-ColorSwatchPickerItem {
     min-block-size: var(--control-touch);
+  }
+
+  .memo-background-color-trigger {
+    --memo-trigger-swatch-border: #a08b94;
+    gap: var(--control-primary-gap);
+    font-weight: var(--control-primary-weight);
+  }
+
+  .memo-background-color-trigger > svg {
+    inline-size: var(--text-control);
+    block-size: var(--text-control);
+  }
+
+  .memo-background-color-trigger .react-aria-ColorSwatch {
+    inline-size: 1.1875rem;
+    block-size: 1.1875rem;
+    border-color: var(--memo-trigger-swatch-border);
+    border-radius: 0.1875rem;
+  }
+
+  .memo-color-dialog[data-in-sheet="true"] .memo-color-field {
+    margin-block-start: -0.1875rem;
+    gap: 0.5625rem;
   }
 }

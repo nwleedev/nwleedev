@@ -1177,6 +1177,25 @@
     padding: 14px 0 0;
   }
 
+  .editor-inspector-tab-panel .editor-inspector-group:has(.memo-attachment-settings) {
+    gap: 0.6875rem;
+  }
+
+  .editor-inspector .memo-attachment-settings .control-switch {
+    --inspector-switch-off: #aa969f;
+    --inspector-switch-on: #a03250;
+    font-size: var(--text-control);
+    font-weight: var(--control-primary-weight);
+  }
+
+  .editor-inspector .control-switch-track {
+    background: var(--inspector-switch-off);
+  }
+
+  .editor-inspector .control-switch[data-selected] .control-switch-track {
+    background: var(--inspector-switch-on);
+  }
+
   .editor-image-appearance {
     row-gap: 0;
   }

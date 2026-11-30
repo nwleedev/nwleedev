@@ -37,3 +37,54 @@
 .memo-attachment-settings .number-input-field {
   flex: 0 0 4rem;
 }
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .memo-attachment-settings {
+    --memo-direction-selection: #f5e2e6;
+    gap: 0.6875rem;
+  }
+
+  .memo-attachment-settings .radio-choices[data-layout="grid"] {
+    gap: 0.375rem;
+  }
+
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options {
+    gap: 0.3125rem;
+  }
+
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio {
+    gap: 0.375rem;
+    min-block-size: 2.3125rem;
+    font-size: var(--text-control);
+  }
+
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio[data-selected] {
+    background: var(--memo-direction-selection);
+    font-weight: 760;
+  }
+
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options svg {
+    inline-size: 1.0625rem;
+    block-size: 1.0625rem;
+  }
+
+  .memo-attachment-settings .number-input-field {
+    box-sizing: border-box;
+    flex: none;
+    inline-size: 3.875rem;
+  }
+
+  .memo-attachment-settings .number-input-field .control-field {
+    min-block-size: var(--control-desktop);
+  }
+
+  .memo-attachment-settings .number-input-value button {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+
+  .memo-attachment-settings .memo-background-color {
+    margin-block-start: var(--space-2);
+  }
+}
