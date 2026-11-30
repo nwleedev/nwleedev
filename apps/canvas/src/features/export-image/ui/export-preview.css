@@ -119,9 +119,8 @@
   content: "";
   inline-size: 8px;
   block-size: 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--accent-ink);
-  background: var(--surface);
+  outline: 1px solid var(--text);
+  background: var(--accent);
 }
 
 .export-preview-image img {

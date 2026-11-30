@@ -121,7 +121,6 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const theme = getComputedStyle(document.documentElement)
   const accent = theme.getPropertyValue("--accent").trim()
-  const surface = theme.getPropertyValue("--surface").trim()
   const ink = theme.getPropertyValue("--text").trim()
   const line = theme.getPropertyValue("--line").trim()
   const sample = useMemo(() => (selected && image ? sampleSelectionImage(image, savedCrop) : undefined),
@@ -281,7 +280,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             const pointAt = (frame: Frame) => cornerPoint(frame, horizontalEdge, verticalEdge)
             const crop = cropSource && ((delta: Point) => cropCorner(baseRect, cropSource, horizontalEdge, verticalEdge, delta))
             const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
-            return <ResizeHandle key={key} point={pointAt(imageRect)} fill={surface} stroke={ink} draggable={movable}
+            return <ResizeHandle key={key} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
               scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
@@ -290,12 +289,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             const axisDelta = (delta: Point) => side === "left" || side === "right" ? delta.x : delta.y
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
             const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
-            return <ResizeHandle key={side} point={pointAt(imageRect)} fill={surface} stroke={ink} draggable={movable}
+            return <ResizeHandle key={side} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
               scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
-            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={surface} stroke={ink} draggable={movable}
+            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={accent} stroke={ink} draggable={movable}
               scale={selectionScale} mobile={mobile} neighbors={handlePoints}
               placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}
