@@ -287,7 +287,7 @@ for (const viewport of viewports) {
   })
 }
 
-test("모바일 내보내기 시트를 펼쳐도 미리보기 높이가 유지되고 한도 상세에서 설정으로 돌아온다", async (t) => {
+test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보기 높이가 유지되고 한도 상세에서 설정으로 돌아온다", async (t) => {
   const size = { width: 390, height: 844 }
   const page = await openEditor(t, size)
   const { sheet } = await openSheet(page)
@@ -295,28 +295,42 @@ test("모바일 내보내기 시트를 펼쳐도 미리보기 높이가 유지�
   const expand = sheet.getByRole("button", { name: "내보내기 시트 전체 화면으로 펼치기" })
   const resting = await sheet.boundingBox()
   const restingPreview = await preview.boundingBox()
-  const handle = await expand.boundingBox()
-  assert.ok(resting && restingPreview && handle)
+  assert.ok(resting && restingPreview)
   assert.ok(resting.height < size.height)
   assert.equal(resting.y + resting.height, size.height)
-  const x = handle.x + handle.width / 2
-  const y = handle.y + handle.height / 2
-  await expand.hover()
-  assert.equal(await expand.evaluate((button) => {
-    const rect = button.getBoundingClientRect()
-    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
-  }), true)
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x, y - 120, { steps: 4 })
-  const dragging = await sheet.boundingBox()
-  assert.ok(dragging && dragging.height > resting.height)
-  assert.equal((await preview.boundingBox())?.height, restingPreview.height)
-  await page.mouse.up()
   const collapse = sheet.getByRole("button", { name: "내보내기 시트 접기" })
+  const dragDistance = (size.height - resting.height) / 2
+  const session = await page.context().newCDPSession(page)
+  try {
+    for (const { handle, distance, startHeight, endHeight, next } of [
+      { handle: expand, distance: -dragDistance, startHeight: resting.height, endHeight: size.height, next: collapse },
+      { handle: collapse, distance: dragDistance, startHeight: size.height, endHeight: resting.height, next: expand },
+    ]) {
+      const box = await handle.boundingBox()
+      assert.ok(box)
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+      for (const fraction of [0.25, 0.5, 0.75, 1]) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove", touchPoints: [{ x, y: y + distance * fraction }],
+        })
+      }
+      const dragging = await sheet.boundingBox()
+      assert.ok(dragging)
+      assert.ok(dragging.height > Math.min(startHeight, endHeight))
+      assert.ok(dragging.height < Math.max(startHeight, endHeight))
+      assert.equal((await preview.boundingBox())?.height, restingPreview.height)
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await next.waitFor()
+      assert.equal((await sheet.boundingBox())?.height, endHeight)
+      assert.equal((await preview.boundingBox())?.height, restingPreview.height)
+    }
+  } finally {
+    await session.detach()
+  }
+  await expand.tap()
   await collapse.waitFor()
-  assert.equal((await sheet.boundingBox())?.height, size.height)
-  assert.equal((await preview.boundingBox())?.height, restingPreview.height)
   await collapse.press("Enter")
   await expand.waitFor()
   assert.deepEqual(await sheet.boundingBox(), resting)

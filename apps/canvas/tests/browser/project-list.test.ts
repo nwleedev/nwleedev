@@ -558,6 +558,55 @@ for (const layout of [
   })
 }
 
+test("모바일 필터를 열면 뒤의 목록은 스와이프에 움직이지 않고 닫으면 다시 스크롤된다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const context = await browser.newContext({ viewport: { width: 390, height: 540 }, hasTouch: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+  const titles = ["아침 사진", "오후 사진", "저녁 사진"]
+  for (const title of titles) {
+    await createProject(page)
+    await renameProject(page, "제목 없는 프로젝트", title)
+    await returnToList(page)
+  }
+  await expectCardTitles(page, [...titles].reverse())
+  const firstCard = page.getByRole("link", { name: titles[2], exact: true })
+  const card = await firstCard.boundingBox()
+  assert.ok(card)
+
+  const trigger = page.getByRole("button", { name: "필터", exact: true })
+  const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+  await trigger.tap()
+  const sheet = await filter.boundingBox()
+  assert.ok(sheet && sheet.y > card.y)
+  const exposedHeight = Math.min(card.height, sheet.y - card.y)
+  const swipe = {
+    x: card.x + card.width / 2,
+    y: card.y + exposedHeight * 0.75,
+    yDistance: -exposedHeight / 2,
+    gestureSourceType: "touch" as const,
+  }
+  const before = await firstCard.boundingBox()
+  const session = await context.newCDPSession(page)
+  try {
+    await session.send("Input.synthesizeScrollGesture", swipe)
+    assert.equal(await filter.isVisible(), true)
+    assert.deepEqual(await firstCard.boundingBox(), before)
+    assert.equal(page.url(), origin + "/")
+
+    await filter.getByRole("button", { name: "필터 닫기", exact: true }).tap()
+    await filter.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
+    await session.send("Input.synthesizeScrollGesture", swipe)
+    await page.waitForFunction(({ element, top }) =>
+      element.getBoundingClientRect().top < top, { element: await firstCard.elementHandle(), top: card.y })
+  } finally {
+    await session.detach()
+  }
+})
+
 test("upload commits a millisecond timestamp for each image placement", async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-upload-", temporaryRoot)))
