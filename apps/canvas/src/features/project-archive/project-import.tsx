@@ -50,7 +50,7 @@ export function ProjectImport() {
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
               <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
-                isDisabled={saving} onPress={reset}>
+                autoFocus isDisabled={saving} onPress={reset}>
                 <X aria-hidden="true" />
               </IconButton>
             </header>
