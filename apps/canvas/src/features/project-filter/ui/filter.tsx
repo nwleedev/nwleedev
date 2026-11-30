@@ -5,7 +5,7 @@ import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
 import { Choice, LabeledTextField, useMobileLayout, ViewportSheet } from "@/shared/ui"
@@ -78,16 +78,20 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
 }
 
 export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterProps) {
+  const statusId = useId()
   const mobile = useMobileLayout()
   const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
 
   return (
     <DialogTrigger>
       <Button type="button" ref={triggerRef} className="projects-action project-filter-trigger"
-        aria-label="필터" aria-description={filtered ? "프로젝트 필터 적용됨" : undefined}>
+        aria-label="필터" aria-describedby={filtered ? statusId : undefined}>
         <ListFilter aria-hidden="true" />
         <span className="projects-action-label">필터</span>
-        {filtered && <span className="project-filter-indicator" aria-hidden="true" />}
+        {filtered && <>
+          <span className="project-filter-indicator" aria-hidden="true" />
+          <span id={statusId} hidden>프로젝트 필터 적용됨</span>
+        </>}
       </Button>
       <FilterOverlay mobile={mobile}>
         <Dialog className="project-filter-dialog">
