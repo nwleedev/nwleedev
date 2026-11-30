@@ -4,7 +4,7 @@ import { exportImages, requestBounds, type ExportRequest } from "./request"
 
 const thumbnailSize = 320
 
-export function thumbnailRequest(document: ProjectDocument, ink: string) {
+export function thumbnailRequest(document: ProjectDocument, style: Required<Pick<ExportRequest, "ink" | "memoTypography">>) {
   const images = exportImages(document)
   if (images.length !== document.placements.length) throw new Error("Project image unavailable")
 
@@ -16,6 +16,6 @@ export function thumbnailRequest(document: ProjectDocument, ink: string) {
   if (!validWidth || !validHeight) throw new Error("Invalid project preview bounds")
 
   const scale = Math.min(1, thumbnailSize / Math.max(width, height))
-  const request: ExportRequest = { bounds, images, format: "png", quality: 1, ink }
+  const request: ExportRequest = { bounds, images, format: "png", quality: 1, ...style }
   return { request, scale }
 }

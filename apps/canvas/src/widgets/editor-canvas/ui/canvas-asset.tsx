@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react"
 import { Group, Image, Line, Rect, Text } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
+import { readMemoTypography } from "@/shared/styles"
 
 import { useObjectActions } from "../model/object-editing"
 import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -130,6 +131,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
   const hint = selected && memoBody === "" && (mobile ? "한 번 탭해 메모 작성" : "두 번 클릭해 메모 작성")
   const noteText = hint || memoBody
+  const memoText = noteText ? { body: noteText, ...readMemoTypography(theme) } : undefined
   const memoBackground = displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor
 
   function savePlacement(change: PlacementGeometry, value: PlacementPatch) {
@@ -260,12 +262,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
             <Rect x={note.x} y={note.y} width={note.width} height={note.height} name="memo" id={displayedMemo?.id}
               onDblClick={editMemo} onDblTap={mobile ? undefined : editMemo}
               fill={memoBackground} />
-            {noteText && textBox && textBox.width > 0 && textBox.height > 0 && (
-              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={noteText}
+            {memoText && textBox && textBox.width > 0 && textBox.height > 0 && (
+              <Text x={textBox.x} y={textBox.y} width={textBox.width} height={textBox.height} text={memoText.body}
                 fill={memoInk(memoBackground, hint ? theme.getPropertyValue("--muted").trim() : ink)}
-                fontFamily={theme.getPropertyValue("--memo-font-family").trim()}
+                fontFamily={memoText.fontFamily}
                 fontSize={displayedMemo?.fontSize ?? defaultMemoFontSize}
-                lineHeight={Number(theme.getPropertyValue("--memo-line-height"))}
+                lineHeight={memoText.lineHeightRatio}
                 listening={false} />
             )}
           </>

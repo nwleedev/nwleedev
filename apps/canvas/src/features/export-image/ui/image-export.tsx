@@ -7,6 +7,7 @@ import { readMemoBodies, type ProjectDocument } from "@/entities/project"
 
 import { IconButton, PanelHeading, PercentSlider, RadioChoices } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes } from "@/shared/export"
+import { readMemoTypography } from "@/shared/styles"
 import { exportImages, requestBounds, type ExportFormat, type ExportRequest } from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
 
@@ -130,10 +131,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
     return {
       ...exportRequestFormat(format, quality), images,
       ink: theme.getPropertyValue("--text").trim(),
-      memoTypography: {
-        fontFamily: theme.getPropertyValue("--memo-font-family").trim(),
-        lineHeightRatio: Number(theme.getPropertyValue("--memo-line-height")),
-      },
+      memoTypography: readMemoTypography(theme),
     }
   }, [format, images, quality])
   const request = useMemo<ExportRequest | undefined>(() => {
