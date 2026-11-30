@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, Pencil, RotateCcw, ZoomIn, ZoomOut } from "lucide-react"
+import { CircleAlert, LoaderCircle, Pencil, RotateCcw } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
@@ -6,13 +6,13 @@ import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import type { ExportFormat } from "../model/request"
-import { clampPreviewZoom, maximumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
+import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
 import "./export-preview.css"
 
 const zoomStep = 25
-const rangeMinimumZoom = 50
 const rangeMaximumZoom = 300
 const rangeZoomStep = 5
+const touchSliderStep = 1
 const wheelRate = 0.003
 const panStep = 32
 const direction = {
@@ -48,6 +48,10 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
   const contentChanged = scale.contentKey !== contentKey
   if (!zoomControl && contentChanged) setScale({ contentKey, zoom: fitZoom })
   const zoom = zoomControl?.value ?? (contentChanged ? fitZoom : scale.zoom)
+  const showInlineReset = !mobile && !rangeEditor
+  const visibleZoom = Math.round(zoom)
+  const maximumZoom = rangeEditor ? rangeMaximumZoom : maximumPreviewZoom
+  const sliderStep = mobile ? touchSliderStep : (rangeEditor ? rangeZoomStep : zoomStep)
   const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
 
   useLayoutEffect(() => {
@@ -114,7 +118,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
 
   function wheel(event: WheelEvent<HTMLDivElement>) {
     const next = zoom * Math.exp(-event.deltaY * wheelRate)
-    setZoom(Math.max(rangeMinimumZoom, Math.min(rangeMaximumZoom, next)))
+    setZoom(Math.max(minimumPreviewZoom, Math.min(rangeMaximumZoom, next)))
   }
 
   function openRange() {
@@ -166,32 +170,16 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, conten
         </IconButton>}
       </div>}
     </div>
-    {mobile && <output className="export-preview-zoom-status" aria-label="현재 미리보기 배율">{Math.round(zoom)}%</output>}
-    {rangeEditor && (
-      <div className="range-preview-tools">
-        <PercentSlider label="미리보기 배율" hideValue minValue={rangeMinimumZoom} maxValue={rangeMaximumZoom}
-          step={rangeZoomStep} value={zoom} onChange={setZoom} />
-        <output aria-label="현재 미리보기 배율">{Math.round(zoom)}%</output>
-      </div>
-    )}
-    {!mobile && !rangeEditor && <div className="export-preview-tools">
-      <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 축소"
-        isDisabled={zoom === fitZoom} onPress={() => setZoom(Math.max(fitZoom, zoom - zoomStep))}>
-        <ZoomOut aria-hidden="true" />
-      </IconButton>
-      <PercentSlider label="미리보기 배율" hideLabel hideValue minValue={fitZoom} maxValue={maximumPreviewZoom} step={zoomStep}
-        value={zoom} onChange={setZoom} />
-      <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 확대"
-        isDisabled={zoom === maximumPreviewZoom} onPress={() => setZoom(Math.min(maximumPreviewZoom, zoom + zoomStep))}>
-        <ZoomIn aria-hidden="true" />
-      </IconButton>
-      <output aria-label="현재 미리보기 배율">{zoom}%</output>
-      <TooltipTrigger>
+    <div className="export-preview-tools" data-inline-reset={showInlineReset}>
+      <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximumZoom}
+        step={sliderStep} value={visibleZoom} onChange={setZoom} />
+      <output aria-label="현재 미리보기 배율">{visibleZoom}%</output>
+      {showInlineReset && <TooltipTrigger>
         <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />
         </IconButton>
         <Tooltip className="control-tooltip">미리보기 배율 초기화</Tooltip>
-      </TooltipTrigger>
-    </div>}
+      </TooltipTrigger>}
+    </div>
   </div>
 }

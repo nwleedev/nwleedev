@@ -16,8 +16,8 @@
 .export-preview-viewport {
   --preview-height: 100cqh;
   --preview-inset: clamp(2px, 4cqh, 12px);
-  --preview-check-light: var(--surface);
-  --preview-check-dark: var(--placeholder);
+  --preview-check-light: color-mix(in srgb, var(--accent-ink) 5%, var(--placeholder));
+  --preview-check-dark: color-mix(in srgb, var(--accent-ink) 13%, var(--placeholder));
   overflow: hidden;
   overscroll-behavior: contain;
   block-size: 100%;
@@ -43,8 +43,6 @@
 }
 
 .export-preview-viewport[data-mobile="true"] {
-  --preview-check-dark: color-mix(in srgb, var(--accent-ink), var(--placeholder) 90%);
-  --preview-check-light: color-mix(in srgb, var(--accent-ink), var(--surface) 96%);
   overflow: clip;
   touch-action: none;
   cursor: grab;
@@ -54,15 +52,6 @@
   inline-size: min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect));
   translate: var(--preview-x) var(--preview-y);
   scale: var(--preview-scale);
-}
-
-.export-preview-zoom-status {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .export-preview-image {
@@ -204,15 +193,30 @@
 
 .export-preview-tools {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  font-size: var(--text-meta);
+}
+
+.export-preview-tools[data-inline-reset="true"] {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.export-preview-tools .percent-slider {
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-inline-size: 0;
+  font-size: inherit;
+}
+
+.export-preview-tools .percent-track {
+  grid-area: 1 / 2;
 }
 
 .export-preview-tools output {
-  justify-self: center;
   min-inline-size: 4ch;
-  text-align: center;
+  text-align: end;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -230,11 +234,6 @@
 
 .export-preview-zoom:is([data-hovered], [data-pressed]) {
   background: var(--placeholder);
-}
-
-.export-preview-zoom:disabled {
-  color: var(--muted);
-  opacity: 0.65;
 }
 
 .export-preview-zoom svg {

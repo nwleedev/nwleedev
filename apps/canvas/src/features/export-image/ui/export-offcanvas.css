@@ -93,7 +93,8 @@
 }
 
 .image-export-modal .image-export-content {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: start;
+  grid-template-rows: auto minmax(0, max-content) auto;
   block-size: 100%;
 }
 
@@ -102,13 +103,18 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 1;
-    background: var(--surface);
+    background: var(--export-panel-surface);
   }
 }
 
 .image-export-modal .image-export-settings {
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.image-export-modal .export-preview-frame {
+  --offcanvas-preview-height: clamp(7rem, 23dvh, 11.5rem);
+  block-size: var(--offcanvas-preview-height);
 }
 
 @media (prefers-reduced-motion: reduce) {

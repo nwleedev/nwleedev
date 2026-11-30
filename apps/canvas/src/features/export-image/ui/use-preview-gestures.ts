@@ -11,7 +11,7 @@ type PreviewGestures = {
 const origin = { x: 0, y: 0 }
 const minimumPinchDistance = 1
 const maximumContacts = 2
-const minimumPreviewZoom = 50
+export const minimumPreviewZoom = 50
 export const maximumPreviewZoom = 400
 
 export function clampPreviewZoom(zoom: number) {

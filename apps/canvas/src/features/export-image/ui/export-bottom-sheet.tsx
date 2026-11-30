@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { SheetHandle } from "@/shared/ui"
@@ -9,17 +9,26 @@ type ExportBottomSheetProps = {
   children: ReactNode
   close: () => void
   labelledBy: string
+  onDetailEscape?: () => void
 }
 
-export function ExportBottomSheet({ children, close, labelledBy }: ExportBottomSheetProps) {
+export function ExportBottomSheet({ children, close, labelledBy, onDetailEscape }: ExportBottomSheetProps) {
   const sheet = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
 
-  return <ModalOverlay className="export-bottom-sheet-overlay" isOpen onOpenChange={(isOpen) => {
-    if (!isOpen) close()
-  }}>
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || !onDetailEscape) return
+    event.preventDefault()
+    onDetailEscape()
+  }
+
+  return <ModalOverlay className="export-bottom-sheet-overlay" isOpen isKeyboardDismissDisabled={Boolean(onDetailEscape)}
+    onOpenChange={(isOpen) => {
+      if (!isOpen) close()
+    }}>
     <Modal ref={sheet} className="export-bottom-sheet-modal" data-expanded={expanded}>
-      <Dialog className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}>
+      <Dialog className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
+        render={(props) => <section {...props} onKeyDownCapture={handleKeyDown} />}>
         <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
           expandLabel="내보내기 시트 전체 화면으로 펼치기" collapseLabel="내보내기 시트 접기" />
         {children}

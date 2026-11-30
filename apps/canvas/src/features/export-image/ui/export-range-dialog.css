@@ -104,27 +104,7 @@
   --preview-inset: max(12px, var(--space-3));
 }
 
-.range-preview-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
+.export-range-dialog .export-preview-tools {
   inline-size: min(23rem, 100%);
   margin-inline: auto;
-  font-size: var(--text-meta);
-}
-
-.range-preview-tools .percent-slider {
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.range-preview-tools .percent-track {
-  grid-area: 1 / 2;
-}
-
-.range-preview-tools output {
-  min-inline-size: 4ch;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
 }

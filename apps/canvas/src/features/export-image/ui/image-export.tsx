@@ -1,7 +1,7 @@
 import { ChevronLeft, CircleAlert, Download, TriangleAlert } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { readMemoBodies, type ProjectDocument } from "@/entities/project"
 
@@ -39,13 +39,6 @@ type ImageExportDialogProps = Omit<ImageExportProps, "active"> & {
   memoBodies: ReadonlyMap<string, string>
   view: ExportView
   updateView: (action: ExportViewAction) => void
-}
-
-type ExportPanelProps = {
-  desktop: boolean
-  close: () => void
-  titleId: string
-  children: ReactNode
 }
 
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
@@ -190,7 +183,8 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
     }
   }
 
-  return <ExportPanel desktop={desktop} close={close} titleId={titleId}>
+  const Panel = desktop ? ExportOffcanvas : ExportBottomSheet
+  return <Panel close={close} labelledBy={titleId} onDetailEscape={limitsOpen ? closeLimits : undefined}>
     <section id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
         <PanelHeading title={limitsOpen ? "파일 한도 상세" : "이미지 내보내기"} titleId={titleId}
@@ -246,7 +240,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, view, updateV
       retry={sourceFailed ? sourcePreview.retry : undefined} format={rangeImage?.request.format ?? format}
       onChange={(region) => updateView({ type: "change", region })} onCancel={cancelRangeEditor}
       onApply={applyRangeEditor} onReset={resetRangeEditor} />}
-  </ExportPanel>
+  </Panel>
 }
 
 type NoticeState = {
@@ -268,9 +262,4 @@ function getNotice({ desktop, hasBounds, hasRequest, failed, tooLarge, downloadF
     ? "파일 크기가 64 MiB를 초과했습니다. 범위나 형식을 바꿔 주세요."
     : "파일 크기가 64 MiB를 초과했습니다. 형식이나 배치를 바꿔 주세요."
   if (downloadFailed) return "다운로드를 요청하지 못했습니다. 이미지 저장을 다시 눌러 주세요."
-}
-function ExportPanel({ desktop, close, titleId, children }: ExportPanelProps) {
-  return desktop
-    ? <ExportOffcanvas close={close} labelledBy={titleId}>{children}</ExportOffcanvas>
-    : <ExportBottomSheet close={close} labelledBy={titleId}>{children}</ExportBottomSheet>
 }

@@ -248,7 +248,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   assert.ok(appliedHandle && appliedHandle.x < originalHandle.x)
   await editor.getByRole("button", { name: "취소", exact: true }).click()
   await editor.waitFor({ state: "hidden" })
-  await panel.getByRole("button", { name: "미리보기 확대" }).click()
+  await panel.getByRole("slider", { name: "미리보기 배율" }).press("ArrowRight")
   const panelZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
   assert.equal(await panelZoom.textContent(), "125%")
   const movingPreview = panel.getByRole("region", { name: "내보내기 미리보기 이동" })
@@ -326,7 +326,7 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   const appliedSize = await outputSize.textContent()
   assert.ok(appliedSize)
   assert.notEqual(appliedSize, originalSize)
-  await panel.getByRole("button", { name: "미리보기 확대" }).click()
+  await panel.getByRole("slider", { name: "미리보기 배율" }).press("ArrowRight")
   assert.equal(await previewZoom.textContent(), "125%")
   await close.click()
   await panel.waitFor({ state: "hidden" })
@@ -390,7 +390,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
 
   for (const edit of edits) {
     await narrowExportRange(page, panel)
-    await panel.getByRole("button", { name: "미리보기 확대", exact: true }).click()
+    await panel.getByRole("slider", { name: "미리보기 배율", exact: true }).press("ArrowRight")
     assert.notEqual(await outputSize.textContent(), defaultSize)
     assert.equal(await previewZoom.textContent(), "125%")
     await close.click()
