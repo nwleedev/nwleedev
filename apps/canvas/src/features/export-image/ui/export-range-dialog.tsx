@@ -22,7 +22,7 @@ export function ExportRangeDialog({ open, hasCustomRange, onCancel, onApply, onR
   const applyButton = useRef<HTMLButtonElement>(null)
 
   function resetRange() {
-    applyButton.current?.focus({ preventScroll: true })
+    applyButton.current?.focus()
     onReset()
   }
 
@@ -34,10 +34,10 @@ export function ExportRangeDialog({ open, hasCustomRange, onCancel, onApply, onR
         <Dialog className="export-range-dialog">
           <header className="export-range-heading">
             <Heading slot="title">출력 범위 조절</Heading>
-            {hasCustomRange && <Button type="button" className="export-range-reset" onPress={resetRange}>
+            <Button type="button" className="export-range-reset" data-custom-range={hasCustomRange || undefined} onPress={resetRange}>
               <RotateCcw aria-hidden="true" />
               범위 재설정
-            </Button>}
+            </Button>
             <div className="export-range-actions">
               <Button type="button" onPress={onCancel}>취소</Button>
               <Button ref={applyButton} type="button" onPress={onApply}>적용</Button>

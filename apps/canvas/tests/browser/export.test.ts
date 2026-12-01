@@ -357,6 +357,57 @@ async function narrowExportRange(page: Page, panel: Locator) {
   await range.waitFor({ state: "hidden" })
 }
 
+test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제목과 적용 버튼에 접근한다", async (t) => {
+  const page = await openEditor(t)
+  await page.setViewportSize({ width: 780, height: 360 })
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const trigger = panel.getByRole("button", { name: "출력 범위 조절", exact: true })
+  await trigger.click()
+
+  const session = await page.context().newCDPSession(page)
+  try {
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 3 })
+    await page.waitForFunction(() => window.visualViewport?.scale === 3)
+    await page.locator("html").evaluate((element) => { element.style.fontSize = "200%" })
+
+    const range = page.getByRole("dialog", { name: "출력 범위 조절", exact: true })
+    const title = range.getByRole("heading", { name: "출력 범위 조절", exact: true })
+    const preview = range.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
+    const corner = range.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절", exact: true })
+    const reset = range.getByRole("button", { name: "범위 재설정", exact: true })
+    const apply = range.getByRole("button", { name: "적용", exact: true })
+    const applyPosition = () => apply.evaluate((element) =>
+      element.getBoundingClientRect().top + (element.closest('[role="dialog"]')?.scrollTop ?? 0))
+    await range.waitFor()
+    assert.equal(await reset.count(), 0)
+    const originalPreview = await preview.boundingBox()
+    const originalDialog = await range.boundingBox()
+    const originalApply = await applyPosition()
+    assert.ok(originalPreview && originalDialog)
+
+    await corner.press("ArrowLeft")
+    await reset.waitFor()
+    assert.equal(await title.evaluate((element) => element.scrollWidth <= element.clientWidth), true)
+    assert.equal(await range.evaluate((element) => element.scrollWidth <= element.clientWidth), true)
+    assert.equal((await preview.boundingBox())?.height, originalPreview.height)
+    assert.deepEqual(await range.boundingBox(), originalDialog)
+    assert.equal(await applyPosition(), originalApply)
+
+    await reset.press("Enter")
+    await apply.and(page.locator(":focus")).waitFor()
+    await reset.waitFor({ state: "hidden" })
+    const button = await apply.boundingBox()
+    assert.ok(button && button.y >= originalDialog.y)
+    assert.ok(button.y + button.height <= originalDialog.y + originalDialog.height)
+    await apply.press("Enter")
+    await range.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
+  } finally {
+    await session.detach()
+  }
+})
+
 test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async (t) => {
   const page = await openEditor(t)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })

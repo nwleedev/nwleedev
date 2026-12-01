@@ -1,4 +1,5 @@
 .export-range-overlay {
+  --range-edge-gap: var(--space-3);
   --range-viewport-width: 100vw;
   --range-viewport-height: 100dvb;
   position: fixed;
@@ -10,6 +11,7 @@
 }
 
 .export-range-overlay[data-page-zoomed] {
+  --range-edge-gap: min(var(--space-3), 12px);
   --range-viewport-width: var(--sheet-viewport-width);
   --range-viewport-height: var(--sheet-viewport);
   inset: auto;
@@ -20,22 +22,19 @@
 }
 
 .export-range-modal {
-  --range-height-limit: calc(var(--range-viewport-height) - 2 * var(--space-3));
+  container: export-range / inline-size;
+  --range-height-limit: calc(var(--range-viewport-height) - 2 * var(--range-edge-gap));
   --range-minimum-height: 16rem;
   --range-ink: #2e2229;
   --range-reset-surface: #f5e2e6;
   --range-reset-ink: #7b2541;
   inline-size: max(calc(var(--range-viewport-width) / 2),
-    min(32rem, calc(var(--range-viewport-width) - 2 * var(--space-3))));
+    min(32rem, calc(var(--range-viewport-width) - 2 * var(--range-edge-gap))));
   block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)),
     calc(var(--range-viewport-height) / 2), var(--range-height-limit));
   border-radius: var(--preview-radius);
   background: var(--export-panel-surface);
   box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
-}
-
-.export-range-overlay[data-page-zoomed] .export-range-modal {
-  container: zoomed-export-range / inline-size;
 }
 
 .export-range-dialog {
@@ -60,20 +59,19 @@
 }
 
 .export-range-heading {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
   gap: var(--control-primary-gap);
   min-inline-size: 0;
 }
 
 .export-range-heading h2 {
-  overflow: hidden;
+  min-inline-size: 0;
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .export-range-reset,
@@ -94,11 +92,19 @@
 }
 
 .export-range-reset {
+  flex: none;
+  max-inline-size: 100%;
   background: var(--range-reset-surface);
   color: var(--range-reset-ink);
+  white-space: normal;
+}
+
+.export-range-reset:not([data-custom-range]) {
+  visibility: hidden;
 }
 
 .export-range-reset svg {
+  flex: none;
   inline-size: 1rem;
   block-size: 1rem;
   stroke-width: var(--control-primary-stroke);
@@ -106,19 +112,36 @@
 
 .export-range-actions {
   display: flex;
-  grid-column: 3;
+  flex: none;
   justify-content: end;
   gap: var(--control-primary-gap);
+  margin-inline-start: auto;
 }
 
-@container zoomed-export-range (inline-size < 20rem) {
+@container export-range (inline-size < 20rem) {
   .export-range-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: var(--control-desktop) auto;
+    flex-wrap: wrap;
   }
 
   .export-range-actions {
-    grid-area: 2 / 1 / auto / -1;
+    inline-size: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+@container export-range (inline-size < 14rem) {
+  .export-range-dialog {
+    padding-inline: var(--space-2);
+  }
+
+  .export-range-heading {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+
+  .export-range-reset {
+    align-self: start;
   }
 }
 
