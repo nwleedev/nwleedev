@@ -462,7 +462,7 @@ test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거
   assert.equal(await quality.inputValue(), "100")
 })
 
-test("모바일 미리보기에서 한 손가락으로 본문을 스크롤하고 두 손가락으로 확대해도 같은 PNG를 저장한다", async (t) => {
+test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분리되고 같은 PNG를 저장한다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
   const save = sheet.getByRole("button", { name: "이미지 저장" })
@@ -492,7 +492,7 @@ test("모바일 미리보기에서 한 손가락으로 본문을 스크롤하고
     const scrolledPreview = await preview.boundingBox()
     assert.ok(bodyBox && scrolledPreview)
     assert.ok(await body.evaluate((element) => element.scrollTop > 0))
-    const swipeX = (bodyBox.x + scrolledPreview.x) / 2
+    const swipeX = bodyBox.x + (scrolledPreview.x - bodyBox.x) / 4
     const swipeStart = bodyBox.y + bodyBox.height / 5
 
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: swipeX, y: swipeStart }] })
@@ -508,14 +508,17 @@ test("모바일 미리보기에서 한 손가락으로 본문을 스크롤하고
   try {
     await swipeBackToPreview()
     const box = await preview.boundingBox()
+    const bodyBox = await body.boundingBox()
     const [original, originalZoom] = await Promise.all([image.boundingBox(), zoom.boundingBox()])
-    assert.ok(box && original && originalZoom)
+    assert.ok(box && bodyBox && original && originalZoom)
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
-    assert.equal(await preview.evaluate((element, point) =>
-      element.contains(document.elementFromPoint(point.x, point.y)), { x, y }), true)
 
-    await session.send("Input.synthesizeScrollGesture", { x, y, yDistance: -72, gestureSourceType: "touch" })
+    const gutterX = bodyBox.x + (box.x - bodyBox.x) / 4
+    assert.equal(await body.evaluate((element, point) => (
+      document.elementFromPoint(point.x, point.y) === element
+    ), { x: gutterX, y }), true)
+    await session.send("Input.synthesizeScrollGesture", { x: gutterX, y, yDistance: -72, gestureSourceType: "touch" })
     await page.waitForFunction((element) => element.scrollTop > 0, await body.elementHandle())
     const [scrolled, moved, movedZoom] = await Promise.all([preview.boundingBox(), image.boundingBox(), zoom.boundingBox()])
     assert.ok(scrolled && moved && movedZoom && scrolled.y < box.y)
@@ -525,6 +528,20 @@ test("모바일 미리보기에서 한 손가락으로 본문을 스크롤하고
     assert.equal(await zoom.textContent(), "100%")
 
     await swipeBackToPreview()
+    const dragStart = { x, y: box.y + box.height / 4 }
+    const dragEnd = { x: x + box.width / 8, y: (bodyBox.y + box.y) / 2 }
+    assert.equal(await preview.evaluate((element, point) =>
+      element.contains(document.elementFromPoint(point.x, point.y)), dragStart), true)
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [dragStart] })
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [dragEnd] })
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    const movedImage = await image.boundingBox()
+    assert.ok(movedImage && movedImage.x > original.x && movedImage.y < original.y)
+    assert.deepEqual(await preview.boundingBox(), box)
+    assert.deepEqual(await zoom.boundingBox(), originalZoom)
+    assert.equal(await zoom.textContent(), "100%")
+    assert.equal(await body.evaluate((element) => element.scrollTop), 0)
+
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
       { id: 0, x: x - 20, y }, { id: 1, x: x + 20, y },
     ] })

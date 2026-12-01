@@ -47,7 +47,7 @@
 
 .export-preview-viewport[data-mobile="true"] {
   overflow: clip;
-  touch-action: pan-y;
+  touch-action: none;
   cursor: default;
 }
 
