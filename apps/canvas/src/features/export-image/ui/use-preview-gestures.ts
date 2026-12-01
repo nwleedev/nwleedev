@@ -27,6 +27,15 @@ function distance(first: Point, second: Point) {
 }
 
 type Pinch = ReturnType<typeof trackBounds>
+type PinchUpdate = { zoom: number; offset: Point; frame: number }
+
+function takePinchUpdate(pending: RefObject<PinchUpdate | null>) {
+  const update = pending.current
+  if (!update) return null
+  pending.current = null
+  cancelAnimationFrame(update.frame)
+  return update
+}
 
 function positionFor(contentKey: string, position: PreviewPosition | null | undefined): Point {
   return position?.contentKey === contentKey ? position : center
@@ -39,19 +48,21 @@ function showPosition(image: HTMLDivElement | null, { x, y }: Point) {
 export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, position, wheelZoom }: PreviewGestures) {
   const contacts = useRef(new Map<number, Point>())
   const pinch = useRef<Pinch>(null)
+  const pendingPinch = useRef<PinchUpdate>(null)
   const currentZoom = useRef(zoom)
 
   useLayoutEffect(() => {
     currentZoom.current = zoom
-  }, [zoom])
+    if (position) showPosition(image.current, positionFor(contentKey, position.current))
+  }, [contentKey, image, position, zoom])
 
   useLayoutEffect(() => {
     if (!position) return
     if (position.current?.contentKey !== contentKey) position.current = null
-    showPosition(image.current, positionFor(contentKey, position.current))
     const active = contacts.current
     return () => {
       active.clear()
+      takePinchUpdate(pendingPinch)
       pinch.current?.dispose()
       pinch.current = null
     }
@@ -61,27 +72,45 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
     return positionFor(contentKey, position?.current)
   }
 
-  function moveTo(x: number, y: number) {
-    if (!position) return
+  function updatePosition(x: number, y: number) {
+    if (!position) return undefined
     const previous = getPosition()
-    if (x === previous.x && y === previous.y) return
+    if (x === previous.x && y === previous.y) return undefined
     const next = { contentKey, x, y }
     position.current = next
-    showPosition(image.current, next)
+    return next
+  }
+
+  function moveTo(x: number, y: number) {
+    const next = updatePosition(x, y)
+    if (next) showPosition(image.current, next)
+  }
+
+  function applyZoom(value: number, offset: Point) {
+    if (value === currentZoom.current) {
+      moveTo(offset.x, offset.y)
+      return
+    }
+    updatePosition(offset.x, offset.y)
+    currentZoom.current = value
+    onZoom(value)
+  }
+
+  function flushPinch() {
+    const update = takePinchUpdate(pendingPinch)
+    if (update) applyZoom(update.zoom, update.offset)
   }
 
   function zoomTo(requestedZoom: number, from: Point = center, to: Point = from) {
-    const previous = currentZoom.current
+    flushPinch()
     const next = clampPreviewZoom(requestedZoom)
-    const offset = anchoredOffset(getPosition(), next / previous, from, to)
-    moveTo(offset.x, offset.y)
-    if (next === previous) return
-    currentZoom.current = next
-    onZoom(next)
+    const offset = anchoredOffset(getPosition(), next / currentZoom.current, from, to)
+    applyZoom(next, offset)
   }
 
   function zoomBy(factor: number, point: Point = center) {
-    zoomTo(currentZoom.current * factor, point)
+    const previous = pendingPinch.current?.zoom ?? currentZoom.current
+    zoomTo(previous * factor, point)
   }
 
   const scaleWithWheel = useEffectEvent((event: WheelEvent, readBounds: () => DOMRect) => {
@@ -120,6 +149,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
   }
 
   function translate(x: number, y: number) {
+    flushPinch()
     const offset = getPosition()
     moveTo(offset.x + x, offset.y + y)
   }
@@ -130,6 +160,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
     if (!previous) return
 
     const next = { x: event.clientX, y: event.clientY }
+    if (next.x === previous.x && next.y === previous.y) return
     active.set(event.pointerId, next)
     const gesture = pinch.current
     if (!gesture) {
@@ -145,17 +176,31 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
     const end = midpoint(next, other)
     const startDistance = Math.max(minimumPinchDistance, distance(previous, other))
     const bounds = gesture.read()
-    const nextZoom = currentZoom.current * (distance(next, other) / startDistance)
-    zoomTo(nextZoom, relativeToCenter(start, bounds), relativeToCenter(end, bounds))
+    const pending = pendingPinch.current
+    const previousZoom = pending?.zoom ?? currentZoom.current
+    const previousOffset = pending?.offset ?? getPosition()
+    const nextZoom = clampPreviewZoom(previousZoom * (distance(next, other) / startDistance))
+    const offset = anchoredOffset(
+      previousOffset, nextZoom / previousZoom,
+      relativeToCenter(start, bounds), relativeToCenter(end, bounds),
+    )
+    if (pending) {
+      pending.zoom = nextZoom
+      pending.offset = offset
+      return
+    }
+    pendingPinch.current = { zoom: nextZoom, offset, frame: requestAnimationFrame(flushPinch) }
   }
 
   function finish(event: PointerEvent<HTMLDivElement>) {
     if (!contacts.current.delete(event.pointerId)) return
+    flushPinch()
     pinch.current?.dispose()
     pinch.current = null
   }
 
   function reset() {
+    takePinchUpdate(pendingPinch)
     moveTo(center.x, center.y)
     currentZoom.current = defaultPreviewZoom
     onZoom(defaultPreviewZoom)

@@ -552,17 +552,23 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     assert.equal(await zoom.textContent(), "100%")
     assert.equal(await body.evaluate((element) => element.scrollTop), 0)
 
+    const initialRadius = 20
+    const finalRadius = 48
+    const initialZoom = Number.parseInt((await zoom.textContent()) ?? "", 10)
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
-      { id: 0, x: x - 20, y }, { id: 1, x: x + 20, y },
+      { id: 0, x: x - initialRadius, y }, { id: 1, x: x + initialRadius, y },
     ] })
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
-      { id: 0, x: x - 48, y }, { id: 1, x: x + 48, y },
-    ] })
+    for (const radius of [(initialRadius + finalRadius) / 2, finalRadius]) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+        { id: 0, x: x - radius, y }, { id: 1, x: x + radius, y },
+      ] })
+    }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    const expectedZoom = Math.round(initialZoom * (finalRadius / initialRadius))
+    await zoom.getByText(`${expectedZoom}%`, { exact: true }).waitFor()
     const enlarged = await image.boundingBox()
     const enlargedZoom = await zoom.textContent()
     assert.ok(enlarged && enlarged.width > original.width)
-    assert.ok(Number.parseInt(enlargedZoom ?? "") > 100)
     assert.equal(await body.evaluate((element) => element.scrollTop), 0)
     assert.equal(await sheet.getByText(/^\d+ × \d+ px$/).textContent(), size)
     assert.equal(await sheet.getByText(/^예상 용량 [\d,]+바이트/).textContent(), capacity)
