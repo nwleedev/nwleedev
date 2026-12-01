@@ -2,6 +2,7 @@ import Konva from "konva"
 
 import type { Rect } from "@/entities/project"
 
+import { observePhotoPaint } from "./photo-paint"
 import type { Viewport } from "./viewport"
 
 function position(group: Konva.Group | undefined, { x, y, scale }: Viewport) {
@@ -10,6 +11,7 @@ function position(group: Konva.Group | undefined, { x, y, scale }: Viewport) {
 
 function addSceneLayer(stage: Konva.Stage, view: Viewport) {
   const layer = new Konva.Layer()
+  observePhotoPaint(layer)
   const group = new Konva.Group()
   position(group, view)
   layer.add(group)
@@ -19,6 +21,8 @@ function addSceneLayer(stage: Konva.Stage, view: Viewport) {
 
 export function createSceneLayers(base: Konva.Group) {
   const moved = new Map<Konva.Group, Konva.Node>()
+  const baseLayer = base.getLayer()
+  const stopObserving = baseLayer && observePhotoPaint(baseLayer)
   let middle: Konva.Group | undefined
   let top: Konva.Group | undefined
   let splitAt: string | undefined
@@ -76,6 +80,7 @@ export function createSceneLayers(base: Konva.Group) {
   }
 
   function dispose() {
+    stopObserving?.()
     for (const [slot, object] of moved) {
       if (slot.getStage() && object.getStage()) object.moveTo(slot)
     }

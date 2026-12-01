@@ -4,6 +4,7 @@ import { Group, Image, Line, Rect } from "react-konva"
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, samePlacementGeometry, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
+import { registerPhotoPaint } from "../model/photo-paint"
 import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import { useOriginal } from "../model/use-original"
 import { usePendingGeometry } from "../model/use-pending-geometry"
@@ -283,7 +284,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
         }}
       >
         {image && visibleCrop && <CropGuide image={image} frame={imageRect} source={visibleCrop} />}
-        <Image image={image} x={imageRect.x} y={imageRect.y} width={imageRect.width} height={imageRect.height}
+        <Image ref={registerPhotoPaint} image={image} x={imageRect.x} y={imageRect.y} width={imageRect.width} height={imageRect.height}
           crop={visibleCrop ?? savedCrop}
           opacity={opacity} onDblClick={openInspector} />
         {note && (
