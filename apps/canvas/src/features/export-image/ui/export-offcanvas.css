@@ -29,13 +29,9 @@
 }
 
 .image-export-dialog {
-  block-size: 100%;
-  outline: none;
-}
-
-.image-export-pane {
   position: relative;
   block-size: 100%;
+  outline: none;
 }
 
 .image-export-separator {
@@ -44,14 +40,16 @@
   inset-block: 0;
   inset-inline-start: calc(-1 * var(--space-2));
   inline-size: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: col-resize;
   touch-action: none;
 }
 
 .image-export-separator::before {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: calc(50% - 1px);
+  block-size: 100%;
   inline-size: 2px;
   background: var(--line);
   content: "";
@@ -63,13 +61,11 @@
 }
 
 .image-export-separator::after {
-  position: absolute;
-  inset: 50% auto auto 50%;
+  position: relative;
   inline-size: var(--space-1);
   block-size: var(--space-8);
   border-radius: var(--space-1);
   background: var(--line-strong);
-  transform: translate(-50%, -50%);
   content: "";
 }
 
@@ -80,10 +76,6 @@
 
 .image-export-separator[aria-disabled="true"] {
   display: none;
-}
-
-.image-export-panel {
-  block-size: 100%;
 }
 
 .image-export-modal .image-export {

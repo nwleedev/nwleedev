@@ -30,12 +30,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
 
     const focusableContent = ".image-export-preview-host *, .image-export-scroll *"
     const stopRevealing = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
-      const top = control.top - area.top
-      const bottom = control.bottom - area.bottom
-      const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
-      if (!shift) return
-      body.scrollBy(0, shift)
-      followScroll()
+      if (revealControl(body, area, control)) followScroll()
     })
 
     const scrollSettings = (event: WheelEvent) => {
@@ -66,6 +61,11 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     }
   }, [hidden, mobile])
 
+  useLayoutEffect(() => {
+    const body = scroller.current
+    if (body && !hidden) return revealActiveControl(body)
+  }, [hidden, mobile])
+
   return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
     {!mobile && <div ref={previewHost} className="image-export-preview-host">{previewContent}</div>}
     <div ref={scroller} className="image-export-scroll" role="region" aria-label="내보내기 설정" tabIndex={0}>
@@ -79,6 +79,30 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
       {mobile && <span className="image-export-scroll-end" aria-hidden="true" />}
     </div>
   </div>
+}
+
+function revealControl(body: HTMLElement, area: DOMRectReadOnly, control: DOMRectReadOnly) {
+  const top = control.top - area.top
+  const bottom = control.bottom - area.bottom
+  const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
+  if (!shift) return false
+  body.scrollBy(0, shift)
+  return true
+}
+
+function revealActiveControl(body: HTMLElement) {
+  const { ownerDocument } = body
+  const active = ownerDocument.activeElement
+  if (!active || active === body || !body.contains(active)) return
+  const control = active.closest(".percent-slider") ?? active
+  const observer = new IntersectionObserver(([entry]) => {
+    observer.disconnect()
+    if (entry?.rootBounds && ownerDocument.activeElement === active) {
+      revealControl(body, entry.rootBounds, entry.boundingClientRect)
+    }
+  }, { root: body })
+  observer.observe(control)
+  return () => observer.disconnect()
 }
 
 function observeMobileScroll(body: HTMLDivElement) {

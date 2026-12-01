@@ -19,9 +19,8 @@ import {
 } from "../model/export-selection-state"
 import { exportRequestFormat } from "../model/export-quality"
 import { usePreview } from "../model/use-preview"
-import { ExportBottomSheet } from "./export-bottom-sheet"
 import { ExportFile, ExportLimitList, ExportLimits } from "./export-file"
-import { ExportOffcanvas } from "./export-offcanvas"
+import { ExportPanel } from "./export-panel"
 import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
 import { ExportScroll } from "./export-scroll"
@@ -188,8 +187,7 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
     }
   }
 
-  const Panel = desktop ? ExportOffcanvas : ExportBottomSheet
-  return <Panel close={close} labelledBy={titleId} onDetailEscape={limitsOpen ? closeLimits : undefined}>
+  return <ExportPanel desktop={desktop} close={close} labelledBy={titleId} onDetailEscape={limitsOpen ? closeLimits : undefined}>
     <section ref={panel} id={desktop ? "image-export-content" : undefined} className="image-export" aria-label="이미지 내보내기 설정">
       <div className="image-export-content">
         <PanelHeading title={limitsOpen ? "파일 한도 상세" : "이미지 내보내기"} titleId={titleId}
@@ -249,7 +247,7 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
         <PreviewSelection source={sourceBounds} region={selectionRegion} onChange={(region) => updateView({ type: "change", region })} />
       </ExportPreview>
     </ExportRangeDialog>}
-  </Panel>
+  </ExportPanel>
 })
 
 type NoticeState = {
