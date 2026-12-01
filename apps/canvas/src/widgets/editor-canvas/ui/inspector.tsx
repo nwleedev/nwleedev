@@ -1,5 +1,5 @@
 import { X } from "lucide-react"
-import { useState, type ReactNode, type Ref, type RefObject } from "react"
+import { memo, useState, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
@@ -108,7 +108,7 @@ function InspectorGroup({ title, label, children }: InspectorGroupProps) {
   )
 }
 
-function ImageSettings() {
+const ImageSettings = memo(function ImageSettings() {
   const { original, placement, resizeMode, selectResizeMode } = useSelectedObject()
   const { editPlacement } = useObjectActions()
   if (!placement || !original) return null
@@ -123,14 +123,14 @@ function ImageSettings() {
       </section>
     </>
   )
-}
+})
 
-function MemoSettings() {
+const MemoSettings = memo(function MemoSettings() {
   const { memo, placement } = useSelectedObject()
   return placement && <MemoAttachment key={"attachment:" + placement.id} memo={memo} placementId={placement.id} />
-}
+})
 
-function SelectionSummary({ asset }: SelectionSummaryProps) {
+const SelectionSummary = memo(function SelectionSummary({ asset }: SelectionSummaryProps) {
   const [original] = useState(() => asset.original)
   const name = asset.name ?? (asset.original instanceof File ? asset.original.name : "")
   return (
@@ -139,4 +139,4 @@ function SelectionSummary({ asset }: SelectionSummaryProps) {
       <h2>{name || "이름 없는 이미지"}</h2>
     </div>
   )
-}
+})

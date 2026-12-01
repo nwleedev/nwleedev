@@ -86,6 +86,9 @@ export function Editor({ document }: EditorProps) {
   const objectActions = useMemo(() => ({
     editPlacement, resizeMemo, openInspector,
   }), [editPlacement, resizeMemo, openInspector])
+  const selectedObject = useMemo(() => ({
+    placement, original, memo, resizeMode, selectResizeMode,
+  }), [placement, original, memo, resizeMode, selectResizeMode])
 
   async function readReadyRevision() {
     await flushMemos()
@@ -174,7 +177,7 @@ export function Editor({ document }: EditorProps) {
           desktop={!mobile}
         />
         <Activity mode={output.active ? "hidden" : "visible"}>
-          <SelectedObjectContext value={{ placement, original, memo, resizeMode, selectResizeMode }}>
+          <SelectedObjectContext value={selectedObject}>
             <Inspector
               panelRef={inspectorPanel}
               mobile={mobile}

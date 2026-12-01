@@ -58,7 +58,7 @@ export function usePlacementEditing(document: ProjectDocument) {
     }
   }, [updateMemoSize])
 
-  async function selectResizeMode(mode: PlacementResizeMode) {
+  const selectResizeMode = useCallback(async (mode: PlacementResizeMode) => {
     if (!selectedId) return
     if (mode === "crop") {
       setResizeModeWrite(undefined)
@@ -73,7 +73,7 @@ export function usePlacementEditing(document: ProjectDocument) {
     setResizeModeWrite((current) => current === write
       ? revision === false ? undefined : { ...write, revision }
       : current)
-  }
+  }, [editPlacement, selectedId])
 
   return { placement, selectedId, original, memo, resizeMode, selectPlacement, editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed }
 }
