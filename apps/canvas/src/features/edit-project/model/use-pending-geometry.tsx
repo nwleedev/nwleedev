@@ -1,12 +1,18 @@
-import { createContext, use, useState } from "react"
+import { createContext, use, useState, type ReactNode } from "react"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "./pending-geometry"
 
-export const LoadedGeometryRevision = createContext(0)
+const LoadedRevision = createContext(0)
+
+type GeometryRevisionProps = { revision: number; children: ReactNode }
+
+export function GeometryRevision({ revision, children }: GeometryRevisionProps) {
+  return <LoadedRevision value={revision}>{children}</LoadedRevision>
+}
 
 export function usePendingGeometry<Value>() {
   const [pending, setPending] = useState<PendingGeometry<Value>>([])
-  const revision = pending.length ? use(LoadedGeometryRevision) : 0
+  const revision = pending.length ? use(LoadedRevision) : 0
   const visible = visibleGeometry(pending, revision)
   if (pending.length && !visible.length) setPending([])
 

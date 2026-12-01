@@ -5,7 +5,7 @@ import { Activity, useLayoutEffect, useMemo, useRef, useState, type Ref } from "
 import type { ProjectDocument } from "@/entities/project"
 
 import {
-  ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, UploadButton, UploadTool, useMemoSession,
+  GeometryRevision, ImageUpload, MemoSession, ProjectTitle, UnsavedMemos, UploadButton, UploadTool, useMemoSession,
   usePlacementEditing, useReadRevision,
 } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
@@ -177,19 +177,21 @@ export function Editor({ document }: EditorProps) {
           desktop={!mobile}
         />
         <Activity mode={output.active ? "hidden" : "visible"}>
-          <SelectedObjectContext value={selectedObject}>
-            <Inspector
-              panelRef={inspectorPanel}
-              mobile={mobile}
-              open={inspectorVisible}
-              expanded={inspector.expanded}
-              onExpandedChange={inspector.setExpanded}
-              closeRef={inspector.closeButton}
-              close={inspector.close}
-            >
-              {!inspector.expanded && mobileInspectorOpen && <div ref={setZoomHost} />}
-            </Inspector>
-          </SelectedObjectContext>
+          <GeometryRevision revision={document.project.revision}>
+            <SelectedObjectContext value={selectedObject}>
+              <Inspector
+                panelRef={inspectorPanel}
+                mobile={mobile}
+                open={inspectorVisible}
+                expanded={inspector.expanded}
+                onExpandedChange={inspector.setExpanded}
+                closeRef={inspector.closeButton}
+                close={inspector.close}
+              >
+                {!inspector.expanded && mobileInspectorOpen && <div ref={setZoomHost} />}
+              </Inspector>
+            </SelectedObjectContext>
+          </GeometryRevision>
         </Activity>
       </div>
       <UnsavedMemos values={unsaved} />

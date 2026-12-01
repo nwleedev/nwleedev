@@ -5,7 +5,7 @@ import {
   queueGeometry,
   settleGeometry,
   visibleGeometry,
-} from "../src/widgets/editor-canvas/model/pending-geometry.ts"
+} from "../src/features/edit-project/model/pending-geometry.ts"
 
 test("an earlier save finishing leaves the latest drag position visible", () => {
   const firstDrag = Symbol()
@@ -43,6 +43,15 @@ test("a saved drag stays visible until its revision is loaded", () => {
   assert.deepEqual(visibleGeometry(saved, 3), [finalFrame])
   assert.deepEqual(visibleGeometry(saved, 4), [])
   assert.deepEqual(visibleGeometry(saved, 5), [])
+})
+
+test("loading the latest size excludes an earlier resize whose response is still pending", () => {
+  const earlier = queueGeometry([], Symbol(), { width: 625, height: 625 }, 2)
+  const restore = Symbol()
+  const restored = queueGeometry(earlier, restore, { width: 500, height: 500 }, 2)
+  const saved = settleGeometry(restored, restore, 4)
+
+  assert.deepEqual(visibleGeometry(saved, 4), [])
 })
 
 test("a pending move preserves the previous resize while taking priority for position", () => {

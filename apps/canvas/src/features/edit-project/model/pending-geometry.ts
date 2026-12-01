@@ -5,7 +5,12 @@ export type PendingGeometry<T> = ReadonlyArray<{
 }>
 
 function outstandingGeometry<T>(pending: PendingGeometry<T>, loadedRevision: number) {
-  return pending.filter((item) => item.revision === undefined || item.revision > loadedRevision)
+  // 더 최근에 확정한 편집 버전을 읽었다면 앞서 확정한 편집도 이미 반영되어 있다.
+  for (let index = pending.length - 1; index >= 0; index -= 1) {
+    const revision = pending[index].revision
+    if (revision !== undefined && revision <= loadedRevision) return pending.slice(index + 1)
+  }
+  return pending
 }
 
 export function queueGeometry<T>(

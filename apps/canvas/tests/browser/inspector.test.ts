@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
-import { chromium, type BrowserContext, type Page } from "playwright"
+import { chromium, type BrowserContext, type Locator, type Page } from "playwright"
+
+import type { Project } from "../../src/entities/project/index.ts"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
@@ -312,6 +314,142 @@ test("데스크톱에서 이미지 선택으로 속성을 열고 닫으면 진�
   await tools.waitFor({ state: "hidden" })
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).click()
   assert.equal(await more.evaluate((element) => document.activeElement === element), true)
+})
+
+async function openSizePanel(page: Page, mobile = false) {
+  const color: Color = [23, 129, 160]
+  await upload(page, [{ name: "square.png", color }], { width: 500, height: 500 })
+  const point = center(await fitImage(page, color))
+  if (mobile) await page.touchscreen.tap(point.x, point.y)
+  else await page.mouse.click(point.x, point.y)
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).click()
+  return panel
+}
+
+async function expectPlacementSize(panel: Locator, width: number, height: number) {
+  const summary = `현재 ${width.toLocaleString("ko-KR")} × ${height.toLocaleString("ko-KR")} px`
+  await panel.getByText(summary, { exact: true }).waitFor()
+  assert.equal(Number(await panel.getByRole("spinbutton", { name: "이미지 너비 (px)" }).inputValue()), width)
+  assert.equal(Number(await panel.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue()), height)
+  const slider = panel.getByRole("slider", { name: "배치 비율" })
+  assert.equal(Number(await slider.inputValue()), Number((width / 500 * 100).toFixed(2)))
+}
+
+test("모바일에서 배치 비율을 끄는 동안 입력란과 현재 치수가 함께 바뀐다", async (t) => {
+  const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const panel = await openSizePanel(page, true)
+  const slider = panel.getByRole("slider", { name: "배치 비율" })
+  const track = panel.locator(".editor-image-width .percent-track")
+  await track.scrollIntoViewIfNeeded()
+  const bounds = await track.boundingBox()
+  assert.ok(bounds)
+  const y = bounds.y + bounds.height / 2
+  const touch = await context.newCDPSession(page)
+  try {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart",
+      touchPoints: [{ x: bounds.x + bounds.width * 0.4, y }] })
+    let width = 500
+    for (const position of [0.6, 0.25]) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove",
+        touchPoints: [{ x: bounds.x + bounds.width * position, y }] })
+      await paintedFrame(page)
+      const next = Number((Number(await slider.inputValue()) * 5).toFixed(2))
+      assert.notEqual(next, width)
+      await expectPlacementSize(panel, next, next)
+      width = next
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await expectPlacementSize(panel, width, width)
+  } finally {
+    await touch.detach()
+  }
+})
+
+test("치수 입력을 확정하면 배치 비율과 다른 치수가 편집 모드에 맞춰 바뀐다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const panel = await openSizePanel(page)
+  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)" })
+  const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)" })
+  await width.fill("562.95")
+  await width.press("Enter")
+  await expectPlacementSize(panel, 562.95, 562.95)
+  await height.fill("450")
+  await height.press("Tab")
+  await expectPlacementSize(panel, 450, 450)
+
+  await panel.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).press("Space")
+  await height.fill("700")
+  await height.press("Enter")
+  await expectPlacementSize(panel, 450, 700)
+})
+
+test("저장이 지연되는 동안 배치 비율을 변경했다가 되돌려도 마지막 치수를 저장한다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const panel = await openSizePanel(page)
+  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)" })
+  const projectId = new URL(page.url()).pathname.split("/").at(-1)
+  assert.ok(projectId)
+  const gate = await page.evaluateHandle(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const readProject = (store: IDBObjectStore) => new Promise<Project>((resolve, reject) => {
+      const request: IDBRequest<Project> = store.get(id)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("projects", "readwrite")
+    const store = transaction.objectStore("projects")
+    let locked = true
+    const revision = await new Promise<number>((resolve, reject) => {
+      const request: IDBRequest<Project> = store.get(id)
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        function keepOpen() {
+          if (locked) store.count().onsuccess = keepOpen
+        }
+        keepOpen()
+        resolve(request.result.revision)
+      }
+    })
+    return {
+      release: () => { locked = false },
+      revision,
+      saved: () => readProject(database.transaction("projects").objectStore("projects")),
+      close: () => database.close(),
+    }
+  }, projectId)
+
+  try {
+    const slider = panel.getByRole("slider", { name: "배치 비율" })
+    await slider.press("PageUp")
+    const next = Number((Number(await slider.inputValue()) * 5).toFixed(2))
+    assert.notEqual(next, 500)
+    await expectPlacementSize(panel, next, next)
+    await width.fill("500")
+    await width.press("Enter")
+    await expectPlacementSize(panel, 500, 500)
+    await gate.evaluate((storage) => storage.release())
+    const saved = await gate.evaluate(async (storage) => ({
+      updates: (await storage.saved()).revision - storage.revision,
+    }))
+    assert.equal(saved.updates, 2)
+    await expectPlacementSize(panel, 500, 500)
+  } finally {
+    await gate.evaluate((storage) => {
+      storage.release()
+      storage.close()
+    })
+    await gate.dispose()
+  }
+  await page.reload()
+  const point = center(await fitImage(page, [23, 129, 160]))
+  await page.mouse.click(point.x, point.y)
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).click()
+  await expectPlacementSize(panel, 500, 500)
 })
 
 test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하고 다시 열어 저장값을 읽는다", async (t) => {

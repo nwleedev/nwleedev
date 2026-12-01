@@ -4,12 +4,11 @@ import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
-import { MemoField, useMemoUpdates } from "@/features/edit-project"
+import { GeometryRevision, MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
 import { createSceneLayers } from "../model/scene-layers"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
-import { LoadedGeometryRevision } from "../model/use-pending-geometry"
 import { useViewport } from "../model/use-viewport"
 import type { Viewport } from "../model/viewport"
 import { CanvasAsset, CanvasAssetContext } from "./canvas-asset"
@@ -230,13 +229,13 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
             <CanvasLayers view={view} selected={selected} singleLayer={cropping}
               placements={document.placements} assets={assets}>
                 <HandleScale scale={view.scale}>
-                  <LoadedGeometryRevision value={document.project.revision}>
+                  <GeometryRevision revision={document.project.revision}>
                     <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
                       paint={surface.paint} editingMemoId={editingMemo?.id}
                       selected={showSelection ? selected : undefined} resizeMode={resizeMode} mobile={mobile}
                       movable={!viewport.hand} dragCancelled={viewport.dragCancelled}
                       onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
-                  </LoadedGeometryRevision>
+                  </GeometryRevision>
                 </HandleScale>
             </CanvasLayers>
           </Stage>
