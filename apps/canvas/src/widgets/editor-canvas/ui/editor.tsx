@@ -78,8 +78,8 @@ export function Editor({ document }: EditorProps) {
   const mobileInspectorOpen = mobile && inspectorVisible
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
   useLayoutEffect(() => {
-    if (mobileInspectorOpen) return observeSheetViewport(header.current, inspectorPanel.current)
-  }, [mobileInspectorOpen])
+    if (inspectorVisible) return observeSheetViewport(mobile ? header.current : null, inspectorPanel.current)
+  }, [inspectorVisible, mobile])
   useToastRail(inspectorPanel, header, mobileInspectorOpen)
   const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
   const openInspector = inspector.openOnDesktop

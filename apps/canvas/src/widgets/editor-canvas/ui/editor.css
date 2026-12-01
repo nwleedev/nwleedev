@@ -682,7 +682,7 @@
   }
 
   .editor-workspace:has(.editor-dock[data-compact="true"]) > .editor-inspector[data-open="true"][data-mobile="false"] {
-    inset-block-end: calc(var(--editor-dock-inset) + var(--editor-dock-block-size) + var(--space-3));
+    --editor-inspector-bottom: calc(var(--editor-dock-inset) + var(--editor-dock-block-size) + var(--space-3));
   }
 }
 
@@ -1016,7 +1016,7 @@
   position: fixed;
   display: flex;
   flex-direction: column;
-  inset-block: var(--editor-inspector-edge);
+  inset-block: var(--editor-inspector-edge) var(--editor-inspector-bottom, var(--editor-inspector-edge));
   inset-inline-end: var(--editor-inspector-edge);
   z-index: 4;
   box-sizing: border-box;
@@ -1028,6 +1028,14 @@
   background: var(--inspector-surface);
   box-shadow: var(--editor-floating-shadow);
   overscroll-behavior: contain;
+}
+
+.editor-workspace > .editor-inspector[data-open="true"][data-mobile="false"][data-page-zoomed] {
+  --inspector-viewport-edge: min(var(--editor-inspector-edge), calc(var(--sheet-viewport) * 0.05));
+  inset-block-start: calc(var(--sheet-viewport-top) + var(--inspector-viewport-edge));
+  inset-block-end: calc(var(--sheet-offset) + var(--inspector-viewport-edge));
+  inset-inline-end: calc(100vw - var(--sheet-viewport-left) - var(--sheet-viewport-width) + var(--inspector-viewport-edge));
+  inline-size: min(var(--editor-inspector-width), calc(var(--sheet-viewport-width) - 2 * var(--inspector-viewport-edge)));
 }
 
 .editor-inspector-group {

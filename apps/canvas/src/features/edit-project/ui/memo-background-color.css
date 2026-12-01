@@ -71,6 +71,10 @@
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 20%);
 }
 
+.memo-background-color-popover[data-page-zoomed] {
+  inline-size: min(15.5rem, var(--popover-available-width));
+}
+
 .memo-color-dialog {
   --memo-color-control-radius: 0.375rem;
   display: grid;

@@ -28,7 +28,8 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
       return
     }
     const focused = trigger.current ?? compactTrigger.current ?? canvasArea.current
-    focused?.focus({ preventScroll: true })
+    const pageZoomed = (window.visualViewport?.scale ?? 1) > 1
+    focused?.focus({ preventScroll: !pageZoomed })
     setDesktopOpen(false)
   }
 

@@ -260,15 +260,6 @@
   font-size: var(--text-control);
 }
 
-.image-export-limits-popover[data-page-zoomed] {
-  /* React Aria가 계산한 위치와 높이에 실제 표시 영역을 우선 적용한다. */
-  position: fixed !important;
-  inset: auto auto calc(var(--sheet-offset) + var(--space-2))
-    calc(var(--sheet-viewport-left) + var(--space-2)) !important;
-  max-inline-size: calc(var(--sheet-viewport-width) - 2 * var(--space-2));
-  max-height: calc(var(--sheet-viewport) - 2 * var(--space-2)) !important;
-}
-
 .image-export-limits-dialog {
   outline: none;
 }
