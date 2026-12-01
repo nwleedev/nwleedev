@@ -1,7 +1,7 @@
 import { ChevronLeft, CircleAlert, Download, Info, TriangleAlert } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { readMemoBodies, type ProjectDocument } from "@/entities/project"
 
@@ -58,15 +58,10 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
     if (!memoBodies) return undefined
     return { key: exportContentKey(document, memoBodies), memoBodies }
   }, [document, memoBodies])
-  const current = view?.contentKey === content?.key ? view : undefined
-  if (view && !current) setView(undefined)
-  if (!active || !content) return null
-
-  const currentView = current ?? { contentKey: content.key, previewZoom: defaultPreviewZoom }
-
-  function updateView(action: ExportViewAction) {
+  const contentKey = content?.key
+  const updateView = useCallback((action: ExportViewAction) => {
+    if (contentKey === undefined) return
     setView((previous) => {
-      const { contentKey } = currentView
       const stored = previous?.contentKey === contentKey ? previous : undefined
       const selection = action.type === "zoom"
         ? selectionForContent(stored, contentKey)
@@ -75,20 +70,24 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
       if (!selection.applied && !selection.draft && previewZoom === defaultPreviewZoom) return undefined
       return { ...selection, previewZoom }
     })
-  }
+  }, [contentKey])
+
+  const current = view?.contentKey === contentKey ? view : undefined
+  if (view && !current) setView(undefined)
+  if (!active || !content) return null
 
   const session = {
-    contentKey: currentView.contentKey,
-    zoom: currentView.previewZoom,
+    contentKey: content.key,
+    zoom: current?.previewZoom ?? defaultPreviewZoom,
     setZoom: (value: number) => updateView({ type: "zoom", value }),
   }
   return <PreviewSession value={session}>
     <ImageExportDialog document={document} desktop={desktop} close={close}
-      memoBodies={content.memoBodies} applied={currentView.applied} draft={currentView.draft} updateView={updateView} />
+      memoBodies={content.memoBodies} applied={current?.applied} draft={current?.draft} updateView={updateView} />
   </PreviewSession>
 }
 
-function ImageExportDialog({ document, close, desktop, memoBodies, applied, draft, updateView }: ImageExportDialogProps) {
+const ImageExportDialog = memo(function ImageExportDialog({ document, close, desktop, memoBodies, applied, draft, updateView }: ImageExportDialogProps) {
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
@@ -250,7 +249,7 @@ function ImageExportDialog({ document, close, desktop, memoBodies, applied, draf
       </ExportPreview>
     </ExportRangeDialog>}
   </Panel>
-}
+})
 
 type NoticeState = {
   desktop: boolean
