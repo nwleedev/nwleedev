@@ -1,4 +1,5 @@
 .memo-attachment-settings {
+  container: memo-settings / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.6875rem;
@@ -53,6 +54,24 @@
 
 .memo-attachment-settings .memo-background-color {
   margin-block-start: var(--space-2);
+}
+
+@container memo-settings (inline-size < 9rem) {
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .memo-attachment-settings :is(.control-switch, .number-input-value) {
+    flex-wrap: wrap;
+  }
+
+  .memo-attachment-settings .number-input-value {
+    min-inline-size: 0;
+  }
+
+  .memo-attachment-settings .unit-field {
+    max-inline-size: 100%;
+  }
 }
 
 @media (max-width: 48rem), (pointer: coarse),

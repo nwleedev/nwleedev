@@ -55,6 +55,13 @@
   border-radius: 0.1875rem;
 }
 
+@container memo-settings (inline-size < 9rem) {
+  .memo-background-color-trigger {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
 .memo-background-color-popover {
   z-index: 6;
   box-sizing: border-box;

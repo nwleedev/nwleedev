@@ -1346,13 +1346,14 @@
     display: grid;
     grid-template-rows: minmax(var(--inspector-heading-min), auto) auto minmax(0, 1fr);
     gap: 0;
+    margin-inline: calc(-1 * var(--inspector-padding));
   }
 
   .editor-inspector[data-page-zoomed] .editor-inspector-tabs {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  @container zoomed-inspector (height < 9rem) {
+  @container zoomed-inspector (height < 9rem) or (width < 6rem) {
     .editor-inspector-tabs {
       grid-template-rows: auto auto auto;
       align-content: start;
@@ -1376,6 +1377,38 @@
       inset-block-start: 0;
       z-index: 1;
       background: var(--inspector-surface);
+    }
+  }
+
+  @container zoomed-inspector (width < 6rem) {
+    .editor-inspector-tabs {
+      scroll-padding-block-start: 0;
+    }
+
+    .editor-workspace > .editor-inspector[data-page-zoomed] .editor-inspector-heading {
+      position: static;
+    }
+
+    .editor-inspector-heading .editor-selection {
+      flex-wrap: wrap;
+    }
+
+    .editor-inspector-actions {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-inline-size: 100%;
+    }
+
+    .editor-inspector-tab-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .editor-image-opacity .react-aria-NumberField {
+      flex-wrap: wrap;
+    }
+
+    .editor-image-opacity .number-input-value {
+      min-inline-size: min(100%, calc(var(--control-touch) + 1em));
     }
   }
 
@@ -1408,7 +1441,7 @@
 
   .editor-inspector-heading {
     min-block-size: 0;
-    margin-inline-end: -0.125rem;
+    margin-inline: var(--inspector-padding) calc(var(--inspector-padding) - 0.125rem);
     padding: 0;
     border: 0;
   }
@@ -1419,7 +1452,8 @@
   }
 
   .editor-inspector-body {
-    padding: 14px 0 max(var(--space-4), env(safe-area-inset-bottom));
+    --control-inline-end-gutter: var(--inspector-padding);
+    padding: 14px var(--inspector-padding) max(var(--space-4), env(safe-area-inset-bottom));
   }
 
   .editor-inspector .memo-attachment-settings .control-switch {
@@ -1436,6 +1470,10 @@
 
   .editor-image-opacity .number-input-value {
     min-inline-size: calc(var(--control-touch) + 1em);
+  }
+
+  .editor-inspector-tab-list {
+    margin-inline: var(--inspector-padding);
   }
 
   .editor-inspector-tab-list [role="tab"] {
