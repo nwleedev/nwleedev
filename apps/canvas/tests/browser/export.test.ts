@@ -441,7 +441,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
 })
 
 async function cropRightHalf(inspector: Locator) {
-  await inspector.getByRole("radio", { name: "자르기", exact: true }).click()
+  await inspector.getByRole("radio", { name: "자르기", exact: true }).press("Space")
   const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue())
   const croppedWidth = Number(await width.inputValue()) / 2

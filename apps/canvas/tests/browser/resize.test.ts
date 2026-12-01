@@ -420,7 +420,7 @@ test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편
     const center = (photo.left + photo.right) / 2
     await page.mouse.dblclick(center, (photo.top + photo.bottom) / 2)
     const panel = page.getByRole("complementary", { name: "이미지 속성", exact: true })
-    const input = panel.getByRole("textbox", { name: "메모 글자 크기 (px)", exact: true })
+    const input = panel.getByRole("textbox", { name: "글자 크기 (px)", exact: true })
     assert.equal(await input.inputValue(), "16")
 
     for (const { value, key, expected } of [
@@ -454,7 +454,8 @@ test("free resizing the right edge preserves a height edit saved from another ta
     const inspector = page.getByRole("complementary", { name: "이미지 속성" })
     const first = await fittedObject(page)
     await page.mouse.dblclick((first.left + first.right) / 2, (first.top + first.bottom) / 2)
-    await inspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).click()
+    await inspector.getByRole("radio", { name: "비율 유지", exact: true }).press("ArrowRight")
+    await inspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true, checked: true }).waitFor()
 
     const secondTab = await context.newPage()
     secondTab.setDefaultTimeout(5000)

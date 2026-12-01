@@ -1,5 +1,4 @@
 .memo-attachment-settings {
-  --memo-direction-selection: #f5e2e6;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.6875rem;
@@ -24,7 +23,7 @@
 }
 
 .memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio[data-selected] {
-  background: var(--memo-direction-selection);
+  background: var(--control-selection-surface);
   box-shadow: inset 0 -2px var(--accent);
   color: var(--text);
   font-weight: 760;

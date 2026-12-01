@@ -70,7 +70,7 @@ export function MemoAttachment({ memo, placementId }: MemoAttachmentProps) {
             })}
           </RadioChoices>
         )}
-        {visibleMemo && <NumberInput label="메모 글자 크기" unit="px" stepControls
+        {visibleMemo && <NumberInput label="글자 크기" unit="px" stepControls
           minValue={minimumMemoFontSize} maxValue={maximumMemoFontSize} step={1}
           value={fontSize}
           onChange={(size) => {

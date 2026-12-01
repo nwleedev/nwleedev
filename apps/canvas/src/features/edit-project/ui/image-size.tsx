@@ -1,10 +1,9 @@
-import { useId, useState } from "react"
+import { useContext, useId, useRef, useState } from "react"
 import { Input } from "react-aria-components/Input"
+import { Radio, RadioGroup } from "react-aria-components/RadioGroup"
 import { TextField } from "react-aria-components/TextField"
-import { ToggleButton } from "react-aria-components/ToggleButton"
-import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { Crop, Lock, LockOpen, RotateCcw } from "lucide-react"
+import { Tooltip, TooltipTrigger, TooltipTriggerStateContext } from "react-aria-components/Tooltip"
+import { Crop, Lock, LockOpen, RotateCcw, type LucideIcon } from "lucide-react"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
 import { IconButton, PercentSlider, UnitField } from "@/shared/ui"
@@ -34,6 +33,27 @@ type ImageSizeProps = {
 }
 
 type Dimension = "width" | "height"
+
+type ResizeOptionProps = { mode: PlacementResizeMode; label: string; Icon: LucideIcon }
+
+function ResizeOption({ mode, label, Icon }: ResizeOptionProps) {
+  const anchor = useRef<HTMLLabelElement>(null)
+  const tooltip = useContext(TooltipTriggerStateContext)
+
+  return <>
+    <Radio ref={anchor} value={mode} aria-label={label}
+      onHoverStart={() => tooltip?.open()}
+      onHoverEnd={() => tooltip?.close()}
+      onFocus={({ target }) => {
+        if (target.matches(":focus-visible")) tooltip?.open(true)
+      }}
+      onBlur={() => tooltip?.close(true)}
+      onPressStart={() => tooltip?.close(true)}>
+      <Icon aria-hidden="true" />
+    </Radio>
+    <Tooltip className="control-tooltip" triggerRef={anchor}>{label}</Tooltip>
+  </>
+}
 
 type ImageDimensionFieldProps = {
   dimension: Dimension
@@ -130,23 +150,20 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
 
   return <section className="editor-image-width" aria-label="이미지 크기">
     <h3>배치</h3>
-    <div className="image-mode">
+    <RadioGroup className="image-mode" aria-label="이미지 편집 모드" orientation="horizontal" value={mode}
+      onChange={(value) => {
+        const option = resizeOptions.find(({ mode }) => mode === value)
+        if (option) onModeChange(option.mode)
+      }}>
       <span aria-hidden="true">편집 모드</span>
-      <ToggleButtonGroup className="editor-image-modes" aria-label="이미지 편집 모드" selectionMode="single" disallowEmptySelection
-        selectedKeys={[mode]}
-        onSelectionChange={(keys) => {
-          if (keys.has("ratio")) onModeChange("ratio")
-          else if (keys.has("free")) onModeChange("free")
-          else if (keys.has("crop")) onModeChange("crop")
-        }}>
+      <div className="editor-image-modes">
         {resizeOptions.map(({ mode, label, Icon }) => (
           <TooltipTrigger key={mode}>
-            <ToggleButton id={mode} aria-label={label}><Icon aria-hidden="true" /></ToggleButton>
-            <Tooltip className="control-tooltip">{label}</Tooltip>
+            <ResizeOption mode={mode} label={label} Icon={Icon} />
           </TooltipTrigger>
         ))}
-      </ToggleButtonGroup>
-    </div>
+      </div>
+    </RadioGroup>
     <div className="editor-size-fields">
       <ImageDimensionField dimension="width" placement={placement} mode={mode} draft={widthDraft}
         errorId={invalidDimensions.width ? errorId : undefined} onDraftChange={setWidthDraft} onCommit={saveDimension} />
