@@ -12,9 +12,8 @@ import { PreviewSession } from "./preview-session"
 import { PreviewFeedback } from "./preview-feedback"
 import "./export-preview.css"
 
-const zoomStep = 25
-const rangeZoomStep = 5
-const touchSliderStep = 1
+const keyboardZoomStep = 25
+const sliderStep = 5
 const panStep = 32
 const direction = {
   ArrowLeft: [-panStep, 0],
@@ -41,14 +40,13 @@ type ExportPreviewProps = {
 type PreviewZoomProps = {
   value: number
   maximum: number
-  step: number
   onChange: (value: number) => void
 }
 
-const PreviewZoom = memo(function PreviewZoom({ value, maximum, step, onChange }: PreviewZoomProps) {
+const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: PreviewZoomProps) {
   return <>
     <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximum}
-      step={step} value={value} onChange={onChange} />
+      step={sliderStep} value={value} onChange={onChange} />
     <output aria-label="현재 미리보기 배율">{value}%</output>
   </>
 })
@@ -67,7 +65,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
   const maximumZoom = rangeEditor ? maximumRangePreviewZoom : maximumPreviewZoom
-  const sliderStep = mobile ? touchSliderStep : (rangeEditor ? rangeZoomStep : zoomStep)
   const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
   const offset = rangeEditor ? range.offset : (mobile ? gestures.offset : undefined)
 
@@ -117,7 +114,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   function pan(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return
     if (mobile && ["+", "=", "-"].includes(event.key)) {
-      const change = event.key === "-" ? -zoomStep : zoomStep
+      const change = event.key === "-" ? -keyboardZoomStep : keyboardZoomStep
       setZoom(clampPreviewZoom(zoom + change))
       return
     }
@@ -182,7 +179,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       </div>}
     </div>
     <div className="export-preview-tools" data-inline-reset={showInlineReset}>
-      <PreviewZoom value={visibleZoom} maximum={maximumZoom} step={sliderStep} onChange={setZoom} />
+      <PreviewZoom value={visibleZoom} maximum={maximumZoom} onChange={setZoom} />
       {showInlineReset && <TooltipTrigger>
         <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />

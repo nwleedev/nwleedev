@@ -585,6 +585,10 @@ test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을
   const scrollOffset = () => body.evaluate((element) => element.scrollTop)
 
   await image.waitFor()
+  await slider.press("ArrowRight")
+  assert.equal(await zoom.textContent(), "105%")
+  await slider.press("ArrowLeft")
+  assert.equal(await zoom.textContent(), "100%")
   await slider.press("End")
   await zoom.getByText("400%", { exact: true }).waitFor()
   await scrollSettings(body, "End")

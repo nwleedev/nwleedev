@@ -250,7 +250,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await editor.waitFor({ state: "hidden" })
   await panel.getByRole("slider", { name: "미리보기 배율" }).press("ArrowRight")
   const panelZoom = panel.getByRole("status", { name: "현재 미리보기 배율" })
-  assert.equal(await panelZoom.textContent(), "125%")
+  assert.equal(await panelZoom.textContent(), "105%")
   const movingPreview = panel.getByRole("region", { name: "내보내기 미리보기 이동" })
   await movingPreview.hover()
   const zoomedPreview = await movingPreview.boundingBox()
@@ -268,7 +268,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await focusedPreviewTrigger.waitFor()
   await panel.getByRole("button", { name: "출력 범위 초기화" }).click()
   assert.equal(await outputSize.textContent(), originalSize)
-  assert.equal(await panelZoom.textContent(), "125%")
+  assert.equal(await panelZoom.textContent(), "105%")
 
   await previewTrigger.click()
   await editor.waitFor({ state: "visible" })
@@ -316,7 +316,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await applyButton.click()
   await editor.waitFor({ state: "hidden" })
   assert.equal(await outputSize.textContent(), originalSize)
-  assert.equal(await panelZoom.textContent(), "125%")
+  assert.equal(await panelZoom.textContent(), "105%")
   await focusedPreviewTrigger.waitFor()
 
   await panel.getByRole("button", { name: "이미지 내보내기 닫기" }).click()
@@ -360,7 +360,7 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   assert.ok(appliedSize)
   assert.notEqual(appliedSize, originalSize)
   await panel.getByRole("slider", { name: "미리보기 배율" }).press("ArrowRight")
-  assert.equal(await previewZoom.textContent(), "125%")
+  assert.equal(await previewZoom.textContent(), "105%")
   await close.click()
   await panel.waitFor({ state: "hidden" })
 
@@ -373,7 +373,7 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
 
   await trigger.click()
   assert.equal(await outputSize.textContent(), appliedSize)
-  assert.equal(await previewZoom.textContent(), "125%")
+  assert.equal(await previewZoom.textContent(), "105%")
   await resetRange.waitFor()
   await close.click()
   await panel.waitFor({ state: "hidden" })
@@ -425,7 +425,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
     await narrowExportRange(page, panel)
     await panel.getByRole("slider", { name: "미리보기 배율", exact: true }).press("ArrowRight")
     assert.notEqual(await outputSize.textContent(), defaultSize)
-    assert.equal(await previewZoom.textContent(), "125%")
+    assert.equal(await previewZoom.textContent(), "105%")
     await close.click()
     await panel.waitFor({ state: "hidden" })
 
