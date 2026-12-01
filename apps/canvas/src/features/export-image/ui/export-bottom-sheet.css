@@ -28,6 +28,9 @@
 
 .export-bottom-sheet-dialog {
   --preview-retry-height: var(--control-touch);
+  --export-body-inline-start: max(16px, env(safe-area-inset-left));
+  --export-body-inline-end: max(16px, env(safe-area-inset-right));
+  --export-preview-gutter-end: var(--export-body-inline-end);
   display: grid;
   grid-template-rows: var(--sheet-handle-size) minmax(0, 1fr);
   block-size: 100%;
@@ -80,8 +83,8 @@
 
 .export-bottom-sheet-dialog :is(.image-export-scroll, .image-export-limit-screen):not([hidden]) {
   min-block-size: 0;
-  padding: var(--space-3) max(16px, env(safe-area-inset-right))
-    max(var(--space-4), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: var(--space-3) var(--export-body-inline-end)
+    max(var(--space-4), env(safe-area-inset-bottom)) var(--export-body-inline-start);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
@@ -173,6 +176,12 @@
   }
 }
 
+.export-bottom-sheet-dialog .export-preview-navigation {
+  min-inline-size: 0;
+  margin-inline: calc(-1 * var(--export-body-inline-start)) calc(-1 * var(--export-preview-gutter-end));
+  padding-inline: var(--export-body-inline-start) var(--export-preview-gutter-end);
+}
+
 .export-bottom-sheet-dialog .export-preview-frame {
   block-size: var(--export-preview-height);
 }
@@ -202,6 +211,7 @@
     }
 
     .export-bottom-sheet-dialog .image-export-layout .export-preview {
+      --export-preview-gutter-end: min(var(--export-body-inline-end), var(--space-6));
       grid-area: 1 / 1 / span 2;
       align-self: start;
     }

@@ -485,11 +485,12 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
   const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
   const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
+  const surface = preview.locator(".export-preview-viewport")
   const image = preview.getByRole("img", { name: "내보내기 미리보기" })
   const session = await page.context().newCDPSession(page)
   const swipeBackToPreview = async () => {
     const bodyBox = await body.boundingBox()
-    const scrolledPreview = await preview.boundingBox()
+    const scrolledPreview = await surface.boundingBox()
     assert.ok(bodyBox && scrolledPreview)
     assert.ok(await body.evaluate((element) => element.scrollTop > 0))
     const swipeX = bodyBox.x + (scrolledPreview.x - bodyBox.x) / 4
@@ -507,20 +508,29 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
 
   try {
     await swipeBackToPreview()
-    const box = await preview.boundingBox()
+    const box = await surface.boundingBox()
     const bodyBox = await body.boundingBox()
     const [original, originalZoom] = await Promise.all([image.boundingBox(), zoom.boundingBox()])
     assert.ok(box && bodyBox && original && originalZoom)
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
 
-    const gutterX = bodyBox.x + (box.x - bodyBox.x) / 4
-    assert.equal(await body.evaluate((element, point) => (
-      document.elementFromPoint(point.x, point.y) === element
-    ), { x: gutterX, y }), true)
-    await session.send("Input.synthesizeScrollGesture", { x: gutterX, y, yDistance: -72, gestureSourceType: "touch" })
+    const gutterX = bodyBox.x + (box.x - bodyBox.x) / 2
+    assert.equal(await surface.evaluate((element, point) => (
+      element.contains(document.elementFromPoint(point.x, point.y))
+    ), { x: gutterX, y }), false)
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: gutterX, y }],
+    })
+    const horizontalTravel = (box.x - gutterX) * 2
+    const verticalTravel = box.height / 2
+    for (const fraction of [0.25, 0.5, 0.75, 1]) {
+      const touchPoints = [{ x: gutterX + horizontalTravel * fraction, y: y - verticalTravel * fraction }]
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints })
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     await page.waitForFunction((element) => element.scrollTop > 0, await body.elementHandle())
-    const [scrolled, moved, movedZoom] = await Promise.all([preview.boundingBox(), image.boundingBox(), zoom.boundingBox()])
+    const [scrolled, moved, movedZoom] = await Promise.all([surface.boundingBox(), image.boundingBox(), zoom.boundingBox()])
     assert.ok(scrolled && moved && movedZoom && scrolled.y < box.y)
     assert.equal(moved.x - scrolled.x, original.x - box.x)
     assert.equal(moved.y - scrolled.y, original.y - box.y)
@@ -530,14 +540,14 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     await swipeBackToPreview()
     const dragStart = { x, y: box.y + box.height / 4 }
     const dragEnd = { x: x + box.width / 8, y: (bodyBox.y + box.y) / 2 }
-    assert.equal(await preview.evaluate((element, point) =>
+    assert.equal(await surface.evaluate((element, point) =>
       element.contains(document.elementFromPoint(point.x, point.y)), dragStart), true)
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [dragStart] })
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [dragEnd] })
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     const movedImage = await image.boundingBox()
     assert.ok(movedImage && movedImage.x > original.x && movedImage.y < original.y)
-    assert.deepEqual(await preview.boundingBox(), box)
+    assert.deepEqual(await surface.boundingBox(), box)
     assert.deepEqual(await zoom.boundingBox(), originalZoom)
     assert.equal(await zoom.textContent(), "100%")
     assert.equal(await body.evaluate((element) => element.scrollTop), 0)

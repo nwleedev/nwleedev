@@ -36,6 +36,15 @@
   cursor: zoom-in;
 }
 
+.export-preview-navigation:not([tabindex]) {
+  display: contents;
+}
+
+.export-preview-navigation:focus-visible {
+  outline: none;
+}
+
+.export-preview-navigation:focus-visible .export-preview-viewport,
 .export-preview-viewport:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;

@@ -19,6 +19,7 @@ const keyboardZoomIn = 1.15
 const keyboardZoomOut = 0.85
 const sliderStep = 5
 const panStep = 32
+const previewLabel = "내보내기 미리보기 이동"
 const direction = {
   ArrowLeft: [-panStep, 0],
   ArrowRight: [panStep, 0],
@@ -61,6 +62,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom, position, focus } = session
   const { bindPreview, resetButton } = usePreviewFocus(rangeEditor ? undefined : focus)
   const viewport = useRef<HTMLDivElement>(null)
+  const mobileNavigation = useRef<HTMLDivElement>(null)
   const image = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
   const drag = useRef<Drag>(null)
@@ -153,43 +155,47 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   }
 
   return <div ref={bindPreview} className="export-preview">
-    <div className="export-preview-frame">
-      <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
-        tabIndex={0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
-        onClick={onOpenRange ? () => { if (!suppressPointerActivation.current) openRange() } : undefined}
-        onKeyDown={pan} onPointerDownCapture={mobile ? gestures.start : start}
-        onPointerMoveCapture={mobile ? gestures.move : move} onPointerUpCapture={mobile ? gestures.finish : end}
-        onPointerCancelCapture={mobile ? gestures.finish : end} onLostPointerCaptureCapture={mobile ? gestures.finish : end}>
-        <div className="export-preview-inset">
-          <div ref={image} className="export-preview-image"
-            style={{
-              "--preview-scale": zoom / fitZoom,
-              "--preview-aspect": aspectRatio,
-              "--preview-x": rangeEditor ? `${range.offset.x}px` : undefined,
-              "--preview-y": rangeEditor ? `${range.offset.y}px` : undefined,
-            } as CSSProperties}>
-            {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
-            {url && children}
+    <div ref={mobileNavigation} className="export-preview-navigation" role={mobile ? "region" : undefined}
+      aria-label={mobile ? previewLabel : undefined} tabIndex={mobile ? 0 : undefined} onKeyDown={mobile ? pan : undefined}>
+      <div className="export-preview-frame">
+        <div ref={viewport} className="export-preview-viewport" role={mobile ? undefined : "region"}
+          aria-label={mobile ? undefined : previewLabel} tabIndex={mobile ? undefined : 0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
+          onClick={onOpenRange ? () => { if (!suppressPointerActivation.current) openRange() } : undefined}
+          onKeyDown={mobile ? undefined : pan} onPointerDownCapture={mobile ? gestures.start : start}
+          onPointerMoveCapture={mobile ? gestures.move : move} onPointerUpCapture={mobile ? gestures.finish : end}
+          onPointerCancelCapture={mobile ? gestures.finish : end} onLostPointerCaptureCapture={mobile ? gestures.finish : end}>
+          <div className="export-preview-inset">
+            <div ref={image} className="export-preview-image"
+              style={{
+                "--preview-scale": zoom / fitZoom,
+                "--preview-aspect": aspectRatio,
+                "--preview-x": rangeEditor ? `${range.offset.x}px` : undefined,
+                "--preview-y": rangeEditor ? `${range.offset.y}px` : undefined,
+              } as CSSProperties}>
+              {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
+              {url && children}
+            </div>
           </div>
         </div>
+        <PreviewFeedback loading={loading && !url} onRetry={retry && (() => {
+          const navigation = mobile ? mobileNavigation.current : viewport.current
+          navigation?.focus({ preventScroll: true })
+          retry()
+        })} />
+        {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
+          {onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
+            출력 범위 초기화
+          </Button>}
+          {onOpenRange && <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
+            aria-label="출력 범위 조절" onPress={openRange}>
+            <Crop aria-hidden="true" />
+          </IconButton>}
+          {(rangeEditor || mobile) && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
+            aria-label="미리보기 초기화" onPress={fit}>
+            <RotateCcw aria-hidden="true" />
+          </IconButton>}
+        </div>}
       </div>
-      <PreviewFeedback loading={loading && !url} onRetry={retry && (() => {
-        viewport.current?.focus({ preventScroll: true })
-        retry()
-      })} />
-      {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
-        {onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
-          출력 범위 초기화
-        </Button>}
-        {onOpenRange && <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
-          aria-label="출력 범위 조절" onPress={openRange}>
-          <Crop aria-hidden="true" />
-        </IconButton>}
-        {(rangeEditor || mobile) && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
-          aria-label="미리보기 초기화" onPress={fit}>
-          <RotateCcw aria-hidden="true" />
-        </IconButton>}
-      </div>}
     </div>
     <div className="export-preview-tools" data-inline-reset={showInlineReset}>
       <PreviewZoom value={visibleZoom} maximum={maximumZoom} onChange={setZoom} />

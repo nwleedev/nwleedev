@@ -1,7 +1,7 @@
 import { useCallback, useRef, type RefObject } from "react"
 
 const targets = {
-  viewport: ".export-preview-viewport",
+  viewport: ".export-preview-navigation[tabindex], .export-preview-viewport[tabindex]",
   zoom: 'input[type="range"]',
   retry: ".preview-retry",
 }

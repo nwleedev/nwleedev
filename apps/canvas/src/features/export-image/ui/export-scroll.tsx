@@ -96,7 +96,7 @@ function observeMobileScroll(body: HTMLDivElement) {
   }
   const isolatePreviewKeys = (event: KeyboardEvent) => {
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return
-    if (!(event.target instanceof Element) || !event.target.matches(".export-preview-viewport")) return
+    if (!(event.target instanceof Element) || !event.target.matches(".export-preview-navigation")) return
     body.setAttribute("data-preview-navigation", "")
     cancelAnimationFrame(release)
     release = requestAnimationFrame(() => {
