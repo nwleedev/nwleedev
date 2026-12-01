@@ -706,7 +706,7 @@ test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 
   assert.equal(await memo.inputValue(), text)
 })
 
-test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스와 함께 올리고 닫을 때 복귀한다", async (t) => {
+test("모바일 키보드가 메모 커서를 가릴 때만 시점을 옮기고 닫으면 복귀한다", async (t) => {
   const { page } = await openEditor(t, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "memo.png", color }])
@@ -716,25 +716,43 @@ test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스�
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
   const openBox = await memo.boundingBox()
   assert.ok(openBox)
-  const visibleHeight = Math.floor(openBox.y - 24)
+  const lineHeight = await memo.evaluate((input) => Number.parseFloat(getComputedStyle(input).lineHeight))
+  const visibleHeight = Math.ceil(openBox.y + (lineHeight * 1.25))
+  assert.ok(visibleHeight < openBox.y + openBox.height)
   await page.evaluate((height) => {
     if (!window.visualViewport) throw new Error("Visual viewport is unavailable")
     Object.defineProperty(window.visualViewport, "height", { configurable: true, value: height })
     window.visualViewport.dispatchEvent(new Event("resize"))
   }, visibleHeight)
 
-  await page.waitForFunction((height) => {
+  await paintedFrame(page)
+  assert.deepEqual(await memo.boundingBox(), openBox)
+  assert.deepEqual(await imageBounds(page, color), before)
+
+  const body = "첫 줄\n두 번째 줄\n세 번째 줄"
+  await page.keyboard.insertText(body)
+  await page.waitForFunction((start) => {
     const active = document.activeElement
-    return active instanceof HTMLTextAreaElement && active.getBoundingClientRect().bottom <= height + 1
-  }, visibleHeight)
+    return active instanceof HTMLTextAreaElement && active.getBoundingClientRect().top < start
+  }, openBox.y)
   const revealed = await memo.boundingBox()
   assert.ok(revealed)
-  assert.equal(revealed.height, openBox.height)
+  assert.deepEqual({ ...revealed, y: openBox.y }, openBox)
+  const scrollTop = await memo.evaluate((input) => input.scrollTop)
+  const lineCount = body.split("\n").length
+  const caretBottom = revealed.y + (lineCount * lineHeight) - scrollTop
+  assert.ok(Math.abs(caretBottom - visibleHeight) <= 2)
   await paintedFrame(page)
   const moved = await imageBounds(page, color)
+  assert.equal(moved.left, before.left)
+  assert.equal(moved.right, before.right)
   assert.ok(Math.abs((moved.top - before.top) - (revealed.y - openBox.y)) <= 1)
-  await page.keyboard.type("키보드 위에서 편집")
-  assert.equal(await memo.inputValue(), "키보드 위에서 편집")
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await memo.evaluate((input) =>
+    input instanceof HTMLTextAreaElement && input.selectionEnd <= input.value.indexOf("\n")))
+  await paintedFrame(page)
+  assert.deepEqual(await memo.boundingBox(), revealed)
 
   await page.evaluate(() => {
     if (!window.visualViewport) throw new Error("Visual viewport is unavailable")
@@ -744,7 +762,9 @@ test("모바일 키보드가 보이는 높이를 줄이면 메모를 캔버스�
   await paintedFrame(page)
   assert.deepEqual(await memo.boundingBox(), openBox)
   assert.deepEqual(await imageBounds(page, color), before)
-  assert.equal(await memo.inputValue(), "키보드 위에서 편집")
+  assert.equal(await memo.inputValue(), body)
+  assert.equal(await memo.evaluate((input) => document.activeElement === input), true)
+  assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), [0, 0])
 })
 
 test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편집할 수 있다", async (t) => {

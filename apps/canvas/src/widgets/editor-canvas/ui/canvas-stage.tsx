@@ -6,7 +6,7 @@ import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMod
 import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
-import { readMemoViewport, useMemoViewportFrame } from "../model/use-memo-viewport"
+import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
@@ -35,6 +35,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
+  const memoInput = useRef<HTMLTextAreaElement>(null)
   const [memoEditing, setMemoEditing] = useState<MemoEditing>()
   const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
@@ -53,12 +54,10 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const currentMemo = selected ? memos.get(selected) : undefined
   const editingMemo = currentMemo?.id === memoEditing?.id ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
-  const memoFrame = useMemoViewportFrame(container, memoRect, viewport.view, editingMemo ? memoEditing?.viewport : undefined)
-  const view = {
-    ...viewport.view,
-    x: viewport.view.x + (memoFrame?.offsetX ?? 0),
-    y: viewport.view.y + (memoFrame?.offsetY ?? 0),
-  }
+  const { y, scale } = viewport.view
+  const memoOrigin = memoRect ? y + (memoRect.y * scale) : undefined
+  const memoOffset = useMemoViewportOffset(container, memoInput, memoEditing?.viewport, memoOrigin, scale)
+  const view = { ...viewport.view, y: y + memoOffset }
   const updates = useMemoUpdates(document.memoUpdates)
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
@@ -182,11 +181,11 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
         <div className="canvas-memo-editor" style={{
           left: view.x + memoRect.x * view.scale,
           top: view.y + memoRect.y * view.scale,
-          width: memoFrame?.width ?? memoRect.width,
-          height: memoFrame?.height ?? memoRect.height,
+          width: memoRect.width,
+          height: memoRect.height,
           scale: view.scale,
         }}>
-          <MemoField key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
+          <MemoField ref={memoInput} key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
             updates={updates.filter(({ memoId }) => memoId === editingMemo.id)}
             onClose={() => {
               setMemoEditing(undefined)

@@ -1,6 +1,6 @@
 import { TextArea } from "react-aria-components/TextArea"
 import { Button } from "react-aria-components/Button"
-import { useCallback, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
 
 import { defaultMemoFontSize, memoInk, type MemoUpdate } from "@/entities/project"
 
@@ -12,6 +12,7 @@ import { bindMemoInput } from "../model/memo-input"
 import "./memo-field.css"
 
 type MemoFieldProps = {
+  ref: RefObject<HTMLTextAreaElement | null>
   memoId: string
   fontSize?: number
   backgroundColor?: string
@@ -19,11 +20,10 @@ type MemoFieldProps = {
   onClose: () => void
 }
 
-export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundColor, updates, onClose }: MemoFieldProps) {
+export function MemoField({ ref: element, memoId, fontSize = defaultMemoFontSize, backgroundColor, updates, onClose }: MemoFieldProps) {
   const { pending, preserve, registerFlush, trackClose } = useMemoInputSession()
   const save = useSaveMemo()
   const write = useCallback((update: MemoUpdate) => pending.save(update, save), [pending, save])
-  const element = useRef<HTMLTextAreaElement>(null)
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -41,7 +41,7 @@ export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundCo
         throw error
       }))
     }
-  }, [memoId, preserve, registerFlush, trackClose, write])
+  }, [element, memoId, preserve, registerFlush, trackClose, write])
 
   useLayoutEffect(() => {
     binding.current?.merge(updates)
@@ -52,11 +52,11 @@ export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundCo
     if (!input) return
     const preferredInk = getComputedStyle(input).getPropertyValue("--text").trim()
     input.style.color = memoInk(backgroundColor, preferredInk)
-  }, [backgroundColor])
+  }, [element, backgroundColor])
 
   useLayoutEffect(() => {
     element.current?.focus({ preventScroll: true })
-  }, [])
+  }, [element])
 
   return (
     <div className="editor-memo-field">

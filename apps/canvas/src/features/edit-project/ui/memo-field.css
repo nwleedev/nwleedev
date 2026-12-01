@@ -2,6 +2,13 @@
   block-size: 100%;
 }
 
+.editor-memo-field :is(textarea, .editor-memo-caret) {
+  font-family: var(--memo-font-family);
+  line-height: var(--memo-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 .editor-memo-field textarea {
   display: block;
   box-sizing: border-box;
@@ -13,6 +20,12 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font-family: var(--memo-font-family);
-  line-height: var(--memo-line-height);
+}
+
+.editor-memo-caret {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  visibility: hidden;
+  overflow: clip;
 }
