@@ -49,11 +49,12 @@ type PreviewZoomProps = {
 }
 
 const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: PreviewZoomProps) {
-  return <>
+  return (
     <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximum}
-      step={sliderStep} value={value} onChange={onChange} />
-    <output aria-label="현재 미리보기 배율">{value}%</output>
-  </>
+      step={sliderStep} value={value} onChange={onChange}>
+      <output aria-label="현재 미리보기 배율">{value}%</output>
+    </PercentSlider>
+  )
 })
 
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
@@ -197,7 +198,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
         </div>}
       </div>
     </div>
-    <div className="export-preview-tools" data-inline-reset={showInlineReset}>
+    <div className="export-preview-tools">
       <PreviewZoom value={visibleZoom} maximum={maximumZoom} onChange={setZoom} />
       {showInlineReset && <TooltipTrigger>
         <IconButton ref={resetButton} type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>

@@ -1,6 +1,7 @@
 :is(.image-export-modal, .export-bottom-sheet-modal, .image-export-limits-popover, .export-range-modal) {
   --export-panel-surface: #fffcf8;
   --export-panel-ink: #2e2229;
+  --export-panel-muted: #655761;
 }
 
 .image-export {
@@ -36,6 +37,10 @@
 
 .image-export-preview-host :is(.export-preview-frame, .export-preview-tools button, .percent-track, label) {
   pointer-events: auto;
+}
+
+.image-export-content .export-preview-tools .percent-track {
+  margin-inline-end: calc(var(--percent-thumb-radius) + var(--percent-focus-ring));
 }
 
 .image-export-settings {
@@ -275,7 +280,6 @@
 }
 
 .image-export-limit-list {
-  --export-detail-muted: #655761;
   display: grid;
   gap: calc(var(--space-3) + 0.0625rem);
   margin: 0;
@@ -289,7 +293,7 @@
 
 .image-export-limit-list dd {
   margin: 0.125rem 0 0;
-  color: var(--export-detail-muted);
+  color: var(--export-panel-muted);
 }
 
 .image-export-notices {

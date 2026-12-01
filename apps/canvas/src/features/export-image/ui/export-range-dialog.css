@@ -190,13 +190,7 @@
 
 .export-range-dialog .export-preview-tools output {
   inline-size: 2rem;
-  min-inline-size: 0;
-  color: #655761;
-  font-size: 0.75rem;
-  font-weight: 620;
   font-variant-numeric: normal;
-  line-height: 1.5;
-  white-space: nowrap;
 }
 
 .export-range-dialog .percent-slider {

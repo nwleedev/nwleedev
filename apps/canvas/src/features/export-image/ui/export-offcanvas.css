@@ -177,19 +177,6 @@
   gap: calc(var(--space-2) + 0.0625rem);
 }
 
-.image-export-modal .export-preview-tools .percent-track {
-  margin-inline-end: var(--percent-thumb-radius);
-}
-
-.image-export-modal .export-preview-tools output {
-  min-inline-size: 0;
-  inline-size: 4ch;
-  font-size: 0.75rem;
-  font-weight: 620;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
 .image-export-modal .export-preview-zoom {
   --offcanvas-reset-size: 1.8125rem;
   min-inline-size: var(--offcanvas-reset-size);

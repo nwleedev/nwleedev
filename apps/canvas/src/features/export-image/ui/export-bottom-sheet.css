@@ -187,7 +187,22 @@
 }
 
 .export-bottom-sheet-dialog .export-preview:not([hidden]) {
+  container: export-preview / inline-size;
   gap: var(--space-1);
+}
+
+@container export-preview (inline-size < 11rem) {
+  .export-bottom-sheet-dialog .export-preview-tools .percent-slider {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .export-bottom-sheet-dialog .export-preview-tools output {
+    grid-area: 1 / 2;
+  }
+
+  .export-bottom-sheet-dialog .export-preview-tools .percent-track {
+    grid-area: 2 / 1 / 3 / -1;
+  }
 }
 
 .export-bottom-sheet-dialog .export-preview-actions {

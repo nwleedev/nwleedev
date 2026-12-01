@@ -398,9 +398,20 @@ for (const viewport of viewports) {
     const fitBox = await fit.boundingBox()
     assert.ok(previewBox && fitBox && fitBox.width >= 44 && fitBox.height >= 44)
     assert.ok(fitBox.x + fitBox.width <= previewBox.x + previewBox.width)
+
+    const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
+    const zoomTrack = sheet.locator(".percent-track").filter({
+      has: page.getByRole("slider", { name: "미리보기 배율", exact: true }),
+    })
+    const zoomTrackBox = await zoomTrack.boundingBox()
+    assert.ok(zoomTrackBox && zoomTrackBox.width >= 44 && zoomTrackBox.height >= 44)
+    await zoomTrack.tap({ position: { x: zoomTrackBox.width * 0.75, y: zoomTrackBox.height / 2 } })
+    await zoom.getByText(/^(310|315)%$/).waitFor()
+    await zoomTrack.tap({ position: { x: zoomTrackBox.width / 4, y: zoomTrackBox.height / 2 } })
+    await zoom.getByText(/^(135|140)%$/).waitFor()
     await viewportRegion.press("+")
     await fit.tap()
-    assert.equal(await sheet.getByRole("status", { name: "현재 미리보기 배율" }).textContent(), "100%")
+    assert.equal(await zoom.textContent(), "100%")
 
     const dimensions = sheet.getByText(/^\d+×\d+px$/)
     const capacity = sheet.getByText(/^\d+(?:\.\d+)? (?:B|KiB|MiB)$/)
