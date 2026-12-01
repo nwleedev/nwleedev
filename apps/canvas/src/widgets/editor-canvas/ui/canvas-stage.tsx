@@ -7,6 +7,7 @@ import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
+import { LoadedGeometryRevision } from "../model/use-pending-geometry"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset, CanvasAssetContext } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
@@ -38,7 +39,6 @@ type CanvasObjectsProps = {
   memos: ReadonlyMap<string, Memo>
   bodies: ReadonlyMap<string, string>
   paint: CanvasPaint
-  revision: number
   editingMemoId?: string
   selected?: Selection
   resizeMode: PlacementResizeMode
@@ -49,12 +49,12 @@ type CanvasObjectsProps = {
 }
 
 const CanvasObjects = memo(function CanvasObjects({
-  placements, assets, memos, bodies, paint, revision, editingMemoId, selected,
+  placements, assets, memos, bodies, paint, editingMemoId, selected,
   resizeMode, mobile, movable, dragCancelled, onEditMemo,
 }: CanvasObjectsProps) {
   const options = useMemo(() => ({
-    paint, revision, mobile, movable, dragCancelled, onEditMemo,
-  }), [paint, revision, mobile, movable, dragCancelled, onEditMemo])
+    paint, mobile, movable, dragCancelled, onEditMemo,
+  }), [paint, mobile, movable, dragCancelled, onEditMemo])
   return (
     <CanvasAssetContext value={options}>
       {placements.map((placement) => {
@@ -193,11 +193,13 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
             <Layer>
               <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
                 <HandleScale scale={view.scale}>
-                  <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
-                    paint={surface.paint} revision={document.project.revision} editingMemoId={editingMemo?.id}
-                    selected={showSelection ? selected : undefined} resizeMode={resizeMode} mobile={mobile}
-                    movable={!viewport.hand} dragCancelled={viewport.dragCancelled}
-                    onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
+                  <LoadedGeometryRevision value={document.project.revision}>
+                    <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
+                      paint={surface.paint} editingMemoId={editingMemo?.id}
+                      selected={showSelection ? selected : undefined} resizeMode={resizeMode} mobile={mobile}
+                      movable={!viewport.hand} dragCancelled={viewport.dragCancelled}
+                      onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
+                  </LoadedGeometryRevision>
                 </HandleScale>
               </Group>
             </Layer>

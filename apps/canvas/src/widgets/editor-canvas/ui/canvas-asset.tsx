@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useMemo, useState } from "react"
 import { Group, Image, Line, Rect } from "react-konva"
 
-import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, samePlacementGeometry, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
 import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
@@ -55,7 +55,6 @@ function outline(image: Frame, note?: Frame) {
 
 type CanvasAssetOptions = {
   paint: CanvasPaint
-  revision: number
   mobile: boolean
   movable: boolean
   dragCancelled: () => boolean
@@ -71,6 +70,24 @@ type CanvasAssetProps = {
   memoBody?: string
   selected: boolean
   resizeMode?: PlacementResizeMode
+}
+
+function sameMemo(previous?: Memo, next?: Memo) {
+  if (previous === next) return true
+  if (!previous || !next) return false
+  if (previous.id !== next.id || previous.side !== next.side) return false
+  if (previous.width !== next.width || previous.height !== next.height) return false
+  return previous.fontSize === next.fontSize && previous.backgroundColor === next.backgroundColor
+}
+
+function sameCanvasAsset(previous: CanvasAssetProps, next: CanvasAssetProps) {
+  if (previous.selected !== next.selected || previous.resizeMode !== next.resizeMode) return false
+  if (previous.memoBody !== next.memoBody || !sameMemo(previous.memo, next.memo)) return false
+  const { asset, placement } = next
+  if (previous.asset.id !== asset.id || previous.placement.id !== placement.id) return false
+  if (previous.asset.originalWidth !== asset.originalWidth || previous.asset.originalHeight !== asset.originalHeight) return false
+  if (previous.placement.opacity !== placement.opacity) return false
+  return samePlacementGeometry(previous.placement, placement)
 }
 
 type CropGuideProps = { image: HTMLImageElement; frame: Frame; source: Frame }
@@ -99,15 +116,15 @@ function CropGuide({ image, frame, source }: CropGuideProps) {
 export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, selected, resizeMode }: CanvasAssetProps) {
   const options = useContext(CanvasAssetContext)
   if (!options) throw new Error("Canvas assets require shared canvas options")
-  const { paint, revision, mobile, movable, dragCancelled, onEditMemo } = options
+  const { paint, mobile, movable, dragCancelled, onEditMemo } = options
   const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectActions()
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
   const [preview, setPreview] = useState<Preview<Size & { dx?: number; dy?: number }>>()
   const [memoPreview, setMemoPreview] = useState<Preview<ChangedSize>>()
   const [cropPreview, setCropPreview] = useState<Preview<ReturnType<typeof cropEdge>>>()
-  const placementChanges = usePendingGeometry<PlacementPatch>(revision)
-  const memoChanges = usePendingGeometry<MemoPatch>(revision)
+  const placementChanges = usePendingGeometry<PlacementPatch>()
+  const memoChanges = usePendingGeometry<MemoPatch>()
   const keepRatio = resizeMode === undefined || cropping ? placement.keepRatio : resizeMode === "ratio"
   const displayedPlacement = Object.assign({ ...placement, keepRatio }, ...placementChanges.visible)
   const pendingMemoChanges = memoChanges.visible
@@ -324,4 +341,4 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
       </Group>
     </Group>
   )
-})
+}, sameCanvasAsset)

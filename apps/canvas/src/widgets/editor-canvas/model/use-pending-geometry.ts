@@ -1,9 +1,14 @@
-import { useState } from "react"
+import { createContext, use, useState } from "react"
 
 import { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "./pending-geometry"
 
-export function usePendingGeometry<Value>(revision: number) {
+export const LoadedGeometryRevision = createContext(0)
+
+export function usePendingGeometry<Value>() {
   const [pending, setPending] = useState<PendingGeometry<Value>>([])
+  const revision = pending.length ? use(LoadedGeometryRevision) : 0
+  const visible = visibleGeometry(pending, revision)
+  if (pending.length && !visible.length) setPending([])
 
   function commit(value: Value, save: () => Promise<number | false>) {
     const editId = Symbol()
@@ -14,5 +19,5 @@ export function usePendingGeometry<Value>(revision: number) {
     )
   }
 
-  return { visible: visibleGeometry(pending, revision), commit }
+  return { visible, commit }
 }
