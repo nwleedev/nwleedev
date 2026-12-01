@@ -4,41 +4,6 @@
   gap: var(--space-2);
 }
 
-.number-input-field {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-
-.number-input-field .control-field {
-  flex: 1 1 0;
-  inline-size: 0;
-}
-
-.number-input-value:has(> button) .number-input-field {
-  padding-inline-end: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--space-1);
-}
-
-.number-input-value:has(> button) .number-input-field:focus-within {
-  border-color: var(--focus);
-}
-
-.number-input-value:has(> button) .number-input-field .control-field {
-  padding-inline-end: 0;
-  border: 0;
-  outline: none;
-  font-weight: 650;
-  text-align: end;
-}
-
-.number-input-value:has(> button) .number-input-field span {
-  font-size: var(--text-meta);
-}
-
 .number-input-value button {
   display: grid;
   place-items: center;

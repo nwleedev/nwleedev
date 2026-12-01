@@ -16,7 +16,7 @@
 .project-filter-sheet {
   --filter-surface: #fffdf8;
   --filter-ink: #30231f;
-  --filter-search-focus: #9e2b48;
+  --control-focus-color: #9e2b48;
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: contain;
@@ -104,12 +104,6 @@
 
 .project-filter-search .control-field:not(:focus) {
   border-color: #a8998f;
-}
-
-.project-filter-search .control-field:focus {
-  border-color: transparent;
-  outline: 2px solid var(--filter-search-focus);
-  outline-offset: -2px;
 }
 
 .project-filter-actions {

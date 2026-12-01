@@ -73,48 +73,6 @@
   gap: var(--space-1);
 }
 
-.image-dimension-value {
-  --dimension-field-height: var(--control-desktop);
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: 0.3125rem;
-}
-
-.image-dimension-value:focus-within {
-  border-color: var(--focus);
-}
-
-.image-dimension .image-dimension-value .control-field {
-  flex: 1 1 0;
-  inline-size: 0;
-  min-inline-size: 0;
-  min-block-size: calc(var(--dimension-field-height) - 2px);
-  padding-inline: 0;
-  border: 0;
-  outline: none;
-  color: var(--text);
-  font-size: var(--text-meta);
-  font-weight: 640;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  appearance: textfield;
-}
-
-.image-dimension input::-webkit-inner-spin-button,
-.image-dimension input::-webkit-outer-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.image-dimension-value span {
-  color: var(--muted);
-  font-size: 0.6875rem;
-  font-weight: 640;
-}
-
 .editor-size-fields > .editor-field-error {
   grid-column: 1 / -1;
 }
@@ -147,14 +105,6 @@
   .editor-image-width .editor-image-reset {
     margin-block-start: calc(-1 * var(--size-reset-overlap));
     padding-block-start: var(--size-reset-overlap);
-  }
-
-  .image-dimension-value {
-    --dimension-field-height: calc(var(--control-desktop) + 2px);
-  }
-
-  .image-dimension .image-dimension-value .control-field {
-    font-size: var(--text-item);
   }
 
   :is(.editor-image-modes button, .editor-image-reset) {

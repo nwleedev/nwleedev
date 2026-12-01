@@ -7,7 +7,7 @@ import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { Crop, Lock, LockOpen, RotateCcw } from "lucide-react"
 
 import { resizePlacementAtWidth, type Asset, type Placement, type PlacementGeometry, type PlacementResizeMode } from "@/entities/project"
-import { IconButton, PercentSlider } from "@/shared/ui"
+import { IconButton, PercentSlider, UnitField } from "@/shared/ui"
 
 import { FieldError } from "./field-error"
 import "./image-size.css"
@@ -52,7 +52,7 @@ function ImageDimensionField({ dimension, placement, mode, draft, errorId, onDra
 
   return <TextField className="image-dimension" aria-label={label} value={draft ?? String(placement[dimension])} onChange={onDraftChange}>
     <span aria-hidden="true">{caption}</span>
-    <div className="image-dimension-value">
+    <UnitField unit="px" framed>
       <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? placement[dimension] : undefined} step="any"
         aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
         onBlur={({ currentTarget }) => commit(currentTarget)}
@@ -66,8 +66,7 @@ function ImageDimensionField({ dimension, placement, mode, draft, errorId, onDra
           if (draft === undefined) onCommit(dimension, input)
           input.blur()
         }} />
-      <span aria-hidden="true">px</span>
-    </div>
+    </UnitField>
   </TextField>
 }
 

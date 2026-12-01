@@ -18,6 +18,7 @@
   resize: none;
   padding: 0;
   border: 0;
+  outline: none;
   background: transparent;
   color: var(--text);
 }

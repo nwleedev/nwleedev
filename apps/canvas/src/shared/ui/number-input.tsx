@@ -4,6 +4,8 @@ import { Input } from "react-aria-components/Input"
 import { Label } from "react-aria-components/Label"
 import { NumberField, type NumberFieldProps } from "react-aria-components/NumberField"
 
+import { UnitField } from "./unit-field"
+
 import "./number-input.css"
 
 type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled" | "aria-describedby"> & {
@@ -20,10 +22,9 @@ export function NumberInput({ label, unit, stepControls, className, minValue, ma
       <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
       <div className="number-input-value">
         {stepControls && <Button slot="decrement" aria-label={`${label} 줄이기`}><Minus aria-hidden="true" /></Button>}
-        <div className="number-input-field">
+        <UnitField unit={unit} framed={stepControls}>
           <Input className="control-field" />
-          {unit && <span aria-hidden="true">{unit}</span>}
-        </div>
+        </UnitField>
         {stepControls && <Button slot="increment" aria-label={`${label} 늘리기`}><Plus aria-hidden="true" /></Button>}
       </div>
     </NumberField>

@@ -78,6 +78,7 @@
   padding: 0;
   border: 0;
   border-block-end: 1px solid var(--focus);
+  outline: none;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -85,8 +86,7 @@
   text-align: start;
 }
 
-.project-title-input:focus-visible {
-  outline: none;
+.project-title-input:focus {
   box-shadow: 0 1px var(--focus);
 }
 

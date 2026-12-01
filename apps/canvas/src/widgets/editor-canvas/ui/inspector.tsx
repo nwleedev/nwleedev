@@ -38,7 +38,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
 
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
-      data-open={open} data-mobile={mobile} data-expanded={expanded}>
+      data-open={open} data-mobile={mobile} data-expanded={expanded} data-viewport-sheet={mobile ? "" : undefined}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
         expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
       <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
