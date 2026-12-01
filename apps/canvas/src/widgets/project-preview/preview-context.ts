@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react"
 
-type ReadPreview = (id: string, signal: AbortSignal) => Promise<Blob | undefined>
+import type { RenderedThumbnail } from "@/features/export-image"
+
+type ReadPreview = (id: string, signal: AbortSignal, previous?: RenderedThumbnail) => Promise<RenderedThumbnail | undefined>
 
 export const ReadPreviewContext = createContext<ReadPreview | null>(null)
 

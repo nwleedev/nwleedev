@@ -4,6 +4,14 @@ import { exportImages, requestBounds, type ExportRequest } from "./request"
 
 const thumbnailSize = 320
 
+export type RenderedThumbnail = { contentKey: string; image: Blob }
+
+export function thumbnailContentKey(placements: ProjectDocument["placements"], request: ExportRequest, scale: number) {
+  const sourceIds = new Map(placements.map(({ id, assetId }) => [id, assetId]))
+  const images = request.images.map(({ id, rect, opacity, crop, memo }) => [sourceIds.get(id), rect, opacity, crop, memo])
+  return JSON.stringify([scale, request.bounds, request.ink, request.memoTypography, images])
+}
+
 export function thumbnailRequest(document: ProjectDocument, style: Required<Pick<ExportRequest, "ink" | "memoTypography">>) {
   const images = exportImages(document)
   if (images.length !== document.placements.length) throw new Error("Project image unavailable")
