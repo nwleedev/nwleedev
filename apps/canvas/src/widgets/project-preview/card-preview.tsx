@@ -1,6 +1,7 @@
 import { LoaderCircle } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 
+import type { Size } from "@/entities/project"
 import type { RenderedThumbnail } from "@/features/export-image"
 import { ImageThumbnail } from "@/shared/ui"
 
@@ -8,6 +9,10 @@ import { observeCard } from "./observe-card"
 import { useReadPreview } from "./preview-context"
 
 type CardPreviewProps = { id: string; revision: number }
+
+function fits(available: Size | undefined, desired: Size) {
+  return available && available.width >= desired.width && available.height >= desired.height
+}
 
 export function CardPreview({ id, revision }: CardPreviewProps) {
   const read = useReadPreview()
@@ -19,22 +24,26 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
   useEffect(() => {
     const element = container.current
     if (!element) return
-    let pending: AbortController | undefined
-    const stop = observeCard(element, (visible) => {
-      if (!visible) {
-        pending?.abort()
+    let completed: Size | undefined
+    let pending: { size: Size; controller: AbortController } | undefined
+    const stop = observeCard(element, (size) => {
+      if (!size) {
+        pending?.controller.abort()
         pending = undefined
         return
       }
-      if (pending) return
+      if (fits(completed, size) || fits(pending?.size, size)) return
 
+      pending?.controller.abort()
       const controller = new AbortController()
-      pending = controller
+      pending = { size, controller }
       const previous = readPrevious()
-      void read(id, controller.signal, previous).catch(() => null).then((thumbnail) => {
+      void read(id, size, controller.signal, previous).catch(() => null).then((thumbnail) => {
         if (controller.signal.aborted) return
         pending = undefined
-        stop()
+        if (thumbnail === null && completed) return
+        completed = size
+        if (!thumbnail) stop()
         if (thumbnail && thumbnail === previous) return
         setPreview({ revision, thumbnail })
       })
@@ -42,7 +51,7 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
 
     return () => {
       stop()
-      pending?.abort()
+      pending?.controller.abort()
     }
   }, [id, read, revision])
 
