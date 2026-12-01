@@ -10,7 +10,7 @@ type SheetHandleProps = {
   onExpandedChange: (expanded: boolean) => void
 }
 
-type Drag = { pointer: number; startY: number }
+type Drag = { pointer: number; startY: number; offset: number; frame?: number }
 
 const dragThreshold = 14
 
@@ -22,6 +22,9 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     const element = sheet.current
     if (!element) return
     return () => {
+      const frame = drag.current?.frame
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      drag.current = null
       element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])
@@ -32,6 +35,7 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     drag.current = {
       pointer: event.pointerId,
       startY: event.clientY,
+      offset: 0,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -41,14 +45,21 @@ export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExp
     if (active?.pointer !== event.pointerId) return
     const movement = active.startY - event.clientY
     if (Math.abs(movement) >= dragThreshold) skipClick.current = true
-    if (!skipClick.current) return
-    sheet.current?.style.setProperty("--sheet-drag-offset", `${movement}px`)
+    if (!skipClick.current || movement === active.offset) return
+    active.offset = movement
+    if (active.frame !== undefined) return
+    active.frame = requestAnimationFrame(() => {
+      active.frame = undefined
+      if (drag.current !== active) return
+      sheet.current?.style.setProperty("--sheet-drag-offset", `${active.offset}px`)
+    })
   }
 
   function finish(event: PointerEvent<HTMLButtonElement>) {
     const active = drag.current
     if (active?.pointer !== event.pointerId) return
     drag.current = null
+    if (active.frame !== undefined) cancelAnimationFrame(active.frame)
     sheet.current?.style.removeProperty("--sheet-drag-offset")
     if (event.type !== "pointerup") return
     const movement = active.startY - event.clientY
