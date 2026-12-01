@@ -69,7 +69,7 @@ export function Editor({ document }: EditorProps) {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
     editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed,
   } = usePlacementEditing(document)
-  const { unsaved, session, flushMemos } = useMemoSession()
+  const { unsaved, session, flushMemos } = useMemoSession(document.memoUpdates)
   const readSavedRevision = useReadRevision()
   const output = useExportSession(document.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active

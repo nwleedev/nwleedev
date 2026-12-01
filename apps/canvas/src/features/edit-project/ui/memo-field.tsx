@@ -6,7 +6,7 @@ import { defaultMemoFontSize, memoInk, type MemoUpdate } from "@/entities/projec
 
 import { useSaveMemo } from "../operations"
 
-import { useMemoInputSession } from "../model/use-memo-session"
+import { useMemoInputSession, useMemoUpdates } from "../model/use-memo-session"
 import { bindMemoInput } from "../model/memo-input"
 
 import "./memo-field.css"
@@ -16,12 +16,13 @@ type MemoFieldProps = {
   memoId: string
   fontSize?: number
   backgroundColor?: string
-  updates: readonly MemoUpdate[]
+  savedUpdates: readonly MemoUpdate[]
   onClose: () => void
 }
 
-export function MemoField({ ref: element, memoId, fontSize = defaultMemoFontSize, backgroundColor, updates, onClose }: MemoFieldProps) {
+export function MemoField({ ref: element, memoId, fontSize = defaultMemoFontSize, backgroundColor, savedUpdates, onClose }: MemoFieldProps) {
   const { pending, preserve, registerFlush, trackClose } = useMemoInputSession()
+  const updates = useMemoUpdates(savedUpdates, { only: memoId })
   const save = useSaveMemo()
   const write = useCallback((update: MemoUpdate) => pending.save(update, save), [pending, save])
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)

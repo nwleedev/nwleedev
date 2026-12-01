@@ -4,11 +4,12 @@ import type { MemoUpdate } from "@/entities/project"
 
 import { mergeMemoUpdates, pendingMemoUpdates } from "./pending-memo-updates"
 
-export function useMemoSession() {
+export function useMemoSession(savedUpdates: readonly MemoUpdate[]) {
   const [unsaved, setUnsaved] = useState<ReadonlyMap<string, string>>(() => new Map())
   const [pending] = useState(pendingMemoUpdates)
   const memoFlushes = useRef(new Map<string, () => Promise<void>>())
   const closing = useRef(new Set<Promise<void>>())
+  useEffect(() => pending.acknowledge(savedUpdates), [pending, savedUpdates])
   const trackClose = useCallback((write: Promise<void>) => {
     const writes = closing.current
     writes.add(write)
@@ -41,9 +42,40 @@ export function useMemoInputSession() {
   return session
 }
 
-export function useMemoUpdates(savedUpdates: readonly MemoUpdate[]) {
+type MemoUpdateScope = { only: string } | { except?: string }
+
+const emptyUpdates: readonly MemoUpdate[] = []
+
+function selectUpdates(updates: readonly MemoUpdate[], memoId: string | undefined, onlyMatch: boolean) {
+  if (memoId === undefined) return updates
+  const selected = updates.filter((update) => (update.memoId === memoId) === onlyMatch)
+  if (!selected.length) return emptyUpdates
+  if (selected.length === updates.length) return updates
+  return selected
+}
+
+function scopedSnapshot(read: () => readonly MemoUpdate[], memoId: string | undefined, onlyMatch: boolean) {
+  if (memoId === undefined) return read
+  let previous: readonly MemoUpdate[] | undefined
+  let selection = emptyUpdates
+  return () => {
+    const updates = read()
+    if (updates === previous) return selection
+    const next = selectUpdates(updates, memoId, onlyMatch)
+    if (next.length !== selection.length || next.some((update, index) => update !== selection[index])) {
+      selection = next
+    }
+    previous = updates
+    return selection
+  }
+}
+
+export function useMemoUpdates(savedUpdates: readonly MemoUpdate[], scope: MemoUpdateScope) {
   const { pending } = useMemoInputSession()
-  const snapshot = useSyncExternalStore(pending.subscribe, pending.getSnapshot)
-  useEffect(() => pending.acknowledge(savedUpdates), [pending, savedUpdates])
-  return useMemo(() => mergeMemoUpdates(savedUpdates, snapshot), [savedUpdates, snapshot])
+  const onlyMatch = "only" in scope
+  const memoId = onlyMatch ? scope.only : scope.except
+  const getSnapshot = useMemo(() => scopedSnapshot(pending.getSnapshot, memoId, onlyMatch), [pending, memoId, onlyMatch])
+  const snapshot = useSyncExternalStore(pending.subscribe, getSnapshot)
+  const saved = useMemo(() => selectUpdates(savedUpdates, memoId, onlyMatch), [savedUpdates, memoId, onlyMatch])
+  return useMemo(() => mergeMemoUpdates(saved, snapshot), [saved, snapshot])
 }
