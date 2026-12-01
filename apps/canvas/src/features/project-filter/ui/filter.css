@@ -12,8 +12,7 @@
   background: var(--accent-solid);
 }
 
-.project-filter-popover,
-.project-filter-sheet {
+.project-filter {
   --filter-surface: #fffdf8;
   --filter-ink: #30231f;
   --control-focus-color: #9e2b48;
@@ -24,7 +23,7 @@
   color: var(--filter-ink);
 }
 
-.project-filter-popover {
+.project-filter:not([data-viewport-sheet]) {
   z-index: 5;
   inline-size: min(18.75rem, calc(100vw - var(--space-8)));
   padding: 0.9375rem;
@@ -139,40 +138,36 @@
   background: var(--accent-solid-hover);
 }
 
-.project-filter-overlay {
-  position: fixed;
-  z-index: 5;
-  inset: 0;
-  background: rgb(31 21 20 / 61%);
-}
-
-.project-filter-sheet {
-  max-block-size: calc(var(--sheet-viewport, 100dvb) - max(var(--space-3), env(safe-area-inset-top)));
+.project-filter[data-viewport-sheet] {
+  position: fixed !important;
+  inset: auto auto var(--sheet-bottom-inset) var(--sheet-viewport-left, 0px) !important;
+  max-block-size: calc(var(--sheet-viewport, 100dvb) - max(var(--space-3), env(safe-area-inset-top))) !important;
   padding-block: var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   border-start-start-radius: 0.9375rem;
   border-start-end-radius: 0.9375rem;
+  box-shadow: 0 0 0 100vmax rgb(31 21 20 / 61%);
 }
 
-.project-filter-sheet .project-filter-form {
+.project-filter[data-viewport-sheet] .project-filter-form {
   gap: var(--space-4);
 }
 
-.project-filter-sheet .project-filter-fields {
+.project-filter[data-viewport-sheet] .project-filter-fields {
   gap: var(--space-4);
 }
 
-.project-filter-sheet .project-filter-actions {
+.project-filter[data-viewport-sheet] .project-filter-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5625rem;
 }
 
-.project-filter-sheet .project-filter-actions button {
+.project-filter[data-viewport-sheet] .project-filter-actions button {
   padding-inline: min(var(--space-3), 4vi);
 }
 
-.project-filter-sheet :is(.project-filter-actions button, .choice-trigger, .project-filter-close) {
+.project-filter[data-viewport-sheet] :is(.project-filter-actions button, .choice-trigger, .project-filter-close) {
   min-block-size: var(--control-touch);
 }
 
@@ -183,6 +178,10 @@
   inline-size: var(--control-touch);
   padding: 0;
   color: var(--filter-ink);
+}
+
+.project-filter:not([data-viewport-sheet]) .project-filter-close {
+  display: none;
 }
 
 .project-filter-close svg {

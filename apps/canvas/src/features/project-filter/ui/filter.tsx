@@ -3,12 +3,11 @@ import { Button } from "react-aria-components/Button"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
-import { ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { Choice, LabeledTextField, useMobileLayout, ViewportSheet } from "@/shared/ui"
+import { Choice, LabeledTextField, observeSheetViewport, useMobileLayout } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -26,26 +25,23 @@ type ProjectFilterProps = {
 }
 
 type FilterFormProps = Omit<ProjectFilterProps, "triggerRef"> & { mobile: boolean; close: () => void }
-type FilterOverlayProps = { mobile: boolean; children: ReactNode }
-
-function FilterOverlay({ mobile, children }: FilterOverlayProps) {
-  if (mobile) {
-    return (
-      <ModalOverlay className="project-filter-overlay">
-        <ViewportSheet className="project-filter-sheet">{children}</ViewportSheet>
-      </ModalOverlay>
-    )
-  }
-
-  return <Popover className="project-filter-popover" placement="bottom end">{children}</Popover>
-}
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   const [draft, setDraft] = useState(applied)
   const title = useRef<HTMLHeadingElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
 
+  const focusOnOpen = useEffectEvent(() => {
+    const first = mobile ? title.current : search.current
+    first?.focus({ preventScroll: true })
+  })
   useLayoutEffect(() => {
-    if (mobile) title.current?.focus({ preventScroll: true })
+    focusOnOpen()
+  }, [])
+  useLayoutEffect(() => {
+    const button = closeButton.current
+    if (!mobile && button?.ownerDocument.activeElement === button) search.current?.focus({ preventScroll: true })
   }, [mobile])
 
   return (
@@ -54,17 +50,15 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
       close()
     }}>
       <header className="project-filter-heading">
-        <Heading ref={title} slot="title" tabIndex={mobile ? -1 : undefined}>프로젝트 필터</Heading>
-        {mobile && (
-          <Button type="button" className="project-filter-close" aria-label="필터 닫기" onPress={close}>
-            <X aria-hidden="true" />
-          </Button>
-        )}
+        <Heading ref={title} slot="title" tabIndex={-1}>프로젝트 필터</Heading>
+        <Button ref={closeButton} type="button" className="project-filter-close" aria-label="필터 닫기" onPress={close}>
+          <X aria-hidden="true" />
+        </Button>
       </header>
       <div className="project-filter-fields">
         <LabeledTextField label="프로젝트 이름" className="project-filter-search" value={draft.query}
           onChange={(query) => setDraft((current) => ({ ...current, query }))}>
-          <Input className="control-field" type="search" autoComplete="off" autoFocus={!mobile} placeholder="이름 검색" />
+          <Input ref={search} className="control-field" type="search" autoComplete="off" placeholder="이름 검색" />
         </LabeledTextField>
         <Choice label="정렬" value={draft.order} options={sortOptions}
           onChange={(order) => setDraft((current) => ({ ...current, order }))} />
@@ -80,7 +74,12 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
 export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterProps) {
   const statusId = useId()
   const mobile = useMobileLayout()
+  const [surface, setSurface] = useState<HTMLElement | null>(null)
   const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
+
+  useLayoutEffect(() => {
+    if (mobile) return observeSheetViewport(surface)
+  }, [mobile, surface])
 
   return (
     <DialogTrigger>
@@ -93,11 +92,12 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
           <span id={statusId} hidden>프로젝트 필터 적용됨</span>
         </>}
       </Button>
-      <FilterOverlay mobile={mobile}>
+      <Popover ref={setSurface} className="project-filter" placement="bottom end"
+        data-viewport-sheet={mobile ? "" : undefined} shouldCloseOnInteractOutside={() => !mobile}>
         <Dialog className="project-filter-dialog">
           {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={mobile} close={close} />}
         </Dialog>
-      </FilterOverlay>
+      </Popover>
     </DialogTrigger>
   )
 }
