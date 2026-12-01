@@ -54,11 +54,12 @@ type CanvasObjectsProps = {
 type CanvasLayersProps = PropsWithChildren<{
   view: Viewport
   selected?: Selection
+  singleLayer: boolean
   placements: ProjectDocument["placements"]
   assets: ReadonlyMap<string, Asset>
 }>
 
-function CanvasLayers({ view, selected, placements, assets, children }: CanvasLayersProps) {
+function CanvasLayers({ view, selected, singleLayer, placements, assets, children }: CanvasLayersProps) {
   const scene = useRef<Konva.Group>(null)
   const layers = useRef<ReturnType<typeof createSceneLayers>>(null)
 
@@ -70,8 +71,8 @@ function CanvasLayers({ view, selected, placements, assets, children }: CanvasLa
   }, [])
 
   useLayoutEffect(() => {
-    layers.current?.arrange(selected)
-  }, [selected, placements, assets])
+    layers.current?.arrange(selected, singleLayer)
+  }, [selected, singleLayer, placements, assets])
 
   const { x, y, scale } = view
   useLayoutEffect(() => {
@@ -226,7 +227,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           }}
         >
           <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
-            <CanvasLayers view={view} selected={cropping ? undefined : selected}
+            <CanvasLayers view={view} selected={selected} singleLayer={cropping}
               placements={document.placements} assets={assets}>
                 <HandleScale scale={view.scale}>
                   <LoadedGeometryRevision value={document.project.revision}>

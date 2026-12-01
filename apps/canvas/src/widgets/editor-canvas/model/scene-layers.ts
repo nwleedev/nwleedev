@@ -21,6 +21,7 @@ export function createSceneLayers(base: Konva.Group) {
   const moved = new Map<Konva.Container, Konva.Node>()
   let active: Konva.Group | undefined
   let foreground: Konva.Group | undefined
+  let splitAt: string | undefined
 
   function clearEmptyLayers() {
     if (foreground && !foreground.hasChildren()) {
@@ -33,16 +34,18 @@ export function createSceneLayers(base: Konva.Group) {
     }
   }
 
-  function arrange(selected: string | undefined) {
+  function arrange(selected: string | undefined, singleLayer: boolean) {
     const stage = base.getStage()
     if (!stage) return
     const slots = base.getChildren().filter((node) => node instanceof Konva.Group)
-    const selectedIndex = slots.findIndex((slot) => slot.getAttr("placementId") === selected)
-    const separate = slots.length > 1 && selectedIndex >= 0
+    const placement = singleLayer ? undefined : (selected ?? splitAt)
+    const splitIndex = slots.findIndex((slot) => slot.getAttr("placementId") === placement)
+    const separate = slots.length > 1 && splitIndex >= 0
+    splitAt = separate ? placement : undefined
     const view = { x: base.x(), y: base.y(), scale: base.scaleX() }
     if (separate) {
       active ??= addSceneLayer(stage, view)
-      if (selectedIndex < slots.length - 1) foreground ??= addSceneLayer(stage, view)
+      if (splitIndex < slots.length - 1) foreground ??= addSceneLayer(stage, view)
     }
 
     // React retains the empty outer group and therefore the original child order.
@@ -51,12 +54,12 @@ export function createSceneLayers(base: Konva.Group) {
       const object = slot.getChildren()[0] ?? moved.get(slot)
       if (!object?.getStage()) return
       let target = slot
-      if (separate && index === selectedIndex && active) target = active
-      if (separate && index > selectedIndex && foreground) target = foreground
+      if (separate && index === splitIndex && active) target = active
+      if (separate && index > splitIndex && foreground) target = foreground
       if (object.getParent() !== target) object.moveTo(target)
       if (target !== slot) next.set(slot, object)
       if (target !== foreground) return
-      const order = index - selectedIndex - 1
+      const order = index - splitIndex - 1
       if (object.getZIndex() !== order) object.setZIndex(order)
     })
     moved.clear()
