@@ -101,7 +101,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
   const { y, scale } = viewport.view
   const memoOrigin = memoRect ? y + (memoRect.y * scale) : undefined
-  const memoOffset = useMemoViewportOffset(container, memoInput, memoEditing?.viewport, memoOrigin, scale)
+  const memoOffset = useMemoViewportOffset(container, memoInput, inspectorPanel, memoEditing?.viewport, memoOrigin, scale)
   const view = { ...viewport.view, y: y + memoOffset }
   const updates = useMemoUpdates(document.memoUpdates, { except: editingMemo?.id })
   const bodies = useMemo(() => readMemoBodies(updates), [updates])

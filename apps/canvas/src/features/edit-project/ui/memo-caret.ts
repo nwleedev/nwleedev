@@ -1,4 +1,10 @@
-export type MemoCaretLine = { top: number; bottom: number }
+export type MemoCaretLine = {
+  top: number
+  bottom: number
+  clientLeft: number
+  clientRight: number
+  readClientX: () => number
+}
 
 export function observeMemoCaret(
   input: HTMLTextAreaElement,
@@ -11,8 +17,16 @@ export function observeMemoCaret(
   layout.setAttribute("aria-hidden", "true")
   const prefix = document.createTextNode("")
   const suffix = document.createElement("span")
+  const tail = document.createTextNode("")
+  suffix.append(tail)
   layout.append(prefix, suffix)
   input.after(layout)
+  const cursor = document.createRange()
+  const readClientX = () => {
+    cursor.setStart(tail, 0)
+    cursor.collapse(true)
+    return cursor.getBoundingClientRect().left
+  }
 
   let frame: number | undefined
   let scroll = 0
@@ -29,7 +43,13 @@ export function observeMemoCaret(
       report(undefined)
       return
     }
-    report({ top: Math.max(0, top), bottom: Math.min(root.height, bottom) })
+    report({
+      top: Math.max(0, top),
+      bottom: Math.min(root.height, bottom),
+      clientLeft: root.left,
+      clientRight: root.right,
+      readClientX,
+    })
   }, { root: layout })
 
   function measure() {
@@ -41,7 +61,7 @@ export function observeMemoCaret(
     const caret = input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd
     layout.style.fontSize = style.fontSize
     prefix.data = input.value.slice(0, caret)
-    suffix.textContent = input.value.slice(caret) || "\u200b"
+    tail.data = input.value.slice(caret) || "\u200b"
     position.takeRecords()
     position.unobserve(suffix)
     position.observe(suffix)

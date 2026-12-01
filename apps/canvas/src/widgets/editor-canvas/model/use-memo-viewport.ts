@@ -8,6 +8,13 @@ const keyboardMinHeight = 80
 const viewportWidthTolerance = 2
 const viewportScaleTolerance = 0.01
 
+function sheetContainsCaretX(sheet: DOMRectReadOnly, caret: MemoCaretLine) {
+  if (sheet.right <= caret.clientLeft || sheet.left >= caret.clientRight) return false
+  if (sheet.left <= caret.clientLeft && sheet.right >= caret.clientRight) return true
+  const x = caret.readClientX()
+  return x >= sheet.left && x < sheet.right
+}
+
 export function readMemoViewport(): ViewportSize | undefined {
   const viewport = window.visualViewport
   if (!viewport) return undefined
@@ -18,6 +25,7 @@ export function readMemoViewport(): ViewportSize | undefined {
 function observeMemoViewport(
   canvas: RefObject<HTMLDivElement | null>,
   input: RefObject<HTMLTextAreaElement | null>,
+  inspector: RefObject<HTMLElement | null>,
   initial: ViewportSize | undefined,
   origin: number | undefined,
   scale: number,
@@ -27,11 +35,13 @@ function observeMemoViewport(
   function subscribe(change: () => void) {
     const element = canvas.current
     const field = input.current
+    const sheet = inspector.current
     const viewport = window.visualViewport
     if (!initial || !element || !field || !viewport || origin === undefined) return () => {}
     const listeners = new AbortController()
     const options = { passive: true, signal: listeners.signal }
     let canvasBounds: DOMRectReadOnly | undefined
+    let sheetBounds: DOMRectReadOnly | undefined
     let caret: MemoCaretLine | undefined
     let stopObservingCaret: (() => void) | undefined
     let frame: number | undefined
@@ -62,12 +72,16 @@ function observeMemoViewport(
       })
       if (!caret) return
       const top = Math.max(0, viewport.offsetTop - canvasBounds.top)
-      const viewportBottom = viewport.offsetTop + viewport.height
-      const bottom = Math.min(canvasBounds.bottom, viewportBottom) - canvasBounds.top
-      if (bottom <= top) return
       const adjustedOrigin = origin + offset
       const caretBottom = adjustedOrigin + caret.bottom
       const caretTop = adjustedOrigin + caret.top
+      const viewportBottom = viewport.offsetTop + viewport.height
+      let bottom = Math.min(canvasBounds.bottom, viewportBottom) - canvasBounds.top
+      if (sheet?.dataset.open === "true" && sheetBounds?.height) {
+        const sheetTop = sheetBounds.top - canvasBounds.top
+        if (sheetTop < caretBottom && sheetContainsCaretX(sheetBounds, caret)) bottom = Math.min(bottom, sheetTop)
+      }
+      if (bottom <= top) return
       if (caretBottom > bottom) publish(offset - (caretBottom - bottom))
       else if (caretTop < top) publish(offset + (top - caretTop))
     }
@@ -78,23 +92,33 @@ function observeMemoViewport(
         update()
       })
     }
-    const bounds = new IntersectionObserver(([entry]) => {
-      if (!entry) return
-      canvasBounds = entry.boundingClientRect
+    const bounds = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === element) canvasBounds = entry.boundingClientRect
+        else if (entry.target === sheet) sheetBounds = entry.boundingClientRect
+      }
       update()
     })
     const refreshBounds = () => {
       bounds.takeRecords()
       bounds.unobserve(element)
       bounds.observe(element)
+      if (sheet) {
+        bounds.unobserve(sheet)
+        bounds.observe(sheet)
+      }
     }
     bounds.observe(element)
     const resize = new ResizeObserver(refreshBounds)
     resize.observe(element)
+    if (sheet) {
+      bounds.observe(sheet)
+      resize.observe(sheet)
+    }
     window.addEventListener("resize", refreshBounds, options)
     window.addEventListener("scroll", refreshBounds, options)
-    viewport.addEventListener("resize", schedule, options)
-    viewport.addEventListener("scroll", schedule, options)
+    viewport.addEventListener("resize", refreshBounds, options)
+    viewport.addEventListener("scroll", refreshBounds, options)
     field.addEventListener("focus", schedule, options)
     field.addEventListener("blur", schedule, options)
 
@@ -113,13 +137,14 @@ function observeMemoViewport(
 export function useMemoViewportOffset(
   canvas: RefObject<HTMLDivElement | null>,
   input: RefObject<HTMLTextAreaElement | null>,
+  inspector: RefObject<HTMLElement | null>,
   initial: ViewportSize | undefined,
   origin: number | undefined,
   scale: number,
 ) {
   const observer = useMemo(
-    () => observeMemoViewport(canvas, input, initial, origin, scale),
-    [canvas, input, initial, origin, scale],
+    () => observeMemoViewport(canvas, input, inspector, initial, origin, scale),
+    [canvas, input, inspector, initial, origin, scale],
   )
   return useSyncExternalStore(observer.subscribe, observer.getOffset)
 }
