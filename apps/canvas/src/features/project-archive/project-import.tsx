@@ -1,7 +1,7 @@
 import { CircleAlert, LoaderCircle, Upload, X } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
-import { Modal, ModalOverlay } from "react-aria-components/Modal"
+import { ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
 import { useRef } from "react"
 
@@ -22,12 +22,11 @@ const fileErrors = {
 } satisfies Record<ImportIssue, string>
 
 export function ProjectImport() {
-  const { status, fileIssue, filename, hasProject, preview, inspect, confirm, reset } = useProjectImport()
+  const { status, fileIssue, filename, canConfirm, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
   const mobile = useMobileLayout()
-  const Panel = mobile ? ViewportSheet : Modal
   const reading = status === "reading"
-  const preparingPreview = hasProject && preview === undefined
+  const preparingPreview = status === "preparing-preview"
   const saving = status === "saving"
   const busy = reading || saving
   const fileError = fileIssue && fileErrors[fileIssue]
@@ -49,7 +48,7 @@ export function ProjectImport() {
         isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
           if (!open) reset()
         }}>
-        <Panel className="project-import">
+        <ViewportSheet className="project-import" anchored={mobile}>
           <Dialog ref={dialog} className="project-import-dialog">
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
@@ -64,7 +63,7 @@ export function ProjectImport() {
                 {(reading || preparingPreview) ? (
                   <span aria-hidden="true"><LoaderCircle className="status-progress" /></span>
                 ) : (
-                  <ImageThumbnail original={fileError ? null : preview?.image} alt="프로젝트 캔버스 미리보기" />
+                  <ImageThumbnail original={fileError ? null : preview} alt="프로젝트 캔버스 미리보기" />
                 )}
               </div>
               <div className="project-import-status">
@@ -82,11 +81,11 @@ export function ProjectImport() {
             </div>
             <footer className="project-import-actions">
               <Button type="button" isDisabled={saving} onPress={reset}>취소</Button>
-              <Button className="project-import-confirm" type="button" isDisabled={!hasProject} isPending={saving}
+              <Button className="project-import-confirm" type="button" isDisabled={!canConfirm} isPending={saving}
                 onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
             </footer>
           </Dialog>
-        </Panel>
+        </ViewportSheet>
       </ModalOverlay>
     </>
   )
