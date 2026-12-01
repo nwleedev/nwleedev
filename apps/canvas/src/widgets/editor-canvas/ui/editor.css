@@ -433,12 +433,15 @@
   line-clamp: 2;
 }
 
+.editor-image-appearance,
 .editor-image-quality {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
 }
 
 .editor-image-quality > .image-quality-preview {
-  margin-block-start: 0.6875rem;
+  margin-block-start: var(--space-2);
 }
 
 .editor-image-quality > .editor-field-error {
@@ -446,8 +449,6 @@
 }
 
 .editor-image-appearance {
-  display: grid;
-  gap: 0.1875rem;
   padding-block-start: 0.875rem;
   border-block-start: 1px solid var(--inspector-divider);
 }
@@ -1458,10 +1459,6 @@
 
   .editor-inspector .memo-attachment-settings .control-switch {
     --inspector-switch-height: var(--control-touch);
-  }
-
-  .editor-image-appearance {
-    row-gap: 0;
   }
 
   .editor-image-opacity {
