@@ -1,5 +1,5 @@
 import { Crop, RotateCcw } from "lucide-react"
-import { use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { memo, use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
@@ -38,6 +38,21 @@ type ExportPreviewProps = {
   children?: ReactNode
 }
 
+type PreviewZoomProps = {
+  value: number
+  maximum: number
+  step: number
+  onChange: (value: number) => void
+}
+
+const PreviewZoom = memo(function PreviewZoom({ value, maximum, step, onChange }: PreviewZoomProps) {
+  return <>
+    <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximum}
+      step={step} value={value} onChange={onChange} />
+    <output aria-label="현재 미리보기 배율">{value}%</output>
+  </>
+})
+
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
@@ -48,6 +63,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const suppressPointerActivation = useRef(false)
   const range = useRangePreview({ viewport, contentKey, enabled: rangeEditor })
   const zoom = rangeEditor ? range.zoom : sessionZoom
+  const setZoom = rangeEditor ? range.setZoom : setSessionZoom
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
   const maximumZoom = rangeEditor ? maximumRangePreviewZoom : maximumPreviewZoom
@@ -60,14 +76,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     suppressPointerActivation.current = false
     viewport.current?.scrollTo(0, 0)
   }, [contentKey])
-
-  function setZoom(zoom: number) {
-    if (!rangeEditor) {
-      setSessionZoom(zoom)
-      return
-    }
-    range.setZoom(zoom)
-  }
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return
@@ -174,9 +182,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       </div>}
     </div>
     <div className="export-preview-tools" data-inline-reset={showInlineReset}>
-      <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximumZoom}
-        step={sliderStep} value={visibleZoom} onChange={setZoom} />
-      <output aria-label="현재 미리보기 배율">{visibleZoom}%</output>
+      <PreviewZoom value={visibleZoom} maximum={maximumZoom} step={sliderStep} onChange={setZoom} />
       {showInlineReset && <TooltipTrigger>
         <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />

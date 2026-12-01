@@ -103,13 +103,13 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
     return true
   }
 
-  function changeView(update: (previous: View) => View) {
+  const changeView = useCallback((update: (previous: View) => View) => {
     if (!isAdjustingSelection()) setView(update)
-  }
+  }, [isAdjustingSelection])
 
-  function setZoom(zoom: number) {
+  const setZoom = useCallback((zoom: number) => {
     changeView((previous) => zoomAt(previous, zoom, center))
-  }
+  }, [changeView])
 
   function moveTo(x: number, y: number) {
     changeView((previous) => ({ ...previous, offset: { x, y } }))

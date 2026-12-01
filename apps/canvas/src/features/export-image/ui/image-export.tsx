@@ -71,6 +71,7 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
       return { ...selection, previewZoom }
     })
   }, [contentKey])
+  const setPreviewZoom = useCallback((value: number) => updateView({ type: "zoom", value }), [updateView])
 
   const current = view?.contentKey === contentKey ? view : undefined
   if (view && !current) setView(undefined)
@@ -79,7 +80,7 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
   const session = {
     contentKey: content.key,
     zoom: current?.previewZoom ?? defaultPreviewZoom,
-    setZoom: (value: number) => updateView({ type: "zoom", value }),
+    setZoom: setPreviewZoom,
   }
   return <PreviewSession value={session}>
     <ImageExportDialog document={document} desktop={desktop} close={close}
