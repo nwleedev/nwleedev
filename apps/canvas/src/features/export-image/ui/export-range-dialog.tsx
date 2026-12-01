@@ -5,6 +5,8 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
+import { observeSheetViewport } from "@/shared/ui"
+
 import "./export-range-dialog.css"
 
 type ExportRangeDialogProps = {
@@ -25,7 +27,7 @@ export function ExportRangeDialog({ open, hasCustomRange, onCancel, onApply, onR
   }
 
   return (
-    <ModalOverlay className="export-range-overlay" isOpen={open} onOpenChange={(isOpen) => {
+    <ModalOverlay ref={observeSheetViewport} className="export-range-overlay" isOpen={open} onOpenChange={(isOpen) => {
       if (!isOpen) onCancel()
     }}>
       <Modal className="export-range-modal">

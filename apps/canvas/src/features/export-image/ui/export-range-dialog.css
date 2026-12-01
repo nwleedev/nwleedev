@@ -1,4 +1,6 @@
 .export-range-overlay {
+  --range-viewport-width: 100vw;
+  --range-viewport-height: 100dvb;
   position: fixed;
   inset: 0;
   z-index: 9;
@@ -7,17 +9,33 @@
   background: rgb(17 13 19 / 76%);
 }
 
+.export-range-overlay[data-page-zoomed] {
+  --range-viewport-width: var(--sheet-viewport-width);
+  --range-viewport-height: var(--sheet-viewport);
+  inset: auto;
+  left: var(--sheet-viewport-left);
+  top: var(--sheet-viewport-top);
+  inline-size: var(--range-viewport-width);
+  block-size: var(--range-viewport-height);
+}
+
 .export-range-modal {
-  --range-height-limit: calc(100dvb - 2 * var(--space-3));
+  --range-height-limit: calc(var(--range-viewport-height) - 2 * var(--space-3));
   --range-minimum-height: 16rem;
   --range-ink: #2e2229;
   --range-reset-surface: #f5e2e6;
   --range-reset-ink: #7b2541;
-  inline-size: max(50vw, min(32rem, calc(100vw - 2 * var(--space-3))));
-  block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)), 50dvb, var(--range-height-limit));
+  inline-size: max(calc(var(--range-viewport-width) / 2),
+    min(32rem, calc(var(--range-viewport-width) - 2 * var(--space-3))));
+  block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)),
+    calc(var(--range-viewport-height) / 2), var(--range-height-limit));
   border-radius: var(--preview-radius);
   background: var(--export-panel-surface);
   box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+}
+
+.export-range-overlay[data-page-zoomed] .export-range-modal {
+  container: zoomed-export-range / inline-size;
 }
 
 .export-range-dialog {
@@ -29,6 +47,16 @@
   padding: var(--space-3) 0.8125rem;
   color: var(--range-ink);
   outline: none;
+}
+
+.export-range-overlay[data-page-zoomed] .export-range-dialog {
+  grid-template-rows: max-content minmax(10rem, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.export-range-overlay[data-page-zoomed] .export-range-heading {
+  min-block-size: var(--control-touch);
 }
 
 .export-range-heading {
@@ -83,6 +111,17 @@
   gap: var(--control-primary-gap);
 }
 
+@container zoomed-export-range (inline-size < 20rem) {
+  .export-range-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--control-desktop) auto;
+  }
+
+  .export-range-actions {
+    grid-area: 2 / 1 / auto / -1;
+  }
+}
+
 .export-range-actions button:last-child {
   background: var(--accent);
   color: var(--text);
@@ -108,6 +147,11 @@
 .export-range-dialog .export-preview-frame {
   block-size: 100%;
   min-block-size: 0;
+}
+
+.export-range-overlay[data-page-zoomed] .export-preview-frame {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .export-range-dialog .export-preview-viewport {
