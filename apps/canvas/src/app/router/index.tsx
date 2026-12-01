@@ -6,6 +6,7 @@ import { Editor, EditorLoadError } from "@/widgets/editor-canvas"
 import { ProjectCatalogResults } from "@/widgets/project-preview"
 
 import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
+import { SelectionSampleProvider } from "../composition/editor/selection-sample-provider"
 import { ProjectPreviewProvider } from "../composition/export/project-preview-provider"
 import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { projects } from "../composition/storage/browser-projects"
@@ -70,7 +71,9 @@ function ProjectRoute() {
       <ArchiveDownloadProvider projectId={id}>
         <ProjectEditorProvider key={id} projectId={id}>
           <EditorPage>
-            <Editor document={document} />
+            <SelectionSampleProvider>
+              <Editor document={document} />
+            </SelectionSampleProvider>
           </EditorPage>
         </ProjectEditorProvider>
       </ArchiveDownloadProvider>

@@ -1,16 +1,16 @@
-import { createContext, memo, useContext, useMemo, useState } from "react"
+import { createContext, memo, useContext, useState } from "react"
 import { Group, Image, Line, Rect } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, samePlacementGeometry, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
 import { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
-import { sampleSelectionImage, selectionContrast } from "../model/selection-contrast"
 import { useOriginal } from "../model/use-original"
 import { usePendingGeometry } from "../model/use-pending-geometry"
 import type { CanvasPaint } from "./canvas-paint"
 import { MemoText } from "./memo-text"
 import { ResizeHandle } from "./resize-handle"
+import { SelectionSupport } from "./selection-support"
 
 const sides = ["left", "right", "top", "bottom"] as const
 const oppositeSide = { left: "right", right: "left", top: "bottom", bottom: "top" } as const
@@ -154,10 +154,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   ] : []
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const { accent, ink, line, background } = paint
-  const sample = useMemo(() => (selected && image ? sampleSelectionImage(image, savedCrop) : undefined),
-    [image, savedCrop, selected])
   const opacity = (displayedPlacement.opacity ?? defaultOpacity) / 100
-  const support = sample ? selectionContrast(sample, imageRect, selectionRect, { accent, background }, opacity) : []
   const showMemoHint = selected && memoBody === ""
   const noteText = showMemoHint ? "메모 입력" : memoBody
   const memoBackground = displayedMemo?.backgroundColor ?? defaultMemoBackgroundColor
@@ -303,8 +300,9 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
           </>
         )}
         <Group clipX={selectionRect.x} clipY={selectionRect.y} clipWidth={selectionRect.width} clipHeight={selectionRect.height}>
-          {support.map(({ id, points, color }) => <Line key={id} points={points} stroke={color}
-            strokeWidth={2 * contrastStroke} strokeScaleEnabled={false} listening={false} />)}
+          <SelectionSupport image={selected ? image : undefined} original={asset.original} crop={savedCrop}
+            frame={imageRect} outline={selectionRect} accent={accent} background={background}
+            opacity={opacity} strokeWidth={2 * contrastStroke} />
           <Rect x={selectionRect.x} y={selectionRect.y} width={selectionRect.width} height={selectionRect.height}
             fillEnabled={false} stroke={selected ? accent : line} strokeWidth={2 * outlineStroke}
             strokeScaleEnabled={false} />

@@ -1,3 +1,5 @@
+export { sampleImage, type ImageSample } from "./sample"
+
 export function loadImage(original: Blob) {
   const image = new Image()
   const url = URL.createObjectURL(original)
