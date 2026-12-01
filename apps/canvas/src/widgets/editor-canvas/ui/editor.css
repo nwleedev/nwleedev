@@ -1265,6 +1265,40 @@
     border-radius: 0;
   }
 
+  @media (orientation: portrait), (width < 580px) {
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"] {
+      --inspector-shadow-depth: 4rem;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"]::before,
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"]::after {
+      content: "";
+      pointer-events: none;
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"]::before {
+      position: fixed;
+      inset-inline-start: var(--sheet-viewport-left, 0px);
+      inset-block-end: var(--sheet-bottom-inset, 0px);
+      inline-size: var(--sheet-viewport-width, 100%);
+      block-size: var(--inspector-shadow-depth);
+      z-index: -2;
+      border-radius: inherit;
+      box-shadow: var(--editor-floating-shadow);
+      transform: translateY(calc(var(--inspector-shadow-depth) - var(--sheet-height)));
+      will-change: transform;
+    }
+
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"]::after {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--inspector-surface);
+    }
+  }
+
   .editor-inspector > .sheet-handle {
     position: absolute;
     inset-block-start: 0;
