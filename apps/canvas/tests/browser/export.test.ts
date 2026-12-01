@@ -4,6 +4,8 @@ import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type Locator, type Page } from "playwright"
 
+import { prepareEditorScene } from "./editor-scene.ts"
+
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
@@ -46,12 +48,12 @@ async function upload(page: Page, red = 220, transparent = false) {
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })
+  await prepareEditorScene(page)
   await page.waitForFunction((redChannel) => {
-    const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
-    if (!(canvas instanceof HTMLCanvasElement)) return false
-    const context = canvas.getContext("2d")
-    if (!context) return false
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const { context, reference } = scene
+    const { data } = context.getImageData(0, 0, reference.width, reference.height)
     for (let index = 0; index < data.length; index += 4) {
       if (data[index] === redChannel && data[index + 1] === 30 && data[index + 2] === 40) return true
     }
@@ -65,12 +67,13 @@ function center(box: { x: number; y: number; width: number; height: number }) {
 
 async function fitPhoto(page: Page) {
   await page.getByRole("button", { name: "전체 보기", exact: true }).click()
-  return page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().evaluate(async (canvas) => {
+  await prepareEditorScene(page)
+  return page.evaluate(async () => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
-    const context = canvas.getContext("2d")
-    if (!context) throw new Error("Canvas context is unavailable")
-    const { width, height } = canvas
+    const scene = window.readEditorScene?.()
+    if (!scene) throw new Error("Canvas is unavailable")
+    const { context, reference } = scene
+    const { width, height } = reference
     const { data } = context.getImageData(0, 0, width, height)
     let left = width
     let top = height
@@ -86,7 +89,7 @@ async function fitPhoto(page: Page) {
       bottom = Math.max(bottom, y)
     }
     if (right < left || bottom < top) throw new Error("Photo is unavailable")
-    const box = canvas.getBoundingClientRect()
+    const box = reference.getBoundingClientRect()
     return { x: box.left + (left + right) / 2, y: box.top + (top + bottom) / 2, bottom: box.top + bottom }
   })
 }

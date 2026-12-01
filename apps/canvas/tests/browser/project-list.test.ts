@@ -4,6 +4,8 @@ import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type Locator, type Page } from "playwright"
 
+import { prepareEditorScene } from "./editor-scene.ts"
+
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
@@ -95,12 +97,12 @@ async function upload(page: Page, images: readonly Image[]) {
 }
 
 async function imagePoint(page: Page, color: Color) {
+  await prepareEditorScene(page)
   const point = await page.waitForFunction((target) => {
-    const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
-    if (!(canvas instanceof HTMLCanvasElement)) return false
-    const context = canvas.getContext("2d")
-    if (!context) return false
-    const { width, height } = canvas
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const { context, reference } = scene
+    const { width, height } = reference
     const { data } = context.getImageData(0, 0, width, height)
     let left = width
     let right = -1
@@ -118,7 +120,7 @@ async function imagePoint(page: Page, color: Color) {
       }
     }
     if (right < left || bottom < top) return false
-    const rect = canvas.getBoundingClientRect()
+    const rect = reference.getBoundingClientRect()
     return { x: rect.left + (left + right) / 2, y: rect.top + (top + bottom) / 2 }
   }, color)
   return point.jsonValue() as Promise<{ x: number; y: number }>

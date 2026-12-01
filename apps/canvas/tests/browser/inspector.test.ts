@@ -4,6 +4,8 @@ import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type BrowserContext, type Page } from "playwright"
 
+import { prepareEditorScene } from "./editor-scene.ts"
+
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
@@ -53,12 +55,12 @@ async function upload(page: Page, images: readonly Image[], size?: { width: numb
 }
 
 async function imageBounds(page: Page, color: Color, minLeft?: number, tolerance = 0): Promise<Bounds> {
+  await prepareEditorScene(page)
   const result = await page.waitForFunction(({ target, minLeft, tolerance }) => {
-    const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
-    if (!(canvas instanceof HTMLCanvasElement)) return false
-    const context = canvas.getContext("2d")
-    if (!context) return false
-    const { width, height } = canvas
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const { context, reference } = scene
+    const { width, height } = reference
     const { data } = context.getImageData(0, 0, width, height)
     let left = width
     let right = -1
@@ -83,7 +85,7 @@ async function imageBounds(page: Page, color: Color, minLeft?: number, tolerance
       }
     }
     if (right < left || bottom < top) return false
-    const rect = canvas.getBoundingClientRect()
+    const rect = reference.getBoundingClientRect()
     if (minLeft !== undefined && left + rect.left <= minLeft) return false
     return {
       left: left + rect.left,

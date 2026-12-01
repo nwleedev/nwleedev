@@ -4,6 +4,7 @@ import type Konva from "konva"
 import type { Rect } from "@/entities/project"
 import { listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
+import { sceneBounds } from "./scene-layers"
 import { classifyPointerStart, fitViewport, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
 
 const wheelRate = 0.002
@@ -46,7 +47,6 @@ function scaled(current: Viewport, point: Point, factor: number) {
 export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void,
   stageReady: boolean, shortcutsEnabled: boolean, onMemoTap?: (memoId: string) => void) {
   const stage = useRef<Konva.Stage>(null)
-  const scene = useRef<Konva.Group>(null)
   const contacts = useRef(new Map<number, Contact>())
   const pointerBounds = useRef<ReturnType<typeof trackBounds>>(null)
   const suspended = useRef<Konva.Node[]>([])
@@ -114,7 +114,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
 
   function cancelDrags() {
     cancelled.current = true
-    for (const node of scene.current?.find(".placement, .resize-handle") ?? []) suspend(node)
+    for (const node of stage.current?.find(".placement, .resize-handle") ?? []) suspend(node)
   }
 
   function hitTarget(shape: Konva.Node | null | undefined): Selection | undefined {
@@ -247,7 +247,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   const fit = useCallback((readTarget: () => FitTarget | undefined) => {
-    const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
+    const bounds = sceneBounds(stage.current)
     if (!stage.current || !bounds?.width || !bounds.height) {
       setView(initialViewport)
       return
@@ -257,7 +257,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }, [])
 
   return {
-    stage, scene, view, hand, setHand, down, move, end, wheel, zoom, fit,
+    stage, view, hand, setHand, down, move, end, wheel, zoom, fit,
     dragCancelled,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }

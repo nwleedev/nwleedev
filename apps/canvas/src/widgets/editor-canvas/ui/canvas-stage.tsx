@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
+import type Konva from "konva"
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -6,9 +7,11 @@ import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, 
 import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
+import { createSceneLayers } from "../model/scene-layers"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { LoadedGeometryRevision } from "../model/use-pending-geometry"
 import { useViewport } from "../model/use-viewport"
+import type { Viewport } from "../model/viewport"
 import { CanvasAsset, CanvasAssetContext } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
 import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
@@ -48,6 +51,38 @@ type CanvasObjectsProps = {
   onEditMemo?: (id: string) => void
 }
 
+type CanvasLayersProps = PropsWithChildren<{
+  view: Viewport
+  selected?: Selection
+  placements: ProjectDocument["placements"]
+  assets: ReadonlyMap<string, Asset>
+}>
+
+function CanvasLayers({ view, selected, placements, assets, children }: CanvasLayersProps) {
+  const scene = useRef<Konva.Group>(null)
+  const layers = useRef<ReturnType<typeof createSceneLayers>>(null)
+
+  useLayoutEffect(() => {
+    if (!scene.current) return
+    const current = createSceneLayers(scene.current)
+    layers.current = current
+    return () => current.dispose()
+  }, [])
+
+  useLayoutEffect(() => {
+    layers.current?.arrange(selected)
+  }, [selected, placements, assets])
+
+  const { x, y, scale } = view
+  useLayoutEffect(() => {
+    layers.current?.updateView({ x, y, scale })
+  }, [x, y, scale])
+
+  return <Layer>
+    <Group ref={scene} x={x} y={y} scaleX={scale} scaleY={scale}>{children}</Group>
+  </Layer>
+}
+
 const CanvasObjects = memo(function CanvasObjects({
   placements, assets, memos, bodies, paint, editingMemoId, selected,
   resizeMode, mobile, movable, dragCancelled, onEditMemo,
@@ -62,15 +97,16 @@ const CanvasObjects = memo(function CanvasObjects({
         if (!asset) return null
         const note = memos.get(placement.id)
         const isSelected = selected === placement.id
-        return <CanvasAsset
-          key={`${placement.id}:${asset.id}`}
-          asset={asset}
-          placement={placement}
-          memo={note}
-          memoBody={note && note.id !== editingMemoId ? bodies.get(note.id) ?? "" : undefined}
-          selected={isSelected}
-          resizeMode={isSelected ? resizeMode : undefined}
-        />
+        return <Group key={`${placement.id}:${asset.id}`} placementId={placement.id}>
+          <CanvasAsset
+            asset={asset}
+            placement={placement}
+            memo={note}
+            memoBody={note && note.id !== editingMemoId ? bodies.get(note.id) ?? "" : undefined}
+            selected={isSelected}
+            resizeMode={isSelected ? resizeMode : undefined}
+          />
+        </Group>
       })}
     </CanvasAssetContext>
   )
@@ -190,8 +226,8 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           }}
         >
           <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
-            <Layer>
-              <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
+            <CanvasLayers view={view} selected={cropping ? undefined : selected}
+              placements={document.placements} assets={assets}>
                 <HandleScale scale={view.scale}>
                   <LoadedGeometryRevision value={document.project.revision}>
                     <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
@@ -201,8 +237,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
                       onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
                   </LoadedGeometryRevision>
                 </HandleScale>
-              </Group>
-            </Layer>
+            </CanvasLayers>
           </Stage>
         </div>
       )}
