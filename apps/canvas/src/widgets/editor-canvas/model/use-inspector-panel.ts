@@ -7,22 +7,7 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
   const compactTrigger = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const focusCloseOnOpen = useRef(false)
-  const restoreClose = useRef(false)
   const restoreTrigger = useRef(false)
-
-  const bindCloseButton = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return
-    const { ownerDocument } = button
-    closeButton.current = button
-    if (restoreClose.current && ownerDocument.activeElement === ownerDocument.body) {
-      button.focus({ preventScroll: true })
-    }
-    restoreClose.current = false
-    return () => {
-      restoreClose.current = ownerDocument.activeElement === button
-      closeButton.current = null
-    }
-  }, [])
 
   useLayoutEffect(() => {
     if (open && focusCloseOnOpen.current) {
@@ -70,7 +55,7 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
     closeForEmptySelection,
     trigger,
     compactTrigger,
-    closeButton: bindCloseButton,
+    closeButton,
     close,
   }
 }

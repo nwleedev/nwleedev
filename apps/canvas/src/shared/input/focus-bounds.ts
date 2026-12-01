@@ -30,3 +30,27 @@ export function observeKeyboardFocusBounds(root: HTMLElement, selector: string, 
     root.removeEventListener("focusout", disconnect)
   }
 }
+
+export function revealControl(body: HTMLElement, area: DOMRectReadOnly, control: DOMRectReadOnly) {
+  const top = control.top - area.top
+  const bottom = control.bottom - area.bottom
+  const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
+  if (!shift) return false
+  body.scrollBy(0, shift)
+  return true
+}
+
+export function revealActiveControl(body: HTMLElement, root: HTMLElement, selector?: string) {
+  const { ownerDocument } = root
+  const active = ownerDocument.activeElement
+  if (!active || active === body || !root.contains(active)) return
+  const control = (selector && active.closest(selector)) || active
+  const observer = new IntersectionObserver(([entry]) => {
+    observer.disconnect()
+    if (entry?.rootBounds && ownerDocument.activeElement === active) {
+      revealControl(body, entry.rootBounds, entry.boundingClientRect)
+    }
+  }, { root })
+  observer.observe(control)
+  return () => observer.disconnect()
+}

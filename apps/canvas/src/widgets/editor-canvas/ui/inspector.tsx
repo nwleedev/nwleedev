@@ -1,9 +1,10 @@
 import { X } from "lucide-react"
-import { memo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react"
+import { Activity, memo, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
+import { revealActiveControl } from "@/shared/input"
 import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
@@ -25,6 +26,7 @@ type InspectorProps = {
 type InspectorGroupProps = {
   title?: string
   label: string
+  onFocusCapture?: () => void
   children: ReactNode
 }
 
@@ -37,53 +39,52 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
 
+  useLayoutEffect(() => {
+    const body = tabBody.current
+    if (!open || !body) return
+    if (!body.contains(body.ownerDocument.activeElement)) return
+    const scrollsOutsideBody = getComputedStyle(body).overflowY === "visible"
+    const scroller = scrollsOutsideBody ? (body.parentElement ?? body) : body
+    return revealActiveControl(scroller, scroller)
+  }, [mobile, open])
+
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
       data-open={open} data-mobile={mobile} data-expanded={expanded} data-viewport-sheet={mobile ? "" : undefined}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
         expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" />}
       <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
-        {mobile ? (
-          <Tabs className="editor-inspector-tabs" selectedKey={section}
-            onSelectionChange={(key) => {
-              if (key !== "image" && key !== "memo") return
-              if (key === section) return
-              tabBody.current?.scrollTo({ top: 0, behavior: "instant" })
-              setSection(key)
-            }}>
-            <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
-            <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
-              <Tab id="image">이미지</Tab>
-              <Tab id="memo">메모</Tab>
-            </TabList>
-            <div ref={tabBody} className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
-              <TabPanels className="editor-inspector-tab-panels">
-                <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
-                  <InspectorGroup label="이미지 설정">
+        <Tabs className="editor-inspector-tabs" selectedKey={section}
+          onSelectionChange={(key) => {
+            if (key !== "image" && key !== "memo") return
+            if (key === section) return
+            tabBody.current?.scrollTo({ top: 0, behavior: "instant" })
+            setSection(key)
+          }}>
+          <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
+          <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
+            <Tab id="image">이미지</Tab>
+            <Tab id="memo">메모</Tab>
+          </TabList>
+          <div ref={tabBody} className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
+            <TabPanels className="editor-inspector-tab-panels">
+              <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정" shouldForceMount
+                render={mobile ? undefined : renderSettingsGroup}>
+                <InspectorGroup label="이미지 설정" onFocusCapture={mobile ? undefined : () => setSection("image")}>
+                  <Activity mode={mobile && section !== "image" ? "hidden" : "visible"}>
                     <ImageSettings />
-                  </InspectorGroup>
-                </TabPanel>
-                <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount>
-                  <InspectorGroup title="메모" label="메모 설정">
-                    <MemoSettings />
-                  </InspectorGroup>
-                </TabPanel>
-              </TabPanels>
-            </div>
-          </Tabs>
-        ) : (
-          <>
-            <InspectorHeading close={close} closeRef={closeRef} />
-            <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
-              <InspectorGroup label="이미지 설정">
-                <ImageSettings />
-              </InspectorGroup>
-              <InspectorGroup title="메모" label="메모 설정">
-                <MemoSettings />
-              </InspectorGroup>
-            </div>
-          </>
-        )}
+                  </Activity>
+                </InspectorGroup>
+              </TabPanel>
+              <TabPanel id="memo" className="editor-inspector-tab-panel" aria-label="메모 설정" shouldForceMount
+                render={mobile ? undefined : renderSettingsGroup}>
+                <InspectorGroup title="메모" label="메모 설정" onFocusCapture={mobile ? undefined : () => setSection("memo")}>
+                  <MemoSettings />
+                </InspectorGroup>
+              </TabPanel>
+            </TabPanels>
+          </div>
+        </Tabs>
       </MemoBackgroundLayout>
       {mobile && <div ref={setColorSheet} className="editor-inspector-subview" />}
     </aside>
@@ -103,9 +104,13 @@ function InspectorHeading({ close, closeRef, children }: InspectorHeadingProps) 
   </header>
 }
 
-function InspectorGroup({ title, label, children }: InspectorGroupProps) {
+function renderSettingsGroup({ ref, children, className }: ComponentPropsWithRef<"div">) {
+  return <div ref={ref} className={className}>{children}</div>
+}
+
+function InspectorGroup({ title, label, onFocusCapture, children }: InspectorGroupProps) {
   return (
-    <div className="editor-inspector-group" role="group" aria-label={label}>
+    <div className="editor-inspector-group" role="group" aria-label={label} onFocusCapture={onFocusCapture}>
       {title && <h3 className="editor-inspector-group-heading">{title}</h3>}
       {children}
     </div>

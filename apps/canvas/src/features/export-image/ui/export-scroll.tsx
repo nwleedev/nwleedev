@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
-import { observeKeyboardFocusBounds, wheelUnitInPixels } from "@/shared/input"
+import { observeKeyboardFocusBounds, revealActiveControl, revealControl, wheelUnitInPixels } from "@/shared/input"
 
 type ExportScrollProps = {
   mobile: boolean
@@ -64,7 +64,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   useLayoutEffect(() => {
     const body = scroller.current
     const layout = frame.current
-    if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout)
+    if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout, ".percent-slider")
   }, [hidden, mobile])
 
   return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
@@ -80,30 +80,6 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
       {mobile && <span className="image-export-scroll-end" aria-hidden="true" />}
     </div>
   </div>
-}
-
-function revealControl(body: HTMLElement, area: DOMRectReadOnly, control: DOMRectReadOnly) {
-  const top = control.top - area.top
-  const bottom = control.bottom - area.bottom
-  const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
-  if (!shift) return false
-  body.scrollBy(0, shift)
-  return true
-}
-
-function revealActiveControl(body: HTMLElement, root: HTMLElement) {
-  const { ownerDocument } = root
-  const active = ownerDocument.activeElement
-  if (!active || active === body || !root.contains(active)) return
-  const control = active.closest(".percent-slider") ?? active
-  const observer = new IntersectionObserver(([entry]) => {
-    observer.disconnect()
-    if (entry?.rootBounds && ownerDocument.activeElement === active) {
-      revealControl(body, entry.rootBounds, entry.boundingClientRect)
-    }
-  }, { root })
-  observer.observe(control)
-  return () => observer.disconnect()
 }
 
 function observeMobileScroll(body: HTMLDivElement) {
