@@ -162,13 +162,23 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   assert.equal(await panel.isVisible(), true)
   assert.equal(backgroundUploadOpened, false)
   const position = center(dividerBox)
-  await page.mouse.move(position.x, position.y)
-  await page.mouse.down()
-  await page.mouse.move(position.x - 80, position.y)
-  await page.mouse.up()
+  const resizeInput = await page.context().newCDPSession(page)
+  try {
+    await resizeInput.send("Input.dispatchMouseEvent", {
+      type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...position,
+    })
+    await resizeInput.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved", button: "left", buttons: 1, x: position.x - 45, y: position.y,
+    })
+    await resizeInput.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", button: "left", clickCount: 1, x: position.x - 80, y: position.y,
+    })
+  } finally {
+    await resizeInput.detach()
+  }
   const draggedPanel = await panel.boundingBox()
   assert.ok(draggedPanel)
-  assert.ok(draggedPanel.width > initialPanel.width)
+  assert.equal(draggedPanel.width, initialPanel.width + 80)
   assert.equal((await canvas.boundingBox())?.width, before.width)
 
   await divider.focus()

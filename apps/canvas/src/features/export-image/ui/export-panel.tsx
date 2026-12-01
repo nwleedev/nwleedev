@@ -96,22 +96,24 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
     resize.current = { pointerId: event.pointerId, clientX: event.clientX, width }
   }
 
+  function widthAt(origin: Resize, clientX: number) {
+    if (!canResize || clientX === origin.clientX) return origin.width
+    const horizontalDelta = clientX - origin.clientX
+    const startWidth = Math.min(origin.width, availableWidth)
+    return resizePanelWidth(startWidth, horizontalDelta, minimumWidth, availableWidth)
+  }
+
   function moveResize(event: PointerEvent<HTMLDivElement>) {
     const origin = resize.current
-    if (!canResize || origin?.pointerId !== event.pointerId) return
-    const horizontalDelta = event.clientX - origin.clientX
-    const startWidth = Math.min(origin.width, availableWidth)
-    setWidth(resizePanelWidth(startWidth, horizontalDelta, minimumWidth, availableWidth))
+    if (origin?.pointerId !== event.pointerId) return
+    setWidth(widthAt(origin, event.clientX))
   }
 
   function finishResize(event: PointerEvent<HTMLDivElement>, commit: boolean) {
     const origin = resize.current
     if (origin?.pointerId !== event.pointerId) return
     resize.current = null
-    if (!commit) {
-      const limit = Math.min(maximumPanelWidth, window.innerWidth)
-      setWidth(resizePanelWidth(origin.width, 0, minimumPanelWidth, limit))
-    }
+    setWidth(commit ? widthAt(origin, event.clientX) : origin.width)
   }
 
   const style = desktop ? { "--export-panel-width": `${width}px` } as CSSProperties : undefined

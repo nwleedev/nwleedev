@@ -40,32 +40,20 @@
   inset-block: 0;
   inset-inline-start: calc(-1 * var(--space-2));
   inline-size: var(--space-4);
+  box-sizing: border-box;
+  padding-inline-end: var(--space-1);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: end;
   cursor: col-resize;
   touch-action: none;
 }
 
-.image-export-separator::before {
-  position: absolute;
-  block-size: 100%;
-  inline-size: 2px;
-  background: var(--line);
-  content: "";
-}
-
-.image-export-separator:hover::before,
-.image-export-separator:focus-visible::before {
-  background: var(--accent);
-}
-
 .image-export-separator::after {
-  position: relative;
-  inline-size: var(--space-1);
-  block-size: var(--space-8);
+  inline-size: 0.1875rem;
+  block-size: calc(var(--space-8) + 0.125rem);
   border-radius: var(--space-1);
-  background: var(--line-strong);
+  background: var(--accent);
   content: "";
 }
 
