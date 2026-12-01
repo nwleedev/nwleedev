@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { createContext, useContext, useRef, type PropsWithChildren } from "react"
 import { Rect } from "react-konva"
 
 import type { Memo } from "@/entities/project"
@@ -15,7 +15,6 @@ type ResizeHandleProps = {
   point: Point
   fill: string
   stroke: string
-  scale: number
   mobile: boolean
   touchDirection?: Memo["side"]
   neighbors: readonly Point[]
@@ -23,6 +22,14 @@ type ResizeHandleProps = {
   placementId: string
   dragCancelled: () => boolean
   gesture: ResizeGesture
+}
+
+type HandleScaleProps = PropsWithChildren<{ scale: number }>
+
+const HandleScaleContext = createContext(1)
+
+export function HandleScale({ scale, children }: HandleScaleProps) {
+  return <HandleScaleContext value={scale}>{children}</HandleScaleContext>
 }
 
 const markerSize = 8
@@ -64,8 +71,9 @@ function hitArea(point: Point, neighbors: readonly Point[], radius: number, cent
   return polygon
 }
 
-export function ResizeHandle({ point, fill, stroke, scale, mobile, touchDirection, neighbors, draggable, placementId,
+export function ResizeHandle({ point, fill, stroke, mobile, touchDirection, neighbors, draggable, placementId,
   dragCancelled, gesture }: ResizeHandleProps) {
+  const scale = useContext(HandleScaleContext)
   const activeDrag = useRef<{ point: Point; gesture: ResizeGesture }>(undefined)
   const radius = markerSize / (2 * scale)
   const target = (mobile ? mobileTarget : desktopTarget) / (2 * scale)

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { createContext, memo, useContext, useMemo, useState } from "react"
 import { Group, Image, Line, Rect } from "react-konva"
 
 import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
@@ -53,20 +53,24 @@ function outline(image: Frame, note?: Frame) {
   return { x, y, width: right - x, height: bottom - y }
 }
 
+type CanvasAssetOptions = {
+  paint: CanvasPaint
+  revision: number
+  mobile: boolean
+  movable: boolean
+  dragCancelled: () => boolean
+  onEditMemo?: (id: string) => void
+}
+
+export const CanvasAssetContext = createContext<CanvasAssetOptions | undefined>(undefined)
+
 type CanvasAssetProps = {
   asset: Asset
-  paint: CanvasPaint
   placement: Placement
   memo?: Memo
   memoBody?: string
-  onEditMemo?: (id: string) => void
   selected: boolean
   resizeMode?: PlacementResizeMode
-  movable: boolean
-  dragCancelled: () => boolean
-  selectionScale?: number
-  mobile: boolean
-  revision: number
 }
 
 type CropGuideProps = { image: HTMLImageElement; frame: Frame; source: Frame }
@@ -92,8 +96,10 @@ function CropGuide({ image, frame, source }: CropGuideProps) {
   )
 }
 
-export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, memo, memoBody, onEditMemo, selected, resizeMode,
-  movable, dragCancelled, selectionScale = 1, mobile, revision }: CanvasAssetProps) {
+export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, memoBody, selected, resizeMode }: CanvasAssetProps) {
+  const options = useContext(CanvasAssetContext)
+  if (!options) throw new Error("Canvas assets require shared canvas options")
+  const { paint, revision, mobile, movable, dragCancelled, onEditMemo } = options
   const { editPlacement, resizeMemo, openInspector: showInspector } = useObjectActions()
   const image = useOriginal(asset)
   const cropping = resizeMode === "crop"
@@ -297,7 +303,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
             const move = (delta: Point) => resizeImageCorner(displayedPlacement, horizontalEdge, verticalEdge, delta)
             const touchesMemo = memoSide === horizontalEdge || memoSide === verticalEdge
             return <ResizeHandle key={key} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={touchesMemo ? inward : undefined}
+              mobile={mobile} neighbors={handlePoints} touchDirection={touchesMemo ? inward : undefined}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {sides.map((side) => {
@@ -306,12 +312,12 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, paint, placement, 
             const crop = cropSource && ((delta: Point) => cropEdge(baseRect, cropSource, side, axisDelta(delta)))
             const move = (delta: Point) => resizeImageEdge(displayedPlacement, side, axisDelta(delta))
             return <ResizeHandle key={side} point={pointAt(imageRect)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={side === memoSide ? inward : undefined}
+              mobile={mobile} neighbors={handlePoints} touchDirection={side === memoSide ? inward : undefined}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
           {displayedMemo && note && baseNote && (
             <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={accent} stroke={ink} draggable={movable}
-              scale={selectionScale} mobile={mobile} neighbors={handlePoints} touchDirection={memoSide}
+              mobile={mobile} neighbors={handlePoints} touchDirection={memoSide}
               placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}
         </>}

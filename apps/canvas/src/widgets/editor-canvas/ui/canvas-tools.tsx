@@ -1,5 +1,5 @@
 import { Hand, Maximize, Minus, MousePointer2, Plus } from "lucide-react"
-import type { ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
@@ -11,7 +11,7 @@ type CanvasModeProps = {
   onChange: (hand: boolean) => void
 }
 
-export function CanvasMode({ hand, onChange }: CanvasModeProps) {
+export const CanvasMode = memo(function CanvasMode({ hand, onChange }: CanvasModeProps) {
   return (
     <ToggleButtonGroup className="editor-mode" aria-label="캔버스 조작 도구" selectionMode="single" disallowEmptySelection
       selectedKeys={hand ? ["hand"] : ["select"]} onSelectionChange={(keys) => onChange(keys.has("hand"))}>
@@ -25,7 +25,7 @@ export function CanvasMode({ hand, onChange }: CanvasModeProps) {
       </ToggleButton>
     </ToggleButtonGroup>
   )
-}
+})
 
 type CanvasZoomProps = {
   scale: number
@@ -53,7 +53,7 @@ export function CanvasZoom({ scale, onZoom, children }: CanvasZoomProps) {
 
 type CanvasFitProps = { onPress: () => void }
 
-export function CanvasFit({ onPress }: CanvasFitProps) {
+export const CanvasFit = memo(function CanvasFit({ onPress }: CanvasFitProps) {
   return (
     <TooltipTrigger>
       <IconButton type="button" aria-label="전체 보기" onPress={onPress}>
@@ -62,4 +62,4 @@ export function CanvasFit({ onPress }: CanvasFitProps) {
       <Tooltip className="control-tooltip">전체 보기</Tooltip>
     </TooltipTrigger>
   )
-}
+})

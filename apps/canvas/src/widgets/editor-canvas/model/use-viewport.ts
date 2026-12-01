@@ -246,7 +246,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
-  function fit(readTarget: () => FitTarget | undefined) {
+  const fit = useCallback((readTarget: () => FitTarget | undefined) => {
     const bounds = scene.current?.getClientRect({ skipTransform: true, skipStroke: true })
     if (!stage.current || !bounds?.width || !bounds.height) {
       setView(initialViewport)
@@ -254,7 +254,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     }
     const target = readTarget()
     if (target) setView(fitViewport(bounds, target.area, target.panel))
-  }
+  }, [])
 
   return {
     stage, scene, view, hand, setHand, down, move, end, wheel, zoom, fit,

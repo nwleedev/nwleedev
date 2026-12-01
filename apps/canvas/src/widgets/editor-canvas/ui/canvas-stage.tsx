@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
+import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
-import { CanvasAsset } from "./canvas-asset"
+import { CanvasAsset, CanvasAssetContext } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
 import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
+import { HandleScale } from "./resize-handle"
 
 type CanvasSurface = { size: Size; paint: CanvasPaint }
 type MemoEditing = { id: string; viewport: ReturnType<typeof readMemoViewport> }
@@ -30,6 +31,50 @@ type CanvasStageProps = {
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
 }
+
+type CanvasObjectsProps = {
+  placements: ProjectDocument["placements"]
+  assets: ReadonlyMap<string, Asset>
+  memos: ReadonlyMap<string, Memo>
+  bodies: ReadonlyMap<string, string>
+  paint: CanvasPaint
+  revision: number
+  editingMemoId?: string
+  selected?: Selection
+  resizeMode: PlacementResizeMode
+  mobile: boolean
+  movable: boolean
+  dragCancelled: () => boolean
+  onEditMemo?: (id: string) => void
+}
+
+const CanvasObjects = memo(function CanvasObjects({
+  placements, assets, memos, bodies, paint, revision, editingMemoId, selected,
+  resizeMode, mobile, movable, dragCancelled, onEditMemo,
+}: CanvasObjectsProps) {
+  const options = useMemo(() => ({
+    paint, revision, mobile, movable, dragCancelled, onEditMemo,
+  }), [paint, revision, mobile, movable, dragCancelled, onEditMemo])
+  return (
+    <CanvasAssetContext value={options}>
+      {placements.map((placement) => {
+        const asset = assets.get(placement.assetId)
+        if (!asset) return null
+        const note = memos.get(placement.id)
+        const isSelected = selected === placement.id
+        return <CanvasAsset
+          key={`${placement.id}:${asset.id}`}
+          asset={asset}
+          placement={placement}
+          memo={note}
+          memoBody={note && note.id !== editingMemoId ? bodies.get(note.id) ?? "" : undefined}
+          selected={isSelected}
+          resizeMode={isSelected ? resizeMode : undefined}
+        />
+      })}
+    </CanvasAssetContext>
+  )
+})
 
 export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
   const showSelection = !mobile || !exportOpen
@@ -61,8 +106,9 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const updates = useMemoUpdates(document.memoUpdates)
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
-  function fitVisibleCanvas() {
-    viewport.fit(() => {
+  const { fit } = viewport
+  const fitVisibleCanvas = useCallback(() => {
+    fit(() => {
       if (!container.current || !topOverlay.current) return undefined
       const canvas = container.current.getBoundingClientRect()
       let left = canvas.left
@@ -86,7 +132,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
         panel: panel && { x: panel.left - canvas.left, y: panel.top - canvas.top, width: panel.width, height: panel.height },
       }
     })
-  }
+  }, [fit, topOverlay, inspectorPanel, mobile, dock])
 
   useEffect(() => {
     const canvas = container.current
@@ -146,29 +192,13 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
             <Layer>
               <Group ref={viewport.scene} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
-                  {document.placements.map((placement) => {
-                    const asset = assets.get(placement.assetId)
-                    const memo = memos.get(placement.id)
-                    if (!asset) return null
-                    return (
-                      <CanvasAsset
-                        key={`${placement.id}:${asset.id}`}
-                        asset={asset}
-                        paint={surface.paint}
-                        placement={placement}
-                        revision={document.project.revision}
-                        memo={memo}
-                        memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : undefined}
-                        onEditMemo={!viewport.hand && !cropping ? editMemo : undefined}
-                        selected={showSelection && selected === placement.id}
-                        selectionScale={showSelection && selected === placement.id ? view.scale : undefined}
-                        mobile={mobile}
-                        resizeMode={showSelection && selected === placement.id ? resizeMode : undefined}
-                        movable={!viewport.hand}
-                        dragCancelled={viewport.dragCancelled}
-                      />
-                    )
-                  })}
+                <HandleScale scale={view.scale}>
+                  <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
+                    paint={surface.paint} revision={document.project.revision} editingMemoId={editingMemo?.id}
+                    selected={showSelection ? selected : undefined} resizeMode={resizeMode} mobile={mobile}
+                    movable={!viewport.hand} dragCancelled={viewport.dragCancelled}
+                    onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
+                </HandleScale>
               </Group>
             </Layer>
           </Stage>
