@@ -38,6 +38,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
+  const imageSettingsVisible = open && (!mobile || section === "image")
 
   useLayoutEffect(() => {
     const body = tabBody.current
@@ -71,7 +72,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
               <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정" shouldForceMount
                 render={mobile ? undefined : renderSettingsGroup}>
                 <InspectorGroup label="이미지 설정" onFocusCapture={mobile ? undefined : () => setSection("image")}>
-                  <Activity mode={mobile && section !== "image" ? "hidden" : "visible"}>
+                  <Activity mode={imageSettingsVisible ? "visible" : "hidden"}>
                     <ImageSettings />
                   </Activity>
                 </InspectorGroup>
