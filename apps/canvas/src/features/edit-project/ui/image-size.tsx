@@ -16,7 +16,9 @@ const fullScale = 100
 const minimumWidth = 1
 const defaultMaximumRatio = 250
 const ratioStep = 0.01
-const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 })
+const maximumFractionDigits = 2
+const dimensions = new Intl.NumberFormat("ko-KR", { maximumFractionDigits })
+const dimensionInput = new Intl.NumberFormat("ko-KR", { maximumFractionDigits, useGrouping: false })
 const resizeOptions = [
   { mode: "ratio", label: "비율 유지", Icon: Lock },
   { mode: "free", label: "비율 유지하지 않음", Icon: LockOpen },
@@ -43,17 +45,25 @@ type ImageDimensionFieldProps = {
   onCommit: (dimension: Dimension, input: HTMLInputElement) => void
 }
 
+function dimensionDisplaySize(size: number, mode: PlacementResizeMode) {
+  if (mode !== "crop" || Number(dimensionInput.format(size)) <= size) return size
+  const precision = 10 ** maximumFractionDigits
+  return Math.floor(size * precision) / precision
+}
+
 function ImageDimensionField({ dimension, placement, mode, draft, errorId, onDraftChange, onCommit }: ImageDimensionFieldProps) {
   const label = dimension === "width" ? "이미지 너비 (px)" : "이미지 높이 (px)"
   const caption = dimension === "width" ? "너비" : "높이"
+  const size = placement[dimension]
+  const display = size < minimumWidth ? String(size) : dimensionInput.format(dimensionDisplaySize(size, mode))
   function commit(input: HTMLInputElement) {
     if (draft !== undefined || input.validity.badInput) onCommit(dimension, input)
   }
 
-  return <TextField className="image-dimension" aria-label={label} value={draft ?? String(placement[dimension])} onChange={onDraftChange}>
+  return <TextField className="image-dimension" aria-label={label} value={draft ?? display} onChange={onDraftChange}>
     <span aria-hidden="true">{caption}</span>
     <UnitField unit="px" framed>
-      <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? placement[dimension] : undefined} step="any"
+      <Input className="control-field" type="number" min={minimumWidth} max={mode === "crop" ? size : undefined} step="any"
         aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
         onBlur={({ currentTarget }) => commit(currentTarget)}
         onKeyDown={(event) => {
@@ -92,6 +102,7 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
 
   function saveDimension(dimension: Dimension, input: HTMLInputElement) {
     const value = input.valueAsNumber
+    const draftValue = dimension === "width" ? widthDraft : heightDraft
     const setDraftValue = dimension === "width" ? setWidthDraft : setHeightDraft
     if (!input.validity.valid || !Number.isFinite(value)) {
       setInvalidDimensions((current) => ({ ...current, [dimension]: true }))
@@ -99,7 +110,7 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
       return
     }
     setInvalidDimensions((current) => current[dimension] ? { ...current, [dimension]: false } : current)
-    if (value === placement[dimension]) {
+    if (draftValue === undefined || value === placement[dimension]) {
       setDraftValue(undefined)
       return
     }
@@ -114,6 +125,8 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
     { ...placement, keepRatio: mode !== "free" },
     widthAtRatio(draft),
   )
+  const shownWidth = dimensions.format(dimensionDisplaySize(size.width, mode))
+  const shownHeight = dimensions.format(dimensionDisplaySize(size.height, mode))
 
   return <section className="editor-image-width" aria-label="이미지 크기">
     <h3>배치</h3>
@@ -155,7 +168,7 @@ export function ImageSize({ original, placement, mode, save, onModeChange }: Ima
       </IconButton>
     </PercentSlider>
     <div className="editor-image-dimensions">
-      <span>현재 {dimensions.format(size.width)} × {dimensions.format(size.height)} px</span>
+      <span>현재 {shownWidth} × {shownHeight} px</span>
       <span aria-hidden="true">/</span>
       <span>원본 {dimensions.format(original.originalWidth)} × {dimensions.format(original.originalHeight)} px</span>
     </div>
