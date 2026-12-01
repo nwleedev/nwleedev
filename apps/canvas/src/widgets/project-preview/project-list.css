@@ -79,6 +79,17 @@
   --preview-error: #ffbbc6;
 }
 
+.project-card-preview {
+  --preview-ratio: 16 / 10;
+  --preview-inline-inset: 6.5%;
+  --preview-block-inset: 8.5%;
+}
+
+.project-card .project-card-preview > img {
+  padding-inline: var(--preview-inline-inset);
+  padding-block: calc(var(--preview-block-inset) / (var(--preview-ratio)));
+}
+
 .project-card .project-card-preview svg {
   inline-size: var(--catalog-status-icon-size);
   block-size: var(--catalog-status-icon-size);
