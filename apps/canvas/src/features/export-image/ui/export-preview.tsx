@@ -54,8 +54,9 @@ const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: Prev
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
-  const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom } = session
+  const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom, position } = session
   const viewport = useRef<HTMLDivElement>(null)
+  const image = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
   const drag = useRef<Drag>(null)
   const suppressPointerActivation = useRef(false)
@@ -65,13 +66,11 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
   const maximumZoom = rangeEditor ? maximumRangePreviewZoom : maximumPreviewZoom
-  const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom })
-  const offset = rangeEditor ? range.offset : (mobile ? gestures.offset : undefined)
+  const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom, image, position: rangeEditor ? undefined : position })
 
   useLayoutEffect(() => {
     drag.current = null
     suppressPointerActivation.current = false
-    viewport.current?.scrollTo(0, 0)
   }, [contentKey])
 
   function start(event: PointerEvent<HTMLDivElement>) {
@@ -79,11 +78,10 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     suppressPointerActivation.current = false
     if (!rangeEditor && zoom === fitZoom && !onOpenRange) return
     if (range.trackSelectionPointer(event.target, event.pointerId)) return
-    const target = event.currentTarget
+    const offset = rangeEditor ? range.offset : gestures.getPosition()
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
-      left: rangeEditor ? range.offset.x : target.scrollLeft,
-      top: rangeEditor ? range.offset.y : target.scrollTop,
+      left: offset.x, top: offset.y,
       captured: false,
     }
   }
@@ -96,7 +94,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       const distanceY = event.clientY - origin.y
       if (Math.hypot(distanceX, distanceY) < 3) return
       suppressPointerActivation.current = true
-      if (!rangeEditor && zoom === fitZoom) return
+      if (!rangeEditor && zoom <= fitZoom) return
       event.currentTarget.setPointerCapture(event.pointerId)
       origin = { ...origin, captured: true }
       drag.current = origin
@@ -104,7 +102,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     const dx = event.clientX - origin.x
     const dy = event.clientY - origin.y
     if (rangeEditor) range.moveTo(origin.left + dx, origin.top + dy)
-    else event.currentTarget.scrollTo(origin.left - dx, origin.top - dy)
+    else gestures.moveTo(origin.left + dx, origin.top + dy)
   }
 
   function end(event: PointerEvent<HTMLDivElement>) {
@@ -121,8 +119,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     if (!(event.key in direction)) return
     const [left, top] = direction[event.key as keyof typeof direction]
     if (rangeEditor) range.translate(-left, -top)
-    else if (mobile) gestures.translate(-left, -top)
-    else event.currentTarget.scrollBy(left, top)
+    else if (mobile || zoom > fitZoom) gestures.translate(-left, -top)
   }
 
   function fit() {
@@ -131,8 +128,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       return
     }
     setZoom(fitZoom)
-    if (mobile) gestures.reset()
-    viewport.current?.scrollTo(0, 0)
+    gestures.reset()
   }
 
   function openRange() {
@@ -149,12 +145,12 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
         onPointerMoveCapture={mobile ? gestures.move : move} onPointerUpCapture={mobile ? gestures.finish : end}
         onPointerCancelCapture={mobile ? gestures.finish : end} onLostPointerCaptureCapture={mobile ? gestures.finish : end}>
         <div className="export-preview-inset">
-          <div className="export-preview-image"
+          <div ref={image} className="export-preview-image"
             style={{
               "--preview-scale": zoom / fitZoom,
               "--preview-aspect": aspectRatio,
-              "--preview-x": offset ? `${offset.x}px` : undefined,
-              "--preview-y": offset ? `${offset.y}px` : undefined,
+              "--preview-x": rangeEditor ? `${range.offset.x}px` : undefined,
+              "--preview-y": rangeEditor ? `${range.offset.y}px` : undefined,
             } as CSSProperties}>
             {url && <img src={url} alt="내보내기 미리보기" draggable={false} />}
             {url && children}

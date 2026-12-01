@@ -25,7 +25,7 @@ import { ExportPreview } from "./export-preview"
 import { ExportRangeDialog } from "./export-range-dialog"
 import { ExportScroll } from "./export-scroll"
 import { PreviewSelection } from "./preview-selection"
-import { PreviewSession } from "./preview-session"
+import { PreviewSessionProvider } from "./preview-session"
 import "./image-export.css"
 
 type ImageExportProps = {
@@ -76,15 +76,10 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
   if (view && !current) setView(undefined)
   if (!active || !content) return null
 
-  const session = {
-    contentKey: content.key,
-    zoom: current?.previewZoom ?? defaultPreviewZoom,
-    setZoom: setPreviewZoom,
-  }
-  return <PreviewSession value={session}>
+  return <PreviewSessionProvider contentKey={content.key} zoom={current?.previewZoom ?? defaultPreviewZoom} setZoom={setPreviewZoom}>
     <ImageExportDialog document={document} desktop={desktop} close={close}
       memoBodies={content.memoBodies} applied={current?.applied} draft={current?.draft} updateView={updateView} />
-  </PreviewSession>
+  </PreviewSessionProvider>
 }
 
 const ImageExportDialog = memo(function ImageExportDialog({ document, close, desktop, memoBodies, applied, draft, updateView }: ImageExportDialogProps) {

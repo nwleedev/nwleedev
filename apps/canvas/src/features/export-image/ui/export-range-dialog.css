@@ -175,6 +175,7 @@
   inline-size: calc(min(max(0px, 100% - var(--preview-double-inset)),
     max(0px, var(--preview-height) - var(--preview-double-inset)) * var(--preview-aspect)) * var(--preview-scale));
   translate: calc(-50% + var(--preview-x)) calc(-50% + var(--preview-y));
+  scale: none;
 }
 
 .export-range-dialog .export-preview-tools {

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react"
+import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from "react"
 
 import { trackBounds } from "@/shared/input"
+import type { PreviewPosition } from "./preview-session"
 
 type Point = { x: number; y: number }
 
@@ -8,6 +9,8 @@ type PreviewGestures = {
   contentKey: string
   zoom: number
   onZoom: (zoom: number) => void
+  image: RefObject<HTMLDivElement | null>
+  position?: RefObject<PreviewPosition | null>
 }
 
 const origin = { x: 0, y: 0 }
@@ -30,21 +33,42 @@ function distance(first: Point, second: Point) {
 
 type Pinch = ReturnType<typeof trackBounds> & { zoom: number }
 
-export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures) {
+function positionFor(contentKey: string, position: PreviewPosition | null | undefined): Point {
+  return position?.contentKey === contentKey ? position : origin
+}
+
+function showPosition(image: HTMLDivElement | null, { x, y }: Point) {
+  image?.style.setProperty("--preview-offset", `${x}px ${y}px`)
+}
+
+export function usePreviewGestures({ contentKey, zoom, onZoom, image, position }: PreviewGestures) {
   const contacts = useRef(new Map<number, Point>())
   const pinch = useRef<Pinch>(null)
-  const [position, setPosition] = useState({ contentKey, offset: origin })
-  if (position.contentKey !== contentKey) setPosition({ contentKey, offset: origin })
-  const offset = position.contentKey === contentKey ? position.offset : origin
 
   useLayoutEffect(() => {
+    if (!position) return
+    if (position.current?.contentKey !== contentKey) position.current = null
+    showPosition(image.current, positionFor(contentKey, position.current))
     const active = contacts.current
     return () => {
       active.clear()
       pinch.current?.dispose()
       pinch.current = null
     }
-  }, [contentKey])
+  }, [contentKey, image, position])
+
+  function getPosition() {
+    return positionFor(contentKey, position?.current)
+  }
+
+  function moveTo(x: number, y: number) {
+    if (!position) return
+    const previous = getPosition()
+    if (x === previous.x && y === previous.y) return
+    const next = { contentKey, x, y }
+    position.current = next
+    showPosition(image.current, next)
+  }
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || contacts.current.size >= maximumContacts) return
@@ -58,10 +82,8 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
   }
 
   function translate(x: number, y: number) {
-    setPosition((previous) => {
-      const offset = previous.contentKey === contentKey ? previous.offset : origin
-      return { contentKey, offset: { x: offset.x + x, y: offset.y + y } }
-    })
+    const offset = getPosition()
+    moveTo(offset.x + x, offset.y + y)
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -91,16 +113,9 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
     const { x, y, width, height } = gesture.read()
     const centerX = x + width / 2
     const centerY = y + height / 2
-    setPosition((previous) => {
-      const offset = previous.contentKey === contentKey ? previous.offset : origin
-      return {
-        contentKey,
-        offset: {
-          x: end.x - centerX - factor * (start.x - centerX - offset.x),
-          y: end.y - centerY - factor * (start.y - centerY - offset.y),
-        },
-      }
-    })
+    const offset = getPosition()
+    moveTo(end.x - centerX - factor * (start.x - centerX - offset.x),
+      end.y - centerY - factor * (start.y - centerY - offset.y))
     onZoom(nextZoom)
   }
 
@@ -111,8 +126,8 @@ export function usePreviewGestures({ contentKey, zoom, onZoom }: PreviewGestures
   }
 
   function reset() {
-    setPosition({ contentKey, offset: origin })
+    moveTo(origin.x, origin.y)
   }
 
-  return { offset, start, move, finish, translate, reset }
+  return { getPosition, moveTo, start, move, finish, translate, reset }
 }

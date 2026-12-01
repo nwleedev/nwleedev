@@ -15,11 +15,12 @@
 
 .export-preview-viewport {
   --preview-height: 100cqh;
-  --preview-inset: clamp(2px, 4cqh, 12px);
+  --preview-inset: 13px;
+  --preview-offset: 0px 0px;
   --preview-check-light: #e8dfe2;
   --preview-check-dark: #dbced5;
   --preview-check-size: 16px;
-  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: contain;
   block-size: 100%;
   background-color: var(--preview-check-light);
@@ -46,29 +47,24 @@
 }
 
 .export-preview-viewport[data-mobile="true"] {
-  overflow: clip;
   touch-action: none;
   cursor: default;
 }
 
-.export-preview-viewport[data-mobile="true"] .export-preview-image {
-  inline-size: min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect));
-  translate: var(--preview-x) var(--preview-y);
-  scale: var(--preview-scale);
-}
-
 .export-preview-image {
   position: relative;
-  margin-inline: auto;
-  inline-size: calc(min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect)) * var(--preview-scale));
+  flex: none;
+  inline-size: min(100%, max(0px, var(--preview-height) - 2 * var(--preview-inset)) * var(--preview-aspect));
   aspect-ratio: var(--preview-aspect);
+  translate: var(--preview-offset);
+  scale: var(--preview-scale);
 }
 
 .export-preview-inset {
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-block-size: 100%;
   padding: var(--preview-inset);
 }
