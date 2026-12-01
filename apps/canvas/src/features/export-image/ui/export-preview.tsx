@@ -6,6 +6,7 @@ import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import type { ExportFormat } from "../model/request"
+import { usePreviewFocus } from "./use-preview-focus"
 import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
 import { maximumRangePreviewZoom, useRangePreview } from "./use-range-preview"
 import { PreviewSession } from "./preview-session"
@@ -54,7 +55,8 @@ const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: Prev
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
-  const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom, position } = session
+  const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom, position, focus } = session
+  const { bindPreview, resetButton } = usePreviewFocus(rangeEditor ? undefined : focus)
   const viewport = useRef<HTMLDivElement>(null)
   const image = useRef<HTMLDivElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
@@ -136,7 +138,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     onOpenRange?.()
   }
 
-  return <div className="export-preview">
+  return <div ref={bindPreview} className="export-preview">
     <div className="export-preview-frame">
       <div ref={viewport} className="export-preview-viewport" role="region" aria-label="내보내기 미리보기 이동"
         tabIndex={0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
@@ -169,7 +171,8 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
           aria-label="출력 범위 조절" onPress={openRange}>
           <Crop aria-hidden="true" />
         </IconButton>}
-        {(rangeEditor || mobile) && <IconButton className="export-preview-open export-preview-icon" aria-label="미리보기 초기화" onPress={fit}>
+        {(rangeEditor || mobile) && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
+          aria-label="미리보기 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />
         </IconButton>}
       </div>}
@@ -177,7 +180,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     <div className="export-preview-tools" data-inline-reset={showInlineReset}>
       <PreviewZoom value={visibleZoom} maximum={maximumZoom} onChange={setZoom} />
       {showInlineReset && <TooltipTrigger>
-        <IconButton type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
+        <IconButton ref={resetButton} type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />
         </IconButton>
         <Tooltip className="control-tooltip">미리보기 배율 초기화</Tooltip>

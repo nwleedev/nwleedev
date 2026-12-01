@@ -63,7 +63,8 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
 
   useLayoutEffect(() => {
     const body = scroller.current
-    if (body && !hidden) return revealActiveControl(body)
+    const layout = frame.current
+    if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout)
   }, [hidden, mobile])
 
   return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
@@ -90,17 +91,17 @@ function revealControl(body: HTMLElement, area: DOMRectReadOnly, control: DOMRec
   return true
 }
 
-function revealActiveControl(body: HTMLElement) {
-  const { ownerDocument } = body
+function revealActiveControl(body: HTMLElement, root: HTMLElement) {
+  const { ownerDocument } = root
   const active = ownerDocument.activeElement
-  if (!active || active === body || !body.contains(active)) return
+  if (!active || active === body || !root.contains(active)) return
   const control = active.closest(".percent-slider") ?? active
   const observer = new IntersectionObserver(([entry]) => {
     observer.disconnect()
     if (entry?.rootBounds && ownerDocument.activeElement === active) {
       revealControl(body, entry.rootBounds, entry.boundingClientRect)
     }
-  }, { root: body })
+  }, { root })
   observer.observe(control)
   return () => observer.disconnect()
 }
