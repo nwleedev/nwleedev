@@ -1,5 +1,5 @@
 import { X } from "lucide-react"
-import { memo, useState, type ReactNode, type Ref, type RefObject } from "react"
+import { memo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
@@ -35,6 +35,7 @@ type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef" | "childr
 export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef, children }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
+  const tabBody = useRef<HTMLDivElement>(null)
 
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
@@ -45,14 +46,17 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
         {mobile ? (
           <Tabs className="editor-inspector-tabs" selectedKey={section}
             onSelectionChange={(key) => {
-              if (key === "image" || key === "memo") setSection(key)
+              if (key !== "image" && key !== "memo") return
+              if (key === section) return
+              tabBody.current?.scrollTo({ top: 0, behavior: "instant" })
+              setSection(key)
             }}>
             <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
             <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
               <Tab id="image">이미지</Tab>
               <Tab id="memo">메모</Tab>
             </TabList>
-            <div className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
+            <div ref={tabBody} className="editor-inspector-body" role="region" aria-label="이미지 속성 설정">
               <TabPanels className="editor-inspector-tab-panels">
                 <TabPanel id="image" className="editor-inspector-tab-panel" aria-label="이미지 설정">
                   <InspectorGroup label="이미지 설정">
