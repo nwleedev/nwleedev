@@ -23,7 +23,7 @@ export function ProjectList({ projects }: ProjectListProps) {
       {projects.map(({ id, href, title, updatedAt, revision }) => (
         <li key={id}>
           <Link className="project-card" to={href} aria-labelledby={`project-${id}-title`} aria-describedby={`project-${id}-time`}>
-            <CardPreview key={revision} id={id} />
+            <CardPreview id={id} revision={revision} />
             <div className="project-card-details">
               <div>
                 <h2 id={`project-${id}-title`}>{title}</h2>

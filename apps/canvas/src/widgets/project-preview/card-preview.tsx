@@ -5,12 +5,13 @@ import { ImageThumbnail } from "@/shared/ui"
 
 import { useReadPreview } from "./preview-context"
 
-type CardPreviewProps = { id: string }
+type CardPreviewProps = { id: string; revision: number }
 
-export function CardPreview({ id }: CardPreviewProps) {
+export function CardPreview({ id, revision }: CardPreviewProps) {
   const read = useReadPreview()
   const container = useRef<HTMLDivElement>(null)
-  const [preview, setPreview] = useState<{ image: Blob | null | undefined }>()
+  const [preview, setPreview] = useState<{ revision: number; image: Blob | null | undefined }>()
+  const displayed = preview && (preview.revision === revision || preview.image) ? preview : undefined
 
   useEffect(() => {
     const element = container.current
@@ -32,7 +33,7 @@ export function CardPreview({ id }: CardPreviewProps) {
         if (controller.signal.aborted) return
         pending = undefined
         observer.disconnect()
-        setPreview({ image })
+        setPreview({ revision, image })
       })
     })
 
@@ -42,11 +43,11 @@ export function CardPreview({ id }: CardPreviewProps) {
       observer.disconnect()
       pending?.abort()
     }
-  }, [id, read])
+  }, [id, read, revision])
 
   return (
     <div ref={container} className="canvas-preview-tile project-card-preview">
-      {preview ? <ImageThumbnail original={preview.image} alt="캔버스 미리보기" /> : (
+      {displayed ? <ImageThumbnail original={displayed.image} alt="캔버스 미리보기" /> : (
         <span role="progressbar" aria-label="미리보기를 불러오는 중입니다.">
           <LoaderCircle className="status-progress" aria-hidden="true" />
         </span>
