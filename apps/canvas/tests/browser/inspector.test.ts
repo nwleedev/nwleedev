@@ -662,17 +662,23 @@ test("모바일 속성 시트는 펼치고 접을 수 있고 파일 메뉴와 �
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
 
-test("모바일에서 선택하지 않은 메모를 한 번 탭해 편집하고 다시 열면 입력이 남아 있다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 위치를 유지하고 입력을 저장한다", async (t) => {
+  const viewport = { width: 390, height: 844 }
+  const { context, page } = await openEditor(t, viewport, true)
   const color: Color = [145, 65, 185]
-  await upload(page, [{ name: "memo.png", color }])
-  const image = await fitImage(page, color)
+  await upload(page, [{ name: "memo.png", color }], { width: 204, height: 142 })
+  const fitted = await fitImage(page, color)
+  for (let swipe = 0; swipe < 3; swipe++) await panWithTouch(context, page, fitted.left / 4, center(fitted).y)
+  await paintedFrame(page)
+  const image = await imageBounds(page, color)
   const memoAction = page.getByRole("button", { name: "메모 편집", exact: true })
   const canvas = await page.getByRole("region", { name: "캔버스", exact: true }).boundingBox()
   const note = await memoAction.boundingBox()
   assert.ok(canvas && note)
+  const canvasRight = canvas.x + canvas.width
+  assert.ok((note.x < canvasRight) && (note.x + note.width > canvasRight))
   const clear = { x: (canvas.x + image.left) / 2, y: center(image).y }
-  const target = { x: note.x + note.width / 2, y: note.y + note.height / 2 }
+  const target = { x: (note.x + canvasRight) / 2, y: note.y + note.height / 2 }
   await page.touchscreen.tap(clear.x, clear.y)
   await memoAction.waitFor({ state: "hidden" })
 
@@ -681,6 +687,15 @@ test("모바일에서 선택하지 않은 메모를 한 번 탭해 편집하고 
   const text = "한 번 탭해 저장한 메모"
   await page.touchscreen.tap(target.x, target.y)
   await focusedMemo.waitFor()
+  await paintedFrame(page)
+  const documentBounds = await page.evaluate(() => ({
+    x: window.scrollX,
+    y: window.scrollY,
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+  }))
+  assert.deepEqual(documentBounds, { x: 0, y: 0, ...viewport })
+  assert.deepEqual(await imageBounds(page, color), image)
   await memo.fill(text)
   await page.touchscreen.tap(clear.x, clear.y)
   await memo.waitFor({ state: "hidden" })

@@ -5,15 +5,26 @@ import type { Rect } from "@/entities/project"
 import type { Viewport } from "./viewport"
 
 type VisibleArea = Pick<DOMRectReadOnly, "left" | "right" | "top" | "bottom">
+type ViewportSize = Pick<VisualViewport, "height" | "width" | "scale">
 
-function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: boolean) {
+const keyboardMinHeight = 80
+const viewportWidthTolerance = 2
+const viewportScaleTolerance = 0.01
+
+export function readMemoViewport(): ViewportSize | undefined {
+  const viewport = window.visualViewport
+  if (!viewport) return undefined
+  const { height, width, scale } = viewport
+  return { height, width, scale }
+}
+
+function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, initial: ViewportSize | undefined) {
   let area: VisibleArea | undefined
 
   function subscribe(change: () => void) {
     const element = canvas.current
-    if (!active || !element) return () => {}
-
     const viewport = window.visualViewport
+    if (!initial || !element || !viewport) return () => {}
     const listeners = new AbortController()
     const options = { passive: true, signal: listeners.signal }
     let canvasBounds: DOMRectReadOnly | undefined
@@ -21,12 +32,22 @@ function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: b
 
     const update = () => {
       if (!canvasBounds) return
-      const viewportLeft = viewport?.offsetLeft ?? 0
-      const viewportTop = viewport?.offsetTop ?? 0
+      const keyboardHeight = (initial.height - viewport.height) * viewport.scale
+      const sameWidth = Math.abs(initial.width - viewport.width) < viewportWidthTolerance
+      const sameScale = Math.abs(initial.scale - viewport.scale) < viewportScaleTolerance
+      if (keyboardHeight <= keyboardMinHeight || !(sameWidth && sameScale)) {
+        if (area) {
+          area = undefined
+          change()
+        }
+        return
+      }
+      const viewportLeft = viewport.offsetLeft
+      const viewportTop = viewport.offsetTop
       const left = Math.max(0, viewportLeft - canvasBounds.left)
       const top = Math.max(0, viewportTop - canvasBounds.top)
-      const viewportRight = viewportLeft + (viewport?.width ?? window.innerWidth)
-      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight)
+      const viewportRight = viewportLeft + viewport.width
+      const viewportBottom = viewportTop + viewport.height
       const right = Math.min(canvasBounds.right, viewportRight) - canvasBounds.left
       const bottom = Math.min(canvasBounds.bottom, viewportBottom) - canvasBounds.top
       const sameHorizontal = (area?.left === left) && (area?.right === right)
@@ -57,8 +78,8 @@ function observeMemoViewport(canvas: RefObject<HTMLDivElement | null>, active: b
     resize.observe(element)
     window.addEventListener("resize", refreshBounds, options)
     window.addEventListener("scroll", refreshBounds, options)
-    viewport?.addEventListener("resize", schedule, options)
-    viewport?.addEventListener("scroll", schedule, options)
+    viewport.addEventListener("resize", schedule, options)
+    viewport.addEventListener("scroll", schedule, options)
 
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame)
@@ -78,9 +99,8 @@ function fitAxis(position: number, size: number, scale: number, start: number, e
   return { offset: fittedPosition - position, size: fittedSize }
 }
 
-export function useMemoViewportFrame(canvas: RefObject<HTMLDivElement | null>, memo: Rect | undefined, view: Viewport) {
-  const active = memo !== undefined
-  const observer = useMemo(() => observeMemoViewport(canvas, active), [canvas, active])
+export function useMemoViewportFrame(canvas: RefObject<HTMLDivElement | null>, memo: Rect | undefined, view: Viewport, initial: ViewportSize | undefined) {
+  const observer = useMemo(() => observeMemoViewport(canvas, initial), [canvas, initial])
   const area = useSyncExternalStore(observer.subscribe, observer.getArea)
   if (!memo || !area) return undefined
 

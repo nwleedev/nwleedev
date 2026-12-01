@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
@@ -6,7 +6,7 @@ import { attachedMemoRect, memoTextRect, readMemoBodies, type PlacementResizeMod
 import { MemoField, useMemoUpdates } from "@/features/edit-project"
 
 import type { Selection } from "../model/selection"
-import { useMemoViewportFrame } from "../model/use-memo-viewport"
+import { readMemoViewport, useMemoViewportFrame } from "../model/use-memo-viewport"
 import { useViewport } from "../model/use-viewport"
 import { CanvasAsset } from "./canvas-asset"
 import { CanvasKeys } from "./canvas-keys"
@@ -14,6 +14,7 @@ import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
 
 type CanvasSurface = { size: Size; paint: CanvasPaint }
+type MemoEditing = { id: string; viewport: ReturnType<typeof readMemoViewport> }
 
 type CanvasStageProps = {
   document: ProjectDocument
@@ -34,10 +35,13 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
-  const [editingMemoId, setEditingMemoId] = useState<string>()
+  const [memoEditing, setMemoEditing] = useState<MemoEditing>()
   const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
-  const tapMemo = mobile && !cropping && !exportOpen ? setEditingMemoId : undefined
+  const editMemo = useCallback((id: string) => {
+    setMemoEditing({ id, viewport: mobile ? readMemoViewport() : undefined })
+  }, [mobile])
+  const tapMemo = mobile && !cropping && !exportOpen ? editMemo : undefined
   const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo)
   const assets = useMemo(() => new Map(document.assets.map((asset) => [asset.id, asset])), [document.assets])
   const memos = useMemo(
@@ -47,9 +51,9 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
   const currentPlacement = document.placements.find(({ id }) => id === selected)
   const currentAsset = currentPlacement && assets.get(currentPlacement.assetId)
   const currentMemo = selected ? memos.get(selected) : undefined
-  const editingMemo = currentMemo?.id === editingMemoId ? currentMemo : undefined
+  const editingMemo = currentMemo?.id === memoEditing?.id ? currentMemo : undefined
   const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
-  const memoFrame = useMemoViewportFrame(container, mobile ? memoRect : undefined, viewport.view)
+  const memoFrame = useMemoViewportFrame(container, memoRect, viewport.view, editingMemo ? memoEditing?.viewport : undefined)
   const view = {
     ...viewport.view,
     x: viewport.view.x + (memoFrame?.offsetX ?? 0),
@@ -121,7 +125,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           data-pointer-focused={pointerFocused || undefined}
           onPointerDownCapture={(event) => {
             setPointerFocused(true)
-            setEditingMemoId(undefined)
+            setMemoEditing(undefined)
             event.currentTarget.focus({ preventScroll: true })
             viewport.down(event)
           }}
@@ -156,7 +160,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
                         revision={document.project.revision}
                         memo={memo}
                         memoBody={memo && memo.id !== editingMemo?.id ? bodies.get(memo.id) ?? "" : undefined}
-                        onEditMemo={!viewport.hand && !cropping ? setEditingMemoId : undefined}
+                        onEditMemo={!viewport.hand && !cropping ? editMemo : undefined}
                         selected={showSelection && selected === placement.id}
                         selectionScale={showSelection && selected === placement.id ? view.scale : undefined}
                         mobile={mobile}
@@ -173,7 +177,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
       )}
       {!exportOpen && currentPlacement && currentAsset && !viewport.hand && <CanvasKeys
         placement={currentPlacement} asset={currentAsset} memo={currentMemo} mode={resizeMode} view={view}
-        onEditMemo={!cropping && !editingMemo ? setEditingMemoId : undefined} />}
+        onEditMemo={!cropping && !editingMemo ? editMemo : undefined} />}
       {editingMemo && memoRect && (
         <div className="canvas-memo-editor" style={{
           left: view.x + memoRect.x * view.scale,
@@ -185,7 +189,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           <MemoField key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
             updates={updates.filter(({ memoId }) => memoId === editingMemo.id)}
             onClose={() => {
-              setEditingMemoId(undefined)
+              setMemoEditing(undefined)
               canvasArea.current?.focus({ preventScroll: true })
             }} />
         </div>

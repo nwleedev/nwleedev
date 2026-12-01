@@ -55,7 +55,7 @@ export function MemoField({ memoId, fontSize = defaultMemoFontSize, backgroundCo
   }, [backgroundColor])
 
   useLayoutEffect(() => {
-    element.current?.focus({ preventScroll: !window.matchMedia("(pointer: coarse)").matches })
+    element.current?.focus({ preventScroll: true })
   }, [])
 
   return (
