@@ -14,7 +14,6 @@
 .unit-field[data-framed] {
   --unit-field-outline: #9d3654;
   box-sizing: border-box;
-  align-items: baseline;
   min-block-size: var(--control-desktop);
   padding-inline: var(--space-2);
   border: 1px solid var(--line-strong);
