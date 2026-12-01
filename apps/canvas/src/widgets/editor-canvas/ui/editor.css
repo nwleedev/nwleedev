@@ -1244,6 +1244,7 @@
   .editor-workspace > .editor-inspector[data-open="true"] {
     --preview-retry-height: var(--control-touch);
     --sheet-handle-size: 25px;
+    --inspector-heading-min: 53px;
     --inspector-padding: min(15px, 5vw);
     --inspector-radius: 0.875rem;
     --inspector-visible-sheet-height: calc(var(--sheet-available-height) * 0.55);
@@ -1255,7 +1256,7 @@
     inset-inline: 0;
     inline-size: 100%;
     block-size: var(--sheet-height);
-    padding: var(--inspector-header-height) var(--inspector-padding) max(var(--space-2), env(safe-area-inset-bottom));
+    padding: var(--inspector-header-height) var(--inspector-padding) 0;
     border: 0;
     border-radius: var(--inspector-radius) var(--inspector-radius) 0 0;
     overflow: clip;
@@ -1331,7 +1332,7 @@
 
   .editor-inspector-tabs {
     display: grid;
-    grid-template-rows: minmax(53px, auto) auto minmax(0, 1fr);
+    grid-template-rows: minmax(var(--inspector-heading-min), auto) auto minmax(0, 1fr);
     gap: 0;
   }
 
@@ -1410,7 +1411,7 @@
   }
 
   .editor-inspector-body {
-    padding: 14px 0 0;
+    padding: 14px 0 max(var(--space-4), env(safe-area-inset-bottom));
   }
 
   .editor-inspector .memo-attachment-settings .control-switch {
@@ -1447,11 +1448,7 @@
       --editor-compact-gap: 3px;
     }
 
-    .editor-inspector-tabs {
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
-    :is(.editor-inspector-tabs, .editor-inspector-heading, .editor-inspector-actions, .editor-inspector-tab-list) {
+    :is(.editor-inspector-heading, .editor-inspector-actions) {
       gap: var(--editor-compact-gap);
     }
 
@@ -1469,14 +1466,18 @@
     }
 
     .editor-inspector-heading .editor-selection h2 {
-      font-size: var(--text-meta);
-      line-height: 1.2;
       -webkit-line-clamp: 1;
       line-clamp: 1;
     }
 
     .editor-workspace > .editor-inspector[data-open="true"] {
-      --sheet-resting-height: var(--inspector-visible-sheet-height);
+      --unit-field-block-padding: var(--editor-compact-gap);
+      --unit-field-line-height: 1.15;
+      --inspector-field-height: calc(var(--text-item) * var(--unit-field-line-height)
+        + 2 * var(--unit-field-block-padding) + 2px);
+      --inspector-compact-min: calc(var(--sheet-handle-size) + var(--inspector-heading-min)
+        + var(--control-touch) + 1px + var(--inspector-field-height));
+      --sheet-resting-height: max(var(--inspector-visible-sheet-height), var(--inspector-compact-min));
     }
 
     .editor-inspector-tab-list {
@@ -1494,8 +1495,6 @@
     }
 
     .editor-inspector .control-field {
-      --unit-field-block-padding: var(--editor-compact-gap);
-      --unit-field-line-height: 1.15;
       padding-block: var(--unit-field-block-padding);
       line-height: var(--unit-field-line-height);
     }
@@ -1521,7 +1520,7 @@
     }
 
     .editor-workspace > .editor-inspector[data-open="true"][data-expanded="false"] {
-      --sheet-resting-height: min(55dvh, 30rem);
+      --sheet-resting-height: max(min(55dvh, 30rem), var(--inspector-compact-min, 0px));
       inset-inline-start: auto;
       inline-size: var(--inspector-landscape-width);
     }
