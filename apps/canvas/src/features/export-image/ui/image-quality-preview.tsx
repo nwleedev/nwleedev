@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react"
+import { memo, useMemo, useRef } from "react"
 
 import type { ExportImage, ExportRequest } from "../model/request"
 import { usePreview } from "../model/use-preview"
@@ -18,7 +18,9 @@ type ImageQualityPreviewProps = {
   crop?: ExportImage["crop"]
 }
 
-export function ImageQualityPreview({ original, width, height, quality, crop }: ImageQualityPreviewProps) {
+export const ImageQualityPreview = memo(function ImageQualityPreview({
+  original, width, height, quality, crop,
+}: ImageQualityPreviewProps) {
   const frame = useRef<HTMLDivElement>(null)
   const { x: cropX, y: cropY = 0, width: cropWidth = 0, height: cropHeight = 0 } = crop ?? {}
   const request = useMemo<ExportRequest>(() => {
@@ -48,4 +50,4 @@ export function ImageQualityPreview({ original, width, height, quality, crop }: 
     {image && <img src={image.url} alt="선택한 이미지의 JPG 품질 미리보기" />}
     <PreviewFeedback subject="품질 미리보기" loading={!image && !current} onRetry={failed ? recover : undefined} />
   </div>
-}
+})
