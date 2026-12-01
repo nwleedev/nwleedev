@@ -18,19 +18,19 @@ function addSceneLayer(stage: Konva.Stage, view: Viewport) {
 }
 
 export function createSceneLayers(base: Konva.Group) {
-  const moved = new Map<Konva.Container, Konva.Node>()
-  let active: Konva.Group | undefined
-  let foreground: Konva.Group | undefined
+  const moved = new Map<Konva.Group, Konva.Node>()
+  let middle: Konva.Group | undefined
+  let top: Konva.Group | undefined
   let splitAt: string | undefined
 
   function clearEmptyLayers() {
-    if (foreground && !foreground.hasChildren()) {
-      foreground.getLayer()?.destroy()
-      foreground = undefined
+    if (top && !top.hasChildren()) {
+      top.getLayer()?.destroy()
+      top = undefined
     }
-    if (active && !active.hasChildren()) {
-      active.getLayer()?.destroy()
-      active = undefined
+    if (middle && !middle.hasChildren()) {
+      middle.getLayer()?.destroy()
+      middle = undefined
     }
   }
 
@@ -43,13 +43,16 @@ export function createSceneLayers(base: Konva.Group) {
     const separate = slots.length > 1 && splitIndex >= 0
     splitAt = separate ? placement : undefined
     const view = { x: base.x(), y: base.y(), scale: base.scaleX() }
+    const hasBackground = splitIndex > 0
     if (separate) {
-      active ??= addSceneLayer(stage, view)
-      if (splitIndex < slots.length - 1) foreground ??= addSceneLayer(stage, view)
+      middle ??= addSceneLayer(stage, view)
+      if (hasBackground && splitIndex < slots.length - 1) top ??= addSceneLayer(stage, view)
     }
+    const active = hasBackground ? middle : undefined
+    const foreground = hasBackground ? top : middle
 
     // React retains the empty outer group and therefore the original child order.
-    const next = new Map<Konva.Container, Konva.Node>()
+    const next = new Map<Konva.Group, Konva.Node>()
     slots.forEach((slot, index) => {
       const object = slot.getChildren()[0] ?? moved.get(slot)
       if (!object?.getStage()) return
@@ -68,8 +71,8 @@ export function createSceneLayers(base: Konva.Group) {
   }
 
   function updateView(view: Viewport) {
-    position(active, view)
-    position(foreground, view)
+    position(middle, view)
+    position(top, view)
   }
 
   function dispose() {
@@ -77,8 +80,8 @@ export function createSceneLayers(base: Konva.Group) {
       if (slot.getStage() && object.getStage()) object.moveTo(slot)
     }
     moved.clear()
-    foreground?.getLayer()?.destroy()
-    active?.getLayer()?.destroy()
+    top?.getLayer()?.destroy()
+    middle?.getLayer()?.destroy()
   }
 
   return { arrange, updateView, dispose }
