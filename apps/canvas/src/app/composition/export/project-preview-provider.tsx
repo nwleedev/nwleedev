@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from "react"
+import { useState, type PropsWithChildren } from "react"
 
 import type { RenderedThumbnail } from "@/features/export-image"
 import { ReadPreviewContext } from "@/widgets/project-preview/composition"
@@ -6,13 +6,45 @@ import { ReadPreviewContext } from "@/widgets/project-preview/composition"
 import { projects } from "../storage/browser-projects"
 import { refreshProjectThumbnail } from "./render-project-thumbnail"
 
-async function readCardPreview(id: string, signal: AbortSignal, previous?: RenderedThumbnail) {
-  signal.throwIfAborted()
-  const saved = await projects.readDocument(id)
-  if (!saved) throw new Error("Project unavailable")
-  return refreshProjectThumbnail(saved, signal, previous)
+const previewCacheBudget = 8 * 1024 * 1024
+
+function previewBytes({ contentKey, image }: RenderedThumbnail) {
+  return image.size + (contentKey.length * Uint16Array.BYTES_PER_ELEMENT)
+}
+
+function createPreviewReader() {
+  const previews = new Map<string, RenderedThumbnail>()
+  let retainedBytes = 0
+
+  return async (id: string, signal: AbortSignal, previous?: RenderedThumbnail) => {
+    signal.throwIfAborted()
+    const saved = await projects.readDocument(id)
+    if (!saved) throw new Error("Project unavailable")
+    const candidate = previous ?? previews.get(id)
+    const thumbnail = await refreshProjectThumbnail(saved, signal, candidate)
+    signal.throwIfAborted()
+
+    const cached = previews.get(id)
+    if (cached) {
+      retainedBytes -= previewBytes(cached)
+      previews.delete(id)
+    }
+    if (!thumbnail) return undefined
+
+    const size = previewBytes(thumbnail)
+    if (size > previewCacheBudget) return thumbnail
+    previews.set(id, thumbnail)
+    retainedBytes += size
+    for (const [projectId, preview] of previews) {
+      if (retainedBytes <= previewCacheBudget) break
+      retainedBytes -= previewBytes(preview)
+      previews.delete(projectId)
+    }
+    return thumbnail
+  }
 }
 
 export function ProjectPreviewProvider({ children }: PropsWithChildren) {
+  const [readCardPreview] = useState(createPreviewReader)
   return <ReadPreviewContext value={readCardPreview}>{children}</ReadPreviewContext>
 }
