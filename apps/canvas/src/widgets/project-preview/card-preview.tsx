@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import type { RenderedThumbnail } from "@/features/export-image"
 import { ImageThumbnail } from "@/shared/ui"
 
+import { observeCard } from "./observe-card"
 import { useReadPreview } from "./preview-context"
 
 type CardPreviewProps = { id: string; revision: number }
@@ -19,10 +20,8 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
     const element = container.current
     if (!element) return
     let pending: AbortController | undefined
-    let disposed = false
-    const observer = new IntersectionObserver((entries) => {
-      if (disposed) return
-      if (!entries.at(-1)?.isIntersecting) {
+    const stop = observeCard(element, (visible) => {
+      if (!visible) {
         pending?.abort()
         pending = undefined
         return
@@ -35,16 +34,14 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
       void read(id, controller.signal, previous).catch(() => null).then((thumbnail) => {
         if (controller.signal.aborted) return
         pending = undefined
-        observer.disconnect()
+        stop()
         if (thumbnail && thumbnail === previous) return
         setPreview({ revision, thumbnail })
       })
     })
 
-    observer.observe(element)
     return () => {
-      disposed = true
-      observer.disconnect()
+      stop()
       pending?.abort()
     }
   }, [id, read, revision])
