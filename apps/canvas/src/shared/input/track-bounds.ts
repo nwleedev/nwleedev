@@ -3,13 +3,21 @@ const placementAttributes = ["style", "class", "hidden", "data-expanded", "data-
 export function trackBounds(surface: HTMLElement, animatedContainer?: HTMLElement) {
   let bounds: DOMRect | undefined
   const invalidate = () => { bounds = undefined }
-  const resize = new ResizeObserver(invalidate)
+  const resize = new ResizeObserver((entries) => {
+    const cached = bounds
+    if (!cached) return
+    const changed = entries.some(({ target, borderBoxSize: [size] }) => {
+      if (target !== surface || !size) return true
+      return cached.width !== size.inlineSize || cached.height !== size.blockSize
+    })
+    if (changed) invalidate()
+  })
   const placement = new MutationObserver(invalidate)
   const events = new AbortController()
   const options = { passive: true, signal: events.signal }
   let animations = animatedContainer?.getAnimations() ?? []
 
-  resize.observe(surface)
+  resize.observe(surface, { box: "border-box" })
   if (animatedContainer) resize.observe(animatedContainer)
   for (let element: HTMLElement | null = surface; element; element = element.parentElement) {
     placement.observe(element, { attributeFilter: placementAttributes })
