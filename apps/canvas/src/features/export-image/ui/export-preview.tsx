@@ -5,15 +5,18 @@ import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
+import { maximumPreviewZoom, minimumPreviewZoom } from "../model/preview-view"
 import type { ExportFormat } from "../model/request"
 import { usePreviewFocus } from "./use-preview-focus"
-import { clampPreviewZoom, maximumPreviewZoom, minimumPreviewZoom, usePreviewGestures } from "./use-preview-gestures"
+import { usePreviewGestures } from "./use-preview-gestures"
 import { maximumRangePreviewZoom, useRangePreview } from "./use-range-preview"
 import { PreviewSession } from "./preview-session"
 import { PreviewFeedback } from "./preview-feedback"
 import "./export-preview.css"
 
 const keyboardZoomStep = 25
+const keyboardZoomIn = 1.15
+const keyboardZoomOut = 0.85
 const sliderStep = 5
 const panStep = 32
 const direction = {
@@ -64,11 +67,15 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   const suppressPointerActivation = useRef(false)
   const range = useRangePreview({ viewport, contentKey, enabled: rangeEditor })
   const zoom = rangeEditor ? range.zoom : sessionZoom
-  const setZoom = rangeEditor ? range.setZoom : setSessionZoom
   const showInlineReset = !mobile && !rangeEditor
   const visibleZoom = Math.round(zoom)
   const maximumZoom = rangeEditor ? maximumRangePreviewZoom : maximumPreviewZoom
-  const gestures = usePreviewGestures({ contentKey, zoom, onZoom: setZoom, image, position: rangeEditor ? undefined : position })
+  const gestures = usePreviewGestures({
+    contentKey, zoom, onZoom: setSessionZoom, viewport, image,
+    position: rangeEditor ? undefined : position,
+    wheelZoom: showInlineReset,
+  })
+  const setZoom = rangeEditor ? range.setZoom : gestures.zoomTo
 
   useLayoutEffect(() => {
     drag.current = null
@@ -113,9 +120,17 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
 
   function pan(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return
-    if (mobile && ["+", "=", "-"].includes(event.key)) {
-      const change = event.key === "-" ? -keyboardZoomStep : keyboardZoomStep
-      setZoom(clampPreviewZoom(zoom + change))
+    if (["+", "=", "-"].includes(event.key)) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const zoomOut = event.key === "-"
+      if (mobile) {
+        const change = zoomOut ? -keyboardZoomStep : keyboardZoomStep
+        setZoom(zoom + change)
+      } else {
+        const factor = zoomOut ? keyboardZoomOut : keyboardZoomIn
+        if (rangeEditor) range.setZoom(zoom * factor)
+        else gestures.zoomBy(factor)
+      }
       return
     }
     if (!(event.key in direction)) return
@@ -129,7 +144,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
       range.reset()
       return
     }
-    setZoom(fitZoom)
     gestures.reset()
   }
 

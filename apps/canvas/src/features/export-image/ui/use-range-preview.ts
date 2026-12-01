@@ -3,9 +3,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { listenForPinch, observeKeyboardFocusBounds, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
 import { defaultPreviewZoom } from "../model/export-selection-state"
-import { minimumPreviewZoom } from "./use-preview-gestures"
+import { anchoredOffset, center, clampPreviewZoom, relativeToCenter, wheelZoomFactor, type Point } from "../model/preview-view"
 
-type Point = { x: number; y: number }
 type View = { contentKey: string; zoom: number; offset: Point }
 type SelectionPointer = { control: Element; id: number }
 type RangePreviewOptions = {
@@ -14,31 +13,25 @@ type RangePreviewOptions = {
   enabled: boolean | undefined
 }
 
-const center = { x: 0, y: 0 }
 const initialView = { zoom: defaultPreviewZoom, offset: center }
-const wheelRate = 0.003
 const focusClearance = 4
 const selectionControl = "[data-export-selection-control]"
 export const maximumRangePreviewZoom = 300
 
 function zoomAt(view: View, requestedZoom: number, point: Point): View {
-  const zoom = Math.max(minimumPreviewZoom, Math.min(maximumRangePreviewZoom, requestedZoom))
+  const zoom = clampPreviewZoom(requestedZoom, maximumRangePreviewZoom)
   if (zoom === view.zoom) return view
   const factor = zoom / view.zoom
   return {
     ...view, zoom,
-    offset: {
-      x: point.x + factor * (view.offset.x - point.x),
-      y: point.y + factor * (view.offset.y - point.y),
-    },
+    offset: anchoredOffset(view.offset, factor, point),
   }
 }
 
 function pointFromCenter(event: Event, readBounds: () => DOMRect): Point {
   if (!("clientX" in event) || typeof event.clientX !== "number") return center
   if (!("clientY" in event) || typeof event.clientY !== "number") return center
-  const { x, y, width, height } = readBounds()
-  return { x: event.clientX - (x + width / 2), y: event.clientY - (y + height / 2) }
+  return relativeToCenter({ x: event.clientX, y: event.clientY }, readBounds())
 }
 
 function revealShift(start: number, end: number, visibleStart: number, visibleEnd: number) {
@@ -78,7 +71,7 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       if (browserZoom && event.cancelable) event.preventDefault()
       if (isAdjustingSelection() || (browserZoom && pinch.active)) return
       const unit = wheelUnitInPixels(deltaMode, () => element.clientHeight)
-      zoomBy(Math.exp(-deltaY * unit * wheelRate), pointFromCenter(event, bounds.read))
+      zoomBy(wheelZoomFactor(deltaY * unit), pointFromCenter(event, bounds.read))
     }
     const stopRevealing = observeKeyboardFocusBounds(element, selectionControl, (area, control) => {
       if (isAdjustingSelection()) return
