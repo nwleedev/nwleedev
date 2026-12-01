@@ -1008,6 +1008,10 @@
   }
 }
 
+.editor-inspector-subview:empty {
+  display: none;
+}
+
 .editor-inspector[data-open="false"] {
   display: none;
 }
@@ -1396,10 +1400,6 @@
     .editor-inspector-subview {
       inset-inline: min(var(--inspector-padding), 5cqi);
     }
-  }
-
-  .editor-inspector-subview:empty {
-    display: none;
   }
 
   .editor-inspector:has(.editor-inspector-subview:not(:empty)) .editor-inspector-tabs {

@@ -86,7 +86,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
           </div>
         </Tabs>
       </MemoBackgroundLayout>
-      {mobile && <div ref={setColorSheet} className="editor-inspector-subview" />}
+      <div ref={setColorSheet} className="editor-inspector-subview" />
     </aside>
   )
 }

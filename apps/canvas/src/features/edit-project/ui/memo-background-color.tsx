@@ -16,6 +16,7 @@ import { IconButton, observeSheetViewport } from "@/shared/ui"
 
 import { useMemoBackgroundSave } from "../model/use-memo-background-save"
 import { useMemoBackgroundPlacement } from "./memo-background-layout"
+import { restoreColorTrigger, useColorDialogFocus } from "./use-color-dialog-focus"
 
 import "./memo-background-color.css"
 
@@ -51,6 +52,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
   const placement = useMemoBackgroundPlacement()
   const inSheet = Boolean(placement?.sheet)
   const dialogId = useId()
+  const dialogFocus = useColorDialogFocus(inSheet)
   const trigger = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
   const [open, setOpen] = useState(false)
@@ -64,12 +66,14 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
   useLayoutEffect(() => {
     if (open || !restoreFocus.current) return
     restoreFocus.current = false
-    trigger.current?.focus({ preventScroll: true })
+    if (trigger.current) return restoreColorTrigger(trigger.current)
   }, [open])
 
   function changeOpen(next: boolean) {
-    if (!next) {
-      restoreFocus.current = inSheet
+    if (next) {
+      dialogFocus.clear()
+    } else {
+      restoreFocus.current = inSheet || dialogFocus.hasMoved()
       setDraft(undefined)
       setPreview(undefined)
       setInvalid(false)
@@ -112,17 +116,17 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
           <span>{displayedColor}</span>
           <ChevronRight aria-hidden="true" />
         </Button>
-          <Dialog className="memo-color-dialog" id={inSheet ? dialogId : undefined} aria-label={title} data-in-sheet={inSheet}
+          <Dialog ref={dialogFocus.bind} className="memo-color-dialog" id={inSheet ? dialogId : undefined} aria-label={title} data-in-sheet={inSheet}
             render={inSheet ? (props) => <section {...props} onKeyDownCapture={handleSheetKeyDown} /> : undefined}>
             <header className="memo-color-heading">
-              <IconButton aria-label="메모 배경색 닫기" autoFocus onPress={() => changeOpen(false)}>
+              <IconButton aria-label="메모 배경색 닫기" onPress={() => changeOpen(false)}>
                 <ArrowLeft aria-hidden="true" />
               </IconButton>
               <h2>{title}</h2>
             </header>
             <ColorSwatchPicker className="memo-color-swatches" aria-label="배경색 견본" layout="grid"
               value={displayedColor} onChange={(color) => applyColor(color.toString("hex").toUpperCase())}>
-              {swatches.map(({ name, hex }) => <ColorSwatchPickerItem key={hex} color={hex} aria-label={name}>
+              {swatches.map(({ name, hex }) => <ColorSwatchPickerItem key={hex} color={hex} aria-label={name} data-swatch={hex}>
                 <ColorSwatch />
                 <Check className="memo-color-selected" aria-hidden="true" />
               </ColorSwatchPickerItem>)}
