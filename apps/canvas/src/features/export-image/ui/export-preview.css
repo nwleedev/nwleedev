@@ -179,7 +179,6 @@
 :is(.image-export-modal, .export-range-dialog) .export-preview-actions {
   --preview-action-inset: 0.375rem;
   --preview-action-ink: #2e2229;
-  --preview-action-highlight: rgb(132 87 107 / 12%);
   --preview-action-shadow: 0 2px 7px rgb(36 23 34 / 14%);
 }
 
@@ -194,7 +193,7 @@
 }
 
 :is(.image-export-modal, .export-range-dialog) .export-preview-icon:is([data-hovered], [data-pressed]) {
-  background: var(--preview-action-highlight);
+  background: var(--control-hover-tint);
 }
 
 :is(.image-export-modal, .export-range-dialog) .export-preview-icon:focus-visible {

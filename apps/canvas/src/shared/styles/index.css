@@ -37,6 +37,7 @@
   --control-primary-weight: 680;
   --control-primary-stroke: 1.75;
   --control-touch: 44px;
+  --control-hover-tint: rgb(132 87 107 / 12%);
   --control-primary-radius: 7px;
   --control-radius: 8px;
   --preview-radius: 12px;

@@ -34,11 +34,7 @@
 }
 
 .memo-background-color-trigger[data-hovered] {
-  background: var(--work-surface);
-}
-
-.memo-background-color-trigger[aria-expanded="true"] {
-  background: var(--placeholder);
+  background: var(--control-hover-tint);
 }
 
 .memo-background-color-label {

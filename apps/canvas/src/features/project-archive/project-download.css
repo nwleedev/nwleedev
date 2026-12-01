@@ -67,7 +67,7 @@
 }
 
 .project-download-menu [role="menuitem"][data-hovered] {
-  background: rgb(132 87 107 / 12%);
+  background: var(--control-hover-tint);
 }
 
 .project-download-menu [role="menuitem"][data-focus-visible] {
