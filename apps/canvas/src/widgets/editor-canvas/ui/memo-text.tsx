@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { Text } from "react-konva"
 
-import { layoutMemoLines, type Rect } from "@/entities/project"
+import { layoutMemoLines, memoLineCapacity, type Rect } from "@/entities/project"
 
 import type { CanvasPaint } from "./canvas-paint"
 
@@ -29,12 +29,13 @@ function getMeasurement() {
 export function MemoText({ rect, body, hint, fontSize, typography, fill }: MemoTextProps) {
   const { x, y, width, height } = rect
   const { fontFamily, lineHeightRatio } = typography
+  const maxLines = memoLineCapacity(height, fontSize, lineHeightRatio)
   const text = useMemo(() => {
     if (hint) return undefined
     const context = getMeasurement()
-    return context && layoutMemoLines(context, body, { width, height }, { fontFamily, fontSize, lineHeightRatio })
+    return context && layoutMemoLines(context, body, { width, maxLines }, { fontFamily, fontSize, lineHeightRatio })
       .lines.join("\n")
-  }, [body, hint, width, height, fontFamily, fontSize, lineHeightRatio])
+  }, [body, hint, width, maxLines, fontFamily, fontSize, lineHeightRatio])
 
   return <Text x={x} y={y} width={width} height={height}
     text={text ?? body} wrap={text == null ? "word" : "none"}

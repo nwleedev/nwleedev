@@ -1,9 +1,8 @@
 import { LineBreaker } from "linebreak"
 
-import type { Size } from "./geometry"
-
 type TextMeasurement = Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">
 type MemoTextStyle = { fontFamily: string; fontSize: number; lineHeightRatio: number }
+type MemoLineArea = { width: number; maxLines: number }
 
 const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined
 const breakSpace = /^[ \t]$/u
@@ -51,17 +50,24 @@ function* memoLines(context: TextMeasurement, body: string, width: number) {
   for (const paragraph of body.split(explicitLineBreak)) yield* wrapParagraph(context, paragraph, width)
 }
 
+function memoLineHeight(fontSize: number, lineHeightRatio: number) {
+  const ratio = Number.isFinite(lineHeightRatio) && lineHeightRatio > 0 ? lineHeightRatio : 1
+  return fontSize * ratio
+}
+
+export function memoLineCapacity(height: number, fontSize: number, lineHeightRatio: number) {
+  return Math.floor(height / memoLineHeight(fontSize, lineHeightRatio))
+}
+
 export function layoutMemoLines(
   context: TextMeasurement,
   body: string,
-  { width, height }: Size,
+  { width, maxLines }: MemoLineArea,
   { fontFamily, fontSize, lineHeightRatio }: MemoTextStyle,
 ) {
-  const ratio = Number.isFinite(lineHeightRatio) && lineHeightRatio > 0 ? lineHeightRatio : 1
-  const lineHeight = fontSize * ratio
+  const lineHeight = memoLineHeight(fontSize, lineHeightRatio)
   const font = `${fontSize}px ${fontFamily}`
   context.font = font
-  const maxLines = Math.floor(height / lineHeight)
   const lines: string[] = []
   if (width > 0) {
     for (const line of memoLines(context, body, width)) {

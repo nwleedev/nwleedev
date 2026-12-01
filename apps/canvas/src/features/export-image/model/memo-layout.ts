@@ -1,4 +1,4 @@
-import { defaultMemoFontSize, layoutMemoLines, memoTextRect, type Rect } from "@/entities/project"
+import { defaultMemoFontSize, layoutMemoLines, memoLineCapacity, memoTextRect, type Rect } from "@/entities/project"
 import { overlapsOutput } from "@/shared/export"
 
 import { selectionOverlap } from "./selection-mask"
@@ -28,7 +28,8 @@ export function layoutMemo(
   const lineHeightRatio = typography?.lineHeightRatio ?? 1
   const fontFamily = typography?.fontFamily || "Arial, sans-serif"
   const body = format === "svg" ? svgMemoBody(memo.body) : memo.body
-  const layout = layoutMemoLines(context, body, textBox, { fontFamily, fontSize, lineHeightRatio })
+  const maxLines = memoLineCapacity(textBox.height, fontSize, lineHeightRatio)
+  const layout = layoutMemoLines(context, body, { width: textBox.width, maxLines }, { fontFamily, fontSize, lineHeightRatio })
   return { textBox, fontFamily, fontSize, ...layout }
 }
 
