@@ -15,6 +15,14 @@
   transition: transform 180ms ease;
 }
 
+.image-export-modal[data-page-zoomed] {
+  --offcanvas-viewport-height: var(--sheet-viewport);
+  inset-block: var(--sheet-viewport-top) auto;
+  right: max(0px, calc(100vw - var(--sheet-viewport-left) - var(--sheet-viewport-width)));
+  inline-size: min(var(--export-panel-width), var(--sheet-viewport-width));
+  block-size: var(--offcanvas-viewport-height);
+}
+
 .image-export-modal[data-entering],
 .image-export-modal[data-exiting] {
   transform: translateX(100%);
@@ -68,6 +76,10 @@
 .image-export-separator:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+.image-export-separator[aria-disabled="true"] {
+  display: none;
 }
 
 .image-export-panel {
@@ -160,7 +172,7 @@
 }
 
 .image-export-modal .export-preview-frame {
-  --offcanvas-preview-height: clamp(6.75rem, 23dvh, 11.375rem);
+  --offcanvas-preview-height: clamp(6.75rem, calc(var(--offcanvas-viewport-height, 100dvh) * 0.23), 11.375rem);
   block-size: var(--offcanvas-preview-height);
 }
 

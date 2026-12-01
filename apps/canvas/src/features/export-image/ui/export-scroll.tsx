@@ -28,7 +28,8 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
       preview.style.transform = `translateY(${-body.scrollTop}px)`
     }
 
-    const stopRevealing = observeKeyboardFocusBounds(layout, ".image-export-preview-host *", (area, control) => {
+    const focusableContent = ".image-export-preview-host *, .image-export-scroll *"
+    const stopRevealing = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
       const top = control.top - area.top
       const bottom = control.bottom - area.bottom
       const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
