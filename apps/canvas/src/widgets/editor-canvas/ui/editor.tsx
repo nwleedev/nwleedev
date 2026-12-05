@@ -139,6 +139,7 @@ export function Editor({ document }: EditorProps) {
                 canvasArea={canvasArea}
                 mobile={mobile}
                 exportOpen={output.active}
+                viewportGesturesEnabled={!mobileInspectorOpen || inspector.expanded}
                 topOverlay={header}
                 dock={dock}
                 inspectorPanel={inspectorPanel}
@@ -205,9 +206,7 @@ export function Editor({ document }: EditorProps) {
                 onExpandedChange={inspector.setExpanded}
                 closeRef={inspector.closeButton}
                 close={inspector.close}
-              >
-                {!inspector.expanded && mobileInspectorOpen && <div ref={setZoomHost} />}
-              </Inspector>
+              />
             </SelectedObjectContext>
           </GeometryRevision>
         </Activity>

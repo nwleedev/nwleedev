@@ -13,6 +13,7 @@ type PreviewGestures = {
   image: RefObject<HTMLDivElement | null>
   wheelZoom: boolean
   position?: RefObject<PreviewPosition | null>
+  enabled: boolean
 }
 
 const minimumPinchDistance = 1
@@ -45,7 +46,7 @@ function showPosition(image: HTMLDivElement | null, { x, y }: Point) {
   image?.style.setProperty("--preview-offset", `${x}px ${y}px`)
 }
 
-export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, position, wheelZoom }: PreviewGestures) {
+export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, position, wheelZoom, enabled }: PreviewGestures) {
   const contacts = useRef(new Map<number, Point>())
   const pinch = useRef<Pinch>(null)
   const pendingPinch = useRef<PinchUpdate>(null)
@@ -138,7 +139,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
   }, [viewport, wheelZoom])
 
   function start(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || contacts.current.size >= maximumContacts) return
+    if (event.button !== 0 || contacts.current.size >= maximumContacts || !enabled) return
     contacts.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (contacts.current.size === maximumContacts) {
       const surface = event.currentTarget

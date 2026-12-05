@@ -1406,6 +1406,14 @@
     .editor-inspector-tabs .editor-inspector-body {
       overflow: visible;
     }
+
+    .editor-inspector[data-mobile="true"][data-expanded="false"] .editor-inspector-tabs {
+      overflow-y: hidden;
+    }
+
+    .editor-inspector[data-mobile="true"][data-expanded="false"] .editor-inspector-tabs .editor-inspector-body {
+      overflow: visible;
+    }
   }
 
   @container zoomed-inspector (5rem <= height < 9rem) {
@@ -1495,6 +1503,11 @@
   .editor-inspector-body {
     --control-inline-end-gutter: var(--inspector-padding);
     padding: 14px var(--inspector-padding) max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  .editor-inspector[data-mobile="true"][data-expanded="false"] .editor-inspector-body {
+    overflow-y: hidden;
+    touch-action: pan-x;
   }
 
   .editor-inspector .memo-attachment-settings .control-switch {

@@ -1,5 +1,5 @@
 import { Crop, RotateCcw } from "lucide-react"
-import { memo, use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { memo, use, useContext, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { PercentSlider, IconButton } from "@/shared/ui"
@@ -12,6 +12,7 @@ import { usePreviewGestures } from "./use-preview-gestures"
 import { maximumRangePreviewZoom, useRangePreview } from "./use-range-preview"
 import { PreviewSession } from "./preview-session"
 import { PreviewFeedback } from "./preview-feedback"
+import { ExportSheetExpansion } from "./export-sheet-expansion"
 import "./export-preview.css"
 
 const keyboardZoomStep = 25
@@ -45,12 +46,13 @@ type ExportPreviewProps = {
 type PreviewZoomProps = {
   value: number
   maximum: number
+  disabled: boolean
   onChange: (value: number) => void
 }
 
-const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: PreviewZoomProps) {
+const PreviewZoom = memo(function PreviewZoom({ value, maximum, disabled, onChange }: PreviewZoomProps) {
   return (
-    <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximum}
+    <PercentSlider label="미리보기 배율" hideValue minValue={minimumPreviewZoom} maxValue={maximum} isDisabled={disabled}
       step={sliderStep} value={value} onChange={onChange}>
       <output aria-label="현재 미리보기 배율">{value}%</output>
     </PercentSlider>
@@ -58,8 +60,10 @@ const PreviewZoom = memo(function PreviewZoom({ value, maximum, onChange }: Prev
 })
 
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
+  const sheetExpanded = useContext(ExportSheetExpansion)
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
+  const zoomEnabled = !mobile || sheetExpanded
   const { contentKey, zoom: sessionZoom, setZoom: setSessionZoom, position, focus } = session
   const { bindPreview, resetButton } = usePreviewFocus(rangeEditor ? undefined : focus)
   const viewport = useRef<HTMLDivElement>(null)
@@ -77,6 +81,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     contentKey, zoom, onZoom: setSessionZoom, viewport, image,
     position: rangeEditor ? undefined : position,
     wheelZoom: showInlineReset,
+    enabled: zoomEnabled,
   })
   const setZoom = rangeEditor ? range.setZoom : gestures.zoomTo
 
@@ -123,6 +128,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
 
   function pan(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return
+    if (!zoomEnabled) return
     if (["+", "=", "-"].includes(event.key)) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const zoomOut = event.key === "-"
@@ -143,6 +149,7 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   }
 
   function fit() {
+    if (!zoomEnabled) return
     gestures.reset()
   }
 
@@ -153,7 +160,8 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
 
   return <div ref={bindPreview} className="export-preview">
     <div ref={mobileNavigation} className="export-preview-navigation" role={mobile ? "region" : undefined}
-      aria-label={mobile ? previewLabel : undefined} tabIndex={mobile ? 0 : undefined} onKeyDown={mobile ? pan : undefined}>
+      aria-label={mobile ? previewLabel : undefined}
+      tabIndex={mobile && zoomEnabled ? 0 : undefined} onKeyDown={mobile && zoomEnabled ? pan : undefined}>
       <div className="export-preview-frame">
         <div ref={viewport} className="export-preview-viewport" role={mobile ? undefined : "region"}
           aria-label={mobile ? undefined : previewLabel} tabIndex={mobile ? undefined : 0} data-format={format} data-zoomed={zoom > fitZoom} data-range-click={Boolean(onOpenRange)} data-mobile={mobile}
@@ -192,14 +200,14 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
             <Crop aria-hidden="true" />
           </IconButton>}
           {mobile && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
-            aria-label="미리보기 초기화" onPress={fit}>
+            aria-label="미리보기 초기화" isDisabled={!zoomEnabled} onPress={fit}>
             <RotateCcw aria-hidden="true" />
           </IconButton>}
         </div>}
       </div>
     </div>
     <div className="export-preview-tools">
-      <PreviewZoom value={visibleZoom} maximum={maximumZoom} onChange={setZoom} />
+      <PreviewZoom value={visibleZoom} maximum={maximumZoom} disabled={!zoomEnabled} onChange={setZoom} />
       {showInlineReset && <TooltipTrigger>
         <IconButton ref={resetButton} type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
           <RotateCcw aria-hidden="true" />

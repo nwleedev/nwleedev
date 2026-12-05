@@ -1,5 +1,5 @@
 import type { Selection } from "./selection"
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 import type { Rect } from "@/entities/project"
 import { listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
@@ -45,7 +45,7 @@ function scaled(current: Viewport, point: Point, factor: number) {
 }
 
 export function useViewport(selected: Selection | undefined, select: (target: Selection | undefined) => void,
-  stageReady: boolean, shortcutsEnabled: boolean, onMemoTap?: (memoId: string) => void) {
+  stageReady: boolean, shortcutsEnabled: boolean, onMemoTap?: (memoId: string) => void, viewportGesturesEnabled = true) {
   const stage = useRef<Konva.Stage>(null)
   const contacts = useRef(new Map<number, Contact>())
   const pointerBounds = useRef<ReturnType<typeof trackBounds>>(null)
@@ -56,6 +56,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const [view, setView] = useState<Viewport>(initialViewport)
   const [hand, setHand] = useState(false)
   const dragCancelled = useCallback(() => cancelled.current, [])
+  const readViewportGesturesEnabled = useEffectEvent(() => viewportGesturesEnabled)
 
   useEffect(() => {
     if (!shortcutsEnabled) return
@@ -86,6 +87,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const active = contacts.current
     const surface = canvas.container()
     const listener = listenForPinch(surface, (factor, event, readBounds) => {
+      if (!readViewportGesturesEnabled()) return
       const rect = readBounds()
       const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
       const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
@@ -172,7 +174,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     contact.moved ||= distance(contact.origin, point) >= contact.tapDistance
     if (active.size === 2) {
       const other = [...active.entries()].find(([id]) => id !== event.pointerId)?.[1]
-      if (!other) return
+      if (!other || !viewportGesturesEnabled) return
       const before = center(previous, other.point)
       const after = center(point, other.point)
       const span = distance(previous, other.point)
@@ -181,7 +183,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
         const zoomed = scaled(current, before, factor)
         return { ...zoomed, x: zoomed.x + (after.x - before.x), y: zoomed.y + (after.y - before.y) }
       })
-    } else if (active.size === 1 && (contact.pan || cancelled.current)) {
+    } else if (active.size === 1 && (contact.pan || cancelled.current) && viewportGesturesEnabled) {
       setView((current) => ({ ...current, x: current.x + (point.x - previous.x), y: current.y + (point.y - previous.y) }))
     }
   }
@@ -219,6 +221,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function wheel(event: WheelEvent) {
+    if (!viewportGesturesEnabled) return
     const browserZoom = event.ctrlKey || event.metaKey
     if (browserZoom && event.cancelable) event.preventDefault()
     if (browserZoom && pinch.current?.active) return
@@ -241,12 +244,14 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }
 
   function zoom(inward: boolean) {
+    if (!viewportGesturesEnabled) return
     const point = canvasCenter()
     if (!point) return
     setView((current) => zoomTo(current, point, current.scale * (inward ? zoomStep : 1 / zoomStep)))
   }
 
   const fit = useCallback((readTarget: () => FitTarget | undefined) => {
+    if (!viewportGesturesEnabled) return
     const bounds = sceneBounds(stage.current)
     if (!stage.current || !bounds?.width || !bounds.height) {
       setView(initialViewport)
@@ -254,7 +259,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     }
     const target = readTarget()
     if (target) setView(fitViewport(bounds, target.area, target.panel))
-  }, [])
+  }, [viewportGesturesEnabled])
 
   return {
     stage, view, hand, setHand, down, move, end, wheel, zoom, fit,

@@ -266,13 +266,32 @@ async function chooseSort(page: Page, name: string) {
 }
 
 async function expectMobileSheetHeightTransition(dialog: Locator, expandName: string, collapseName: string,
-  content: Locator) {
+  content: Locator, expandFromContent = false) {
   const surface = dialog.locator("..")
   const resting = await surface.boundingBox()
   const contentAtRest = await content.boundingBox()
   assert.ok(resting && contentAtRest)
   const expand = dialog.getByRole("button", { name: expandName, exact: true })
-  await expand.click()
+  if (expandFromContent) {
+    const page = dialog.page()
+    const input = await page.context().newCDPSession(page)
+    const { x, y } = {
+      x: contentAtRest.x + contentAtRest.width / 2,
+      y: contentAtRest.y + contentAtRest.height / 2,
+    }
+    const travel = resting.height / 3
+    try {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+      for (const fraction of [0.25, 0.5, 0.75, 1]) {
+        await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - travel * fraction }] })
+      }
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    } finally {
+      await input.detach()
+    }
+  } else {
+    await expand.click()
+  }
   const collapse = dialog.getByRole("button", { name: collapseName, exact: true })
   await collapse.waitFor()
   await dialog.page().waitForFunction(({ element, height }) =>
@@ -897,7 +916,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()
     await expectMobileSheetHeightTransition(dialog, "프로젝트 불러오기 시트 전체 화면으로 펼치기",
-      "프로젝트 불러오기 시트 접기", dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }))
+      "프로젝트 불러오기 시트 접기", dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }), true)
     await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
     await page.waitForURL("**/projects/*")
     const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""

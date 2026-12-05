@@ -36,7 +36,7 @@
   cursor: zoom-in;
 }
 
-.export-preview-navigation:not([tabindex]) {
+.export-preview-navigation:not([role]) {
   display: contents;
 }
 

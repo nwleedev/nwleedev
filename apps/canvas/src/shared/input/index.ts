@@ -1,7 +1,7 @@
 import { trackBounds } from "./track-bounds"
 
 export { trackBounds }
-export { observeKeyboardFocusBounds, revealActiveControl, revealControl } from "./focus-bounds"
+export { observeKeyboardFocusBounds, observeViewportFocus, revealActiveControl, revealControl } from "./focus-bounds"
 
 const pixelsPerWheelLine = 16
 

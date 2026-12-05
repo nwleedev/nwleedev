@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
-import { observeKeyboardFocusBounds, revealActiveControl, revealControl, wheelUnitInPixels } from "@/shared/input"
+import {
+  observeKeyboardFocusBounds, observeViewportFocus, revealActiveControl, revealControl, wheelUnitInPixels,
+} from "@/shared/input"
 
 type ExportScrollProps = {
   mobile: boolean
@@ -18,7 +20,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     const layout = frame.current
     const body = scroller.current
     if (!layout || hidden || !body) return
-    if (mobile) return observeMobileScroll(body)
+    if (mobile) return observeMobileScroll(body, layout)
 
     const slot = previewSpace.current
     const preview = previewHost.current
@@ -82,12 +84,18 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   </div>
 }
 
-function observeMobileScroll(body: HTMLDivElement) {
+function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement) {
   const end = new IntersectionObserver(([entry]) => {
     body.toggleAttribute("data-more-below", !entry.isIntersecting)
   }, { root: body })
   const marker = body.querySelector(".image-export-scroll-end")
   if (marker) end.observe(marker)
+
+  const focusableContent = ".image-export-scroll *"
+  const stopRevealing = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
+    revealControl(body, area, control)
+  })
+  const stopViewportFocus = observeViewportFocus(body, () => revealActiveControl(body, layout, focusableContent))
 
   let release = 0
   const restorePointerScroll = () => {
@@ -107,6 +115,8 @@ function observeMobileScroll(body: HTMLDivElement) {
   body.addEventListener("focusout", restorePointerScroll)
   return () => {
     end.disconnect()
+    stopRevealing()
+    stopViewportFocus?.()
     body.removeAttribute("data-more-below")
     body.removeEventListener("keydown", isolatePreviewKeys, true)
     body.removeEventListener("focusout", restorePointerScroll)

@@ -104,6 +104,11 @@
   container: export-body / inline-size;
 }
 
+.export-bottom-sheet-modal[data-expanded="false"] .image-export-scroll:not([hidden]) {
+  overflow-y: hidden;
+  touch-action: pan-x;
+}
+
 .export-bottom-sheet-dialog .image-export-scroll[data-preview-navigation] {
   overflow-y: hidden;
 }

@@ -4,8 +4,8 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/T
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
-import { revealActiveControl } from "@/shared/input"
-import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
+import { observeViewportFocus, revealActiveControl } from "@/shared/input"
+import { canStartSheetBodyGesture, IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -20,7 +20,6 @@ type InspectorProps = {
   close: () => void
   closeRef: Ref<HTMLButtonElement>
   panelRef: RefObject<HTMLElement | null>
-  children?: ReactNode
 }
 
 type InspectorGroupProps = {
@@ -32,9 +31,16 @@ type InspectorGroupProps = {
 
 type SelectionSummaryProps = { asset: Asset }
 
-type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef" | "children">
+type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef">
 
-export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef, children }: InspectorProps) {
+function revealFocusedControl(body: HTMLDivElement) {
+  if (!body.contains(body.ownerDocument.activeElement)) return
+  const scrollsOutsideBody = getComputedStyle(body).overflowY === "visible"
+  const scroller = scrollsOutsideBody ? (body.parentElement ?? body) : body
+  return revealActiveControl(scroller, scroller)
+}
+
+export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
@@ -43,17 +49,21 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   useLayoutEffect(() => {
     const body = tabBody.current
     if (!open || !body) return
-    if (!body.contains(body.ownerDocument.activeElement)) return
-    const scrollsOutsideBody = getComputedStyle(body).overflowY === "visible"
-    const scroller = scrollsOutsideBody ? (body.parentElement ?? body) : body
-    return revealActiveControl(scroller, scroller)
+    return revealFocusedControl(body)
+  }, [mobile, open])
+
+  useLayoutEffect(() => {
+    const body = tabBody.current
+    if (!mobile || !open || !body) return
+    return observeViewportFocus(body, () => revealFocusedControl(body))
   }, [mobile, open])
 
   return (
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
       data-open={open} data-mobile={mobile} data-expanded={expanded} data-viewport-sheet={mobile ? "" : undefined}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
-        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" onDismiss={close} />}
+        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" onDismiss={close}
+        onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".editor-inspector-body")} />}
       <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
         <Tabs className="editor-inspector-tabs" selectedKey={section}
           onSelectionChange={(key) => {
@@ -62,7 +72,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
             tabBody.current?.scrollTo({ top: 0, behavior: "instant" })
             setSection(key)
           }}>
-          <InspectorHeading close={close} closeRef={closeRef}>{children}</InspectorHeading>
+          <InspectorHeading close={close} closeRef={closeRef} />
           <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
             <Tab id="image">이미지</Tab>
             <Tab id="memo">메모</Tab>
@@ -92,12 +102,11 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   )
 }
 
-function InspectorHeading({ close, closeRef, children }: InspectorHeadingProps) {
+function InspectorHeading({ close, closeRef }: InspectorHeadingProps) {
   const { original } = useSelectedObject()
   return <header className="panel-heading editor-inspector-heading">
     {original && <SelectionSummary key={original.id} asset={original} />}
     <div className="editor-inspector-actions">
-      {children}
       <IconButton ref={closeRef} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={close}>
         <X aria-hidden="true" />
       </IconButton>

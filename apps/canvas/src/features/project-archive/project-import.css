@@ -199,6 +199,7 @@
   block-size: 100%;
   min-block-size: 0;
   max-block-size: 100%;
+  overflow: clip;
 }
 
 [data-mobile="true"] .project-import-body {
@@ -206,6 +207,11 @@
   grid-template-rows: none;
   gap: 0.625rem;
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+}
+
+[data-mobile="true"] .project-import[data-expanded="false"] .project-import-body {
+  overflow-y: hidden;
+  touch-action: pan-x;
 }
 
 [data-mobile="true"] :is(.project-import-filename, .project-import-preview, .project-import-status) {

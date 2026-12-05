@@ -5,9 +5,10 @@ import {
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 
-import { observeSheetViewport, SheetHandle } from "@/shared/ui"
+import { canStartSheetBodyGesture, observeSheetViewport, SheetHandle } from "@/shared/ui"
 
 import { resizePanelWidth } from "../model/panel-width"
+import { ExportSheetExpansion } from "./export-sheet-expansion"
 import { usePanelDismissal } from "./use-panel-dismissal"
 import "./export-bottom-sheet.css"
 import "./export-offcanvas.css"
@@ -138,9 +139,10 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
           ) : (
             <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
               expandLabel="내보내기 시트 전체 화면으로 펼치기" collapseLabel="내보내기 시트 접기"
-              onDismiss={() => onOpenChange(false)} />
+              onDismiss={() => onOpenChange(false)}
+              onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".image-export-scroll", ".export-preview")} />
           )}
-          {children}
+          <ExportSheetExpansion value={!desktop && expanded}>{children}</ExportSheetExpansion>
         </Dialog>
       </Modal>
     </ModalOverlay>

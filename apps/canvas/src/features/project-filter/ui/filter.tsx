@@ -3,11 +3,12 @@ import { Button } from "react-aria-components/Button"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
+import { ModalOverlay } from "react-aria-components/Modal"
 import { Popover } from "react-aria-components/Popover"
-import { useCallback, useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { Choice, LabeledTextField, observeSheetViewport, SheetHandle, useMobileLayout } from "@/shared/ui"
+import { canStartSheetBodyGesture, Choice, LabeledTextField, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -24,7 +25,8 @@ type ProjectFilterProps = {
   triggerRef: Ref<HTMLButtonElement>
 }
 
-type FilterFormProps = Omit<ProjectFilterProps, "triggerRef"> & { mobile: boolean; close: () => void }
+type FilterCriteriaProps = Omit<ProjectFilterProps, "triggerRef">
+type FilterFormProps = FilterCriteriaProps & { mobile: boolean; close: () => void }
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   const [draft, setDraft] = useState(applied)
@@ -71,27 +73,27 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
   )
 }
 
+function FilterSheet({ applied, onApply }: FilterCriteriaProps) {
+  const [expanded, setExpanded] = useState(false)
+  const sheet = useRef<HTMLDivElement>(null)
+  return (
+    <ViewportSheet sheetRef={sheet} className="project-filter draggable-sheet" expanded={expanded}>
+      <Dialog className="project-filter-dialog">
+        {({ close }) => <>
+          <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
+            expandLabel="필터 시트 전체 화면으로 펼치기" collapseLabel="필터 시트 접기" onDismiss={close}
+            onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".project-filter-form")} />
+          <FilterForm applied={applied} onApply={onApply} mobile close={close} />
+        </>}
+      </Dialog>
+    </ViewportSheet>
+  )
+}
+
 export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterProps) {
   const statusId = useId()
   const mobile = useMobileLayout()
-  const [surface, setSurface] = useState<HTMLElement | null>(null)
-  const [expanded, setExpanded] = useState(false)
-  const sheet = useRef<HTMLElement>(null)
   const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
-  const bindSurface = useCallback((element: HTMLElement | null) => {
-    sheet.current = element
-    setSurface(element)
-    if (!element) setExpanded(false)
-  }, [])
-
-  function closeFilter(close: () => void) {
-    setExpanded(false)
-    close()
-  }
-
-  useLayoutEffect(() => {
-    if (mobile) return observeSheetViewport(surface)
-  }, [mobile, surface])
 
   return (
     <DialogTrigger>
@@ -104,21 +106,17 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
           <span id={statusId} hidden>프로젝트 필터 적용됨</span>
         </>}
       </Button>
-      <Popover ref={bindSurface} className="project-filter draggable-sheet" placement="bottom end"
-        data-expanded={mobile ? expanded : undefined} data-viewport-sheet={mobile ? "" : undefined}
-        onOpenChange={(open) => {
-          if (!open) setExpanded(false)
-        }} shouldCloseOnInteractOutside={() => !mobile}>
-        <Dialog className="project-filter-dialog">
-          {({ close }) => <>
-            {mobile && <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
-              expandLabel="필터 시트 전체 화면으로 펼치기" collapseLabel="필터 시트 접기"
-              onDismiss={() => closeFilter(close)} />}
-            <FilterForm applied={applied} onApply={onApply} mobile={mobile}
-              close={() => closeFilter(close)} />
-          </>}
-        </Dialog>
-      </Popover>
+      {mobile ? (
+        <ModalOverlay className="project-filter-overlay">
+          <FilterSheet applied={applied} onApply={onApply} />
+        </ModalOverlay>
+      ) : (
+        <Popover className="project-filter" placement="bottom end">
+          <Dialog className="project-filter-dialog">
+            {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={false} close={close} />}
+          </Dialog>
+        </Popover>
+      )}
     </DialogTrigger>
   )
 }

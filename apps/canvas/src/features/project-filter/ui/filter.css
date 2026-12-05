@@ -138,24 +138,27 @@
   background: var(--accent-solid-hover);
 }
 
+.project-filter-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: rgb(31 21 20 / 61%);
+}
+
 .project-filter[data-viewport-sheet] {
   --sheet-handle-size: 25px;
   --sheet-resting-height: min(326px, calc(var(--sheet-available-height) - max(var(--space-3), env(safe-area-inset-top))));
-  position: fixed !important;
-  inset: auto auto var(--sheet-bottom-inset) var(--sheet-viewport-left, 0px) !important;
   display: grid;
   block-size: var(--sheet-height);
-  max-block-size: calc(var(--sheet-viewport, 100dvb) - max(var(--space-3), env(safe-area-inset-top))) !important;
+  max-block-size: var(--sheet-available-height);
   padding-block: 0 max(var(--space-4), env(safe-area-inset-bottom));
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   border-start-start-radius: 0.9375rem;
   border-start-end-radius: 0.9375rem;
-  box-shadow: 0 0 0 100vmax rgb(31 21 20 / 61%);
   overflow: clip;
 }
 
 .project-filter[data-viewport-sheet][data-expanded="true"] {
-  max-block-size: var(--sheet-available-height) !important;
   border-radius: 0;
 }
 
@@ -177,6 +180,11 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   gap: var(--space-4);
+}
+
+.project-filter[data-viewport-sheet][data-expanded="false"] .project-filter-form {
+  overflow-y: hidden;
+  touch-action: pan-x;
 }
 
 .project-filter[data-viewport-sheet] .project-filter-fields {

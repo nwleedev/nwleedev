@@ -25,6 +25,7 @@ type CanvasStageProps = {
   canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
   exportOpen: boolean
+  viewportGesturesEnabled: boolean
   zoomHost: HTMLDivElement | null
   modeHost: HTMLDivElement | null
   topOverlay: RefObject<HTMLElement | null>
@@ -113,7 +114,7 @@ const CanvasObjects = memo(function CanvasObjects({
   )
 })
 
-export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, onDeletePlacement, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewportGesturesEnabled, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, onDeletePlacement, children }: PropsWithChildren<CanvasStageProps>) {
   const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
@@ -125,7 +126,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
     setMemoEditing({ id, viewport: mobile ? readMemoViewport() : undefined })
   }, [mobile])
   const tapMemo = mobile && !cropping && !exportOpen ? editMemo : undefined
-  const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo)
+  const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo, viewportGesturesEnabled)
   const assets = useMemo(() => new Map(document.assets.map((asset) => [asset.id, asset])), [document.assets])
   const memos = useMemo(
     () => new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])),

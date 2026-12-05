@@ -54,3 +54,39 @@ export function revealActiveControl(body: HTMLElement, root: HTMLElement, select
   observer.observe(control)
   return () => observer.disconnect()
 }
+
+export function observeViewportFocus(surface: HTMLElement, reveal: () => (() => void) | undefined) {
+  const viewport = window.visualViewport
+  if (!viewport) return
+
+  let height = viewport.height
+  let frame = 0
+  let stopRevealing: (() => void) | undefined
+  function scheduleReveal() {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => {
+      stopRevealing?.()
+      stopRevealing = reveal()
+    })
+  }
+
+  const size = new ResizeObserver(scheduleReveal)
+  const onResize = () => {
+    const nextHeight = viewport.height
+    if (nextHeight < height) {
+      size.observe(surface)
+      scheduleReveal()
+    } else if (nextHeight > height) {
+      size.disconnect()
+    }
+    height = nextHeight
+  }
+
+  viewport.addEventListener("resize", onResize, { passive: true })
+  return () => {
+    size.disconnect()
+    viewport.removeEventListener("resize", onResize)
+    cancelAnimationFrame(frame)
+    stopRevealing?.()
+  }
+}

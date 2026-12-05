@@ -5,7 +5,7 @@ import { ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
 import { useRef, useState } from "react"
 
-import { FilePicker, IconButton, ImageThumbnail, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
+import { canStartSheetBodyGesture, FilePicker, IconButton, ImageThumbnail, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
@@ -59,7 +59,8 @@ export function ProjectImport() {
           <Dialog ref={dialog} className="project-import-dialog">
             {mobile && <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
               expandLabel="프로젝트 불러오기 시트 전체 화면으로 펼치기" collapseLabel="프로젝트 불러오기 시트 접기"
-              onDismiss={close} disabled={saving} />}
+              onDismiss={close} disabled={saving}
+              onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".project-import-body")} />}
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
               <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
