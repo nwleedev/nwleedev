@@ -26,8 +26,6 @@
   --range-height-limit: calc(var(--range-viewport-height) - 2 * var(--range-edge-gap));
   --range-minimum-height: 16rem;
   --range-ink: #2e2229;
-  --range-reset-surface: #f5e2e6;
-  --range-reset-ink: #7b2541;
   inline-size: max(calc(var(--range-viewport-width) / 2),
     min(32rem, calc(var(--range-viewport-width) - 2 * var(--range-edge-gap))));
   block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)),
@@ -74,39 +72,25 @@
   word-break: keep-all;
 }
 
-.export-range-reset,
-.export-range-actions button {
+.export-range-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--control-primary-gap);
+  inline-size: var(--control-desktop);
+  min-inline-size: var(--control-desktop);
+  block-size: var(--control-desktop);
   min-block-size: var(--control-desktop);
-  padding: 0 var(--space-2);
+  padding: 0;
   border: 0;
   border-radius: var(--control-primary-radius);
   background: transparent;
   color: inherit;
-  font-size: 0.75rem;
-  font-weight: var(--control-primary-weight);
-  white-space: nowrap;
 }
 
-.export-range-reset {
+.export-range-action svg {
   flex: none;
-  max-inline-size: 100%;
-  background: var(--range-reset-surface);
-  color: var(--range-reset-ink);
-  white-space: normal;
-}
-
-.export-range-reset:not([data-custom-range]) {
-  visibility: hidden;
-}
-
-.export-range-reset svg {
-  flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 16px;
+  block-size: 16px;
   stroke-width: var(--control-primary-stroke);
 }
 
@@ -139,26 +123,18 @@
     align-items: stretch;
     flex-wrap: nowrap;
   }
-
-  .export-range-reset {
-    align-self: start;
-  }
 }
 
-.export-range-actions button:last-child {
+.export-range-action:last-child {
   background: var(--accent);
   color: var(--text);
 }
 
-.export-range-reset:is([data-hovered], [data-pressed]) {
-  background: color-mix(in srgb, var(--range-reset-surface), var(--range-ink) 6%);
-}
-
-.export-range-actions button:first-child:is([data-hovered], [data-pressed]) {
+.export-range-action:first-child:is([data-hovered], [data-pressed]) {
   background: color-mix(in srgb, var(--placeholder), var(--text) 6%);
 }
 
-.export-range-actions button:last-child:is([data-hovered], [data-pressed]) {
+.export-range-action:last-child:is([data-hovered], [data-pressed]) {
   background: var(--accent-hover);
 }
 

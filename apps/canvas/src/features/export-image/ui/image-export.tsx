@@ -234,11 +234,10 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
       </div>
     </section>
     {desktop && sourceBounds && selectionRegion && <ExportRangeDialog open={rangeOpen}
-      hasCustomRange={!sameRect(selectionRegion, sourceBounds)}
-      onCancel={cancelRangeEditor} onApply={applyRangeEditor} onReset={resetRangeEditor}>
+      onCancel={cancelRangeEditor} onApply={applyRangeEditor}>
       <ExportPreview url={rangeImage?.url} loading={Boolean(sourceRequest && !sourcePreview.current)}
         retry={sourceFailed ? sourcePreview.retry : undefined} format={rangeImage?.request.format ?? format}
-        aspectRatio={sourceBounds.width / sourceBounds.height} rangeEditor>
+        aspectRatio={sourceBounds.width / sourceBounds.height} onResetRange={resetRangeEditor} rangeEditor>
         <PreviewSelection source={sourceBounds} region={selectionRegion} onChange={(region) => updateView({ type: "change", region })} />
       </ExportPreview>
     </ExportRangeDialog>}

@@ -112,9 +112,5 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
     changeView((previous) => translateView(previous, x, y))
   }
 
-  function reset() {
-    changeView(() => ({ contentKey, ...initialView }))
-  }
-
-  return { zoom: current.zoom, offset: current.offset, trackSelectionPointer, setZoom, moveTo, translate, reset }
+  return { zoom: current.zoom, offset: current.offset, trackSelectionPointer, setZoom, moveTo, translate }
 }

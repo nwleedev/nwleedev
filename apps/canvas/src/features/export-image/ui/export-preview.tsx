@@ -143,10 +143,6 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
   }
 
   function fit() {
-    if (rangeEditor) {
-      range.reset()
-      return
-    }
     gestures.reset()
   }
 
@@ -184,14 +180,18 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
           retry()
         })} />
         {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
-          {onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
+          {!rangeEditor && onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
             출력 범위 초기화
           </Button>}
+          {rangeEditor && onResetRange && <IconButton className="export-preview-open export-preview-icon"
+            aria-label="범위 재설정" onPress={onResetRange}>
+            <RotateCcw aria-hidden="true" />
+          </IconButton>}
           {onOpenRange && <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
             aria-label="출력 범위 조절" onPress={openRange}>
             <Crop aria-hidden="true" />
           </IconButton>}
-          {(rangeEditor || mobile) && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
+          {mobile && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
             aria-label="미리보기 초기화" onPress={fit}>
             <RotateCcw aria-hidden="true" />
           </IconButton>}
