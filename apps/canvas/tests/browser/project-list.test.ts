@@ -265,6 +265,26 @@ async function chooseSort(page: Page, name: string) {
   await filter.waitFor({ state: "hidden" })
 }
 
+async function swipeVerticallyFrom(target: Locator, distance: number) {
+  const box = await target.boundingBox()
+  assert.ok(box)
+  const page = target.page()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const viewport = page.viewportSize()
+  assert.ok(viewport && x >= 0 && x < viewport.width && y >= 0 && y < viewport.height)
+  const input = await page.context().newCDPSession(page)
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    for (const fraction of [0.25, 0.5, 0.75, 1]) {
+      await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * fraction }] })
+    }
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  } finally {
+    await input.detach()
+  }
+}
+
 async function expectMobileSheetHeightTransition(dialog: Locator, expandName: string, collapseName: string,
   content: Locator, expandFromContent = false) {
   const surface = dialog.locator("..")
@@ -273,22 +293,7 @@ async function expectMobileSheetHeightTransition(dialog: Locator, expandName: st
   assert.ok(resting && contentAtRest)
   const expand = dialog.getByRole("button", { name: expandName, exact: true })
   if (expandFromContent) {
-    const page = dialog.page()
-    const input = await page.context().newCDPSession(page)
-    const { x, y } = {
-      x: contentAtRest.x + contentAtRest.width / 2,
-      y: contentAtRest.y + contentAtRest.height / 2,
-    }
-    const travel = resting.height / 3
-    try {
-      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-      for (const fraction of [0.25, 0.5, 0.75, 1]) {
-        await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - travel * fraction }] })
-      }
-      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-    } finally {
-      await input.detach()
-    }
+    await swipeVerticallyFrom(content, -resting.height / 3)
   } else {
     await expand.click()
   }
@@ -919,6 +924,102 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
   } finally {
     await context.close()
   }
+})
+
+test("모바일 ZIP 불러오기는 제목, 닫기 버튼과 파일명에서 펼쳐지고 저장 중에는 높이를 유지한다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+  const original = await createProject(page)
+  const color: Color = [50, 120, 170]
+  await upload(page, [{ name: "original.png", color }])
+  await waitForPlacements(page, original, 1)
+  const archive = await downloadArchive(page)
+  await returnToList(page)
+
+  const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
+  const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기", exact: true })
+  const heading = dialog.getByRole("heading", { name: "프로젝트 불러오기", exact: true })
+  const filename = dialog.getByText(archive.name, { exact: true })
+  const preview = dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" })
+  const close = dialog.getByRole("button", { name: "프로젝트 불러오기 닫기", exact: true })
+  const cancel = dialog.getByRole("button", { name: "취소", exact: true })
+  const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
+  const expand = dialog.getByRole("button", { name: "프로젝트 불러오기 시트 전체 화면으로 펼치기", exact: true })
+  const collapse = dialog.getByRole("button", { name: "프로젝트 불러오기 시트 접기", exact: true })
+  const focus = page.locator(":focus")
+  async function chooseArchive() {
+    const chooser = page.waitForEvent("filechooser")
+    await open.tap()
+    await (await chooser).setFiles(archive)
+    await preview.waitFor()
+  }
+
+  await chooseArchive()
+  const resting = await dialog.boundingBox()
+  assert.ok(resting && resting.y > 0)
+  const travel = -resting.height / 3
+  for (const [name, target] of [["파일명", filename], ["제목", heading], ["닫기 버튼", close]] as const) {
+    await swipeVerticallyFrom(target, travel)
+    await page.waitForFunction((element) => {
+      const viewport = window.visualViewport
+      return viewport && Math.abs(element.getBoundingClientRect().top - viewport.offsetTop) <= 1
+    }, await dialog.elementHandle()).catch((error: unknown) => {
+      throw new Error(`${name}에서 시작한 위쪽 스와이프로 ZIP 불러오기 시트가 전체 높이로 펼쳐지지 않았습니다.`, { cause: error })
+    })
+    assert.equal(await filename.isVisible(), true)
+    await collapse.tap()
+    assert.deepEqual(await dialog.boundingBox(), resting)
+  }
+
+  await close.tap()
+  await dialog.waitFor({ state: "hidden" })
+  await open.and(focus).waitFor()
+  await chooseArchive()
+  await cancel.tap()
+  await dialog.waitFor({ state: "hidden" })
+  await open.and(focus).waitFor()
+  await chooseArchive()
+  const writeLock = await page.evaluateHandle(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("projects", "readwrite")
+    const projects = transaction.objectStore("projects")
+    let locked = true
+    function keepActive() {
+      if (locked) projects.count().onsuccess = keepActive
+    }
+    transaction.addEventListener("complete", () => database.close(), { once: true })
+    keepActive()
+    return () => { locked = false }
+  })
+  try {
+    await confirm.tap()
+    const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
+    await saving.waitFor()
+    const handle = await expand.boundingBox()
+    assert.ok(handle)
+    await swipeVerticallyFrom(filename, travel)
+    assert.deepEqual(await dialog.boundingBox(), resting)
+    await page.touchscreen.tap(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    assert.deepEqual(await dialog.boundingBox(), resting)
+    await page.keyboard.press("Escape")
+    assert.equal(await saving.isVisible(), true)
+    assert.deepEqual(await dialog.boundingBox(), resting)
+  } finally {
+    await writeLock.evaluate((release) => release())
+  }
+
+  await page.waitForURL("**/projects/*")
+  const restored = new URL(page.url()).pathname.split("/").at(-1) ?? ""
+  assert.notEqual(restored, original)
+  await waitForPlacements(page, restored, 1)
+  await imagePoint(page, color)
 })
 
 test("desktop and mobile project cards keep equal heights and show one canvas composition", async (t) => {
