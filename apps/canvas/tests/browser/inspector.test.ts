@@ -109,9 +109,13 @@ async function fitImage(page: Page, color: Color, tolerance = 0) {
 }
 
 async function paintedFrame(page: Page) {
-  await page.getByRole("region", { name: "캔버스" }).locator("canvas").first().evaluate(() =>
+  await page.evaluate(() =>
     new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   )
+}
+
+function inspectorPanel(page: Page, mobile: boolean) {
+  return page.getByRole(mobile ? "dialog" : "complementary", { name: "이미지 속성", exact: true })
 }
 
 async function thumbnailColor(page: Page): Promise<number[]> {
@@ -154,19 +158,51 @@ function center(bounds: Bounds) {
   return { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }
 }
 
-async function panWithTouch(context: BrowserContext, page: Page, x: number, y: number, delta = { x: 48, y: 0 }) {
+async function panWithTouch(context: BrowserContext, page: Page, x: number, y: number, delta = { x: 48, y: 0 }, steps = 2) {
   const session = await context.newCDPSession(page)
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-    for (const fraction of [0.5, 1]) {
+    for (let step = 1; step <= steps; step++) {
+      const fraction = step / steps
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove", touchPoints: [{ x: x + delta.x * fraction, y: y + delta.y * fraction }],
       })
+      if (steps > 2) await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   } finally {
     await session.detach()
   }
+}
+
+async function stableTouchPoint(target: Locator) {
+  const page = target.page()
+  const control = await target.elementHandle()
+  await control.waitForElementState("stable")
+  const point = await page.waitForFunction((element) => {
+    const bounds = element.getBoundingClientRect()
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
+    const hit = document.elementFromPoint(x, y)
+    return hit && element.contains(hit) && { x, y }
+  }, control)
+  const hit = await point.jsonValue()
+  assert.ok(hit)
+  return hit
+}
+
+async function expandInspectorFrom(target: Locator, panel: Locator) {
+  const page = target.page()
+  const heading = panel.getByRole("heading", { level: 2 }).first()
+  const before = await stableTouchPoint(heading)
+  const { x, y } = await stableTouchPoint(target)
+  await panWithTouch(page.context(), page, x, y, { x: 0, y: -y * 0.9 }, 12)
+  const title = await heading.elementHandle()
+  await page.waitForFunction(({ element, initialY }) => {
+    const { top, height } = element.getBoundingClientRect()
+    return top + height / 2 < initialY - height
+  }, { element: title, initialY: before.y })
+  await title.waitForElementState("stable")
 }
 
 async function waitForMemoSave(page: Page) {
@@ -325,7 +361,7 @@ async function openSizePanel(page: Page, mobile = false) {
   const point = center(await fitImage(page, color))
   if (mobile) await page.touchscreen.tap(point.x, point.y)
   else await page.mouse.click(point.x, point.y)
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const panel = inspectorPanel(page, mobile)
   if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).click()
   return panel
 }
@@ -729,121 +765,45 @@ async function tapSelectedMemo(page: Page) {
   await page.touchscreen.tap(x, y)
 }
 
-test("모바일 속성 시트에서 높이와 파일 메뉴를 조작하고 닫으면 캔버스 이동과 전체 보기를 복원한다", async (t) => {
+test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 차단하고 닫으면 ZIP을 저장할 수 있다", async (t) => {
   const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
-  let bounds = await fitImage(page, color)
+  const bounds = await fitImage(page, color)
   await page.touchscreen.tap(center(bounds).x, center(bounds).y)
   await page.getByLabel("화면 이동", { exact: true }).click()
 
   const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
-  await trigger.waitFor({ state: "visible" })
-  await trigger.click()
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
-  await panel.waitFor({ state: "visible" })
-  const panelPosition = await panel.boundingBox()
-  assert.ok(panelPosition)
-  assert.equal(panelPosition.y + panelPosition.height, 844)
-  await trigger.waitFor({ state: "hidden" })
   const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
-  const hiddenFit = page.getByRole("button", { name: "전체 보기", exact: true, includeHidden: true })
-  const assertFitExcluded = async (start: Locator, key: "Tab" | "Shift+Tab", end?: Locator) => {
-    assert.equal(await fit.count(), 0)
-    await start.focus()
-    for (let step = 0; step < 24; step++) {
-      await page.keyboard.press(key)
-      if (await hiddenFit.count()) {
-        assert.equal(await hiddenFit.evaluate((element) => document.activeElement === element), false)
-      }
-      if (end && await end.evaluate((element) => document.activeElement === element)) return
-    }
-    assert.equal(end, undefined, "기본 높이에서도 키보드로 파일 메뉴에 도달한다")
-  }
-  const handle = panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true })
-  await assertFitExcluded(handle, "Shift+Tab", files)
-  assert.deepEqual(await panel.boundingBox(), panelPosition)
-  await files.tap()
-  const saveZip = page.getByRole("menuitem", { name: "편집용 ZIP 저장", exact: true })
-  const [compactDownload] = await Promise.all([page.waitForEvent("download"), saveZip.tap()])
-  assert.match(compactDownload.suggestedFilename(), /\.nwlee\.zip$/)
-  assert.deepEqual(await panel.boundingBox(), panelPosition)
-  const grip = await handle.boundingBox()
-  assert.ok(grip)
-  const x = grip.x + (grip.width / 2)
-  const y = grip.y + (grip.height / 2)
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x, y - 100, { steps: 5 })
-  await page.mouse.up()
-  const collapse = panel.getByRole("button", { name: "속성 시트 접기", exact: true })
-  await collapse.waitFor()
-  await page.waitForFunction((element) => element.getBoundingClientRect().height === innerHeight,
-    await panel.elementHandle())
-  const expanded = await panel.boundingBox()
-  assert.ok(expanded)
-  assert.equal(expanded.y, 0)
-  assert.equal(expanded.height, 844)
+  const stage = page.getByRole("region", { name: "캔버스", exact: true })
+  const filesPoint = await stableTouchPoint(files)
+  const filesButton = await files.elementHandle()
+  const stageBox = await stage.boundingBox()
+  assert.ok(stageBox)
 
-  await assertFitExcluded(collapse, "Tab")
-  await files.tap()
-  const [download] = await Promise.all([page.waitForEvent("download"), saveZip.tap()])
-  assert.match(download.suggestedFilename(), /\.nwlee\.zip$/)
-  assert.deepEqual(await panel.boundingBox(), expanded)
-  await collapse.press("Enter")
-  await handle.waitFor()
-  await page.waitForFunction(({ element, height }) => element.getBoundingClientRect().height === height,
-    { element: await panel.elementHandle(), height: panelPosition.height })
-  assert.deepEqual(await panel.boundingBox(), panelPosition)
-  const memoTab = panel.getByRole("tab", { name: "메모", exact: true })
-  const imageTab = panel.getByRole("tab", { name: "이미지", exact: true })
-  const thumbnail = panel.getByRole("img", { name: "선택한 이미지", exact: true })
-  const title = panel.getByRole("heading", { name: "mobile.png", exact: true })
-  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
-  const originalWidth = await width.inputValue()
-  await waitForThumbnail(page, color)
-  for (const [name, target] of [
-    ["썸네일", thumbnail], ["파일명", title], ["선택한 탭", imageTab], ["선택하지 않은 탭", memoTab], ["너비 입력란", width],
-  ] as const) {
-    await t.test(`${name}에서 시작한 위쪽 스와이프로 탭과 편집값을 유지하며 시트를 펼친다`, async () => {
-      const box = await target.boundingBox()
-      assert.ok(box)
-      await panWithTouch(context, page, box.x + box.width / 2, box.y + box.height / 2,
-        { x: 0, y: -panelPosition.height / 3 })
-      try {
-        await collapse.waitFor({ timeout: 1200 })
-        await page.waitForFunction(({ element, height }) => Math.abs(element.getBoundingClientRect().height - height) <= 1,
-          { element: await panel.elementHandle(), height: expanded.height })
-        assert.equal(await imageTab.getAttribute("aria-selected"), "true")
-        assert.equal(await memoTab.getAttribute("aria-selected"), "false")
-        assert.equal(await width.inputValue(), originalWidth)
-        assert.equal(await width.and(page.locator(":focus")).isVisible(), false)
-      } finally {
-        if (await collapse.isVisible()) await collapse.tap()
-        await page.waitForFunction(({ element, height }) => Math.abs(element.getBoundingClientRect().height - height) <= 1,
-          { element: await panel.elementHandle(), height: panelPosition.height })
-        if (await memoTab.getAttribute("aria-selected") === "true") await imageTab.tap()
-      }
-    })
-  }
-  await memoTab.tap()
-  assert.equal(await memoTab.getAttribute("aria-selected"), "true")
-  assert.equal(await panel.getByRole("switch", { name: "메모 표시", exact: true }).isVisible(), true)
-  assert.deepEqual(await panel.boundingBox(), panelPosition)
-  await imageTab.tap()
-  assert.equal(await imageTab.getAttribute("aria-selected"), "true")
-  assert.equal(await thumbnail.isVisible(), true)
+  await trigger.tap()
+  const panel = inspectorPanel(page, true)
+  const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
+  const heading = panel.getByRole("heading", { name: "mobile.png", exact: true })
+  const focus = page.locator(":focus")
+  await close.and(focus).waitFor({ timeout: 2000 })
+  const compactHeading = await stableTouchPoint(heading)
+  assert.equal(await panel.getByRole("button", { name: /속성 시트 (전체 화면으로 펼치기|접기)/ }).count(), 0)
+  await filesButton.evaluate((element) => element.focus({ preventScroll: true }))
+  await close.and(focus).waitFor()
 
-  bounds = await imageBounds(page, color)
-  const stage = page.getByRole("region", { name: "캔버스" })
-  const stagePosition = await stage.boundingBox()
-  assert.ok(stagePosition)
-  const canvasX = stagePosition.x + 20
-  const canvasY = (stagePosition.y + panelPosition.y) / 2
+  await page.touchscreen.tap(filesPoint.x, filesPoint.y)
+  assert.equal(await page.getByRole("menu").count(), 0)
+  assert.equal(await panel.isVisible(), true)
+  for (const key of ["Shift+Tab", "Tab", "Tab"]) {
+    await page.keyboard.press(key)
+    assert.equal(await panel.locator(":focus").count(), 1)
+  }
+
+  const canvasX = stageBox.x + 20
+  const canvasY = (stageBox.y + compactHeading.y) / 2
   await panWithTouch(context, page, canvasX, canvasY)
-  await paintedFrame(page)
-  assert.deepEqual(await imageBounds(page, color), bounds)
   const session = await context.newCDPSession(page)
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
@@ -859,14 +819,19 @@ test("모바일 속성 시트에서 높이와 파일 메뉴를 조작하고 닫�
   await paintedFrame(page)
   assert.deepEqual(await imageBounds(page, color), bounds)
   assert.equal(await panel.isVisible(), true)
-  assert.deepEqual(await panel.boundingBox(), panelPosition)
 
-  await panel.getByRole("button", { name: "이미지 속성 닫기" }).click()
+  await close.tap()
   await panel.waitFor({ state: "hidden" })
-  await trigger.waitFor({ state: "visible" })
+  await trigger.and(focus).waitFor()
   assert.equal(await trigger.getAttribute("aria-expanded"), "false")
-  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
-  assert.equal(await fit.isVisible(), true)
+  assert.deepEqual(await imageBounds(page, color), bounds)
+  await files.tap()
+  const saveZip = page.getByRole("menuitem", { name: "편집용 ZIP 저장", exact: true })
+  const [download] = await Promise.all([page.waitForEvent("download"), saveZip.tap()])
+  assert.match(download.suggestedFilename(), /\.nwlee\.zip$/)
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  assert.deepEqual([...Buffer.concat(chunks).subarray(0, 4)], [0x50, 0x4b, 0x03, 0x04])
 
   for (let gesture = 0; gesture < 10; gesture++) await panWithTouch(context, page, canvasX, canvasY)
   await paintedFrame(page)
@@ -889,7 +854,42 @@ test("모바일 속성 시트에서 높이와 파일 메뉴를 조작하고 닫�
   await memo.waitFor({ state: "visible" })
   assert.equal(await memo.evaluate((element) => document.activeElement === element), true)
   await memo.fill("모바일 메모")
+  await memo.press("Escape")
+  await waitForMemoSave(page)
+  await tapSelectedMemo(page)
   assert.equal(await memo.inputValue(), "모바일 메모")
+})
+
+test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란에서 위로 스와이프하면 설정이 더 표시된다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "mobile.png", color }])
+  const point = center(await fitImage(page, color))
+  await page.touchscreen.tap(point.x, point.y)
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  const panel = inspectorPanel(page, true)
+  const heading = panel.getByRole("heading", { name: "mobile.png", exact: true })
+  const imageTab = panel.getByRole("tab", { name: "이미지", exact: true })
+  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
+  const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
+
+  for (const target of [heading, imageTab, width]) {
+    await trigger.tap()
+    await heading.waitFor({ timeout: 2000 })
+    const originalWidth = await width.inputValue()
+    const field = await width.boundingBox()
+    assert.ok(field)
+    await expandInspectorFrom(target, panel)
+    await stableTouchPoint(opacity)
+    assert.equal(await imageTab.getAttribute("aria-selected"), "true")
+    assert.equal(await width.inputValue(), originalWidth)
+    assert.equal((await width.boundingBox())?.height, field.height)
+    assert.equal(await width.and(page.locator(":focus")).count(), 0)
+    await close.tap()
+    await panel.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
+  }
 })
 
 test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async (t) => {
@@ -900,17 +900,16 @@ test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 
   const point = center(await fitImage(page, color))
   await page.touchscreen.tap(point.x, point.y)
   await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const panel = inspectorPanel(page, true)
+  const heading = panel.getByRole("heading", { name: "landscape.png", exact: true })
+  await stableTouchPoint(heading)
   const widthField = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
   const [compact, field] = await Promise.all([panel.boundingBox(), widthField.boundingBox()])
   assert.ok(compact && field)
   assert.ok(compact.width < viewport.width)
-  assert.equal(compact.x + compact.width, viewport.width)
+  assert.ok(Math.abs(compact.x + compact.width - viewport.width) < 1)
 
-  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
-  await panel.getByRole("button", { name: "속성 시트 접기", exact: true }).waitFor()
-  await page.waitForFunction((element) => Math.abs(element.getBoundingClientRect().height - innerHeight) < 1,
-    await panel.elementHandle())
+  await expandInspectorFrom(heading, panel)
   const [expanded, expandedField] = await Promise.all([panel.boundingBox(), widthField.boundingBox()])
   assert.ok(expanded && expandedField)
   assert.equal(expanded.x, compact.x)
@@ -1024,120 +1023,119 @@ test("모바일 키보드가 메모 커서를 가릴 때만 시점을 옮기고 
   assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), [0, 0])
 })
 
-test("모바일 치수 입력은 시트를 펼치고 키보드가 닫힐 때 메모 탭으로 바꿔도 전체 높이를 유지한다", async (t) => {
+async function setVisualViewportHeight(page: Page, height: number | null) {
+  await page.evaluate((height) => {
+    const viewport = window.visualViewport
+    if (!viewport) throw new Error("Visual viewport is unavailable")
+    if (height === null) Reflect.deleteProperty(viewport, "height")
+    else Object.defineProperty(viewport, "height", { configurable: true, value: height })
+    viewport.dispatchEvent(new Event("resize"))
+  }, height)
+  await paintedFrame(page)
+}
+
+async function expectFullyExposed(target: Locator) {
+  await target.page().waitForFunction((element) => {
+    const viewport = window.visualViewport
+    if (!viewport) return false
+    const { top, bottom, left, right } = element.getBoundingClientRect()
+    if (top < viewport.offsetTop - 1 || bottom > viewport.offsetTop + viewport.height + 1) return false
+    if (left < viewport.offsetLeft - 1 || right > viewport.offsetLeft + viewport.width + 1) return false
+    const x = (left + right) / 2
+    return [top + 2, bottom - 2].every((y) => {
+      const hit = document.elementFromPoint(x, y)
+      return hit && element.contains(hit)
+    })
+  }, await target.elementHandle())
+}
+
+test("모바일 이미지 속성에서 화면 키보드가 치수를 가리지 않고 이미지와 메모 편집값을 유지한다", async (t) => {
   const viewport = { width: 390, height: 844 }
+  const keyboardHeight = 312
   const { page } = await openEditor(t, viewport, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
   const point = center(await fitImage(page, color))
   await page.touchscreen.tap(point.x, point.y)
-  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
-  const body = panel.getByRole("region", { name: "이미지 속성 설정", exact: true })
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  await trigger.tap()
+  const panel = inspectorPanel(page, true)
+  const heading = panel.getByRole("heading", { name: "mobile.png", exact: true })
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
   const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
   const imageTab = panel.getByRole("tab", { name: "이미지", exact: true })
   const memoTab = panel.getByRole("tab", { name: "메모", exact: true })
-  const expand = panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true })
   const focus = page.locator(":focus")
-  await expand.waitFor()
+  await heading.waitFor({ timeout: 2000 })
+  const originalPosition = await stableTouchPoint(heading)
+  await panel.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).press("Space")
   await width.tap()
   await width.and(focus).waitFor()
-  await panel.getByRole("button", { name: "속성 시트 접기", exact: true }).waitFor({ timeout: 1200 })
-  await page.waitForFunction((element) => Math.abs(element.getBoundingClientRect().top) <= 1,
-    await panel.elementHandle())
-
-  const keyboard = await panel.evaluateHandle((sheet) => {
-    const visual = window.visualViewport
-    if (!visual) throw new Error("Visual viewport is unavailable")
-    const measure = () => {
-      const { top, bottom } = sheet.getBoundingClientRect()
-      return { top, bottom, visibleTop: visual.offsetTop, visibleBottom: visual.offsetTop + visual.height }
-    }
-    const frames: ReturnType<typeof measure>[] = []
-    let frame: number
-    const record = () => {
-      frames.push(measure())
-      frame = requestAnimationFrame(record)
-    }
-
-    return {
-      async resize(steps: ({ height: number; top: number } | null)[]) {
-        const samples = []
-        for (const step of steps) {
-          if (step) {
-            Object.defineProperty(visual, "height", { configurable: true, value: step.height })
-            Object.defineProperty(visual, "offsetTop", { configurable: true, value: step.top })
-          } else {
-            Reflect.deleteProperty(visual, "height")
-            Reflect.deleteProperty(visual, "offsetTop")
-          }
-          visual.dispatchEvent(new Event("resize"))
-          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-          samples.push(measure())
-        }
-        return samples
-      },
-      startRecording() {
-        frame = requestAnimationFrame(record)
-      },
-      stopRecording() {
-        cancelAnimationFrame(frame)
-        return frames
-      },
-    }
-  })
-  const assertFullHeight = (frames: { top: number; bottom: number; visibleTop: number; visibleBottom: number }[]) => {
-    assert.ok(frames.length > 0)
-    for (const frame of frames) {
-      assert.ok(Math.abs(frame.top - frame.visibleTop) <= 1, JSON.stringify(frame))
-      assert.ok(Math.abs(frame.bottom - frame.visibleBottom) <= 1, JSON.stringify(frame))
-    }
-  }
+  assert.ok(Math.abs((await stableTouchPoint(heading)).y - originalPosition.y) < 1)
+  const nextWidth = Number(await width.inputValue()) - 20
+  await width.fill(String(nextWidth))
+  const widthFrame = width.locator("..")
+  assert.equal((await widthFrame.textContent())?.trim(), "px")
+  const compact = await panel.boundingBox()
+  assert.ok(compact)
+  const originalScroll = await page.evaluate(() => [scrollX, scrollY])
 
   try {
-    assertFullHeight(await keyboard.evaluate((visual) => visual.resize([
-      { height: 730, top: 0 }, { height: 620, top: 12 }, { height: 450, top: 24 },
-    ])))
-    const [bodyBox, fieldBox] = await Promise.all([
-      body.boundingBox(), width.boundingBox(),
-    ])
-    assert.ok(bodyBox && fieldBox)
-    assert.ok(fieldBox.y >= bodyBox.y)
-    assert.ok(fieldBox.y + fieldBox.height <= bodyBox.y + bodyBox.height)
+    await setVisualViewportHeight(page, viewport.height - keyboardHeight)
+    await expectFullyExposed(widthFrame)
     await width.and(focus).waitFor()
-    const nextWidth = Number(await width.inputValue()) - 20
-    await width.fill(String(nextWidth))
-    await keyboard.evaluate((visual) => visual.startRecording())
-    await height.tap()
+    assert.equal(await width.inputValue(), String(nextWidth))
+    const occluded = await panel.boundingBox()
+    assert.ok(occluded && Math.abs(occluded.y - compact.y) < 1)
+    assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), originalScroll)
+
+    await setVisualViewportHeight(page, null)
+    await expectFullyExposed(widthFrame)
+    await width.and(focus).waitFor()
+    assert.equal(await width.inputValue(), String(nextWidth))
+    const restoredHeading = await stableTouchPoint(heading)
+    if (restoredHeading.y > originalPosition.y / 2) await expandInspectorFrom(heading, panel)
+
+    await setVisualViewportHeight(page, viewport.height - keyboardHeight)
+    await page.keyboard.press("Tab")
     await height.and(focus).waitFor()
-    assertFullHeight(await keyboard.evaluate((visual) => visual.resize([{ height: 545, top: 14 }])))
+    await expectFullyExposed(height.locator(".."))
+    assert.equal(await width.inputValue(), String(nextWidth))
+    const nextHeight = Number(await height.inputValue()) - 10
+    await height.fill(String(nextHeight))
+    await height.press("Enter")
+    await panel.getByText(`현재 ${nextWidth} × ${nextHeight} px`, { exact: true }).waitFor()
+
     await memoTab.tap()
     assert.equal(await memoTab.getAttribute("aria-selected"), "true")
-    await panel.getByRole("switch", { name: "메모 표시", exact: true }).waitFor()
-    assertFullHeight(await keyboard.evaluate((visual) => visual.stopRecording()))
-    assertFullHeight(await keyboard.evaluate((visual) => visual.resize([{ height: 690, top: 0 }, null])))
     const fontSize = panel.getByRole("textbox", { name: "글자 크기 (px)", exact: true })
     await fontSize.tap()
+    await expectFullyExposed(fontSize)
     const nextFontSize = Number(await fontSize.inputValue()) + 1
     await fontSize.fill(String(nextFontSize))
     await fontSize.press("Enter")
-    await waitForMemoSave(page)
+    assert.equal(await fontSize.inputValue(), String(nextFontSize))
+    await setVisualViewportHeight(page, null)
+    assert.equal(await panel.isVisible(), true)
+    assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), originalScroll)
+
+    await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
+    await panel.waitFor({ state: "hidden" })
+    await page.reload()
+    const restored = center(await fitImage(page, color))
+    await page.touchscreen.tap(restored.x, restored.y)
+    await trigger.tap()
     await imageTab.tap()
-    assert.equal(Number(await width.inputValue()), nextWidth)
+    assert.equal(await width.inputValue(), String(nextWidth))
+    assert.equal(await height.inputValue(), String(nextHeight))
     await memoTab.tap()
-    assert.equal(Number(await fontSize.inputValue()), nextFontSize)
-    assert.equal(await page.evaluate(() => window.scrollY), 0)
+    assert.equal(await fontSize.inputValue(), String(nextFontSize))
   } finally {
-    await keyboard.evaluate(async (visual) => {
-      visual.stopRecording()
-      await visual.resize([null])
-    })
-    await keyboard.dispose()
+    await setVisualViewportHeight(page, null)
   }
 })
 
-test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편집할 수 있다", async (t) => {
+test("높이가 짧은 모바일 이미지 속성에서 Tab으로 높이 입력에 도달해 편집한다", async (t) => {
   const viewport = { width: 320, height: 280 }
   const { page } = await openEditor(t, viewport, true)
   const color: Color = [145, 65, 185]
@@ -1146,13 +1144,15 @@ test("높이가 짧은 모바일 속성 패널에서 입력을 스크롤해 편�
   await page.touchscreen.tap(point.x, point.y)
   await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
 
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const panel = inspectorPanel(page, true)
   const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
   const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)" })
-  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
-  await page.waitForFunction((element) => element.getBoundingClientRect().height === innerHeight,
-    await panel.elementHandle())
-  await height.evaluate((input) => input.scrollIntoView({ block: "center" }))
+  await close.and(page.locator(":focus")).waitFor()
+  for (let step = 0; step < 8 && !await height.and(page.locator(":focus")).isVisible(); step++) {
+    await page.keyboard.press("Tab")
+  }
+  await height.and(page.locator(":focus")).waitFor()
+  await expectFullyExposed(height.locator(".."))
   const [panelBox, closeBox, fieldBox] = await Promise.all([panel.boundingBox(), close.boundingBox(), height.boundingBox()])
   assert.ok(panelBox && closeBox && fieldBox)
   assert.ok(fieldBox.y >= closeBox.y + closeBox.height, "이미지 높이 입력란은 고정 제목보다 아래에 표시된다")
@@ -1179,8 +1179,8 @@ test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄�
   await trigger.tap()
   await page.addStyleTag({ content: "html { font-size: 200%; }" })
 
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
-  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
+  const panel = inspectorPanel(page, true)
+  await expandInspectorFrom(panel.getByRole("heading", { name: "canvas-reference.png", exact: true }), panel)
   await panel.getByRole("tab", { name: "메모", exact: true }).tap()
   const memoSettings = panel.getByRole("tabpanel", { name: /메모 설정/ })
   const directions = memoSettings.getByRole("radiogroup", { name: "부착 방향", exact: true })
@@ -1223,7 +1223,7 @@ test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄�
 
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
-  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+  await trigger.and(page.locator(":focus")).waitFor()
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
   await fit.tap()
   assert.equal(await fit.isVisible(), true)
@@ -1244,10 +1244,10 @@ for (const { viewport, touch } of [
     } else {
       await page.mouse.dblclick(center(bounds).x, center(bounds).y)
     }
-    const panel = page.getByRole("complementary", { name: "이미지 속성" })
+    const panel = inspectorPanel(page, touch)
     await panel.waitFor({ state: "visible" })
     if (touch) {
-      await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
+      await expandInspectorFrom(panel.getByRole("heading", { name: "appearance.png", exact: true }), panel)
       await panel.getByRole("tab", { name: "메모", exact: true }).tap()
     }
     const trigger = panel.getByRole("button", { name: "메모 배경색", exact: true })
@@ -1266,6 +1266,17 @@ for (const { viewport, touch } of [
       assert.ok(pickerBox.y >= panelBox.y && pickerBox.y + pickerBox.height <= panelBox.y + panelBox.height)
     } else {
       assert.ok(pickerBox.x + pickerBox.width < panelBox.x, JSON.stringify({ viewport, pickerBox, panelBox }))
+    }
+    if (touch) {
+      const code = picker.getByRole("textbox", { name: "색 코드", exact: true })
+      await code.tap()
+      await code.fill("#2A6BCD")
+      await code.press("Enter")
+      await picker.getByRole("button", { name: "메모 배경색 닫기", exact: true }).tap()
+      await trigger.getByText("#2A6BCD", { exact: true }).waitFor()
+      await trigger.tap()
+      await picker.waitFor()
+      assert.equal(await code.inputValue(), "#2A6BCD")
     }
     await page.keyboard.press("Escape")
     await picker.waitFor({ state: "hidden" })
@@ -1361,7 +1372,7 @@ async function savedObjects(page: Page): Promise<SavedObjects> {
   }, projectId)
 }
 
-async function twoImagesWithMemo(page: Page) {
+async function twoImagesWithMemo(page: Page, mobile = false) {
   const first: Image = { name: "first.png", color: [220, 30, 40] }
   const second: Image = { name: "second.png", color: [23, 129, 160] }
   await upload(page, [first])
@@ -1371,7 +1382,7 @@ async function twoImagesWithMemo(page: Page) {
   await waitForMemoSave(page)
   await upload(page, [second])
   await imageBounds(page, second.color)
-  await waitForThumbnail(page, second.color)
+  if (!mobile) await waitForThumbnail(page, second.color)
   const saved = await savedObjects(page)
   assert.deepEqual(saved.placements.map(({ name }) => name).sort(), [first.name, second.name].sort())
   const firstPlacement = saved.placements.find(({ name }) => name === first.name)
@@ -1453,13 +1464,11 @@ for (const input of ["버튼", "Delete"] as const) {
 
 test("모바일 속성에서 선택된 객체를 삭제하면 작업면으로 초점이 복귀한다", async (t) => {
   const { page } = await openEditor(t, { width: 390, height: 844 }, true)
-  const { first, second, firstMemo } = await twoImagesWithMemo(page)
-  await waitForThumbnail(page, second.color)
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const { first, second, firstMemo } = await twoImagesWithMemo(page, true)
+  const panel = inspectorPanel(page, true)
   if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
   await panel.getByText(second.name, { exact: true }).waitFor()
-  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
-  await panel.getByRole("button", { name: "속성 시트 접기", exact: true }).waitFor()
+  await expandInspectorFrom(panel.getByRole("heading", { name: second.name, exact: true }), panel)
   await panel.getByRole("tab", { name: "이미지", exact: true }).tap()
   const remove = panel.getByRole("button", { name: "객체 삭제", exact: true })
   await remove.scrollIntoViewIfNeeded()

@@ -15,7 +15,6 @@ import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
-import { useToastRail } from "../model/use-toast-rail"
 import { ProjectDownload } from "@/features/project-archive"
 import { IconButton, observeSheetViewport, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
@@ -81,7 +80,7 @@ export function Editor({ document }: EditorProps) {
   const mobileInspectorOpen = mobile && inspectorVisible
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
   useLayoutEffect(() => {
-    if (inspectorVisible) return observeSheetViewport(mobile ? header.current : null, inspectorPanel.current)?.unsubscribe
+    if (inspectorVisible && !mobile) return observeSheetViewport(inspectorPanel.current)?.unsubscribe
   }, [inspectorVisible, mobile])
   useLayoutEffect(() => {
     if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
@@ -96,7 +95,6 @@ export function Editor({ document }: EditorProps) {
     handledDeletionFocus.current = placementDeletionCompleted
     canvasArea.current?.focus({ preventScroll: true })
   }, [placementDeletionCompleted, hasOpenInspector, closeForEmptySelection, selectedId])
-  useToastRail(inspectorPanel, header, mobileInspectorOpen)
   const hasWriteNotice = (placementFailed || memoResizeFailed) || (placementDeletionFailed || output.failed)
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -114,7 +112,7 @@ export function Editor({ document }: EditorProps) {
   return (
     <ObjectActionsContext value={objectActions}>
       <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
-        data-inspector-open={mobileInspectorOpen} data-inspector-expanded={inspector.expanded}>
+        data-inspector-open={mobileInspectorOpen}>
         <EditorToolbar>
           <div className="editor-document">
             <ProjectTitle key={document.project.id} title={document.project.title} noticeHost={headerNotices} />
@@ -139,7 +137,7 @@ export function Editor({ document }: EditorProps) {
                 canvasArea={canvasArea}
                 mobile={mobile}
                 exportOpen={output.active}
-                viewportGesturesEnabled={!mobileInspectorOpen || inspector.expanded}
+                viewportGesturesEnabled={!mobileInspectorOpen}
                 topOverlay={header}
                 dock={dock}
                 inspectorPanel={inspectorPanel}
@@ -202,9 +200,6 @@ export function Editor({ document }: EditorProps) {
                 panelRef={inspectorPanel}
                 mobile={mobile}
                 open={inspectorVisible}
-                expanded={inspector.expanded}
-                onExpandedChange={inspector.setExpanded}
-                closeRef={inspector.closeButton}
                 close={inspector.close}
               />
             </SelectedObjectContext>

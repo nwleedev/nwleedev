@@ -1,24 +1,24 @@
 import { Trash2, X } from "lucide-react"
-import { Activity, memo, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type Ref, type RefObject } from "react"
+import { Activity, memo, useCallback, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type RefObject } from "react"
+import { SheetContent } from "react-aria-components/Sheet"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
-import { observeViewportFocus, revealActiveControl } from "@/shared/input"
-import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
+import { revealActiveControl } from "@/shared/input"
+import { IconButton, ImageThumbnail, MobileSheet } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
+
+const inspectorSnapPoints = ["var(--inspector-resting-height)"]
 
 type InspectorSection = "image" | "memo"
 
 type InspectorProps = {
   mobile: boolean
   open: boolean
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
   close: () => void
-  closeRef: Ref<HTMLButtonElement>
   panelRef: RefObject<HTMLElement | null>
 }
 
@@ -31,7 +31,7 @@ type InspectorGroupProps = {
 
 type SelectionSummaryProps = { asset: Asset }
 
-type InspectorHeadingProps = Pick<InspectorProps, "close" | "closeRef">
+type InspectorHeadingProps = Pick<InspectorProps, "close" | "mobile">
 
 function revealFocusedControl(body: HTMLDivElement) {
   if (!body.contains(body.ownerDocument.activeElement)) return
@@ -40,11 +40,11 @@ function revealFocusedControl(body: HTMLDivElement) {
   return revealActiveControl(scroller, scroller)
 }
 
-export function Inspector({ mobile, open, expanded, onExpandedChange, close, closeRef, panelRef }: InspectorProps) {
+export function Inspector({ mobile, open, close, panelRef }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
-  const imageSettingsVisible = open && (!mobile || section === "image")
+  const imageSettingsVisible = mobile ? section === "image" : open
 
   useLayoutEffect(() => {
     const body = tabBody.current
@@ -52,17 +52,12 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
     return revealFocusedControl(body)?.unsubscribe
   }, [mobile, open])
 
-  useLayoutEffect(() => {
-    const body = tabBody.current
-    if (!mobile || !open || !body) return
-    return observeViewportFocus(body, () => revealFocusedControl(body))?.unsubscribe
-  }, [mobile, open])
+  const bindPanel = useCallback((element: HTMLElement | null) => {
+    panelRef.current = element
+  }, [panelRef])
 
-  return (
-    <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
-      data-open={open} data-mobile={mobile} data-expanded={expanded} data-viewport-sheet={mobile ? "" : undefined}>
-      {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
-        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" onDismiss={close} />}
+  const settings = (
+    <>
       <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
         <Tabs className="editor-inspector-tabs" selectedKey={section}
           onSelectionChange={(key) => {
@@ -71,7 +66,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
             tabBody.current?.scrollTo({ top: 0, behavior: "instant" })
             setSection(key)
           }}>
-          <InspectorHeading close={close} closeRef={closeRef} />
+          <InspectorHeading close={close} mobile={mobile} />
           <TabList className="editor-inspector-tab-list" aria-label="속성 그룹">
             <Tab id="image">이미지</Tab>
             <Tab id="memo">메모</Tab>
@@ -99,16 +94,35 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
         </Tabs>
       </MemoBackgroundLayout>
       <div ref={setColorSheet} className="editor-inspector-subview" />
+    </>
+  )
+
+  if (mobile) {
+    return (
+      <MobileSheet className="editor-inspector-sheet" snapPoints={inspectorSnapPoints}
+        isOpen={open} onOpenChange={(nextOpen) => { if (!nextOpen) close() }}>
+        <SheetContent ref={bindPanel} id="editor-inspector" className="editor-inspector"
+          aria-label="이미지 속성" data-mobile="true">
+          <div className="editor-inspector-viewport">{settings}</div>
+        </SheetContent>
+      </MobileSheet>
+    )
+  }
+
+  return (
+    <aside ref={bindPanel} id="editor-inspector" className="editor-inspector" aria-label="이미지 속성"
+      data-open={open} data-mobile="false">
+      {settings}
     </aside>
   )
 }
 
-function InspectorHeading({ close, closeRef }: InspectorHeadingProps) {
+function InspectorHeading({ close, mobile }: InspectorHeadingProps) {
   const { original } = useSelectedObject()
   return <header className="panel-heading editor-inspector-heading">
     {original && <SelectionSummary key={original.id} asset={original} />}
     <div className="editor-inspector-actions">
-      <IconButton ref={closeRef} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={close}>
+      <IconButton autoFocus={mobile} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={close}>
         <X aria-hidden="true" />
       </IconButton>
     </div>

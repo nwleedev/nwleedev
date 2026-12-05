@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import { Sheet, SheetBackdrop, SheetOverlay, type SheetOverlayProps } from "react-aria-components/Sheet"
 
+import { revealControl } from "@/shared/input"
+
 import "./mobile-sheet.css"
 
 type MobileSheetProps = Pick<SheetOverlayProps, "snapPoints" | "isOpen" | "onOpenChange" | "preventDismissal"> & {
@@ -12,24 +14,37 @@ function observeSheetFocus(sheet: HTMLDivElement | null) {
   const viewport = window.visualViewport
   if (!sheet || !viewport) return
 
+  const initialHeight = viewport.height
+  let frame = 0
+
   const reveal = () => {
+    frame = 0
     if (sheet.hasAttribute("data-exiting")) return
     const active = sheet.ownerDocument.activeElement
     if (!(active instanceof HTMLElement) || !sheet.contains(active)) return
-    const bottom = viewport.offsetTop + viewport.height
-    if (bottom >= window.innerHeight) return
+    if (viewport.height >= initialHeight && viewport.height >= window.innerHeight) return
 
     const bounds = active.getBoundingClientRect()
-    if (bounds.bottom > bottom || bounds.top < viewport.offsetTop) {
-      active.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" })
+    const visibleBottom = viewport.offsetTop + viewport.height
+    for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
+      if (body.scrollHeight <= body.clientHeight) continue
+      if (!["auto", "scroll", "hidden"].includes(getComputedStyle(body).overflowY)) continue
+      const area = body.getBoundingClientRect()
+      const top = Math.max(area.top, viewport.offsetTop)
+      const bottom = Math.min(area.bottom, visibleBottom)
+      if (bottom > top && revealControl(body, new DOMRect(0, top, 0, bottom - top), bounds)) return
     }
   }
 
-  sheet.addEventListener("focusin", reveal)
-  viewport.addEventListener("resize", reveal)
+  const scheduleReveal = () => {
+    if (!frame) frame = requestAnimationFrame(reveal)
+  }
+  sheet.addEventListener("focusin", scheduleReveal)
+  viewport.addEventListener("resize", scheduleReveal, { passive: true })
   return () => {
-    sheet.removeEventListener("focusin", reveal)
-    viewport.removeEventListener("resize", reveal)
+    cancelAnimationFrame(frame)
+    sheet.removeEventListener("focusin", scheduleReveal)
+    viewport.removeEventListener("resize", scheduleReveal)
   }
 }
 
