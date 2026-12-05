@@ -1,14 +1,13 @@
 import type { Subscription } from "@/shared/observe"
 
-import "./viewport-sheet.css"
+import "./viewport-popover.css"
 
 const viewportProperties = ["--sheet-viewport", "--sheet-offset", "--sheet-viewport-width",
   "--sheet-viewport-left", "--sheet-viewport-top"] as const
 
-export function observeSheetViewport(...elements: (HTMLElement | null)[]): Subscription | undefined {
+export function observeSheetViewport(element: HTMLElement | null): Subscription | undefined {
   const viewport = window.visualViewport
-  const hosts = elements.filter((element) => element !== null)
-  if (!hosts.length || !viewport) return
+  if (!element || !viewport) return
 
   let subscribed = true
   let previousZoomed: boolean | undefined
@@ -20,14 +19,13 @@ export function observeSheetViewport(...elements: (HTMLElement | null)[]): Subsc
     const zoomed = scale > 1
     if (zoomed !== previousZoomed) {
       previousZoomed = zoomed
-      for (const host of hosts) host.toggleAttribute("data-page-zoomed", zoomed)
+      element.toggleAttribute("data-page-zoomed", zoomed)
     }
     for (const [index, property] of viewportProperties.entries()) {
       const value = values[index]
       if (appliedValues[index] === value) continue
       appliedValues[index] = value
-      const pixels = `${value}px`
-      for (const host of hosts) host.style.setProperty(property, pixels)
+      element.style.setProperty(property, `${value}px`)
     }
   }
 
@@ -40,10 +38,8 @@ export function observeSheetViewport(...elements: (HTMLElement | null)[]): Subsc
       subscribed = false
       viewport.removeEventListener("resize", update)
       viewport.removeEventListener("scroll", update)
-      for (const host of hosts) {
-        host.removeAttribute("data-page-zoomed")
-        viewportProperties.forEach((property) => host.style.removeProperty(property))
-      }
+      element.removeAttribute("data-page-zoomed")
+      viewportProperties.forEach((property) => element.style.removeProperty(property))
     },
   }
 }

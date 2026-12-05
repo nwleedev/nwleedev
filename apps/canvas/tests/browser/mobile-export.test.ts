@@ -41,7 +41,8 @@ async function openEditor(t: TestContext, viewport: { width: number; height: num
     await (await chooser).setFiles({ name: "reference.zip", mimeType: "application/zip",
       buffer: Buffer.from(await archive.arrayBuffer()) })
     const importDialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
-    await importDialog.getByRole("button", { name: "불러오기", exact: true }).tap()
+    const confirm = importDialog.getByRole("button", { name: "불러오기", exact: true }).and(page.locator(":enabled"))
+    await tapVisible(confirm)
     await page.waitForURL("**/projects/*")
     await imageBounds(page)
     return page
@@ -80,6 +81,7 @@ async function openSheet(page: Page) {
   await trigger.tap()
   const sheet = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   await sheet.waitFor({ state: "visible" })
+  await touchPoint(sheetHeading(sheet))
   assert.equal(page.url(), address)
   await page.waitForFunction((element) => element.contains(document.activeElement), await sheet.elementHandle())
   return { sheet, trigger, address }
@@ -121,6 +123,11 @@ async function touchPoint(target: Locator) {
   const result = await point.jsonValue()
   assert.ok(result)
   return result
+}
+
+async function tapVisible(target: Locator) {
+  const { x, y } = await touchPoint(target)
+  await target.page().touchscreen.tap(x, y)
 }
 
 function sheetHeading(sheet: Locator) {
@@ -174,9 +181,12 @@ async function scrollSettings(body: Locator, key: "Home" | "End") {
 }
 
 async function downloadImage(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
+  await scrollSettings(body, "End")
+  const save = sheet.getByRole("button", { name: "이미지 저장" }).and(page.locator(":enabled"))
   const ready = page.waitForEvent("download")
-  await page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
-    .getByRole("button", { name: "이미지 저장" }).tap()
+  await tapVisible(save)
   const download = await ready
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -364,7 +374,7 @@ for (const viewport of viewports) {
       assert.deepEqual(await heading.boundingBox(), headingBox)
     }
     assert.equal(await sheet.getByRole("button", { name: /출력 범위 조절|범위 초기화|내보내기 범위 .* 조절/ }).count(), 0)
-    await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+    await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
     await sheet.waitFor({ state: "hidden" })
     assert.equal(page.url(), address)
     await trigger.and(page.locator(":focus")).waitFor()
@@ -520,7 +530,7 @@ for (const viewport of viewports) {
     assert.ok(filename)
     assert.equal(download.name.normalize(), filename.normalize())
     assert.deepEqual([...download.bytes.subarray(0, 2)], [0xff, 0xd8])
-    await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+    await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
     await sheet.waitFor({ state: "hidden" })
     await trigger.and(page.locator(":focus")).waitFor()
   })
@@ -652,8 +662,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     }, { element: headingElement, y: fullHeading.y })
     assert.equal(await body.evaluate((element) => element.scrollTop), scrollBeforeCancel)
     assert.deepEqual(await previewImagePosition(image, surface), previewBeforeCancel)
-    await body.press("Home")
-    await page.waitForFunction((element) => element.scrollTop <= 1, settings)
+    await scrollSettings(body, "Home")
     assert.ok(await body.evaluate((element) => element.scrollTop <= 1))
     assert.deepEqual(await touchPoint(heading), fullHeading)
     await scrollSettings(body, "End")
@@ -776,7 +785,7 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   await expandSheet(first.sheet)
   await first.sheet.getByRole("button", { name: "이미지 저장" }).waitFor({ state: "visible" })
   const baseline = await downloadImage(page)
-  await first.sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+  await tapVisible(first.sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
   await first.sheet.waitFor({ state: "hidden" })
 
   const memo = await openMemo(page)
@@ -847,7 +856,7 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   await expandSheet(sheet)
   const saved = await downloadImage(page)
   assert.equal(saved.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
-  await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+  await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
   await page.reload()
   assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
@@ -912,7 +921,7 @@ test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 �
 
   await preview.press("+")
   assert.equal(await zoom.textContent(), "125%")
-  await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+  await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
   await sheet.waitFor({ state: "hidden" })
   await exportButton.and(page.locator(":focus")).waitFor()
   await openSheet(page)
@@ -944,7 +953,7 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   assert.ok(moved.left > bounds.left + 20)
   const before = await imageBounds(page)
   const { sheet } = await openSheet(page)
-  await sheet.getByRole("button", { name: "이미지 내보내기 닫기" }).tap()
+  await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
   await sheet.waitFor({ state: "hidden" })
   await properties.waitFor()
   await page.getByRole("region", { name: "캔버스", exact: true }).evaluate(() =>

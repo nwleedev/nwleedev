@@ -3,7 +3,7 @@ import type { Subscription } from "@/shared/observe"
 import { trackBounds } from "./track-bounds"
 
 export { trackBounds }
-export { observeKeyboardFocusBounds, observeViewportFocus, revealActiveControl, revealControl } from "./focus-bounds"
+export { observeKeyboardFocusBounds, revealActiveControl, revealControl } from "./focus-bounds"
 
 const pixelsPerWheelLine = 16
 

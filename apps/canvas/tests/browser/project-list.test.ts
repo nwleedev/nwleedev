@@ -700,17 +700,16 @@ async function setKeyboardOcclusion(page: Page, occlusion: number) {
 }
 
 async function expectFullyExposed(target: Locator) {
-  await target.page().waitForFunction(async (element) => {
+  const control = await target.elementHandle()
+  await control.waitForElementState("stable")
+  await target.page().waitForFunction((element) => {
     const viewport = window.visualViewport
     if (!viewport) return false
     const box = element.getBoundingClientRect()
     const x = box.x + box.width / 2
-    const exposed = box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+    return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
       [box.top + 1, box.bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y)))
-    if (!exposed) return false
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    return element.getBoundingClientRect().top === box.top
-  }, await target.elementHandle())
+  }, control)
 }
 
 test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async (t) => {
@@ -965,7 +964,10 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
     assert.ok(expandedPreview)
     assert.ok(Math.abs(expandedPreview.width - initialPreview.width) <= 1)
     assert.ok(Math.abs(expandedPreview.height - initialPreview.height) <= 1)
-    await dismiss.tap()
+    await expectFullyExposed(dismiss)
+    const button = await dismiss.boundingBox()
+    assert.ok(button)
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2)
     await dialog.waitFor({ state: "hidden" })
     await open.and(focus).waitFor()
   }

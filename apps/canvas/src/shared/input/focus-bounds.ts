@@ -1,4 +1,4 @@
-import { observeSize, type Subscription } from "@/shared/observe"
+import type { Subscription } from "@/shared/observe"
 
 type FocusBoundsHandler = (area: DOMRectReadOnly, control: DOMRectReadOnly) => void
 
@@ -68,54 +68,4 @@ export function revealActiveControl(body: HTMLElement, root: HTMLElement, select
   }
 
   return { unsubscribe }
-}
-
-export function observeViewportFocus(
-  surface: HTMLElement,
-  reveal: () => Subscription | undefined,
-): Subscription | undefined {
-  const viewport = window.visualViewport
-  if (!viewport) return
-
-  let height = viewport.height
-  let frame: number | undefined
-  let size: Subscription | undefined
-  let revealing: Subscription | undefined
-
-  function scheduleReveal() {
-    if (frame !== undefined) cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(() => {
-      frame = undefined
-      revealing?.unsubscribe()
-      revealing = reveal()
-    })
-  }
-
-  function stopObserving() {
-    size?.unsubscribe()
-    size = undefined
-    if (frame !== undefined) cancelAnimationFrame(frame)
-    frame = undefined
-    revealing?.unsubscribe()
-    revealing = undefined
-  }
-
-  const onResize = () => {
-    const nextHeight = viewport.height
-    if (nextHeight < height) {
-      size ??= observeSize(surface, scheduleReveal)
-      scheduleReveal()
-    } else if (nextHeight > height) {
-      stopObserving()
-    }
-    height = nextHeight
-  }
-
-  viewport.addEventListener("resize", onResize, { passive: true })
-  return {
-    unsubscribe() {
-      viewport.removeEventListener("resize", onResize)
-      stopObserving()
-    },
-  }
 }

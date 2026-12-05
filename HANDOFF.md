@@ -511,11 +511,11 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
-모바일 바텀 시트 네 곳에 공통 터치와 입력 포커스 규칙을 적용했다. [이전 모바일 시트 호환성 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에 당시 교체 보류 이유, Android Chrome 에뮬레이터의 화면 키보드 측정 및 운영 빌드 검사 내역을 기록했다. 물리 Android 및 iOS 기기의 화면 키보드는 확인하지 않았다.
+모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기는 React Aria `Sheet`를 사용한다. [전환 플랜](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-전환)에 화면별 시안 대조, 터치와 키보드 조작, 파일 저장 및 성능 계측 결과를 기록했다. Android Chrome 에뮬레이터에서 검색과 속성 입력에 화면 키보드가 표시되어도 입력란이 보이고 문서 스크롤이 발생하지 않는 것을 확인했다. 실제 Android 및 iOS 기기의 화면 키보드 검증은 남아 있다.
 
-[모바일 시트의 닫힘 전환](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)은 390×844 Chromium 터치 화면에서 확인했다. 속성 시트를 기본 높이와 전체 높이에서 각각 아래로 드래그하면 시트가 61px 높이에서 최소 100ms 동안 멈춰 핸들이 보였다. [속성 시트의 상단 패딩](apps/canvas/src/widgets/editor-canvas/ui/editor.css#L1311)이 시트 높이를 제한했다. 브라우저에서만 상단 패딩이 계산된 시트 높이를 넘지 않도록 조정하자 멈춤이 사라졌다. 필터도 하단 패딩 때문에 높이 16px에서 멈췄다. 구현과 실기기 검증은 남아 있다.
+[이전 자체 시트의 닫힘 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에서 속성 시트는 61px, 필터는 16px 높이에 머문 뒤 사라졌다. React Aria로 전환한 뒤에는 Chromium에서 핸들이 시트와 함께 아래로 이동하는 마지막 프레임까지 확인했다.
 
-[모바일 바텀 시트의 최신 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)은 React Aria Sheet의 스냅, 모달과 화면 키보드 보정을 사용한다. 390×844에서 네 HTML 시안의 화면 배치를 대조했다. 핸들은 시각 표시로 제공하며, 파일 메뉴는 속성 시트를 닫은 뒤 사용한다. 화면 키보드가 표시되면 본문 스크롤을 사용하고, ZIP 저장 중에는 시트 닫기를 차단한다. [현재 전환 플랜](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-전환)은 공개 기능과 시안 확인부터 시작한다. 입력란과 버튼의 화면 키보드 가림 검증은 필터와 속성 전환 절차 및 통합 검증에 있다. 서비스 전환과 실제 기기 검증은 착수 전이다.
+[모바일 바텀 시트의 최신 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)에 따라 핸들은 시각 표시로 제공하고, 속성 시트를 닫은 뒤 파일 메뉴를 사용할 수 있다. 화면 키보드의 가림은 시트 안의 스크롤로 보정한다. ZIP 저장 중에는 스냅 위치를 바꿀 수 있으며 닫기와 중복 저장을 차단한다.
 
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
 
