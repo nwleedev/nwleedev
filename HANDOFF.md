@@ -511,6 +511,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
+모바일 바텀 시트 네 곳에 공통 터치와 입력 포커스 규칙을 적용했다. [React Aria Sheet 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-전환)에 교체 보류 이유, Android Chrome 에뮬레이터의 화면 키보드 측정 및 운영 빌드 검사 내역을 기록했다. 물리 Android 및 iOS 기기의 화면 키보드는 확인하지 않았다.
+
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
 
 전체 및 선택 영역을 이미지로 저장할 때 원본 품질을 유지하는 방법과 확인 기준은 [이미지 내보내기 품질 조사](docs/designs/image-annotation-canvas-2cb1ec/references/image-export-quality.md)에 있다.
