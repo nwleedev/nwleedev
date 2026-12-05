@@ -12,18 +12,19 @@
   background: var(--accent-solid);
 }
 
-.project-filter {
+.project-filter,
+.project-filter-sheet {
   --filter-surface: #fffdf8;
   --filter-ink: #30231f;
   --control-focus-color: #9e2b48;
+  color: var(--filter-ink);
+}
+
+.project-filter {
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--filter-surface);
-  color: var(--filter-ink);
-}
-
-.project-filter:not([data-viewport-sheet]) {
   z-index: 5;
   inline-size: min(18.75rem, calc(100vw - var(--space-8)));
   padding: 0.9375rem;
@@ -138,70 +139,35 @@
   background: var(--accent-solid-hover);
 }
 
-.project-filter-overlay {
-  position: fixed;
-  inset: 0;
+.project-filter-sheet {
+  --sheet-backdrop: rgb(31 21 20 / 61%);
+  --sheet-surface: var(--filter-surface);
   z-index: 5;
-  background: rgb(31 21 20 / 61%);
 }
 
-.project-filter[data-viewport-sheet] {
-  --sheet-handle-size: 25px;
-  --sheet-resting-height: min(326px, calc(var(--sheet-available-height) - max(var(--space-3), env(safe-area-inset-top))));
-  display: grid;
-  block-size: var(--sheet-height);
-  max-block-size: var(--sheet-available-height);
-  padding-block: 0 max(var(--space-4), env(safe-area-inset-bottom));
-  padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
-  border-start-start-radius: 0.9375rem;
-  border-start-end-radius: 0.9375rem;
-  overflow: clip;
-}
-
-.project-filter[data-viewport-sheet][data-expanded="true"] {
-  border-radius: 0;
-}
-
-.project-filter[data-viewport-sheet] .project-filter-dialog {
-  display: grid;
-  grid-template-rows: var(--sheet-handle-size) minmax(0, 1fr);
-  block-size: 100%;
-  min-block-size: 0;
-  overflow: clip;
-}
-
-.project-filter[data-viewport-sheet] .project-filter-form {
-  box-sizing: border-box;
+.project-filter-sheet .project-filter-form {
   align-content: start;
   grid-auto-rows: max-content;
-  block-size: 100%;
-  min-block-size: 0;
-  padding-block-start: var(--space-3);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  padding-block: var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
+  padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   gap: var(--space-4);
 }
 
-.project-filter[data-viewport-sheet][data-expanded="false"] .project-filter-form {
-  overflow-y: hidden;
-  touch-action: pan-x pinch-zoom;
-}
-
-.project-filter[data-viewport-sheet] .project-filter-fields {
+.project-filter-sheet .project-filter-fields {
   gap: var(--space-4);
 }
 
-.project-filter[data-viewport-sheet] .project-filter-actions {
+.project-filter-sheet .project-filter-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5625rem;
 }
 
-.project-filter[data-viewport-sheet] .project-filter-actions button {
+.project-filter-sheet .project-filter-actions button {
   padding-inline: min(var(--space-3), 4vi);
 }
 
-.project-filter[data-viewport-sheet] :is(.project-filter-actions button, .choice-trigger, .project-filter-close) {
+.project-filter-sheet :is(.project-filter-actions button, .choice-trigger, .project-filter-close) {
   min-block-size: var(--control-touch);
 }
 
@@ -214,7 +180,7 @@
   color: var(--filter-ink);
 }
 
-.project-filter:not([data-viewport-sheet]) .project-filter-close {
+.project-filter .project-filter-close {
   display: none;
 }
 

@@ -265,7 +265,21 @@ async function chooseSort(page: Page, name: string) {
   await filter.waitFor({ state: "hidden" })
 }
 
-async function swipeVerticallyFrom(target: Locator, distance: number) {
+async function swipeVertically(page: Page, { x, y }: { x: number; y: number }, distance: number, steps: number) {
+  const input = await page.context().newCDPSession(page)
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    for (let step = 1; step <= steps; step += 1) {
+      await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * (step / steps) }] })
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    }
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  } finally {
+    await input.detach()
+  }
+}
+
+async function swipeVerticallyFrom(target: Locator, distance: number, steps = 4) {
   const box = await target.boundingBox()
   assert.ok(box)
   const page = target.page()
@@ -273,16 +287,7 @@ async function swipeVerticallyFrom(target: Locator, distance: number) {
   const y = box.y + box.height / 2
   const viewport = page.viewportSize()
   assert.ok(viewport && x >= 0 && x < viewport.width && y >= 0 && y < viewport.height)
-  const input = await page.context().newCDPSession(page)
-  try {
-    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-    for (const fraction of [0.25, 0.5, 0.75, 1]) {
-      await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * fraction }] })
-    }
-    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-  } finally {
-    await input.detach()
-  }
+  await swipeVertically(page, { x, y }, distance, steps)
 }
 
 async function expectMobileSheetHeightTransition(dialog: Locator, expandName: string, collapseName: string,
@@ -574,9 +579,6 @@ for (const layout of [
     const activate = (control: Locator) => layout.hasTouch ? control.tap() : control.click()
     await expectCardTitles(page, recent)
     await activate(trigger)
-    if (layout.hasTouch) {
-      await expectMobileSheetHeightTransition(filter, "필터 시트 전체 화면으로 펼치기", "필터 시트 접기", search)
-    }
     await search.fill("  dune  ")
     await activate(sort)
     await activate(page.getByRole("option", { name: "생성 날짜순", exact: true }))
@@ -612,172 +614,191 @@ for (const layout of [
   })
 }
 
-test("모바일 필터는 스와이프와 입력 포커스로 펼쳐지고 화면 키보드 위에서 입력을 유지한다", async (t) => {
+async function expandFilterFrom(target: Locator, heading: Locator) {
+  const page = target.page()
+  const control = await target.elementHandle()
+  await control.waitForElementState("stable")
+  const start = await page.waitForFunction(({ control, title }) => {
+    const box = control.getBoundingClientRect()
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    if (!control.contains(document.elementFromPoint(x, y))) return
+    const { top, height } = title.getBoundingClientRect()
+    return { x, y, top, height }
+  }, { control, title: await heading.elementHandle() })
+  const coordinate = await start.jsonValue()
+  assert.ok(coordinate)
+  const { x, y, top, height } = coordinate
+  await swipeVertically(page, { x, y }, height - y, 12)
+  await page.waitForFunction(({ element, initialTop }) =>
+    element.getBoundingClientRect().top < initialTop / 2,
+  { element: await heading.elementHandle(), initialTop: top }).catch(async (error: unknown) => {
+    const settled = await heading.boundingBox()
+    const description = await target.evaluate((element) => element.getAttribute("aria-label") ?? element.textContent ?? "")
+    throw new Error(`Unable to expand from ${description} starting at ${y}. Heading top ${top} → ${settled?.y}.`, { cause: error })
+  })
+}
+
+test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히면 목록 조작을 복원한다", async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const context = await browser.newContext({ viewport: { width: 390, height: 540 }, hasTouch: true })
-  const page = await context.newPage()
+  const viewport = { width: 390, height: 844 }
+  const page = await browser.newPage({ viewport, hasTouch: true, reducedMotion: "reduce" })
   page.setDefaultTimeout(5000)
   await page.goto(origin)
-  const titles = ["아침 사진", "오후 사진", "저녁 사진"]
+  const titles = ["아침 사진", "오후 사진", "저녁 사진", "주말 사진", "휴일 사진"]
   for (const title of titles) {
     await createProject(page)
     await renameProject(page, "제목 없는 프로젝트", title)
     await returnToList(page)
   }
-  await expectCardTitles(page, [...titles].reverse())
-  const firstCard = page.getByRole("link", { name: titles[2], exact: true })
+  const recent = [...titles].reverse()
+  await expectCardTitles(page, recent)
+
+  const firstCard = page.getByRole("link", { name: recent[0], exact: true, includeHidden: true })
+  const trigger = page.getByRole("button", { name: "필터", exact: true })
+  const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+  const heading = filter.getByRole("heading", { name: "프로젝트 필터", exact: true })
+  const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
+  const searchLabel = filter.getByText("프로젝트 이름", { exact: true })
+  const focus = page.locator(":focus")
+
   const card = await firstCard.boundingBox()
   assert.ok(card)
+  await trigger.tap()
+  await heading.and(focus).waitFor()
+  await expectFullyExposed(heading)
+  const resting = await heading.boundingBox()
+  const searchAtRest = await search.boundingBox()
+  assert.ok(resting && searchAtRest && resting.y > viewport.height / 3)
 
+  const backdrop = { x: card.x + card.width / 2, y: (card.y + resting.y) / 2 }
+  await page.touchscreen.tap(backdrop.x, backdrop.y)
+  await swipeVertically(page, backdrop, -backdrop.y / 2, 8)
+  assert.equal(await filter.isVisible(), true)
+  assert.deepEqual(await firstCard.boundingBox(), card)
+  assert.equal(page.url(), origin + "/")
+
+  for (const target of [heading, searchLabel]) {
+    await expandFilterFrom(target, heading)
+    assert.equal((await search.boundingBox())?.height, searchAtRest.height)
+    assert.equal(await search.and(focus).isVisible(), false)
+
+    if (target === heading) {
+      await page.keyboard.press("Escape")
+      await filter.waitFor({ state: "hidden" })
+      await trigger.and(focus).waitFor()
+      assert.deepEqual(await firstCard.boundingBox(), card)
+      await trigger.tap()
+      await heading.and(focus).waitFor()
+    }
+  }
+  const titleHandle = await heading.elementHandle()
+  const full = await titleHandle.boundingBox()
+  assert.ok(full)
+  const dialogHandle = await filter.elementHandle()
+  await swipeVerticallyFrom(heading, viewport.height - full.y - full.height, 16)
+  await page.waitForFunction(({ dialog, title, initialTop }) => {
+    if (!dialog.isConnected) return true
+    return title.getBoundingClientRect().top >= initialTop - 1
+  }, { dialog: dialogHandle, title: titleHandle, initialTop: resting.y })
+  if (await filter.isVisible()) await titleHandle.waitForElementState("stable")
+  const lowered = await titleHandle.boundingBox()
+  if (lowered && lowered.y < viewport.height - lowered.height) {
+    await swipeVerticallyFrom(heading, viewport.height - lowered.y - lowered.height, 10)
+  }
+  await filter.waitFor({ state: "hidden" })
+  await trigger.and(focus).waitFor()
+  assert.deepEqual(await firstCard.boundingBox(), card)
+  await expectCardTitles(page, recent)
+  await swipeVertically(page, backdrop, -backdrop.y / 2, 8)
+  await page.waitForFunction(({ element, top }) =>
+    element.getBoundingClientRect().top < top, { element: await firstCard.elementHandle(), top: card.y })
+})
+
+async function setKeyboardOcclusion(page: Page, occlusion: number) {
+  await page.evaluate((occludedHeight) => {
+    const viewport = window.visualViewport
+    if (!viewport) throw new Error("보이는 화면 영역을 확인할 수 없습니다.")
+    Reflect.deleteProperty(viewport, "height")
+    if (occludedHeight > 0) {
+      Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - occludedHeight })
+    }
+    viewport.dispatchEvent(new Event("resize"))
+  }, occlusion)
+}
+
+async function expectFullyExposed(target: Locator) {
+  await target.page().waitForFunction(async (element) => {
+    const viewport = window.visualViewport
+    if (!viewport) return false
+    const box = element.getBoundingClientRect()
+    const x = box.x + box.width / 2
+    const exposed = box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+      [box.top + 1, box.bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y)))
+    if (!exposed) return false
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    return element.getBoundingClientRect().top === box.top
+  }, await target.elementHandle())
+}
+
+test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+  const titles = ["오후 사진", "저녁 사진"]
+  for (const title of titles) {
+    await createProject(page)
+    await renameProject(page, "제목 없는 프로젝트", title)
+    await returnToList(page)
+  }
   const trigger = page.getByRole("button", { name: "필터", exact: true })
   const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
   const heading = filter.getByRole("heading", { name: "프로젝트 필터", exact: true })
   const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
   const sort = filter.getByRole("button", { name: /정렬/ })
-  const sortByName = page.getByRole("option", { name: "이름순", exact: true })
+  const reset = filter.getByRole("button", { name: "초기화", exact: true })
+  const apply = filter.getByRole("button", { name: "확인", exact: true })
   const close = filter.getByRole("button", { name: "필터 닫기", exact: true })
-  const expand = filter.getByRole("button", { name: "필터 시트 전체 화면으로 펼치기", exact: true })
-  const collapse = filter.getByRole("button", { name: "필터 시트 접기", exact: true })
   const focus = page.locator(":focus")
-  await trigger.tap()
-  await heading.and(focus).waitFor()
-  const sheet = await filter.boundingBox()
-  assert.ok(sheet && sheet.y > card.y)
-  const exposedHeight = Math.min(card.height, sheet.y - card.y)
-  const swipeStart = {
-    x: card.x + card.width / 2,
-    y: card.y + exposedHeight * 0.75,
-  }
-  const listTravel = -exposedHeight / 2
-  const before = await firstCard.boundingBox()
-  const session = await context.newCDPSession(page)
-  const travel = sheet.height / 3
-  async function centerOf(target: Locator) {
-    const box = await target.boundingBox()
-    assert.ok(box)
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  }
-  async function drag({ x, y }: { x: number; y: number }, distance: number, release: "touchEnd" | "touchCancel" = "touchEnd") {
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-    for (const fraction of [0.25, 0.5, 0.75, 1]) {
-      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * fraction }] })
-    }
-    const moved = await filter.isVisible() ? await filter.boundingBox() : null
-    await session.send("Input.dispatchTouchEvent", { type: release, touchPoints: [] })
-    return moved
-  }
-  async function waitForSheetTop(top: number) {
-    await page.waitForFunction(({ dialog, expected }) =>
-      dialog.getBoundingClientRect().top === expected,
-    { dialog: await filter.elementHandle(), expected: top })
-  }
 
-  try {
-    await drag(swipeStart, listTravel)
-    assert.equal(await filter.isVisible(), true)
-    assert.deepEqual(await firstCard.boundingBox(), before)
-    assert.equal(page.url(), origin + "/")
-
-    for (const [name, target] of [["제목", heading], ["검색란", search], ["정렬", sort]] as const) {
-      await drag(await centerOf(target), -travel)
-      await waitForSheetTop(0).catch((error: unknown) => {
-        throw new Error(`${name}에서 시작한 위쪽 스와이프로 필터가 전체 높이로 펼쳐지지 않았습니다.`, { cause: error })
-      })
-      assert.equal(await search.and(focus).isVisible(), false)
-      assert.equal(await sortByName.isVisible(), false)
-      await collapse.tap()
-      await waitForSheetTop(sheet.y)
-    }
-
-    await sort.tap()
-    await sortByName.tap()
-    await sort.filter({ hasText: "이름순" }).waitFor()
-    await waitForSheetTop(sheet.y)
+  for (const expanded of [false, true]) {
+    await trigger.tap()
+    await heading.and(focus).waitFor()
+    assert.equal(await search.inputValue(), "")
+    if (expanded) await expandFilterFrom(heading, heading)
+    await expectFullyExposed(search)
     await search.tap()
     await search.and(focus).waitFor()
-    await waitForSheetTop(0)
-    await page.keyboard.type("오후")
-
-    const samples = await filter.evaluate(async (dialog, input) => {
-      const viewport = window.visualViewport
-      if (!viewport || !input) throw new Error("Visual viewport or project search is unavailable")
-      const fullHeight = viewport.height
-      const inset = viewport.offsetTop + fullHeight - dialog.getBoundingClientRect().bottom
-      const samples = []
-      try {
-        for (const ratio of [0.9, 0.8, 0.65, 0.8, 0.9, 1]) {
-          if (ratio === 1) Reflect.deleteProperty(viewport, "height")
-          else Object.defineProperty(viewport, "height", { configurable: true, value: fullHeight * ratio })
-          viewport.dispatchEvent(new Event("resize"))
-          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-          const box = dialog.getBoundingClientRect()
-          const field = input.getBoundingClientRect()
-          const visibleBottom = viewport.offsetTop + viewport.height
-          samples.push({
-            ratio,
-            topDelta: box.top - viewport.offsetTop,
-            bottomDelta: box.bottom + inset - visibleBottom,
-            focused: document.activeElement === input,
-            fieldVisible: field.top >= viewport.offsetTop && field.bottom <= visibleBottom &&
-              document.elementFromPoint(field.x + field.width / 2, field.y + field.height / 2) === input,
-          })
+    await page.keyboard.type("오")
+    await setKeyboardOcclusion(page, 312)
+    try {
+      await expectFullyExposed(search)
+      await search.and(focus).waitFor()
+      await page.keyboard.type("후")
+      assert.equal(await search.inputValue(), "오후")
+      if (expanded) {
+        for (const control of [sort, reset, apply]) {
+          await page.keyboard.press("Tab")
+          await control.and(focus).waitFor()
         }
-      } finally {
-        if (Reflect.deleteProperty(viewport, "height")) viewport.dispatchEvent(new Event("resize"))
+        await expectFullyExposed(apply)
+        await page.keyboard.press("Enter")
       }
-      return samples
-    }, await search.elementHandle())
-    for (const sample of samples) {
-      const details = JSON.stringify(sample)
-      assert.ok(Math.abs(sample.topDelta) <= 2, details)
-      assert.ok(Math.abs(sample.bottomDelta) <= 2, details)
-      assert.ok(sample.focused && sample.fieldVisible, details)
+    } finally {
+      await setKeyboardOcclusion(page, 0)
     }
-    assert.equal(await search.inputValue(), "오후")
-    await sort.filter({ hasText: "이름순" }).waitFor()
-    await close.tap()
+
+    if (!expanded) {
+      await search.and(focus).waitFor()
+      assert.equal(await search.inputValue(), "오후")
+      await close.tap()
+    }
     await filter.waitFor({ state: "hidden" })
     await trigger.and(focus).waitFor()
-    await expectCardTitles(page, [...titles].reverse())
-
-    await page.keyboard.press("Enter")
-    await heading.and(focus).waitFor()
-    await waitForSheetTop(sheet.y)
-    await page.keyboard.press("Tab")
-    await close.and(focus).waitFor()
-    await page.keyboard.press("Tab")
-    await search.and(focus).waitFor()
-    await waitForSheetTop(0)
-
-    const handle = await collapse.boundingBox()
-    assert.ok(handle)
-    const point = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }
-    const fullSheet = await filter.boundingBox()
-    assert.ok(fullSheet)
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
-    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
-    assert.deepEqual(await filter.boundingBox(), fullSheet)
-    await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
-    await collapse.tap()
-    await waitForSheetTop(sheet.y)
-    await expand.tap()
-    await waitForSheetTop(0)
-    const shortDrag = await drag(await centerOf(collapse), handle.height)
-    assert.ok(shortDrag && shortDrag.y > fullSheet.y)
-    await collapse.waitFor()
-    await waitForSheetTop(0)
-    const cancelled = await drag(await centerOf(collapse), travel, "touchCancel")
-    assert.ok(cancelled && cancelled.y > fullSheet.y)
-    await waitForSheetTop(0)
-    await drag(await centerOf(collapse), sheet.y + travel)
-    await filter.waitFor({ state: "hidden" })
-    await trigger.and(focus).waitFor()
-    await drag(swipeStart, listTravel)
-    await page.waitForFunction(({ element, top }) =>
-      element.getBoundingClientRect().top < top, { element: await firstCard.elementHandle(), top: card.y })
-  } finally {
-    await session.detach()
+    await expectCardTitles(page, expanded ? [titles[0]] : [...titles].reverse())
   }
 })
 
