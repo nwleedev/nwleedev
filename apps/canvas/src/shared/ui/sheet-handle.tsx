@@ -11,12 +11,11 @@ type SheetHandleProps = {
   onExpandedChange: (expanded: boolean) => void
   onDismiss: () => void
   disabled?: boolean
-  onBodyPointerDown?: (event: PointerEvent) => boolean
 }
 
-export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExpandedChange, onDismiss, disabled = false,
-  onBodyPointerDown }: SheetHandleProps) {
-  useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, onBodyPointerDown })
+export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExpandedChange, onDismiss,
+  disabled = false }: SheetHandleProps) {
+  useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss })
 
   return (
     <>

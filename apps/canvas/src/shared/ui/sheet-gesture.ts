@@ -5,7 +5,6 @@ type SheetGestureOptions = {
   disabled: boolean
   onExpandedChange: (expanded: boolean) => void
   onDismiss: () => void
-  onBodyPointerDown?: (event: PointerEvent) => boolean
 }
 
 type ActiveGesture = {
@@ -31,11 +30,6 @@ function readRestingHeight(sheet: HTMLElement) {
   return Number.isFinite(height) ? height : 0
 }
 
-function gestureKind(target: Element) {
-  if (target.closest(".sheet-handle")) return "handle"
-  if (target.closest(".sheet-handle-side")) return "side"
-}
-
 function isEditableInput(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
@@ -50,7 +44,7 @@ function dismissDistance(restingHeight: number) {
   return Math.min(maximumDismissDistance, restingHeight * 0.22)
 }
 
-export function useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, onBodyPointerDown }: SheetGestureOptions) {
+export function useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss }: SheetGestureOptions) {
   const gesture = useRef<ActiveGesture | null>(null)
   const dismissalTimer = useRef<number | undefined>(undefined)
   const dismissalRevision = useRef(0)
@@ -70,14 +64,9 @@ export function useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, 
     if (!event.isPrimary || event.button !== 0 || gesture.current) return
     if (!(event.target instanceof Element)) return
 
-    const kind = gestureKind(event.target)
-    if (!kind) {
-      if (onBodyPointerDown) {
-        if (!onBodyPointerDown(event)) return
-      } else if (event.pointerType !== "touch" || element.dataset.expanded === "true") {
-        return
-      }
-    }
+    const onHandle = event.target.closest(".sheet-handle, .sheet-handle-side")
+    const canSwipeToExpand = (event.pointerType === "touch") && (element.dataset.expanded !== "true")
+    if (!onHandle && !canSwipeToExpand) return
 
     const startHeight = element.getBoundingClientRect().height
     const active: ActiveGesture = {
@@ -184,7 +173,7 @@ export function useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, 
 
   const onFocusIn = useEffectEvent((event: FocusEvent) => {
     const element = sheet.current
-    if (!element || !event.composedPath().includes(element) || disabled || onBodyPointerDown || element.hasAttribute("data-sheet-dismissing")) return
+    if (!element || !event.composedPath().includes(element) || disabled || element.hasAttribute("data-sheet-dismissing")) return
     if (!isEditableInput(event.target) || element.dataset.expanded === "true") return
 
     element.dataset.expanded = "true"
