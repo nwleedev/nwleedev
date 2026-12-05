@@ -4,10 +4,10 @@ import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { Popover } from "react-aria-components/Popover"
-import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
+import { useCallback, useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { Choice, LabeledTextField, observeSheetViewport, useMobileLayout } from "@/shared/ui"
+import { Choice, LabeledTextField, observeSheetViewport, SheetHandle, useMobileLayout } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -75,7 +75,19 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
   const statusId = useId()
   const mobile = useMobileLayout()
   const [surface, setSurface] = useState<HTMLElement | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const sheet = useRef<HTMLElement>(null)
   const filtered = Boolean(applied.query) || applied.order !== defaultCriteria.order
+  const bindSurface = useCallback((element: HTMLElement | null) => {
+    sheet.current = element
+    setSurface(element)
+    if (!element) setExpanded(false)
+  }, [])
+
+  function closeFilter(close: () => void) {
+    setExpanded(false)
+    close()
+  }
 
   useLayoutEffect(() => {
     if (mobile) return observeSheetViewport(surface)
@@ -92,10 +104,19 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
           <span id={statusId} hidden>프로젝트 필터 적용됨</span>
         </>}
       </Button>
-      <Popover ref={setSurface} className="project-filter" placement="bottom end"
-        data-viewport-sheet={mobile ? "" : undefined} shouldCloseOnInteractOutside={() => !mobile}>
+      <Popover ref={bindSurface} className="project-filter draggable-sheet" placement="bottom end"
+        data-expanded={mobile ? expanded : undefined} data-viewport-sheet={mobile ? "" : undefined}
+        onOpenChange={(open) => {
+          if (!open) setExpanded(false)
+        }} shouldCloseOnInteractOutside={() => !mobile}>
         <Dialog className="project-filter-dialog">
-          {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile={mobile} close={close} />}
+          {({ close }) => <>
+            {mobile && <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
+              expandLabel="필터 시트 전체 화면으로 펼치기" collapseLabel="필터 시트 접기"
+              onDismiss={() => closeFilter(close)} />}
+            <FilterForm applied={applied} onApply={onApply} mobile={mobile}
+              close={() => closeFilter(close)} />
+          </>}
         </Dialog>
       </Popover>
     </DialogTrigger>

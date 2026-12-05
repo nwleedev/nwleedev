@@ -1,20 +1,30 @@
 .draggable-sheet {
   --sheet-available-height: var(--sheet-viewport, 100dvh);
   --sheet-base-height: min(var(--sheet-available-height), var(--sheet-resting-height));
-  --sheet-min-drag-height: min(156px, var(--sheet-available-height));
   --sheet-drag-height: clamp(
-    var(--sheet-min-drag-height),
+    0px,
     calc(var(--sheet-base-height) + var(--sheet-drag-offset)),
     var(--sheet-available-height)
   );
   --sheet-height: var(--sheet-drag-height, var(--sheet-base-height));
 }
 
+.draggable-sheet[data-viewport-sheet] {
+  transition: block-size 180ms ease;
+}
+
 .draggable-sheet[data-expanded="true"] {
   --sheet-base-height: var(--sheet-available-height);
 }
 
+.draggable-sheet[data-viewport-sheet][data-sheet-dragging],
+.draggable-sheet[data-viewport-sheet][data-sheet-measuring] {
+  transition: none;
+}
+
 .sheet-handle {
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   justify-self: center;
@@ -29,9 +39,41 @@
   cursor: ns-resize;
 }
 
+.sheet-handle-sides {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(7rem, 100%) minmax(0, 1fr);
+  block-size: var(--sheet-handle-size, 1.75rem);
+  pointer-events: none;
+}
+
+.sheet-handle-side {
+  grid-row: 1;
+  min-inline-size: 0;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.sheet-handle-side:first-child {
+  grid-column: 1;
+}
+
+.sheet-handle-side:last-child {
+  grid-column: 3;
+}
+
 .sheet-handle span {
   inline-size: 2rem;
   block-size: 3px;
   border-radius: var(--control-radius);
   background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draggable-sheet[data-viewport-sheet] {
+    transition: none;
+  }
 }

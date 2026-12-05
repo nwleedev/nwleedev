@@ -265,6 +265,31 @@ async function chooseSort(page: Page, name: string) {
   await filter.waitFor({ state: "hidden" })
 }
 
+async function expectMobileSheetHeightTransition(dialog: Locator, expandName: string, collapseName: string,
+  content: Locator) {
+  const surface = dialog.locator("..")
+  const resting = await surface.boundingBox()
+  const contentAtRest = await content.boundingBox()
+  assert.ok(resting && contentAtRest)
+  const expand = dialog.getByRole("button", { name: expandName, exact: true })
+  await expand.click()
+  const collapse = dialog.getByRole("button", { name: collapseName, exact: true })
+  await collapse.waitFor()
+  await dialog.page().waitForFunction(({ element, height }) =>
+    element.getBoundingClientRect().height > height + 1,
+  { element: await surface.elementHandle(), height: resting.height })
+  const expanded = await surface.boundingBox()
+  assert.ok(expanded)
+  assert.ok(expanded.height > resting.height)
+  assert.equal((await content.boundingBox())?.height, contentAtRest.height)
+  await collapse.click()
+  await expand.waitFor()
+  await dialog.page().waitForFunction(({ element, height }) =>
+    Math.abs(element.getBoundingClientRect().height - height) <= 1,
+  { element: await surface.elementHandle(), height: resting.height })
+  assert.equal((await content.boundingBox())?.height, contentAtRest.height)
+}
+
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
   await page.waitForURL(origin + "/")
@@ -525,6 +550,9 @@ for (const layout of [
     const activate = (control: Locator) => layout.hasTouch ? control.tap() : control.click()
     await expectCardTitles(page, recent)
     await activate(trigger)
+    if (layout.hasTouch) {
+      await expectMobileSheetHeightTransition(filter, "필터 시트 전체 화면으로 펼치기", "필터 시트 접기", search)
+    }
     await search.fill("  dune  ")
     await activate(sort)
     await activate(page.getByRole("option", { name: "생성 날짜순", exact: true }))
@@ -868,6 +896,8 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await (await chooser).setFiles(archive)
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()
+    await expectMobileSheetHeightTransition(dialog, "프로젝트 불러오기 시트 전체 화면으로 펼치기",
+      "프로젝트 불러오기 시트 접기", dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }))
     await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
     await page.waitForURL("**/projects/*")
     const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""

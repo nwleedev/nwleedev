@@ -3,9 +3,9 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 
-import { FilePicker, IconButton, ImageThumbnail, useMobileLayout, ViewportSheet } from "@/shared/ui"
+import { FilePicker, IconButton, ImageThumbnail, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
@@ -24,12 +24,19 @@ const fileErrors = {
 export function ProjectImport() {
   const { status, fileIssue, filename, canConfirm, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
   const mobile = useMobileLayout()
   const reading = status === "reading"
   const preparingPreview = status === "preparing-preview"
   const saving = status === "saving"
   const busy = reading || saving
   const fileError = fileIssue && fileErrors[fileIssue]
+
+  function close() {
+    setExpanded(false)
+    reset()
+  }
 
   function pick(files: readonly File[]) {
     const file = files[0]
@@ -46,14 +53,17 @@ export function ProjectImport() {
       </FilePicker>
       <ModalOverlay className="project-import-overlay" data-mobile={mobile} isOpen={status !== undefined}
         isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
-          if (!open) reset()
+          if (!open) close()
         }}>
-        <ViewportSheet className="project-import" anchored={mobile}>
+        <ViewportSheet sheetRef={sheet} className="project-import draggable-sheet" anchored={mobile} expanded={expanded}>
           <Dialog ref={dialog} className="project-import-dialog">
+            {mobile && <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
+              expandLabel="프로젝트 불러오기 시트 전체 화면으로 펼치기" collapseLabel="프로젝트 불러오기 시트 접기"
+              onDismiss={close} disabled={saving} />}
             <header className="project-import-heading">
               <Heading slot="title">프로젝트 불러오기</Heading>
               <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
-                autoFocus isDisabled={saving} onPress={reset}>
+                autoFocus isDisabled={saving} onPress={close}>
                 <X aria-hidden="true" />
               </IconButton>
             </header>
@@ -80,7 +90,7 @@ export function ProjectImport() {
               </div>
             </div>
             <footer className="project-import-actions">
-              <Button type="button" isDisabled={saving} onPress={reset}>취소</Button>
+              <Button type="button" isDisabled={saving} onPress={close}>취소</Button>
               <Button className="project-import-confirm" type="button" isDisabled={!canConfirm} isPending={saving}
                 onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
             </footer>

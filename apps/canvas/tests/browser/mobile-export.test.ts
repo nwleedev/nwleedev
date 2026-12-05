@@ -290,7 +290,7 @@ for (const viewport of viewports) {
 test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보기 높이가 유지되고 한도 상세에서 설정으로 돌아온다", async (t) => {
   const size = { width: 390, height: 844 }
   const page = await openEditor(t, size)
-  const { sheet } = await openSheet(page)
+  const { sheet, trigger } = await openSheet(page)
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
   const expand = sheet.getByRole("button", { name: "내보내기 시트 전체 화면으로 펼치기" })
   const resting = await sheet.boundingBox()
@@ -300,6 +300,7 @@ test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보�
   assert.equal(resting.y + resting.height, size.height)
   const collapse = sheet.getByRole("button", { name: "내보내기 시트 접기" })
   const dragDistance = (size.height - resting.height) / 2
+  const settings = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   const session = await page.context().newCDPSession(page)
   try {
     for (const { handle, distance, startHeight, endHeight, next } of [
@@ -307,8 +308,9 @@ test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보�
       { handle: collapse, distance: dragDistance, startHeight: size.height, endHeight: resting.height, next: expand },
     ]) {
       const box = await handle.boundingBox()
-      assert.ok(box)
-      const x = box.x + box.width / 2
+      const sheetBounds = await sheet.boundingBox()
+      assert.ok(box && sheetBounds)
+      const x = box.x - (box.x - sheetBounds.x) / 2
       const y = box.y + box.height / 2
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
       for (const fraction of [0.25, 0.5, 0.75, 1]) {
@@ -335,6 +337,66 @@ test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보�
   await expand.waitFor()
   assert.deepEqual(await sheet.boundingBox(), resting)
 
+  await page.setViewportSize({ width: size.width, height: 540 })
+  await expand.tap()
+  await collapse.waitFor()
+  await scrollSettings(settings, "End")
+  const scrollBeforeCancel = await settings.evaluate((element) => element.scrollTop)
+  assert.ok(scrollBeforeCancel > 0)
+  const cancelHandle = await collapse.boundingBox()
+  assert.ok(cancelHandle)
+  const cancelX = cancelHandle.x - cancelHandle.x / 2
+  const cancelY = cancelHandle.y + cancelHandle.height / 2
+  const cancelSession = await page.context().newCDPSession(page)
+  try {
+    await cancelSession.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: cancelX, y: cancelY }],
+    })
+    await cancelSession.send("Input.dispatchTouchEvent", {
+      type: "touchMove", touchPoints: [{ x: cancelX, y: cancelY + 90 }],
+    })
+    await page.waitForFunction((element) => {
+      const height = element.getBoundingClientRect().height
+      return height < window.innerHeight && height > 0
+    }, await sheet.elementHandle())
+    await cancelSession.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
+    await page.waitForFunction((element) => element.getBoundingClientRect().height === window.innerHeight,
+      await sheet.elementHandle())
+    assert.equal(await settings.evaluate((element) => element.scrollTop), scrollBeforeCancel)
+    await collapse.waitFor()
+  } finally {
+    await cancelSession.detach()
+  }
+  await page.setViewportSize(size)
+  await page.waitForFunction((element) => element.getBoundingClientRect().height === window.innerHeight,
+    await sheet.elementHandle())
+
+  const dismissHandle = await collapse.boundingBox()
+  assert.ok(dismissHandle)
+  const dismissX = dismissHandle.x - dismissHandle.x / 2
+  const dismissY = dismissHandle.y + dismissHandle.height / 2
+  const dismissSession = await page.context().newCDPSession(page)
+  try {
+    await dismissSession.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: dismissX, y: dismissY }],
+    })
+    for (const fraction of [0.25, 0.5, 0.75, 1]) {
+      await dismissSession.send("Input.dispatchTouchEvent", {
+        type: "touchMove", touchPoints: [{ x: dismissX, y: dismissY + (size.height - dismissY) * fraction }],
+      })
+    }
+    await dismissSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await sheet.waitFor({ state: "hidden" })
+    await trigger.and(page.locator(":focus")).waitFor()
+  } finally {
+    await dismissSession.detach()
+  }
+  await openSheet(page)
+  assert.deepEqual(await sheet.boundingBox(), resting)
+
+  await expand.tap()
+  await collapse.waitFor()
+  const expanded = await sheet.boundingBox()
   await sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("JPG", { exact: true }).tap()
   const quality = sheet.getByRole("slider", { name: "전체 JPG 품질" })
   await quality.press("ArrowLeft")
@@ -357,7 +419,7 @@ test("모바일 내보내기 시트를 터치로 펼치고 접어도 미리보�
   await back.and(page.locator(":focus")).waitFor()
   await back.tap()
   await info.and(page.locator(":focus")).waitFor()
-  assert.deepEqual(await sheet.boundingBox(), resting)
+  assert.deepEqual(await sheet.boundingBox(), expanded)
   assert.equal(await quality.inputValue(), expectedQuality)
   await info.tap()
   await back.and(page.locator(":focus")).waitFor()

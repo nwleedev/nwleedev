@@ -179,14 +179,26 @@
 }
 
 [data-mobile="true"] .project-import {
+  --sheet-handle-size: 25px;
+  --sheet-resting-height: min(390px, 88dvh);
+  block-size: var(--sheet-height);
+  max-block-size: var(--sheet-available-height);
   border-start-start-radius: 0.9375rem;
   border-start-end-radius: 0.9375rem;
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
 
+[data-mobile="true"] .project-import[data-expanded="true"] {
+  max-block-size: var(--sheet-available-height);
+  border-radius: 0;
+}
+
 [data-mobile="true"] .project-import-dialog {
-  max-block-size: min(88dvb, var(--sheet-viewport, 100dvb));
+  grid-template-rows: var(--sheet-handle-size) auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  min-block-size: 0;
+  max-block-size: 100%;
 }
 
 [data-mobile="true"] .project-import-body {

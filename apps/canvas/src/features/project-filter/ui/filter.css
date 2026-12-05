@@ -139,17 +139,43 @@
 }
 
 .project-filter[data-viewport-sheet] {
+  --sheet-handle-size: 25px;
+  --sheet-resting-height: min(326px, calc(var(--sheet-available-height) - max(var(--space-3), env(safe-area-inset-top))));
   position: fixed !important;
   inset: auto auto var(--sheet-bottom-inset) var(--sheet-viewport-left, 0px) !important;
+  display: grid;
+  block-size: var(--sheet-height);
   max-block-size: calc(var(--sheet-viewport, 100dvb) - max(var(--space-3), env(safe-area-inset-top))) !important;
-  padding-block: var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
+  padding-block: 0 max(var(--space-4), env(safe-area-inset-bottom));
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
   border-start-start-radius: 0.9375rem;
   border-start-end-radius: 0.9375rem;
   box-shadow: 0 0 0 100vmax rgb(31 21 20 / 61%);
+  overflow: clip;
+}
+
+.project-filter[data-viewport-sheet][data-expanded="true"] {
+  max-block-size: var(--sheet-available-height) !important;
+  border-radius: 0;
+}
+
+.project-filter[data-viewport-sheet] .project-filter-dialog {
+  display: grid;
+  grid-template-rows: var(--sheet-handle-size) minmax(0, 1fr);
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: clip;
 }
 
 .project-filter[data-viewport-sheet] .project-filter-form {
+  box-sizing: border-box;
+  align-content: start;
+  grid-auto-rows: max-content;
+  block-size: 100%;
+  min-block-size: 0;
+  padding-block-start: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   gap: var(--space-4);
 }
 

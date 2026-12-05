@@ -14,7 +14,7 @@
   overflow: clip;
   border-radius: 15px 15px 0 0;
   background: var(--export-panel-surface);
-  transition: transform 180ms ease;
+  transition: transform 180ms ease, block-size 180ms ease;
 }
 
 .export-bottom-sheet-modal[data-expanded="true"] {

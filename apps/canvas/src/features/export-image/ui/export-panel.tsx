@@ -137,7 +137,8 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
               onLostPointerCapture={(event) => finishResize(event, false)} />
           ) : (
             <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
-              expandLabel="내보내기 시트 전체 화면으로 펼치기" collapseLabel="내보내기 시트 접기" />
+              expandLabel="내보내기 시트 전체 화면으로 펼치기" collapseLabel="내보내기 시트 접기"
+              onDismiss={() => onOpenChange(false)} />
           )}
           {children}
         </Dialog>
