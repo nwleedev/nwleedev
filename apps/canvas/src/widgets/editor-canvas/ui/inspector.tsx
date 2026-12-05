@@ -1,4 +1,4 @@
-import { X } from "lucide-react"
+import { Trash2, X } from "lucide-react"
 import { Activity, memo, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type Ref, type RefObject } from "react"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
@@ -119,8 +119,8 @@ function InspectorGroup({ title, label, onFocusCapture, children }: InspectorGro
 }
 
 const ImageSettings = memo(function ImageSettings() {
-  const { original, placement, resizeMode, selectResizeMode } = useSelectedObject()
-  const { editPlacement } = useObjectActions()
+  const { original, placement, resizeMode, selectResizeMode, placementDeletionPending } = useSelectedObject()
+  const { deleteSelectedPlacement, editPlacement } = useObjectActions()
   if (!placement || !original) return null
   return (
     <>
@@ -131,6 +131,13 @@ const ImageSettings = memo(function ImageSettings() {
         <ImageOpacity placement={placement} />
         <ImageQuality placement={placement} original={original.original} />
       </section>
+      <div className="editor-object-delete">
+        <span>객체 삭제</span>
+        <IconButton className="editor-object-delete-button" aria-label="객체 삭제"
+          isDisabled={placementDeletionPending} onPress={() => void deleteSelectedPlacement()}>
+          <Trash2 aria-hidden="true" />
+        </IconButton>
+      </div>
     </>
   )
 })

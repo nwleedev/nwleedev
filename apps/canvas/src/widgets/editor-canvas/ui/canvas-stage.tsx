@@ -33,6 +33,7 @@ type CanvasStageProps = {
   selected?: Selection
   resizeMode: PlacementResizeMode
   onSelect: (target: Selection | undefined) => void
+  onDeletePlacement: () => Promise<boolean>
 }
 
 type CanvasObjectsProps = {
@@ -112,7 +113,7 @@ const CanvasObjects = memo(function CanvasObjects({
   )
 })
 
-export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, onDeletePlacement, children }: PropsWithChildren<CanvasStageProps>) {
   const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
@@ -220,6 +221,18 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, zoomHost
           }}
           onKeyDown={(event) => {
             if (event.target === event.currentTarget && event.code === "Space") viewport.setSpace(true)
+            if (event.target !== event.currentTarget) return
+            if (mobile) return
+            if (exportOpen) return
+            if (event.key !== "Delete") return
+            if (event.repeat) return
+            if (event.nativeEvent.isComposing) return
+            if (event.altKey) return
+            if (event.ctrlKey) return
+            if (event.metaKey) return
+            if (event.shiftKey) return
+            if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) return
+            void onDeletePlacement()
           }}
           onKeyUp={(event) => {
             if (event.code === "Space") viewport.setSpace(false)

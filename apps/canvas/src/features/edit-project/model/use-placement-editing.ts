@@ -1,11 +1,13 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 
 import type { ChangedSize, PlacementGeometry, PlacementResizeMode, ProjectDocument } from "@/entities/project"
 
 import { useEditMemo, useEditPlacement } from "../operations"
 
+type PlacementDeletion = { placementId: string; status: "pending" | "failed" | "completed" }
+
 export function usePlacementEditing(document: ProjectDocument) {
-  const { updatePlacement } = useEditPlacement()
+  const { deletePlacement: deletePlacementInProject, updatePlacement } = useEditPlacement()
   const { updateMemoSize } = useEditMemo()
   const [selected, select] = useState<string>()
   const [cropTarget, setCropTarget] = useState<string>()
@@ -14,6 +16,8 @@ export function usePlacementEditing(document: ProjectDocument) {
     mode: Exclude<PlacementResizeMode, "crop">
     revision?: number
   }>()
+  const [placementDeletion, setPlacementDeletion] = useState<PlacementDeletion>()
+  const deletionInProgress = useRef<string | undefined>(undefined)
   const [placementFailed, setPlacementFailed] = useState(false)
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
   const placement = document.placements.find(({ id }) => id === selected)
@@ -27,6 +31,9 @@ export function usePlacementEditing(document: ProjectDocument) {
   const resizeMode: PlacementResizeMode = cropActive ? "crop" : pendingMode ?? savedResizeMode
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
+  const placementDeletionPending = placementDeletion?.status === "pending"
+  const placementDeletionFailed = placementDeletion?.status === "failed" && placementDeletion.placementId === selectedId
+  const placementDeletionCompleted = placementDeletion?.status === "completed" ? placementDeletion.placementId : undefined
 
   function selectPlacement(next: string | undefined) {
     if (next !== selected) {
@@ -58,6 +65,32 @@ export function usePlacementEditing(document: ProjectDocument) {
     }
   }, [updateMemoSize])
 
+  const deleteSelectedPlacement = useCallback(async () => {
+    const placementId = selectedId
+    if (!placementId || deletionInProgress.current) return false
+
+    deletionInProgress.current = placementId
+    setPlacementDeletion({ placementId, status: "pending" })
+    try {
+      const deleted = await deletePlacementInProject(placementId)
+      if (!deleted) {
+        setPlacementDeletion((current) => current?.placementId === placementId ? undefined : current)
+        return false
+      }
+
+      select((current) => current === placementId ? undefined : current)
+      setCropTarget((current) => current === placementId ? undefined : current)
+      setResizeModeWrite((current) => current?.placementId === placementId ? undefined : current)
+      setPlacementDeletion({ placementId, status: "completed" })
+      return true
+    } catch {
+      setPlacementDeletion({ placementId, status: "failed" })
+      return false
+    } finally {
+      deletionInProgress.current = undefined
+    }
+  }, [deletePlacementInProject, selectedId])
+
   const selectResizeMode = useCallback(async (mode: PlacementResizeMode) => {
     if (!selectedId) return
     if (mode === "crop") {
@@ -75,5 +108,9 @@ export function usePlacementEditing(document: ProjectDocument) {
       : current)
   }, [editPlacement, selectedId])
 
-  return { placement, selectedId, original, memo, resizeMode, selectPlacement, editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed }
+  return {
+    placement, selectedId, original, memo, resizeMode, selectPlacement, editPlacement, resizeMemo, selectResizeMode,
+    deleteSelectedPlacement, placementDeletionPending, placementDeletionFailed, placementDeletionCompleted,
+    placementFailed, memoResizeFailed,
+  }
 }

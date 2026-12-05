@@ -4,11 +4,14 @@ import type { usePlacementEditing } from "@/features/edit-project"
 
 type PlacementEditing = ReturnType<typeof usePlacementEditing>
 
-type ObjectActions = Pick<PlacementEditing, "editPlacement" | "resizeMemo"> & {
+type ObjectActions = Pick<PlacementEditing, "deleteSelectedPlacement" | "editPlacement" | "resizeMemo"> & {
   openInspector: () => void
 }
 
-type SelectedObject = Pick<PlacementEditing, "placement" | "original" | "memo" | "resizeMode" | "selectResizeMode">
+type SelectedObject = Pick<PlacementEditing,
+  "placement" | "original" | "memo" | "resizeMode" | "selectResizeMode" |
+  "placementDeletionPending"
+>
 
 export const ObjectActionsContext = createContext<ObjectActions | undefined>(undefined)
 export const SelectedObjectContext = createContext<SelectedObject | undefined>(undefined)

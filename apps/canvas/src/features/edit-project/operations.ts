@@ -11,6 +11,7 @@ export type EditPlacement = {
   updateQuality: (id: string, quality: number) => Promise<void>
   updateOpacity: (id: string, opacity: number) => Promise<void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>
+  deletePlacement: (id: string) => Promise<boolean>
 }
 export type EditMemo = {
   updateMemoFontSize: (memoId: string, fontSize: number) => Promise<void>

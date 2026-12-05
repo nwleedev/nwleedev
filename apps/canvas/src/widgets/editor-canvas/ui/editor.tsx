@@ -64,10 +64,13 @@ export function Editor({ document }: EditorProps) {
   const [headerNotices, setHeaderNotices] = useState<HTMLDivElement | null>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
+  const handledDeletionFocus = useRef<string | undefined>(undefined)
   const inspector = useInspectorPanel(mobile, canvasArea)
+  const { open: hasOpenInspector, closeForEmptySelection } = inspector
   const {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
-    editPlacement, resizeMemo, selectResizeMode, placementFailed, memoResizeFailed,
+    editPlacement, resizeMemo, selectResizeMode, deleteSelectedPlacement, placementDeletionCompleted,
+    placementDeletionPending, placementDeletionFailed, placementFailed, memoResizeFailed,
   } = usePlacementEditing(document)
   const { unsaved, session, flushMemos } = useMemoSession(document.memoUpdates)
   const readSavedRevision = useReadRevision()
@@ -80,15 +83,28 @@ export function Editor({ document }: EditorProps) {
   useLayoutEffect(() => {
     if (inspectorVisible) return observeSheetViewport(mobile ? header.current : null, inspectorPanel.current)
   }, [inspectorVisible, mobile])
+  useLayoutEffect(() => {
+    if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
+    if (selectedId && selectedId !== placementDeletionCompleted) {
+      handledDeletionFocus.current = placementDeletionCompleted
+      return
+    }
+    if (hasOpenInspector) {
+      closeForEmptySelection()
+      return
+    }
+    handledDeletionFocus.current = placementDeletionCompleted
+    canvasArea.current?.focus({ preventScroll: true })
+  }, [placementDeletionCompleted, hasOpenInspector, closeForEmptySelection, selectedId])
   useToastRail(inspectorPanel, header, mobileInspectorOpen)
-  const hasWriteNotice = placementFailed || memoResizeFailed || output.failed
+  const hasWriteNotice = (placementFailed || memoResizeFailed) || (placementDeletionFailed || output.failed)
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
-    editPlacement, resizeMemo, openInspector,
-  }), [editPlacement, resizeMemo, openInspector])
+    deleteSelectedPlacement, editPlacement, resizeMemo, openInspector,
+  }), [deleteSelectedPlacement, editPlacement, resizeMemo, openInspector])
   const selectedObject = useMemo(() => ({
-    placement, original, memo, resizeMode, selectResizeMode,
-  }), [placement, original, memo, resizeMode, selectResizeMode])
+    placement, original, memo, resizeMode, selectResizeMode, placementDeletionPending,
+  }), [placement, original, memo, resizeMode, selectResizeMode, placementDeletionPending])
 
   async function readReadyRevision() {
     await flushMemos()
@@ -130,6 +146,7 @@ export function Editor({ document }: EditorProps) {
                 modeHost={modeHost}
                 selected={selectedId}
                 resizeMode={resizeMode}
+                onDeletePlacement={deleteSelectedPlacement}
                 onSelect={(next) => {
                   selectPlacement(next)
                   if (!next) inspector.closeForEmptySelection()
@@ -145,6 +162,7 @@ export function Editor({ document }: EditorProps) {
                 </div>}
                 {hasWriteNotice && <div className="editor-write-notices">
                   {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
+                  {placementDeletionFailed && <p role="alert">객체를 삭제하지 못했습니다.</p>}
                   {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
                   {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
                 </div>}

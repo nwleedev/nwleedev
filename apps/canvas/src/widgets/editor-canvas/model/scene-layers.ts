@@ -41,6 +41,11 @@ export function createSceneLayers(base: Konva.Group) {
   function arrange(selected: string | undefined, singleLayer: boolean) {
     const stage = base.getStage()
     if (!stage) return
+    for (const [slot, object] of moved) {
+      if (slot.getStage()) continue
+      if (object.getStage()) object.destroy()
+      moved.delete(slot)
+    }
     const slots = base.getChildren().filter((node) => node instanceof Konva.Group)
     const placement = singleLayer ? undefined : (selected ?? splitAt)
     const splitIndex = slots.findIndex((slot) => slot.getAttr("placementId") === placement)

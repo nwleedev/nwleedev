@@ -36,11 +36,11 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
     setPanel("closed")
   }
 
-  function closeForEmptySelection() {
+  const closeForEmptySelection = useCallback(() => {
     restoreTrigger.current = false
     focusCloseOnOpen.current = false
     setPanel("closed")
-  }
+  }, [])
 
   const openOnDesktop = useCallback(() => {
     if (!mobile) setPanel((current) => current === "closed" ? "resting" : current)

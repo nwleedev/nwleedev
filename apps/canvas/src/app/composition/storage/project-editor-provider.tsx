@@ -29,6 +29,7 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
     updateOpacity: (id, opacity) => commitTracked(`opacity:${id}`, projects.updateOpacity(projectId, id, opacity)),
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
+    deletePlacement: (id) => commitTracked(`placement-delete:${id}`, projects.deletePlacement(projectId, id)),
   }), [commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
     updateMemoFontSize: (id, size) => commitTracked(`memo-font-size:${id}`, projects.updateMemoFontSize(projectId, id, size)),

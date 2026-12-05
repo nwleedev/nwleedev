@@ -4,7 +4,7 @@ import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type BrowserContext, type Locator, type Page } from "playwright"
 
-import type { Project } from "../../src/entities/project/index.ts"
+import type { Asset, Memo, MemoUpdate, Placement, Project } from "../../src/entities/project/index.ts"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
@@ -1106,4 +1106,235 @@ test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시�
   await reopened.waitFor({ state: "visible" })
   assert.equal(await reopened.getByLabel("불투명도 (%)", { exact: true }).inputValue(), "50")
   assert.match((await reopened.getByRole("button", { name: "메모 배경색", exact: true }).textContent()) ?? "", /#2A6BCD/i)
+})
+
+type SavedObjects = {
+  assets: { id: string; name: string }[]
+  placements: { id: string; assetId: string; name: string }[]
+  memos: { id: string; placementId: string }[]
+  memoUpdates: { memoId: string }[]
+}
+
+async function savedObjects(page: Page): Promise<SavedObjects> {
+  const projectId = new URL(page.url()).pathname.split("/").at(-1)
+  assert.ok(projectId)
+  return page.evaluate(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const transaction = database.transaction(["assets", "placements", "memos", "memoUpdates"])
+      const all = <T>(store: string) => new Promise<T[]>((resolve, reject) => {
+        const request: IDBRequest<T[]> = transaction.objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const [assets, placements, memos, memoUpdates] = await Promise.all([
+        all<Asset>("assets"), all<Placement>("placements"), all<Memo>("memos"), all<MemoUpdate>("memoUpdates"),
+      ])
+      const projectPlacements = placements.filter((placement) => placement.projectId === id)
+      const names = new Map(assets.filter((asset) => asset.projectId === id).map((asset) => [asset.id, asset.name ?? ""]))
+      return {
+        assets: assets.filter((asset) => asset.projectId === id).map((asset) => ({ id: asset.id, name: asset.name ?? "" })),
+        placements: projectPlacements.map((placement) => ({ id: placement.id, assetId: placement.assetId,
+          name: names.get(placement.assetId) ?? "" })),
+        memos: memos.map((memo) => ({ id: memo.id, placementId: memo.placementId })),
+        memoUpdates: memoUpdates.map((update) => ({ memoId: update.memoId })),
+      }
+    } finally {
+      database.close()
+    }
+  }, projectId)
+}
+
+async function twoImagesWithMemo(page: Page) {
+  const first: Image = { name: "first.png", color: [220, 30, 40] }
+  const second: Image = { name: "second.png", color: [23, 129, 160] }
+  await upload(page, [first])
+  const memo = await openMemo(page, first.color)
+  await memo.fill("첫 번째 이미지의 메모")
+  await memo.press("Escape")
+  await waitForMemoSave(page)
+  await upload(page, [second])
+  await imageBounds(page, second.color)
+  await waitForThumbnail(page, second.color)
+  const saved = await savedObjects(page)
+  assert.deepEqual(saved.placements.map(({ name }) => name).sort(), [first.name, second.name].sort())
+  const firstPlacement = saved.placements.find(({ name }) => name === first.name)
+  assert.ok(firstPlacement)
+  const firstMemo = saved.memos.find(({ placementId }) => placementId === firstPlacement.id)
+  assert.ok(firstMemo)
+  assert.ok(saved.memoUpdates.some(({ memoId }) => memoId === firstMemo.id))
+  return { first, second, firstPlacement, firstMemo }
+}
+
+async function selectFirstImage(page: Page, image: Image) {
+  const bounds = await imageBounds(page, image.color)
+  await page.mouse.click(bounds.firstX + 4, bounds.firstY + 4)
+  await waitForThumbnail(page, image.color)
+}
+
+async function expectFirstImageDeleted(page: Page, first: Image, firstId: string, memoId: string, second: Image) {
+  const saved = await savedObjects(page)
+  assert.deepEqual(saved.placements.map(({ name }) => name), [second.name])
+  assert.equal(saved.placements.some(({ id }) => id === firstId), false)
+  assert.deepEqual(saved.assets.map(({ name }) => name), [second.name])
+  assert.equal(saved.memos.some(({ id }) => id === memoId), false)
+  assert.equal(saved.memoUpdates.some(({ memoId: id }) => id === memoId), false)
+  await imageBounds(page, second.color)
+  await page.waitForFunction((target) => {
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const pixels = scene.context.getImageData(0, 0, scene.reference.width, scene.reference.height).data
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index] === target[0] && pixels[index + 1] === target[1] && pixels[index + 2] === target[2]) return false
+    }
+    return true
+  }, first.color)
+}
+
+async function expectSecondImageDeleted(page: Page, first: Image, second: Image, memoId: string) {
+  const saved = await savedObjects(page)
+  assert.deepEqual(saved.placements.map(({ name }) => name), [first.name])
+  assert.deepEqual(saved.assets.map(({ name }) => name), [first.name])
+  assert.equal(saved.memos.some(({ id }) => id === memoId), true)
+  assert.equal(saved.memoUpdates.some(({ memoId: id }) => id === memoId), true)
+  await imageBounds(page, first.color)
+  await paintedFrame(page)
+  await page.waitForFunction((target) => {
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const pixels = scene.context.getImageData(0, 0, scene.reference.width, scene.reference.height).data
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index] === target[0] && pixels[index + 1] === target[1] && pixels[index + 2] === target[2]) return false
+    }
+    return true
+  }, second.color)
+}
+
+for (const input of ["버튼", "Delete"] as const) {
+  test(`데스크톱에서 ${input === "버튼" ? "속성 버튼으로" : "Delete 키로"} 선택한 객체와 메모를 삭제하고 다른 이미지를 유지한다`, async (t) => {
+    const { page } = await openEditor(t, { width: 1440, height: 900 })
+    const { first, second, firstPlacement, firstMemo } = await twoImagesWithMemo(page)
+    await selectFirstImage(page, first)
+    const panel = page.getByRole("complementary", { name: "이미지 속성" })
+    await panel.waitFor({ state: "visible" })
+    await panel.getByText(first.name, { exact: true }).waitFor()
+    if (input === "버튼") {
+      await panel.getByRole("button", { name: "객체 삭제", exact: true }).click()
+    } else {
+      await page.getByLabel("캔버스 작업 영역", { exact: true }).focus()
+      await page.keyboard.press("Delete")
+    }
+    await panel.waitFor({ state: "hidden" })
+    await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
+    await expectFirstImageDeleted(page, first, firstPlacement.id, firstMemo.id, second)
+    await page.reload()
+    await expectFirstImageDeleted(page, first, firstPlacement.id, firstMemo.id, second)
+    const remaining = center(await fitImage(page, second.color))
+    await page.mouse.click(remaining.x, remaining.y)
+    await waitForThumbnail(page, second.color)
+  })
+}
+
+test("모바일 속성에서 선택된 객체를 삭제하면 작업면으로 초점이 복귀한다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const { first, second, firstMemo } = await twoImagesWithMemo(page)
+  await waitForThumbnail(page, second.color)
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+  await panel.getByText(second.name, { exact: true }).waitFor()
+  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
+  await panel.getByRole("button", { name: "속성 시트 접기", exact: true }).waitFor()
+  await panel.getByRole("tab", { name: "이미지", exact: true }).tap()
+  const remove = panel.getByRole("button", { name: "객체 삭제", exact: true })
+  await remove.scrollIntoViewIfNeeded()
+  await panel.getByText(second.name, { exact: true }).waitFor()
+  await remove.tap()
+  await panel.waitFor({ state: "hidden" })
+  await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
+  await expectSecondImageDeleted(page, first, second, firstMemo.id)
+  await page.reload()
+  await expectSecondImageDeleted(page, first, second, firstMemo.id)
+})
+
+test("선택이 없거나 제목과 메모를 편집할 때 Delete는 객체를 삭제하지 않는다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const { first, second } = await twoImagesWithMemo(page)
+  const before = await savedObjects(page)
+  const bounds = await imageBounds(page, first.color)
+  await page.mouse.click(bounds.left - 16, bounds.top)
+  await page.getByLabel("캔버스 작업 영역", { exact: true }).focus()
+  await page.keyboard.press("Delete")
+  assert.deepEqual((await savedObjects(page)).placements, before.placements)
+
+  await selectFirstImage(page, first)
+  await page.getByRole("button", { name: "프로젝트 제목 수정", exact: true }).click()
+  const title = page.getByRole("textbox", { name: "프로젝트 제목", exact: true })
+  await title.fill("제목 삭제 검증")
+  await title.evaluate((input: HTMLInputElement) => input.setSelectionRange(0, 0))
+  await title.press("Delete")
+  assert.equal(await title.inputValue(), "목 삭제 검증")
+  assert.deepEqual((await savedObjects(page)).placements, before.placements)
+  await title.press("Enter")
+
+  const memo = await openMemo(page, second.color)
+  await memo.fill("메모 삭제 검증")
+  await memo.evaluate((input: HTMLTextAreaElement) => input.setSelectionRange(0, 0))
+  await memo.press("Delete")
+  assert.equal(await memo.inputValue(), "모 삭제 검증")
+  assert.deepEqual((await savedObjects(page)).placements, before.placements)
+  await memo.press("Escape")
+  await page.reload()
+  await imageBounds(page, first.color)
+  await imageBounds(page, second.color)
+})
+
+test("배치 삭제 트랜잭션이 중단되면 이미지와 메모를 보존하고 다시 삭제할 수 있다", async (t) => {
+  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+  const { first, second, firstPlacement, firstMemo } = await twoImagesWithMemo(page)
+  await selectFirstImage(page, first)
+  const interrupted = await page.evaluateHandle((targetId) => {
+    const state = { interrupted: false }
+    const original = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = function (key: IDBValidKey | IDBKeyRange) {
+      const request = original.call(this, key)
+      if (!state.interrupted && this.name === "placements" && key === targetId) {
+        state.interrupted = true
+        IDBObjectStore.prototype.delete = original
+        request.addEventListener("success", () => this.transaction.abort(), { once: true })
+      }
+      return request
+    }
+    return state
+  }, firstPlacement.id)
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const remove = panel.getByRole("button", { name: "객체 삭제", exact: true })
+  try {
+    await remove.click()
+    await page.getByRole("alert").filter({ hasText: /삭제/ }).waitFor()
+    assert.equal((await interrupted.jsonValue()).interrupted, true)
+    await waitForThumbnail(page, first.color)
+    const saved = await savedObjects(page)
+    assert.deepEqual(saved.placements.map(({ name }) => name).sort(), [first.name, second.name].sort())
+    assert.ok(saved.memos.some(({ id }) => id === firstMemo.id))
+    assert.ok(saved.memoUpdates.some(({ memoId }) => memoId === firstMemo.id))
+
+    const observer = await context.newPage()
+    await observer.goto(page.url())
+    await imageBounds(observer, first.color)
+    await imageBounds(observer, second.color)
+    const observed = await savedObjects(observer)
+    assert.deepEqual(observed, saved)
+
+    await remove.click()
+    await panel.waitFor({ state: "hidden" })
+    await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
+    await observer.reload()
+    await expectFirstImageDeleted(observer, first, firstPlacement.id, firstMemo.id, second)
+  } finally {
+    await interrupted.dispose()
+  }
 })
