@@ -802,6 +802,33 @@ test("모바일 속성 시트는 펼치고 접을 수 있고 파일 메뉴와 �
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
 
+test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async (t) => {
+  const viewport = { width: 844, height: 390 }
+  const { page } = await openEditor(t, viewport, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "landscape.png", color }])
+  const point = center(await fitImage(page, color))
+  await page.touchscreen.tap(point.x, point.y)
+  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const widthField = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  const [compact, field] = await Promise.all([panel.boundingBox(), widthField.boundingBox()])
+  assert.ok(compact && field)
+  assert.ok(compact.width < viewport.width)
+  assert.equal(compact.x + compact.width, viewport.width)
+
+  await panel.getByRole("button", { name: "속성 시트 전체 화면으로 펼치기", exact: true }).tap()
+  await panel.getByRole("button", { name: "속성 시트 접기", exact: true }).waitFor()
+  await page.waitForFunction((element) => Math.abs(element.getBoundingClientRect().height - innerHeight) < 1,
+    await panel.elementHandle())
+  const [expanded, expandedField] = await Promise.all([panel.boundingBox(), widthField.boundingBox()])
+  assert.ok(expanded && expandedField)
+  assert.equal(expanded.x, compact.x)
+  assert.equal(expanded.width, compact.width)
+  assert.equal(expandedField.width, field.width)
+  assert.equal(expandedField.height, field.height)
+})
+
 test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 위치를 유지하고 입력을 저장한다", async (t) => {
   const viewport = { width: 390, height: 844 }
   const { context, page } = await openEditor(t, viewport, true)

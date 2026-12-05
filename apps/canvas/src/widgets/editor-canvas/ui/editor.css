@@ -1562,7 +1562,7 @@
       --inspector-landscape-width: min(22.5rem, 55vw);
     }
 
-    .editor-workspace > .editor-inspector[data-open="true"][data-expanded="false"] {
+    .editor-workspace > .editor-inspector[data-open="true"] {
       --sheet-resting-height: max(min(55dvh, 30rem), var(--inspector-compact-min, 0px));
       inset-inline-start: auto;
       inline-size: var(--inspector-landscape-width);
@@ -1593,17 +1593,12 @@
       margin-inline-start: auto;
     }
 
-    .editor-header[data-inspector-open="true"][data-inspector-expanded="true"] {
-      inset-inline-end: max(calc(var(--inspector-landscape-width) + var(--editor-edge)),
-        calc(50vw + var(--inspector-grip-width) / 2 + var(--space-2)));
-    }
-
     :is(.editor-header, .editor-inspector)[data-page-zoomed] {
       --inspector-visible-landscape-width: min(var(--sheet-viewport-width), var(--inspector-landscape-width),
         max(12rem, calc(var(--sheet-viewport-width) * 0.55)));
     }
 
-    .editor-workspace > .editor-inspector[data-open="true"][data-expanded="false"][data-page-zoomed] {
+    .editor-workspace > .editor-inspector[data-open="true"][data-page-zoomed] {
       inset-inline-start: calc(var(--sheet-viewport-left) + var(--sheet-viewport-width) - var(--inspector-visible-landscape-width));
       inline-size: var(--inspector-visible-landscape-width);
     }
