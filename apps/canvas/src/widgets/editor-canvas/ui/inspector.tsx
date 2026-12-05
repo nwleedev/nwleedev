@@ -5,7 +5,7 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/T
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
 import { observeViewportFocus, revealActiveControl } from "@/shared/input"
-import { canStartSheetBodyGesture, IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
+import { IconButton, ImageThumbnail, SheetHandle } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -62,8 +62,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
     <aside ref={panelRef} id="editor-inspector" className="editor-inspector draggable-sheet" aria-label="이미지 속성"
       data-open={open} data-mobile={mobile} data-expanded={expanded} data-viewport-sheet={mobile ? "" : undefined}>
       {mobile && open && <SheetHandle sheet={panelRef} expanded={expanded} onExpandedChange={onExpandedChange}
-        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" onDismiss={close}
-        onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".editor-inspector-body")} />}
+        expandLabel="속성 시트 전체 화면으로 펼치기" collapseLabel="속성 시트 접기" onDismiss={close} />}
       <MemoBackgroundLayout anchor={panelRef} sheet={mobile ? colorSheet : null}>
         <Tabs className="editor-inspector-tabs" selectedKey={section}
           onSelectionChange={(key) => {

@@ -1319,6 +1319,12 @@
     border-radius: 0;
   }
 
+  @media (orientation: portrait) {
+    .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"]:not([data-page-zoomed]) {
+      --inspector-header-height: max(var(--sheet-handle-size), var(--editor-header-size));
+    }
+  }
+
   @media (orientation: portrait), (width < 580px) {
     .editor-workspace > .editor-inspector[data-open="true"][data-mobile="true"] {
       --inspector-shadow-depth: 4rem;
