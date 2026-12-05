@@ -2,14 +2,9 @@
   --sheet-backdrop: rgb(19 14 21 / 33%);
   --sheet-surface: var(--export-panel-surface);
   --export-resting-height: min(69dvh, 630px);
-  --export-visible-height: var(--export-resting-height);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-settings-gap: 1.125rem;
   z-index: 8;
-}
-
-.export-bottom-sheet[data-expanded] {
-  --export-visible-height: 100dvh;
 }
 
 .export-bottom-sheet-dialog {
@@ -23,7 +18,7 @@
   --export-format-gap: 0.3125rem;
   --export-format-inset: 2.5px;
   display: block;
-  block-size: max(0px, calc(var(--export-visible-height) - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
+  block-size: max(0px, calc(100dvh - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
   min-block-size: 0;
   padding: 0;
   border: 0;

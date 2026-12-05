@@ -265,15 +265,22 @@ async function chooseSort(page: Page, name: string) {
   await filter.waitFor({ state: "hidden" })
 }
 
-async function swipeVertically(page: Page, { x, y }: { x: number; y: number }, distance: number, steps: number) {
+async function swipeVertically(
+  page: Page, { x, y }: { x: number; y: number }, distance: number, steps: number,
+  duringSwipe?: () => Promise<void>,
+) {
   const input = await page.context().newCDPSession(page)
   try {
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-    for (let step = 1; step <= steps; step += 1) {
-      await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * (step / steps) }] })
-      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    try {
+      for (let step = 1; step <= steps; step += 1) {
+        await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * (step / steps) }] })
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+        if (step === Math.floor(steps / 2)) await duringSwipe?.()
+      }
+    } finally {
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     }
-    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   } finally {
     await input.detach()
   }
@@ -585,7 +592,7 @@ for (const layout of [
   })
 }
 
-async function expandSheetFrom(target: Locator, heading: Locator) {
+async function expandSheetFrom(target: Locator, heading: Locator, duringSwipe?: () => Promise<void>) {
   const page = target.page()
   const control = await target.elementHandle()
   await control.waitForElementState("stable")
@@ -600,7 +607,7 @@ async function expandSheetFrom(target: Locator, heading: Locator) {
   const coordinate = await start.jsonValue()
   assert.ok(coordinate)
   const { x, y, top, height } = coordinate
-  await swipeVertically(page, { x, y }, height - y, 12)
+  await swipeVertically(page, { x, y }, height - y, 12, duringSwipe)
   await page.waitForFunction(({ element, initialTop }) =>
     element.getBoundingClientRect().top < initialTop / 2,
   { element: await heading.elementHandle(), initialTop: top }).catch(async (error: unknown) => {
@@ -699,17 +706,19 @@ async function setKeyboardOcclusion(page: Page, occlusion: number) {
   }, occlusion)
 }
 
+function isFullyExposed(element: Element) {
+  const viewport = window.visualViewport
+  if (!viewport) return false
+  const box = element.getBoundingClientRect()
+  const x = box.x + box.width / 2
+  return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+    [box.top + 1, box.bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y)))
+}
+
 async function expectFullyExposed(target: Locator) {
   const control = await target.elementHandle()
   await control.waitForElementState("stable")
-  await target.page().waitForFunction((element) => {
-    const viewport = window.visualViewport
-    if (!viewport) return false
-    const box = element.getBoundingClientRect()
-    const x = box.x + box.width / 2
-    return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
-      [box.top + 1, box.bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y)))
-  }, control)
+  await target.page().waitForFunction(isFullyExposed, control)
 }
 
 test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async (t) => {
@@ -933,7 +942,8 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   ]
   await upload(page, images)
   await imagePoint(page, images[0].color)
-  const archive = await downloadArchive(page)
+  const downloaded = await downloadArchive(page)
+  const archive = { ...downloaded, name: `${"현장 사진 ".repeat(12)}${downloaded.name}` }
   await returnToList(page)
 
   const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
@@ -996,8 +1006,21 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
     await confirm.tap()
     const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
     await saving.waitFor()
-    await expandSheetFrom(filename, heading).catch((error: unknown) => {
-      throw new Error("저장 중 파일명에서 위로 스와이프해도 시트가 펼쳐지지 않았습니다.", { cause: error })
+    const previewAtRest = await preview.boundingBox()
+    assert.ok(previewAtRest)
+    await expandSheetFrom(filename, heading, async () => {
+      const [middle, image, notice] = await Promise.all([
+        title.boundingBox(), preview.boundingBox(), saving.boundingBox(),
+      ])
+      assert.ok(middle && image && notice)
+      assert.ok(middle.y > resting.y / 4 && middle.y < resting.y)
+      assert.equal(image.width, previewAtRest.width)
+      assert.equal(image.height, previewAtRest.height)
+      assert.ok(notice.y > middle.y && notice.y + notice.height < viewport.height)
+      assert.equal(await saving.evaluate(isFullyExposed), true, "스와이프 중 저장 진행 안내 전체가 표시되어야 한다")
+      for (const control of [filename, preview, cancel, confirm]) {
+        assert.equal(await control.evaluate(isFullyExposed), true, `${control} 전체가 표시되어야 한다`)
+      }
     })
     await title.waitForElementState("stable")
     assert.equal(await filename.isVisible(), true)

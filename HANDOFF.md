@@ -513,7 +513,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기는 React Aria `Sheet`를 사용한다. [전환 플랜](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-전환)에 화면별 시안 대조, 터치와 키보드 조작, 파일 저장 및 성능 계측 결과를 기록했다. Android Chrome 에뮬레이터에서 검색과 속성 입력에 화면 키보드가 표시되어도 입력란이 보이고 문서 스크롤이 발생하지 않는 것을 확인했다. 실제 Android 및 iOS 기기의 화면 키보드 검증은 남아 있다.
 
-[열림과 닫힘 속도 및 본문 표시 개선](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)의 구현은 착수 전이다. 열림과 닫힘의 실제 완료 시간 단축은 React Aria 공개 기능의 비교 검증이 필요하다. 속성 시트의 중간 높이에서 불투명도 입력란이 잘리는 현상은 Chromium에서 재현됐다.
+[열림과 닫힘 속도 및 본문 표시 개선](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)에서 이미지 속성, 이미지 내보내기와 ZIP 불러오기의 본문이 중간 높이에서 잘리는 문제를 수정했다. React Aria 1.23.0은 열림 완료 시간을 유의하게 줄이지 못했고 닫힘 검증을 통과하지 못해 1.22.1을 유지한다. 속도 개선을 재개하려면 닫힘 모션과 모달 동작을 보존하는 공개 방법의 실측 결과가 필요하다.
 
 [이전 자체 시트의 닫힘 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에서 속성 시트는 61px, 필터는 16px 높이에 머문 뒤 사라졌다. React Aria로 전환한 뒤에는 Chromium에서 핸들이 시트와 함께 아래로 이동하는 마지막 프레임까지 확인했다.
 

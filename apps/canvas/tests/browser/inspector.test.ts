@@ -158,7 +158,15 @@ function center(bounds: Bounds) {
   return { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 }
 }
 
-async function panWithTouch(context: BrowserContext, page: Page, x: number, y: number, delta = { x: 48, y: 0 }, steps = 2) {
+async function panWithTouch(
+  context: BrowserContext,
+  page: Page,
+  x: number,
+  y: number,
+  delta = { x: 48, y: 0 },
+  steps = 2,
+  beforeRelease?: () => Promise<void>,
+) {
   const session = await context.newCDPSession(page)
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
@@ -169,7 +177,11 @@ async function panWithTouch(context: BrowserContext, page: Page, x: number, y: n
       })
       if (steps > 2) await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
     }
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    try {
+      await beforeRelease?.()
+    } finally {
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    }
   } finally {
     await session.detach()
   }
@@ -890,6 +902,46 @@ test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란
     await panel.waitFor({ state: "hidden" })
     await trigger.and(page.locator(":focus")).waitFor()
   }
+})
+
+test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불투명도 입력란을 표시한다", async (t) => {
+  const viewport = { width: 390, height: 844 }
+  const { context, page } = await openEditor(t, viewport, true)
+  const panel = await openSizePanel(page, true)
+  const heading = panel.getByRole("heading", { name: "square.png", exact: true })
+  await stableTouchPoint(heading)
+
+  const grip = panel.locator("..").locator(".mobile-sheet-grip")
+  const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
+  const [initialGrip, initialWidth, initialOpacity] = await Promise.all([
+    grip.boundingBox(), width.boundingBox(), opacity.boundingBox(),
+  ])
+  assert.ok(initialGrip && initialWidth && initialOpacity)
+
+  const x = initialGrip.x + initialGrip.width / 2
+  const y = initialGrip.y + initialGrip.height / 2
+  const clippedHeight = initialOpacity.y + initialOpacity.height - viewport.height
+  assert.ok(clippedHeight > 0 && clippedHeight < y)
+  const travel = (clippedHeight + y) / 2
+
+  await panWithTouch(context, page, x, y, { x: 0, y: -travel }, 12, async () => {
+    await paintedFrame(page)
+    const [currentGrip, currentWidth, currentOpacity] = await Promise.all([
+      grip.boundingBox(), width.boundingBox(), opacity.boundingBox(),
+    ])
+    assert.ok(currentGrip && currentWidth && currentOpacity)
+    assert.ok(currentGrip.y > 0 && currentGrip.y < initialGrip.y, "시트가 두 스냅 위치 사이에 있어야 한다")
+    assert.equal(currentWidth.width, initialWidth.width)
+    assert.equal(currentWidth.height, initialWidth.height)
+    assert.ok(currentOpacity.y > currentGrip.y && currentOpacity.y + currentOpacity.height < viewport.height)
+
+    const receivesTouch = await opacity.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+    })
+    assert.equal(receivesTouch, true, "드러난 불투명도 입력란이 터치 대상이어야 한다")
+  })
 })
 
 test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async (t) => {

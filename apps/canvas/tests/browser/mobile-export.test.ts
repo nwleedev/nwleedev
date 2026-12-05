@@ -92,7 +92,7 @@ async function nextFrame(page: Page) {
 }
 
 async function swipe(page: Page, start: { x: number; y: number }, end: { x: number; y: number },
-  release: "touchEnd" | "touchCancel" = "touchEnd") {
+  release: "touchEnd" | "touchCancel" = "touchEnd", beforeRelease?: () => Promise<void>) {
   const session = await page.context().newCDPSession(page)
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] })
@@ -105,7 +105,11 @@ async function swipe(page: Page, start: { x: number; y: number }, end: { x: numb
       }] })
       await nextFrame(page)
     }
-    await session.send("Input.dispatchTouchEvent", { type: release, touchPoints: [] })
+    try {
+      await beforeRelease?.()
+    } finally {
+      await session.send("Input.dispatchTouchEvent", { type: release, touchPoints: [] })
+    }
   } finally {
     await session.detach()
   }
@@ -405,6 +409,45 @@ test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫�
   await openSheet(page)
   assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
   assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
+})
+
+test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러난 영역에 파일 설정을 표시한다", async (t) => {
+  const viewport = { width: 390, height: 540 }
+  const page = await openEditor(t, viewport)
+  const { sheet } = await openSheet(page)
+  const heading = sheetHeading(sheet)
+  const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
+  await preview.getByRole("img", { name: "내보내기 미리보기", exact: true }).waitFor()
+
+  const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
+  const quality = sheet.getByText("전체 JPG 품질", { exact: true })
+  const start = await touchPoint(preview)
+  const [initialHeading, initialPreview, initialZoom, initialQuality] = await Promise.all([
+    heading.boundingBox(), preview.boundingBox(), zoom.boundingBox(), quality.boundingBox(),
+  ])
+  assert.ok(initialHeading && initialPreview && initialZoom && initialQuality)
+  const coveredHeight = initialQuality.y + initialQuality.height - viewport.height
+  const travel = (Math.max(0, coveredHeight) + initialHeading.y) / 2
+  assert.ok(travel < start.y)
+
+  await swipe(page, start, { x: start.x, y: start.y - travel }, "touchEnd", async () => {
+    await nextFrame(page)
+    const [currentHeading, currentPreview, currentZoom, currentQuality] = await Promise.all([
+      heading.boundingBox(), preview.boundingBox(), zoom.boundingBox(), quality.boundingBox(),
+    ])
+    assert.ok(currentHeading && currentPreview && currentZoom && currentQuality)
+    assert.ok(currentHeading.y > 0 && currentHeading.y < initialHeading.y)
+    assert.equal(currentPreview.width, initialPreview.width)
+    assert.equal(currentPreview.height, initialPreview.height)
+    assert.equal(currentZoom.y - currentPreview.y, initialZoom.y - initialPreview.y)
+    assert.ok(currentQuality.y > currentHeading.y && currentQuality.y + currentQuality.height < viewport.height)
+
+    const exposed = await quality.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+    })
+    assert.equal(exposed, true, "드러난 영역에 전체 JPG 품질 설정이 표시되어야 한다")
+  })
 })
 
 test("한도 상세를 왕복하면 파일 형식, 품질, 미리보기와 초점을 복원한다", async (t) => {
