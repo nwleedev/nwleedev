@@ -12,7 +12,7 @@ import { Popover } from "react-aria-components/Popover"
 import { TextField } from "react-aria-components/TextField"
 
 import { defaultMemoBackgroundColor, validateMemoBackgroundColor, type Memo } from "@/entities/project"
-import { IconButton, observeSheetViewport } from "@/shared/ui"
+import { IconButton, observeSheetViewportRef } from "@/shared/ui"
 
 import { useMemoBackgroundSave } from "../model/use-memo-background-save"
 import { useMemoBackgroundPlacement } from "./memo-background-layout"
@@ -41,7 +41,7 @@ function ColorDisclosure({ open, onOpenChange, placement, children: [trigger, co
   }
   return <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
     {trigger}
-    <Popover ref={observeSheetViewport} className="memo-background-color-popover" data-viewport-popover placement="start bottom"
+    <Popover ref={observeSheetViewportRef} className="memo-background-color-popover" data-viewport-popover placement="start bottom"
       offset={desktopGap} triggerRef={placement?.anchor}>
       {content}
     </Popover>
@@ -66,7 +66,7 @@ export function MemoBackgroundColor({ memo }: MemoBackgroundColorProps) {
   useLayoutEffect(() => {
     if (open || !restoreFocus.current) return
     restoreFocus.current = false
-    if (trigger.current) return restoreColorTrigger(trigger.current)
+    if (trigger.current) return restoreColorTrigger(trigger.current)?.unsubscribe
   }, [open])
 
   function changeOpen(next: boolean) {

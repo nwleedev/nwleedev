@@ -15,7 +15,7 @@ export function ViewportSheet({ className, children, anchored = true, expanded =
   const internalSheet = useRef<HTMLDivElement>(null)
   const sheet = sheetRef ?? internalSheet
   useLayoutEffect(() => {
-    if (anchored) return observeSheetViewport(sheet.current)
+    if (anchored) return observeSheetViewport(sheet.current)?.unsubscribe
   }, [anchored, sheet])
 
   return <Modal ref={sheet} className={className} data-expanded={anchored ? expanded : undefined}

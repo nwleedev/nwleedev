@@ -1,3 +1,5 @@
+import type { Subscription } from "@/shared/observe"
+
 import { trackBounds } from "./track-bounds"
 
 export { trackBounds }
@@ -11,7 +13,10 @@ export function wheelUnitInPixels(deltaMode: number, pageSize: () => number) {
   return 1
 }
 
-export function listenForPinch(surface: HTMLElement, onScale: (factor: number, event: Event, bounds: () => DOMRect) => void) {
+export function listenForPinch(
+  surface: HTMLElement,
+  onScale: (factor: number, event: Event, bounds: () => DOMRect) => void,
+): Subscription & { readonly active: boolean } {
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let previousScale: number | undefined
@@ -24,7 +29,7 @@ export function listenForPinch(surface: HTMLElement, onScale: (factor: number, e
 
   function reset() {
     previousScale = undefined
-    surfaceBounds?.dispose()
+    surfaceBounds?.unsubscribe()
     surfaceBounds = undefined
   }
 
@@ -45,9 +50,10 @@ export function listenForPinch(surface: HTMLElement, onScale: (factor: number, e
 
   return {
     get active() { return previousScale !== undefined },
-    dispose() {
-      reset()
+    unsubscribe() {
+      if (listeners.signal.aborted) return
       listeners.abort()
+      reset()
     },
   }
 }

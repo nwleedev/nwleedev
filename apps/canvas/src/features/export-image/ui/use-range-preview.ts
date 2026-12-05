@@ -73,7 +73,7 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       const unit = wheelUnitInPixels(deltaMode, () => element.clientHeight)
       zoomBy(wheelZoomFactor(deltaY * unit), pointFromCenter(event, bounds.read))
     }
-    const stopRevealing = observeKeyboardFocusBounds(element, selectionControl, (area, control) => {
+    const keyboardFocus = observeKeyboardFocusBounds(element, selectionControl, (area, control) => {
       if (isAdjustingSelection()) return
       const x = revealShift(control.left, control.right, area.left + focusClearance, area.right - focusClearance)
       const y = revealShift(control.top, control.bottom, area.top + focusClearance, area.bottom - focusClearance)
@@ -82,9 +82,9 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
     element.addEventListener("wheel", wheel, { passive: false })
     return () => {
       element.removeEventListener("wheel", wheel)
-      stopRevealing()
-      bounds.dispose()
-      pinch.dispose()
+      keyboardFocus.unsubscribe()
+      bounds.unsubscribe()
+      pinch.unsubscribe()
       selectionPointer.current = null
     }
   }, [enabled, isAdjustingSelection, viewport])

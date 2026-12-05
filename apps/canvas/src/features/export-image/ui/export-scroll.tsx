@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import {
   observeKeyboardFocusBounds, observeViewportFocus, revealActiveControl, revealControl, wheelUnitInPixels,
 } from "@/shared/input"
+import type { Subscription } from "@/shared/observe"
 
 type ExportScrollProps = {
   mobile: boolean
@@ -20,7 +21,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     const layout = frame.current
     const body = scroller.current
     if (!layout || hidden || !body) return
-    if (mobile) return observeMobileScroll(body, layout)
+    if (mobile) return observeMobileScroll(body, layout).unsubscribe
 
     const slot = previewSpace.current
     const preview = previewHost.current
@@ -31,7 +32,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     }
 
     const focusableContent = ".image-export-preview-host *, .image-export-scroll *"
-    const stopRevealing = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
+    const keyboardFocus = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
       if (revealControl(body, area, control)) followScroll()
     })
 
@@ -58,7 +59,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     return () => {
       resize.disconnect()
       body.removeEventListener("scroll", followScroll)
-      stopRevealing()
+      keyboardFocus.unsubscribe()
       preview.removeEventListener("wheel", scrollSettings)
     }
   }, [hidden, mobile])
@@ -66,7 +67,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   useLayoutEffect(() => {
     const body = scroller.current
     const layout = frame.current
-    if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout, ".percent-slider")
+    if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout, ".percent-slider")?.unsubscribe
   }, [hidden, mobile])
 
   return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
@@ -84,7 +85,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   </div>
 }
 
-function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement) {
+function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement): Subscription {
   const end = new IntersectionObserver(([entry]) => {
     body.toggleAttribute("data-more-below", !entry.isIntersecting)
   }, { root: body })
@@ -92,10 +93,10 @@ function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement) {
   if (marker) end.observe(marker)
 
   const focusableContent = ".image-export-scroll *"
-  const stopRevealing = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
+  const keyboardFocus = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
     revealControl(body, area, control)
   })
-  const stopViewportFocus = observeViewportFocus(body, () => revealActiveControl(body, layout, focusableContent))
+  const viewportFocus = observeViewportFocus(body, () => revealActiveControl(body, layout, focusableContent))
 
   let release = 0
   const restorePointerScroll = () => {
@@ -113,13 +114,16 @@ function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement) {
   }
   body.addEventListener("keydown", isolatePreviewKeys, true)
   body.addEventListener("focusout", restorePointerScroll)
-  return () => {
-    end.disconnect()
-    stopRevealing()
-    stopViewportFocus?.()
-    body.removeAttribute("data-more-below")
-    body.removeEventListener("keydown", isolatePreviewKeys, true)
-    body.removeEventListener("focusout", restorePointerScroll)
-    restorePointerScroll()
+  return {
+    unsubscribe() {
+      end.disconnect()
+      end.takeRecords()
+      keyboardFocus.unsubscribe()
+      viewportFocus?.unsubscribe()
+      body.removeAttribute("data-more-below")
+      body.removeEventListener("keydown", isolatePreviewKeys, true)
+      body.removeEventListener("focusout", restorePointerScroll)
+      restorePointerScroll()
+    },
   }
 }

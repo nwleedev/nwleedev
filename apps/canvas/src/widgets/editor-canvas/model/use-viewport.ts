@@ -57,6 +57,11 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const [hand, setHand] = useState(false)
   const dragCancelled = useCallback(() => cancelled.current, [])
   const readViewportGesturesEnabled = useEffectEvent(() => viewportGesturesEnabled)
+  const stopTrackingPointer = useCallback(() => {
+    const tracking = pointerBounds.current
+    pointerBounds.current = null
+    tracking?.unsubscribe()
+  }, [])
 
   useEffect(() => {
     if (!shortcutsEnabled) return
@@ -96,12 +101,11 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     pinch.current = listener
     return () => {
       pinch.current = null
-      listener.dispose()
+      listener.unsubscribe()
       active.clear()
-      pointerBounds.current?.dispose()
-      pointerBounds.current = null
+      stopTrackingPointer()
     }
-  }, [stageReady])
+  }, [stageReady, stopTrackingPointer])
 
   function local(event: { clientX: number; clientY: number }) {
     const rect = pointerBounds.current?.read()
@@ -170,6 +174,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     if (!contact) return
     const point = local(event)
     const previous = contact.point
+    if ((point.x === previous.x) && (point.y === previous.y)) return
     contact.point = point
     contact.moved ||= distance(contact.origin, point) >= contact.tapDistance
     if (active.size === 2) {
@@ -213,10 +218,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
         }
       }
     } finally {
-      if (!active.size) {
-        pointerBounds.current?.dispose()
-        pointerBounds.current = null
-      }
+      if (!active.size) stopTrackingPointer()
     }
   }
 

@@ -26,7 +26,7 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
     if (!element) return
     let completed: Size | undefined
     let pending: { size: Size; controller: AbortController } | undefined
-    const stop = observeCard(element, (size) => {
+    const { unsubscribe } = observeCard(element, (size) => {
       if (!size) {
         pending?.controller.abort()
         pending = undefined
@@ -43,14 +43,14 @@ export function CardPreview({ id, revision }: CardPreviewProps) {
         pending = undefined
         if (thumbnail === null && completed) return
         completed = size
-        if (!thumbnail) stop()
+        if (!thumbnail) unsubscribe()
         if (thumbnail && thumbnail === previous) return
         setPreview({ revision, thumbnail })
       })
     })
 
     return () => {
-      stop()
+      unsubscribe()
       pending?.controller.abort()
     }
   }, [id, read, revision])

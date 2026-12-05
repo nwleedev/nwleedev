@@ -49,13 +49,13 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
   useLayoutEffect(() => {
     const body = tabBody.current
     if (!open || !body) return
-    return revealFocusedControl(body)
+    return revealFocusedControl(body)?.unsubscribe
   }, [mobile, open])
 
   useLayoutEffect(() => {
     const body = tabBody.current
     if (!mobile || !open || !body) return
-    return observeViewportFocus(body, () => revealFocusedControl(body))
+    return observeViewportFocus(body, () => revealFocusedControl(body))?.unsubscribe
   }, [mobile, open])
 
   return (
@@ -84,6 +84,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
                 <InspectorGroup label="이미지 설정" onFocusCapture={mobile ? undefined : () => setSection("image")}>
                   <Activity mode={imageSettingsVisible ? "visible" : "hidden"}>
                     <ImageSettings />
+                    {mobile && <ObjectDeletion />}
                   </Activity>
                 </InspectorGroup>
               </TabPanel>
@@ -94,6 +95,7 @@ export function Inspector({ mobile, open, expanded, onExpandedChange, close, clo
                 </InspectorGroup>
               </TabPanel>
             </TabPanels>
+            {!mobile && open && <ObjectDeletion />}
           </div>
         </Tabs>
       </MemoBackgroundLayout>
@@ -128,8 +130,8 @@ function InspectorGroup({ title, label, onFocusCapture, children }: InspectorGro
 }
 
 const ImageSettings = memo(function ImageSettings() {
-  const { original, placement, resizeMode, selectResizeMode, placementDeletionPending } = useSelectedObject()
-  const { deleteSelectedPlacement, editPlacement } = useObjectActions()
+  const { original, placement, resizeMode, selectResizeMode } = useSelectedObject()
+  const { editPlacement } = useObjectActions()
   if (!placement || !original) return null
   return (
     <>
@@ -140,14 +142,22 @@ const ImageSettings = memo(function ImageSettings() {
         <ImageOpacity placement={placement} />
         <ImageQuality placement={placement} original={original.original} />
       </section>
-      <div className="editor-object-delete">
-        <span>객체 삭제</span>
-        <IconButton className="editor-object-delete-button" aria-label="객체 삭제"
-          isDisabled={placementDeletionPending} onPress={() => void deleteSelectedPlacement()}>
-          <Trash2 aria-hidden="true" />
-        </IconButton>
-      </div>
     </>
+  )
+})
+
+const ObjectDeletion = memo(function ObjectDeletion() {
+  const { original, placement, placementDeletionPending } = useSelectedObject()
+  const { deleteSelectedPlacement } = useObjectActions()
+  if (!placement || !original) return null
+  return (
+    <div className="editor-object-delete">
+      <span>객체 삭제</span>
+      <IconButton className="editor-object-delete-button" aria-label="객체 삭제"
+        isDisabled={placementDeletionPending} onPress={() => void deleteSelectedPlacement()}>
+        <Trash2 aria-hidden="true" />
+      </IconButton>
+    </div>
   )
 })
 

@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore, type RefObject } from "react"
 
 import { observeMemoCaret, type MemoCaretLine } from "@/features/edit-project"
+import type { Subscription } from "@/shared/observe"
 
 type ViewportSize = Pick<VisualViewport, "height" | "width" | "scale">
 
@@ -32,18 +33,18 @@ function observeMemoViewport(
 ) {
   let offset = 0
 
-  function subscribe(change: () => void) {
+  function observe(change: () => void): Subscription | undefined {
     const element = canvas.current
     const field = input.current
     const sheet = inspector.current
     const viewport = window.visualViewport
-    if (!initial || !element || !field || !viewport || origin === undefined) return () => {}
+    if (!initial || !element || !field || !viewport || origin === undefined) return
     const listeners = new AbortController()
     const options = { passive: true, signal: listeners.signal }
     let canvasBounds: DOMRectReadOnly | undefined
     let sheetBounds: DOMRectReadOnly | undefined
     let caret: MemoCaretLine | undefined
-    let stopObservingCaret: (() => void) | undefined
+    let caretSubscription: Subscription | undefined
     let frame: number | undefined
 
     const publish = (next: number) => {
@@ -52,21 +53,25 @@ function observeMemoViewport(
       change()
     }
 
+    const clearCaret = () => {
+      caretSubscription?.unsubscribe()
+      caretSubscription = undefined
+      caret = undefined
+    }
+
     const update = () => {
-      if (!canvasBounds) return
+      if (listeners.signal.aborted || !canvasBounds) return
       const keyboardHeight = (initial.height - viewport.height) * viewport.scale
       const sameWidth = Math.abs(initial.width - viewport.width) < viewportWidthTolerance
       const sameScale = Math.abs(initial.scale - viewport.scale) < viewportScaleTolerance
       const editing = field.ownerDocument.activeElement === field
       const keyboardOpen = keyboardHeight > keyboardMinHeight && sameWidth && sameScale
       if (!editing || !keyboardOpen) {
-        stopObservingCaret?.()
-        stopObservingCaret = undefined
-        caret = undefined
+        clearCaret()
         publish(0)
         return
       }
-      stopObservingCaret ??= observeMemoCaret(field, scale, (line) => {
+      caretSubscription ??= observeMemoCaret(field, scale, (line) => {
         caret = line
         update()
       })
@@ -87,12 +92,14 @@ function observeMemoViewport(
     }
 
     const schedule = () => {
+      if (listeners.signal.aborted) return
       frame ??= requestAnimationFrame(() => {
         frame = undefined
         update()
       })
     }
     const bounds = new IntersectionObserver((entries) => {
+      if (listeners.signal.aborted) return
       for (const entry of entries) {
         if (entry.target === element) canvasBounds = entry.boundingClientRect
         else if (entry.target === sheet) sheetBounds = entry.boundingClientRect
@@ -100,6 +107,7 @@ function observeMemoViewport(
       update()
     })
     const refreshBounds = () => {
+      if (listeners.signal.aborted) return
       bounds.takeRecords()
       bounds.unobserve(element)
       bounds.observe(element)
@@ -122,13 +130,21 @@ function observeMemoViewport(
     field.addEventListener("focus", schedule, options)
     field.addEventListener("blur", schedule, options)
 
-    return () => {
-      if (frame !== undefined) cancelAnimationFrame(frame)
-      bounds.disconnect()
-      resize.disconnect()
-      listeners.abort()
-      stopObservingCaret?.()
+    return {
+      unsubscribe() {
+        if (listeners.signal.aborted) return
+        listeners.abort()
+        if (frame !== undefined) cancelAnimationFrame(frame)
+        bounds.disconnect()
+        bounds.takeRecords()
+        resize.disconnect()
+        clearCaret()
+      },
     }
+  }
+
+  function subscribe(change: () => void) {
+    return observe(change)?.unsubscribe ?? (() => {})
   }
 
   return { subscribe, getOffset: () => offset }

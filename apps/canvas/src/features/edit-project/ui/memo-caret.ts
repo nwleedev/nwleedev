@@ -1,3 +1,5 @@
+import { observeSize, type Subscription } from "@/shared/observe"
+
 export type MemoCaretLine = {
   top: number
   bottom: number
@@ -10,7 +12,7 @@ export function observeMemoCaret(
   input: HTMLTextAreaElement,
   scale: number,
   report: (line: MemoCaretLine | undefined) => void,
-) {
+): Subscription {
   const document = input.ownerDocument
   const layout = document.createElement("div")
   layout.className = "editor-memo-caret"
@@ -31,8 +33,10 @@ export function observeMemoCaret(
   let frame: number | undefined
   let scroll = 0
   let lineHeight = 0
+  const listeners = new AbortController()
 
   const position = new IntersectionObserver(([entry]) => {
+    if (listeners.signal.aborted) return
     if (!entry?.rootBounds || frame !== undefined || document.activeElement !== input || !(lineHeight > 0)) return
     const root = entry.rootBounds
     const textTop = entry.boundingClientRect.top - root.top
@@ -54,7 +58,7 @@ export function observeMemoCaret(
 
   function measure() {
     frame = undefined
-    if (document.activeElement !== input) return
+    if (listeners.signal.aborted || document.activeElement !== input) return
     const style = getComputedStyle(input)
     lineHeight = Number.parseFloat(style.lineHeight) * scale
     scroll = input.scrollTop * scale
@@ -68,16 +72,14 @@ export function observeMemoCaret(
   }
 
   function schedule() {
+    if (listeners.signal.aborted) return
     frame ??= requestAnimationFrame(measure)
   }
 
-  const resize = new ResizeObserver(([entry]) => {
-    if (!entry) return
+  const resize = observeSize(input, (entry) => {
     layout.style.inlineSize = entry.contentRect.width + "px"
     schedule()
   })
-  resize.observe(input)
-  const listeners = new AbortController()
   const options = { passive: true, signal: listeners.signal }
   input.addEventListener("input", schedule, options)
   input.addEventListener("scroll", schedule, options)
@@ -85,11 +87,15 @@ export function observeMemoCaret(
   input.addEventListener("select", schedule, options)
   document.addEventListener("selectionchange", schedule, options)
 
-  return () => {
-    listeners.abort()
-    resize.disconnect()
-    position.disconnect()
-    if (frame !== undefined) cancelAnimationFrame(frame)
-    layout.remove()
+  return {
+    unsubscribe() {
+      if (listeners.signal.aborted) return
+      listeners.abort()
+      resize.unsubscribe()
+      position.disconnect()
+      position.takeRecords()
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      layout.remove()
+    },
   }
 }

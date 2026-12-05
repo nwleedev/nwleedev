@@ -32,6 +32,7 @@ export function zoomAt(view: Viewport, point: Point, scale: number): Viewport {
 
 export function zoomTo(view: Viewport, point: Point, scale: number): Viewport {
   const boundedScale = Math.max(minimumZoom, Math.min(maximumZoom, scale))
+  if (boundedScale === view.scale) return view
   return zoomAt(view, point, boundedScale)
 }
 

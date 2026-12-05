@@ -15,7 +15,6 @@ type ActiveGesture = {
   startX: number
   startY: number
   startHeight: number
-  restingHeight: number
   offset: number
   moved: boolean
   frame?: number
@@ -26,17 +25,11 @@ const settleDistance = 32
 const maximumDismissDistance = 64
 const settleDuration = 180
 
-function readRestingHeight(sheet: HTMLElement, expanded: boolean) {
-  if (!expanded) return sheet.getBoundingClientRect().height
-
-  const previous = sheet.getAttribute("data-expanded")
-  sheet.dataset.sheetMeasuring = ""
-  sheet.dataset.expanded = "false"
-  const height = sheet.getBoundingClientRect().height
-  if (previous === null) sheet.removeAttribute("data-expanded")
-  else sheet.setAttribute("data-expanded", previous)
-  sheet.removeAttribute("data-sheet-measuring")
-  return height
+function readRestingHeight(sheet: HTMLElement) {
+  const handle = sheet.querySelector(".sheet-handle")
+  if (!handle) return 0
+  const height = Number.parseFloat(getComputedStyle(handle, "::before").blockSize)
+  return Number.isFinite(height) ? height : 0
 }
 
 function gestureKind(target: HTMLElement) {
@@ -69,7 +62,6 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
       startX: event.clientX,
       startY: event.clientY,
       startHeight,
-      restingHeight: readRestingHeight(element, expanded),
       offset: 0,
       moved: false,
     }
@@ -122,9 +114,10 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
 
     if (downward > 0) {
       const endingHeight = Math.max(0, active.startHeight - downward)
-      const threshold = dismissDistance(active.restingHeight)
+      const restingHeight = expanded ? readRestingHeight(element) : active.startHeight
+      const threshold = dismissDistance(restingHeight)
       const shouldDismiss = expanded
-        ? endingHeight <= active.restingHeight - threshold
+        ? endingHeight <= restingHeight - threshold
         : downward >= threshold
       if (shouldDismiss) {
         element.dataset.sheetDismissing = ""
@@ -142,17 +135,9 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
         else dismissalTimer.current = window.setTimeout(finishDismissal, settleDuration)
         return
       }
-
-      const collapseThreshold = (active.startHeight + active.restingHeight) / 2
-      const nextExpanded = expanded && endingHeight > collapseThreshold
-      element.dataset.expanded = String(nextExpanded)
-      element.removeAttribute("data-sheet-dragging")
-      element.style.removeProperty("--sheet-drag-offset")
-      onExpandedChange(nextExpanded)
-      return
     }
 
-    const nextExpanded = expanded || -downward >= settleDistance
+    const nextExpanded = downward < 0
     element.dataset.expanded = String(nextExpanded)
     element.removeAttribute("data-sheet-dragging")
     element.style.removeProperty("--sheet-drag-offset")
@@ -201,7 +186,6 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
       gesture.current = null
       element.removeAttribute("data-sheet-dragging")
       element.removeAttribute("data-sheet-dismissing")
-      element.removeAttribute("data-sheet-measuring")
       element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])

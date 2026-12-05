@@ -81,7 +81,7 @@ export function Editor({ document }: EditorProps) {
   const mobileInspectorOpen = mobile && inspectorVisible
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
   useLayoutEffect(() => {
-    if (inspectorVisible) return observeSheetViewport(mobile ? header.current : null, inspectorPanel.current)
+    if (inspectorVisible) return observeSheetViewport(mobile ? header.current : null, inspectorPanel.current)?.unsubscribe
   }, [inspectorVisible, mobile])
   useLayoutEffect(() => {
     if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return

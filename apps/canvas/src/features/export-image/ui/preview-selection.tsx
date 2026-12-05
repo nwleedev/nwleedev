@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 
 import type { Rect, Size } from "@/entities/project"
+import { observeSize } from "@/shared/observe"
 import { sameRect } from "../model/export-selection-state"
 import { resizeSelection, type Handle } from "../model/resize-selection"
 
@@ -37,14 +38,12 @@ export function PreviewSelection({ source, region, onChange }: PreviewSelectionP
     const element = surface.current
     if (!element) return
 
-    const resize = new ResizeObserver(([entry]) => {
-      if (!entry) return
+    const resize = observeSize(element, (entry) => {
       const { width, height } = entry.contentRect
       size.current = { width, height }
     })
-    resize.observe(element)
     return () => {
-      resize.disconnect()
+      resize.unsubscribe()
       size.current = null
     }
   }, [])

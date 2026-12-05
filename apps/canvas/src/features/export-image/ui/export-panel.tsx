@@ -61,9 +61,9 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
   const sheet = useRef<HTMLDivElement>(null)
   const bindPanel = useCallback((element: HTMLDivElement | null) => {
     sheet.current = element
-    const stop = observeSheetViewport(element)
+    const viewport = observeSheetViewport(element)
     return () => {
-      stop?.()
+      viewport?.unsubscribe()
       sheet.current = null
     }
   }, [])

@@ -1,4 +1,5 @@
 import type { Size } from "@/entities/project"
+import type { Subscription } from "@/shared/observe"
 
 const pixelStep = 32
 const pixelLimit = 640
@@ -67,7 +68,7 @@ function notifyVisibility(entries: IntersectionObserverEntry[]) {
   }
 }
 
-export function observeCard(target: Element, notify: SizeListener) {
+export function observeCard(target: Element, notify: SizeListener): Subscription {
   resize ??= new ResizeObserver((entries, source) => {
     if (source !== resize) return
     for (const { target, contentRect } of entries) {
@@ -86,7 +87,7 @@ export function observeCard(target: Element, notify: SizeListener) {
   observations.set(target, card)
   current.observe(target)
 
-  return () => {
+  function unsubscribe() {
     if (observations.get(target) !== card) return
     observations.delete(target)
     current.unobserve(target)
@@ -97,4 +98,6 @@ export function observeCard(target: Element, notify: SizeListener) {
     density?.removeEventListener("change", densityChanged)
     density = undefined
   }
+
+  return { unsubscribe }
 }

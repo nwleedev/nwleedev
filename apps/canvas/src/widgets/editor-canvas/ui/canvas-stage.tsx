@@ -5,6 +5,7 @@ import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 import { GeometryRevision, MemoField, useMemoUpdates } from "@/features/edit-project"
+import { observeSize } from "@/shared/observe"
 
 import type { Selection } from "../model/selection"
 import { createSceneLayers } from "../model/scene-layers"
@@ -176,13 +177,11 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
     const canvas = container.current
     if (!canvas) return
     const paint = readCanvasPaint(canvas)
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return
+    const { unsubscribe } = observeSize(canvas, (entry) => {
       const { width, height } = entry.contentRect
       setSurface({ size: { width, height }, paint })
     })
-    observer.observe(canvas)
-    return () => observer.disconnect()
+    return unsubscribe
   }, [])
 
   return (

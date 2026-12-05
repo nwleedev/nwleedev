@@ -1,6 +1,11 @@
+import type { Subscription } from "@/shared/observe"
+
 const placementAttributes = ["style", "class", "hidden", "data-expanded", "data-entering", "data-exiting"]
 
-export function trackBounds(surface: HTMLElement, animatedContainer?: HTMLElement) {
+export function trackBounds(
+  surface: HTMLElement,
+  animatedContainer?: HTMLElement,
+): Subscription & { read: () => DOMRect } {
   let bounds: DOMRect | undefined
   const invalidate = () => { bounds = undefined }
   const resize = new ResizeObserver((entries) => {
@@ -39,10 +44,11 @@ export function trackBounds(surface: HTMLElement, animatedContainer?: HTMLElemen
       }
       return bounds
     },
-    dispose() {
+    unsubscribe() {
+      if (events.signal.aborted) return
+      events.abort()
       resize.disconnect()
       placement.disconnect()
-      events.abort()
     },
   }
 }

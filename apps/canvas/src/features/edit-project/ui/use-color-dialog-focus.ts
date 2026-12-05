@@ -1,5 +1,7 @@
 import { useCallback, useRef } from "react"
 
+import type { Subscription } from "@/shared/observe"
+
 const codeField = ".memo-color-field input"
 const closeButton = ".memo-color-heading button"
 
@@ -38,23 +40,31 @@ function focusControl(dialog: HTMLElement, control: ColorControl | undefined) {
   return true
 }
 
-function focusWhenReady(root: HTMLElement, focus: () => boolean) {
+function focusWhenReady(root: HTMLElement, focus: () => boolean): Subscription | undefined {
   function tryFocus() {
     return !root.closest("[inert]") && focus()
   }
   if (tryFocus()) return undefined
 
+  let subscribed = true
   const observer = new MutationObserver(() => {
-    if (tryFocus()) observer.disconnect()
+    if (subscribed && tryFocus()) unsubscribe()
   })
+
+  function unsubscribe() {
+    if (!subscribed) return
+    subscribed = false
+    observer.disconnect()
+  }
+
   observer.observe(root, { childList: true, subtree: true })
   if (root.closest("[inert]")) {
     observer.observe(root.ownerDocument.body, { subtree: true, attributeFilter: ["inert"] })
   }
-  return () => observer.disconnect()
+  return { unsubscribe }
 }
 
-export function restoreColorTrigger(trigger: HTMLButtonElement) {
+export function restoreColorTrigger(trigger: HTMLButtonElement): Subscription | undefined {
   return focusWhenReady(trigger, () => {
     const { activeElement, body } = trigger.ownerDocument
     if (activeElement === body) trigger.focus({ preventScroll: true })
@@ -72,13 +82,13 @@ export function useColorDialogFocus(inSheet: boolean) {
     const changedLayout = snapshot && snapshot.inSheet !== inSheet
     if (changedLayout) moved.current = true
     const control = changedLayout ? snapshot.control : undefined
-    const stopWaiting = focusWhenReady(dialog, () => {
+    const focusSubscription = focusWhenReady(dialog, () => {
       const { activeElement } = dialog.ownerDocument
       if (activeElement !== dialog && dialog.contains(activeElement)) return true
       return focusControl(dialog, control)
     })
     return () => {
-      stopWaiting?.()
+      focusSubscription?.unsubscribe()
       const active = dialog.ownerDocument.activeElement
       const control = dialog.contains(active) ? readFocusedControl(active) : undefined
       previous.current = { inSheet, control }

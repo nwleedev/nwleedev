@@ -1,5 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react"
 
+import { observeSize } from "@/shared/observe"
+
 const toastClearanceInRem = 7.25
 
 export function useToastRail(sheetRef: RefObject<HTMLElement | null>, headerRef: RefObject<HTMLElement | null>, open: boolean) {
@@ -26,16 +28,15 @@ export function useToastRail(sheetRef: RefObject<HTMLElement | null>, headerRef:
     }
 
     updateViewport()
-    const observer = new ResizeObserver(([entry]) => {
+    const { unsubscribe } = observeSize(sheet, (entry) => {
       sheetHeight = entry.borderBoxSize[0].blockSize
       align()
-    })
-    observer.observe(sheet, { box: "border-box" })
+    }, "border-box")
     window.addEventListener("resize", updateViewport)
     viewport?.addEventListener("resize", updateViewport)
     viewport?.addEventListener("scroll", updateViewport)
     return () => {
-      observer.disconnect()
+      unsubscribe()
       window.removeEventListener("resize", updateViewport)
       viewport?.removeEventListener("resize", updateViewport)
       viewport?.removeEventListener("scroll", updateViewport)

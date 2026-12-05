@@ -64,7 +64,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
     return () => {
       active.clear()
       takePinchUpdate(pendingPinch)
-      pinch.current?.dispose()
+      pinch.current?.unsubscribe()
       pinch.current = null
     }
   }, [contentKey, image, position])
@@ -134,7 +134,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
     element.addEventListener("wheel", wheel, { passive: true })
     return () => {
       element.removeEventListener("wheel", wheel)
-      bounds.dispose()
+      bounds.unsubscribe()
     }
   }, [viewport, wheelZoom])
 
@@ -196,7 +196,7 @@ export function usePreviewGestures({ contentKey, zoom, onZoom, viewport, image, 
   function finish(event: PointerEvent<HTMLDivElement>) {
     if (!contacts.current.delete(event.pointerId)) return
     flushPinch()
-    pinch.current?.dispose()
+    pinch.current?.unsubscribe()
     pinch.current = null
   }
 

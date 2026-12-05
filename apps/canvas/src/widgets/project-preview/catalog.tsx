@@ -35,12 +35,19 @@ export function ProjectCatalog({ children }: PropsWithChildren) {
   const [applied, setApplied] = useState(defaultCriteria)
   const trigger = useRef<HTMLButtonElement>(null)
 
+  function apply(criteria: FilterCriteria) {
+    setApplied((current) => {
+      if ((current.query === criteria.query) && (current.order === criteria.order)) return current
+      return criteria
+    })
+  }
+
   function reset() {
-    setApplied(defaultCriteria)
+    apply(defaultCriteria)
     trigger.current?.focus()
   }
 
-  return <CatalogFilterContext value={{ applied, apply: setApplied, reset, trigger }}>{children}</CatalogFilterContext>
+  return <CatalogFilterContext value={{ applied, apply, reset, trigger }}>{children}</CatalogFilterContext>
 }
 
 export function ProjectCatalogHeader({ children }: PropsWithChildren) {

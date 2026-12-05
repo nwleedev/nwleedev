@@ -1,10 +1,13 @@
+import { observeSize, type Subscription } from "@/shared/observe"
+
 type FocusBoundsHandler = (area: DOMRectReadOnly, control: DOMRectReadOnly) => void
 
-export function observeKeyboardFocusBounds(root: HTMLElement, selector: string, onBounds: FocusBoundsHandler) {
+export function observeKeyboardFocusBounds(root: HTMLElement, selector: string, onBounds: FocusBoundsHandler): Subscription {
   let pending: IntersectionObserver | undefined
 
   function disconnect() {
     pending?.disconnect()
+    pending?.takeRecords()
     pending = undefined
   }
 
@@ -24,10 +27,12 @@ export function observeKeyboardFocusBounds(root: HTMLElement, selector: string, 
 
   root.addEventListener("focusin", focus)
   root.addEventListener("focusout", disconnect)
-  return () => {
-    disconnect()
-    root.removeEventListener("focusin", focus)
-    root.removeEventListener("focusout", disconnect)
+  return {
+    unsubscribe() {
+      disconnect()
+      root.removeEventListener("focusin", focus)
+      root.removeEventListener("focusout", disconnect)
+    },
   }
 }
 
@@ -40,53 +45,77 @@ export function revealControl(body: HTMLElement, area: DOMRectReadOnly, control:
   return true
 }
 
-export function revealActiveControl(body: HTMLElement, root: HTMLElement, selector?: string) {
+export function revealActiveControl(body: HTMLElement, root: HTMLElement, selector?: string): Subscription | undefined {
   const { ownerDocument } = root
   const active = ownerDocument.activeElement
   if (!active || active === body || !root.contains(active)) return
   const control = (selector && active.closest(selector)) || active
+  let subscribed = true
   const observer = new IntersectionObserver(([entry]) => {
-    observer.disconnect()
+    if (!subscribed) return
+    unsubscribe()
     if (entry?.rootBounds && ownerDocument.activeElement === active) {
       revealControl(body, entry.rootBounds, entry.boundingClientRect)
     }
   }, { root })
   observer.observe(control)
-  return () => observer.disconnect()
+
+  function unsubscribe() {
+    if (!subscribed) return
+    subscribed = false
+    observer.disconnect()
+    observer.takeRecords()
+  }
+
+  return { unsubscribe }
 }
 
-export function observeViewportFocus(surface: HTMLElement, reveal: () => (() => void) | undefined) {
+export function observeViewportFocus(
+  surface: HTMLElement,
+  reveal: () => Subscription | undefined,
+): Subscription | undefined {
   const viewport = window.visualViewport
   if (!viewport) return
 
   let height = viewport.height
-  let frame = 0
-  let stopRevealing: (() => void) | undefined
+  let frame: number | undefined
+  let size: Subscription | undefined
+  let revealing: Subscription | undefined
+
   function scheduleReveal() {
-    cancelAnimationFrame(frame)
+    if (frame !== undefined) cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
-      stopRevealing?.()
-      stopRevealing = reveal()
+      frame = undefined
+      revealing?.unsubscribe()
+      revealing = reveal()
     })
   }
 
-  const size = new ResizeObserver(scheduleReveal)
+  function stopObserving() {
+    size?.unsubscribe()
+    size = undefined
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = undefined
+    revealing?.unsubscribe()
+    revealing = undefined
+  }
+
   const onResize = () => {
     const nextHeight = viewport.height
     if (nextHeight < height) {
-      size.observe(surface)
+      size ??= observeSize(surface, scheduleReveal)
       scheduleReveal()
     } else if (nextHeight > height) {
-      size.disconnect()
+      stopObserving()
     }
     height = nextHeight
   }
 
   viewport.addEventListener("resize", onResize, { passive: true })
-  return () => {
-    size.disconnect()
-    viewport.removeEventListener("resize", onResize)
-    cancelAnimationFrame(frame)
-    stopRevealing?.()
+  return {
+    unsubscribe() {
+      viewport.removeEventListener("resize", onResize)
+      stopObserving()
+    },
   }
 }

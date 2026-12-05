@@ -33,7 +33,7 @@
   text-align: start;
 }
 
-.memo-background-color-trigger[data-hovered] {
+.memo-background-color-trigger[data-hovered]:not([data-pressed], [aria-expanded="true"]) {
   background: var(--control-hover-tint);
 }
 
