@@ -1,29 +1,15 @@
-.export-bottom-sheet-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 8;
-  background: rgb(19 14 21 / 33%);
-}
-
-.export-bottom-sheet-modal[data-viewport-sheet] {
-  --sheet-handle-size: 25px;
-  --sheet-resting-height: min(69dvh, 630px);
+.export-bottom-sheet {
+  --sheet-backdrop: rgb(19 14 21 / 33%);
+  --sheet-surface: var(--export-panel-surface);
+  --export-resting-height: min(69dvh, 630px);
+  --export-visible-height: var(--export-resting-height);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-settings-gap: 1.125rem;
-  block-size: var(--sheet-height);
-  overflow: clip;
-  border-radius: 15px 15px 0 0;
-  background: var(--export-panel-surface);
-  transition: transform 180ms ease, --sheet-expansion-progress 180ms ease, --sheet-drag-offset 180ms ease;
+  z-index: 8;
 }
 
-.export-bottom-sheet-modal[data-expanded="true"] {
-  border-radius: 0;
-}
-
-.export-bottom-sheet-modal[data-entering],
-.export-bottom-sheet-modal[data-exiting] {
-  transform: translateY(100%);
+.export-bottom-sheet[data-expanded] {
+  --export-visible-height: 100dvh;
 }
 
 .export-bottom-sheet-dialog {
@@ -31,21 +17,13 @@
   --export-body-inline-start: max(16px, env(safe-area-inset-left));
   --export-body-inline-end: max(16px, env(safe-area-inset-right));
   --export-preview-gutter-end: var(--export-body-inline-end);
-  display: grid;
-  grid-template-rows: var(--sheet-handle-size) minmax(0, 1fr);
-  block-size: 100%;
-  outline: none;
-}
-
-.export-bottom-sheet-dialog > .sheet-handle {
-  inline-size: min(76px, 100%);
 }
 
 .export-bottom-sheet-dialog .image-export {
   --export-format-gap: 0.3125rem;
   --export-format-inset: 2.5px;
   display: block;
-  block-size: 100%;
+  block-size: max(0px, calc(var(--export-visible-height) - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
   min-block-size: 0;
   padding: 0;
   border: 0;
@@ -86,7 +64,6 @@
   padding: var(--space-3) var(--export-body-inline-end)
     max(var(--space-4), env(safe-area-inset-bottom)) var(--export-body-inline-start);
   overflow-y: auto;
-  overscroll-behavior-y: contain;
   scrollbar-width: none;
 }
 
@@ -104,13 +81,22 @@
   container: export-body / inline-size;
 }
 
-.export-bottom-sheet-modal[data-expanded="false"] .image-export-scroll:not([hidden]) {
+.export-bottom-sheet:not([data-expanded]) :is(.image-export-scroll, .image-export-limit-screen):not([hidden]) {
   overflow-y: hidden;
-  touch-action: pan-x;
 }
 
-.export-bottom-sheet-dialog .image-export-scroll[data-preview-navigation] {
-  overflow-y: hidden;
+.export-bottom-sheet:not([data-expanded]) .export-preview-viewport[data-mobile="true"] {
+  touch-action: pan-y;
+}
+
+.export-bottom-sheet-dialog .image-export-scroll:is(:focus-visible, :has(:focus-visible)) {
+  overscroll-behavior-y: contain;
+}
+
+.export-bottom-sheet-dialog .export-preview-navigation:focus-visible {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 .image-export-scroll-end {
@@ -216,8 +202,8 @@
 }
 
 @media (orientation: landscape) {
-  .export-bottom-sheet-modal {
-    --sheet-resting-height: min(85dvh, calc(100dvh - 24px));
+  .export-bottom-sheet {
+    --export-resting-height: min(85dvh, calc(100dvh - 24px));
     --export-preview-height: clamp(139px, calc(100dvh - 143px), 270px);
   }
 
@@ -243,11 +229,5 @@
     .export-bottom-sheet-dialog .image-export-content .image-export-footer {
       grid-area: 2 / 2;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .export-bottom-sheet-modal[data-viewport-sheet] {
-    transition: none;
   }
 }

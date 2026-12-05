@@ -1,5 +1,4 @@
-import type { ReactNode } from "react"
-import { Sheet, SheetBackdrop, SheetOverlay, type SheetOverlayProps } from "react-aria-components/Sheet"
+import { Sheet, SheetBackdrop, SheetOverlay, type SheetOverlayProps, type SheetProps } from "react-aria-components/Sheet"
 
 import { revealControl } from "@/shared/input"
 
@@ -7,7 +6,7 @@ import "./mobile-sheet.css"
 
 type MobileSheetProps = Pick<SheetOverlayProps, "snapPoints" | "isOpen" | "onOpenChange" | "preventDismissal"> & {
   className: string
-  children: ReactNode
+  children: SheetProps["children"]
 }
 
 function observeSheetFocus(sheet: HTMLDivElement | null) {
@@ -54,8 +53,10 @@ export function MobileSheet({ className, children, snapPoints, isOpen, onOpenCha
       preventDismissal={preventDismissal} shouldCloseOnInteractOutside={() => false}>
       <SheetBackdrop className="mobile-sheet-backdrop" />
       <Sheet ref={observeSheetFocus} className="mobile-sheet">
-        <span className="mobile-sheet-grip" aria-hidden="true" />
-        {children}
+        {(state) => <>
+          <span className="mobile-sheet-grip" aria-hidden="true" />
+          {typeof children === "function" ? children(state) : children}
+        </>}
       </Sheet>
     </SheetOverlay>
   )

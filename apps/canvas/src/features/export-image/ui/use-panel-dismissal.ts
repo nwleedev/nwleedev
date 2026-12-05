@@ -12,7 +12,7 @@ export function usePanelDismissal(close: () => void) {
     close()
   }, [close])
 
-  const overlayRef = useCallback((overlay: HTMLDivElement | null) => {
+  const overlayRef = useCallback((overlay: HTMLElement | null) => {
     if (!overlay) finishClose()
   }, [finishClose])
 

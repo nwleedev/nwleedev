@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
 import {
-  observeKeyboardFocusBounds, observeViewportFocus, revealActiveControl, revealControl, wheelUnitInPixels,
+  observeKeyboardFocusBounds, revealActiveControl, revealControl, wheelUnitInPixels,
 } from "@/shared/input"
 import type { Subscription } from "@/shared/observe"
 
@@ -21,7 +21,7 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     const layout = frame.current
     const body = scroller.current
     if (!layout || hidden || !body) return
-    if (mobile) return observeMobileScroll(body, layout).unsubscribe
+    if (mobile) return observeMobileScroll(body).unsubscribe
 
     const slot = previewSpace.current
     const preview = previewHost.current
@@ -85,45 +85,26 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
   </div>
 }
 
-function observeMobileScroll(body: HTMLDivElement, layout: HTMLDivElement): Subscription {
+function observeMobileScroll(body: HTMLDivElement): Subscription {
   const end = new IntersectionObserver(([entry]) => {
     body.toggleAttribute("data-more-below", !entry.isIntersecting)
   }, { root: body })
   const marker = body.querySelector(".image-export-scroll-end")
   if (marker) end.observe(marker)
 
-  const focusableContent = ".image-export-scroll *"
-  const keyboardFocus = observeKeyboardFocusBounds(layout, focusableContent, (area, control) => {
-    revealControl(body, area, control)
-  })
-  const viewportFocus = observeViewportFocus(body, () => revealActiveControl(body, layout, focusableContent))
+  const revealFocus = (event: FocusEvent) => {
+    const control = event.target
+    if (!(control instanceof HTMLElement) || control === body || !control.matches(":focus-visible")) return
+    revealControl(body, body.getBoundingClientRect(), control.getBoundingClientRect())
+  }
 
-  let release = 0
-  const restorePointerScroll = () => {
-    cancelAnimationFrame(release)
-    body.removeAttribute("data-preview-navigation")
-  }
-  const isolatePreviewKeys = (event: KeyboardEvent) => {
-    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return
-    if (!(event.target instanceof Element) || !event.target.matches(".export-preview-navigation")) return
-    body.setAttribute("data-preview-navigation", "")
-    cancelAnimationFrame(release)
-    release = requestAnimationFrame(() => {
-      release = requestAnimationFrame(restorePointerScroll)
-    })
-  }
-  body.addEventListener("keydown", isolatePreviewKeys, true)
-  body.addEventListener("focusout", restorePointerScroll)
+  body.addEventListener("focusin", revealFocus)
   return {
     unsubscribe() {
       end.disconnect()
       end.takeRecords()
-      keyboardFocus.unsubscribe()
-      viewportFocus?.unsubscribe()
+      body.removeEventListener("focusin", revealFocus)
       body.removeAttribute("data-more-below")
-      body.removeEventListener("keydown", isolatePreviewKeys, true)
-      body.removeEventListener("focusout", restorePointerScroll)
-      restorePointerScroll()
     },
   }
 }

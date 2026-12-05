@@ -4,8 +4,9 @@ import {
 } from "react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
+import { SheetContent } from "react-aria-components/Sheet"
 
-import { observeSheetViewport, SheetHandle } from "@/shared/ui"
+import { MobileSheet, observeSheetViewportRef } from "@/shared/ui"
 
 import { resizePanelWidth } from "../model/panel-width"
 import { ExportSheetExpansion } from "./export-sheet-expansion"
@@ -19,16 +20,7 @@ const maximumPanelWidth = 700
 const keyboardStep = 14
 const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as const
 
-const offcanvas = {
-  overlay: "image-export-overlay",
-  modal: "image-export-modal",
-  dialog: "image-export-dialog",
-}
-const bottomSheet = {
-  overlay: "export-bottom-sheet-overlay",
-  modal: "export-bottom-sheet-modal draggable-sheet",
-  dialog: "export-bottom-sheet-dialog",
-}
+const exportSnapPoints = ["var(--export-resting-height)"]
 
 type ExportPanelProps = {
   desktop: boolean
@@ -58,16 +50,7 @@ function observeAvailableWidth(change: () => void) {
 
 export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, children }: ExportPanelProps) {
   const { open, overlayRef, onOpenChange } = usePanelDismissal(close)
-  const sheet = useRef<HTMLDivElement>(null)
-  const bindPanel = useCallback((element: HTMLDivElement | null) => {
-    sheet.current = element
-    const viewport = observeSheetViewport(element)
-    return () => {
-      viewport?.unsubscribe()
-      sheet.current = null
-    }
-  }, [])
-  const [expanded, setExpanded] = useState(false)
+  const detailEscape = useRef<globalThis.KeyboardEvent>(null)
   const availableWidth = useSyncExternalStore(observeAvailableWidth, () => desktop ? availablePanelWidth() : maximumPanelWidth)
   const [width, setWidth] = useState(defaultPanelWidth)
   const resize = useRef<Resize>(null)
@@ -78,10 +61,17 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
   const visibleWidth = Math.min(width, availableWidth)
   const canResize = minimumWidth < availableWidth
 
-  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Escape" || event.nativeEvent.isComposing || !onDetailEscape) return
-    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
-    onDetailEscape()
+  function trackEscape(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape" && !event.nativeEvent.isComposing) detailEscape.current = event.nativeEvent
+  }
+
+  function changeSheetOpen(next: boolean) {
+    if (!next && onDetailEscape && detailEscape.current?.eventPhase === Event.BUBBLING_PHASE) {
+      detailEscape.current = null
+      onDetailEscape()
+      return
+    }
+    onOpenChange(next)
   }
 
   function changeByKeyboard(event: KeyboardEvent<HTMLDivElement>) {
@@ -117,31 +107,32 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
     setWidth(commit ? widthAt(origin, event.clientX) : origin.width)
   }
 
-  const style = desktop ? { "--export-panel-width": `${width}px` } as CSSProperties : undefined
-  const layout = desktop ? offcanvas : bottomSheet
+  if (!desktop) {
+    return <MobileSheet className="export-bottom-sheet" snapPoints={exportSnapPoints}
+      isOpen={open} onOpenChange={changeSheetOpen}>
+      {({ isExpanded }) => (
+        <SheetContent ref={overlayRef} className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
+          render={(props) => <section {...props} onKeyDownCapture={onDetailEscape ? trackEscape : undefined} />}>
+          <ExportSheetExpansion value={isExpanded}>{children}</ExportSheetExpansion>
+        </SheetContent>
+      )}
+    </MobileSheet>
+  }
 
+  const style = { "--export-panel-width": `${width}px` } as CSSProperties
   return (
-    <ModalOverlay ref={overlayRef} className={layout.overlay} isOpen={open}
-      isKeyboardDismissDisabled={Boolean(onDetailEscape)} onOpenChange={onOpenChange}>
-      <Modal ref={bindPanel} className={layout.modal} style={style}
-        data-expanded={desktop ? undefined : expanded} data-viewport-sheet={desktop ? undefined : ""}>
-        <Dialog className={layout.dialog} aria-labelledby={labelledBy}
-          render={(props) => <section {...props} onKeyDownCapture={handleKeyDown} />}>
-          {desktop ? (
-            <div ref={bindSeparator} className="image-export-separator" role="separator" aria-orientation="vertical"
-              aria-label="내보내기 패널 너비" aria-valuenow={Math.round(visibleWidth)} aria-valuemin={Math.round(minimumWidth)}
-              aria-valuemax={Math.round(availableWidth)} aria-controls="image-export-content"
-              aria-disabled={!canResize || undefined} tabIndex={canResize ? 0 : -1}
-              onKeyDown={changeByKeyboard} onPointerDown={startResize} onPointerMove={moveResize}
-              onPointerUp={(event) => finishResize(event, true)}
-              onPointerCancel={(event) => finishResize(event, false)}
-              onLostPointerCapture={(event) => finishResize(event, false)} />
-          ) : (
-            <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
-              expandLabel="내보내기 시트 전체 화면으로 펼치기" collapseLabel="내보내기 시트 접기"
-              onDismiss={() => onOpenChange(false)} />
-          )}
-          <ExportSheetExpansion value={!desktop && expanded}>{children}</ExportSheetExpansion>
+    <ModalOverlay ref={overlayRef} className="image-export-overlay" isOpen={open} onOpenChange={onOpenChange}>
+      <Modal ref={observeSheetViewportRef} className="image-export-modal" style={style}>
+        <Dialog className="image-export-dialog" aria-labelledby={labelledBy}>
+          <div ref={bindSeparator} className="image-export-separator" role="separator" aria-orientation="vertical"
+            aria-label="내보내기 패널 너비" aria-valuenow={Math.round(visibleWidth)} aria-valuemin={Math.round(minimumWidth)}
+            aria-valuemax={Math.round(availableWidth)} aria-controls="image-export-content"
+            aria-disabled={!canResize || undefined} tabIndex={canResize ? 0 : -1}
+            onKeyDown={changeByKeyboard} onPointerDown={startResize} onPointerMove={moveResize}
+            onPointerUp={(event) => finishResize(event, true)}
+            onPointerCancel={(event) => finishResize(event, false)}
+            onLostPointerCapture={(event) => finishResize(event, false)} />
+          {children}
         </Dialog>
       </Modal>
     </ModalOverlay>

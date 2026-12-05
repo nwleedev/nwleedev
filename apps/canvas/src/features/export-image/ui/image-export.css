@@ -1,4 +1,4 @@
-:is(.image-export-modal, .export-bottom-sheet-modal, .image-export-limits-popover, .export-range-modal) {
+:is(.image-export-modal, .export-bottom-sheet, .image-export-limits-popover, .export-range-modal) {
   --export-panel-surface: #fffcf8;
   --export-panel-ink: #2e2229;
   --export-panel-muted: #655761;
