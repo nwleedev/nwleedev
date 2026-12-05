@@ -66,6 +66,7 @@
 - ESLint 규칙 `rules-of-hooks`, `exhaustive-deps`, `set-state-in-effect`를 적용한다.
 - WebSocket, SSE, 외부 SDK처럼 React 연동 API가 연결을 관리하지 않는 외부 시스템은 Effect에서 연결과 해제를 관리한다.
 - Effect의 Cleanup에서 직접 생성한 연결과 구독을 해제하고 타이머를 취소한다.
+- 관찰을 시작하는 함수는 관찰에 필요한 인자만 받는다. 예를 들어 크기 관찰 함수는 대상 요소와 크기 변경 콜백을 받는다. 관찰 함수는 `unsubscribe()`를 제공하는 공통 구독 인터페이스를 반환하고, 호출부는 관찰을 종료할 때 `unsubscribe()`를 호출한다.
 
 - Form 객체를 Props로 전달하지 않는다.
 - 입력 요소가 값을 관리하는 경우에는 `register`를 사용하고, 폼에서 값을 제어해야 하는 경우에는 `useController`를 사용한다.
@@ -1548,6 +1549,50 @@ export default [
 `set-state-in-effect`는 Effect에서 State를 동기적으로 갱신해 추가 렌더링을 유발하는 일부 패턴을 검사한다. Effect 안의 모든 State 변경을 금지하는 규칙은 아니므로 외부 이벤트로 받은 값을 표시하는 경우와 React 내부의 파생 값을 다시 저장하는 경우를 구분한다.
 
 ESLint는 외부 시스템과 동기화할 필요가 있는지, 연결이 실제로 종료되는지 또는 다른 화면의 공유 자원을 해제하는지 판단하지 못한다. Effect의 목적은 코드에서 확인하고 자원 해제는 재연결과 컴포넌트 제거 동작에서 확인한다.
+
+### 브라우저 관찰의 해제
+
+차트 미리보기는 대화상자 영역의 크기가 바뀔 때 차트 크기를 갱신한다. 대화상자의 `close` 이벤트에서 반환된 `unsubscribe()`를 호출한다.
+
+```ts
+type Subscription = {
+  unsubscribe: () => void;
+};
+
+function observeSize(
+  element: Element,
+  onResize: (entry: ResizeObserverEntry) => void,
+): Subscription {
+  let subscribed = true;
+
+  const observer = new ResizeObserver(([entry]) => {
+    if (subscribed && entry) onResize(entry);
+  });
+  observer.observe(element);
+
+  return {
+    unsubscribe: () => {
+      if (!subscribed) return;
+      subscribed = false;
+      observer.disconnect();
+    },
+  };
+}
+
+function openChartPreview(
+  dialog: HTMLDialogElement,
+  resizeChart: (width: number, height: number) => void,
+) {
+  if (dialog.open) return;
+  dialog.showModal();
+
+  const { unsubscribe } = observeSize(dialog, ({ contentRect }) => {
+    if (!dialog.open) return;
+    resizeChart(contentRect.width, contentRect.height);
+  });
+  dialog.addEventListener("close", unsubscribe, { once: true });
+}
+```
 
 ### Hooks `useRef`
 
