@@ -7,10 +7,17 @@ type Subscribe = (listener: (change: ProjectChange) => void) => () => void
 
 export function useProjectRevalidation(subscribe: Subscribe, isNewer: (change: ProjectChange) => boolean) {
   const { revalidate } = useRevalidator()
-  const receive = useEffectEvent((change: ProjectChange) => {
-    if (isNewer(change)) {
-      void revalidate()
+  const receive = useEffectEvent((change: ProjectChange, pending: Map<string, number>) => {
+    if (!isNewer(change)) return
+    const { projectId, revision } = change
+    const pendingRevision = pending.get(projectId)
+    if (pendingRevision !== undefined && revision <= pendingRevision) return
+
+    pending.set(projectId, revision)
+    const clearPending = () => {
+      if (pending.get(projectId) === revision) pending.delete(projectId)
     }
+    void revalidate().then(clearPending, clearPending)
   })
 
   useEffect(() => {
@@ -18,7 +25,8 @@ export function useProjectRevalidation(subscribe: Subscribe, isNewer: (change: P
       if (document.visibilityState === "visible") void revalidate()
     }
 
-    const unsubscribe = subscribe((change) => receive(change))
+    const pending = new Map<string, number>()
+    const unsubscribe = subscribe((change) => receive(change, pending))
     document.addEventListener("visibilitychange", refreshVisible)
     refreshVisible()
 

@@ -82,42 +82,46 @@ async function rasterLayer(
 async function compressImage(bitmap: ImageBitmap, quality: number) {
   const { width, height } = bitmap
   const source = new OffscreenCanvas(width, height)
-  const context = source.getContext("2d", { willReadFrequently: true })
-  if (!context) throw new Error("Image quality context unavailable")
-  context.drawImage(bitmap, 0, 0)
-  let alpha: Uint8Array | undefined
-
-  for (let y = 0; y < height; y += scanRows) {
-    const pixels = context.getImageData(0, y, width, Math.min(scanRows, height - y))
-    const start = y * width
-    let changed = false
-    for (let i = alphaOffset; i < pixels.data.length; i += bytesPerPixel) {
-      const value = pixels.data[i]
-      if (value === opaque) continue
-      alpha ??= new Uint8Array(width * height).fill(opaque)
-      alpha[start + Math.floor(i / bytesPerPixel)] = value
-      pixels.data[i] = opaque
-      changed = true
-    }
-    if (changed) context.putImageData(pixels, 0, y)
-  }
-
-  const encoded = await source.convertToBlob({ type: "image/jpeg", quality })
-  const compressed = await createImageBitmap(encoded)
-  if (!alpha) return compressed
   try {
-    context.drawImage(compressed, 0, 0)
+    const context = source.getContext("2d", { willReadFrequently: true })
+    if (!context) throw new Error("Image quality context unavailable")
+    context.drawImage(bitmap, 0, 0)
+    let alpha: Uint8Array | undefined
+
     for (let y = 0; y < height; y += scanRows) {
       const pixels = context.getImageData(0, y, width, Math.min(scanRows, height - y))
       const start = y * width
+      let changed = false
       for (let i = alphaOffset; i < pixels.data.length; i += bytesPerPixel) {
-        pixels.data[i] = alpha[start + Math.floor(i / bytesPerPixel)]
+        const value = pixels.data[i]
+        if (value === opaque) continue
+        alpha ??= new Uint8Array(width * height).fill(opaque)
+        alpha[start + Math.floor(i / bytesPerPixel)] = value
+        pixels.data[i] = opaque
+        changed = true
       }
-      context.putImageData(pixels, 0, y)
+      if (changed) context.putImageData(pixels, 0, y)
     }
-    return await createImageBitmap(source)
+
+    const encoded = await source.convertToBlob({ type: "image/jpeg", quality })
+    const compressed = await createImageBitmap(encoded)
+    if (!alpha) return compressed
+    try {
+      context.drawImage(compressed, 0, 0)
+      for (let y = 0; y < height; y += scanRows) {
+        const pixels = context.getImageData(0, y, width, Math.min(scanRows, height - y))
+        const start = y * width
+        for (let i = alphaOffset; i < pixels.data.length; i += bytesPerPixel) {
+          pixels.data[i] = alpha[start + Math.floor(i / bytesPerPixel)]
+        }
+        context.putImageData(pixels, 0, y)
+      }
+      return await createImageBitmap(source)
+    } finally {
+      compressed.close()
+    }
   } finally {
-    compressed.close()
+    source.width = 0
   }
 }
 
@@ -179,59 +183,63 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
   const canvas = svg
     ? new OffscreenCanvas(1, 1)
     : new OffscreenCanvas(Math.ceil(width * previewScale), Math.ceil(height * previewScale))
-  const context = outputContext(canvas)
-  if (format === "jpg") {
-    context.fillStyle = jpegBackground
-    context.fillRect(0, 0, canvas.width, canvas.height)
-  }
-  context.scale(previewScale, previewScale)
-  context.translate(-bounds.x, -bounds.y)
-  const clip = clipShape(region, bounds)
-  if (clip) context.clip(clip)
-  const markup: string[] = []
-  let clippedMemo = false
+  try {
+    const context = outputContext(canvas)
+    if (format === "jpg") {
+      context.fillStyle = jpegBackground
+      context.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    context.scale(previewScale, previewScale)
+    context.translate(-bounds.x, -bounds.y)
+    const clip = clipShape(region, bounds)
+    if (clip) context.clip(clip)
+    const markup: string[] = []
+    let clippedMemo = false
 
-  for (const image of images) {
-    const { rect, original, crop, memo } = image
-    if (overlapsOutput(bounds, rect)) {
+    for (const image of images) {
+      const { rect, original, crop, memo } = image
+      if (overlapsOutput(bounds, rect)) {
+        if (svg) {
+          const rasterize = Boolean(crop || clip) || extendsOutside(rect, bounds)
+          const layer = rasterize
+            ? await rasterLayer(rect, bounds, clip, (target) => drawImage(target, image, format))
+            : await svgImage(rect, original, image.opacity ?? 1)
+          markup.push(layer)
+        } else {
+          await drawImage(context, image, format)
+        }
+      }
+      if (!memo || !overlapsOutput(bounds, memo.rect)) continue
+      const box = memo.rect
+      const layout = layoutMemo(context, memo, format, request.memoTypography)
+      const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
+      const textInk = memoInk(backgroundColor, ink)
+      const { textBox, lines, clipped, fontFamily, fontSize, lineHeight } = layout
+      clippedMemo ||= clipped
       if (svg) {
-        const rasterize = Boolean(crop || clip) || extendsOutside(rect, bounds)
-        const layer = rasterize
-          ? await rasterLayer(rect, bounds, clip, (target) => drawImage(target, image, format))
-          : await svgImage(rect, original, image.opacity ?? 1)
-        markup.push(layer)
+        if (clip || extendsOutside(box, bounds)) {
+          markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk })))
+          continue
+        }
+        const id = `memo-${markup.length}`
+        markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
+        markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
+        lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
+        markup.push("</g>")
       } else {
-        await drawImage(context, image, format)
+        drawMemo(context, box, layout, { backgroundColor, ink: textInk })
       }
     }
-    if (!memo || !overlapsOutput(bounds, memo.rect)) continue
-    const box = memo.rect
-    const layout = layoutMemo(context, memo, format, request.memoTypography)
-    const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
-    const textInk = memoInk(backgroundColor, ink)
-    const { textBox, lines, clipped, fontFamily, fontSize, lineHeight } = layout
-    clippedMemo ||= clipped
     if (svg) {
-      if (clip || extendsOutside(box, bounds)) {
-        markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk })))
-        continue
-      }
-      const id = `memo-${markup.length}`
-      markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
-      markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
-      lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
-      markup.push("</g>")
-    } else {
-      drawMemo(context, box, layout, { backgroundColor, ink: textInk })
+      const start = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${width} ${height}">`
+      const blob = new Blob([start, ...markup, "</svg>"], { type: "image/svg+xml" })
+      return { blob, clippedMemo }
     }
-  }
-  if (svg) {
-    const start = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${width} ${height}">`
-    const blob = new Blob([start, ...markup, "</svg>"], { type: "image/svg+xml" })
+    const type = format === "jpg" ? "image/jpeg" : "image/png"
+    const blob = format === "jpg" ? await canvas.convertToBlob({ type, quality }) : await canvas.convertToBlob({ type })
+    if (blob.type !== type) throw new Error("Output image format unavailable")
     return { blob, clippedMemo }
+  } finally {
+    canvas.width = 0
   }
-  const type = format === "jpg" ? "image/jpeg" : "image/png"
-  const blob = format === "jpg" ? await canvas.convertToBlob({ type, quality }) : await canvas.convertToBlob({ type })
-  if (blob.type !== type) throw new Error("Output image format unavailable")
-  return { blob, clippedMemo }
 }

@@ -23,9 +23,11 @@ export const ImageQualityPreview = memo(function ImageQualityPreview({
 }: ImageQualityPreviewProps) {
   const frame = useRef<HTMLDivElement>(null)
   const { x: cropX, y: cropY = 0, width: cropWidth = 0, height: cropHeight = 0 } = crop ?? {}
+  const scale = Math.min(fullQuality, previewWidth / width, previewHeight / height)
+  const outputWidth = Math.ceil(width * scale)
+  const outputHeight = Math.ceil(height * scale)
   const request = useMemo<ExportRequest>(() => {
-    const scale = Math.min(fullQuality, previewWidth / width, previewHeight / height)
-    const bounds = { x: 0, y: 0, width: Math.ceil(width * scale), height: Math.ceil(height * scale) }
+    const bounds = { x: 0, y: 0, width: outputWidth, height: outputHeight }
     const theme = getComputedStyle(document.documentElement)
     return {
       bounds,
@@ -37,7 +39,7 @@ export const ImageQualityPreview = memo(function ImageQualityPreview({
       }],
       ink: theme.getPropertyValue("--text").trim(),
     }
-  }, [original, width, height, quality, cropX, cropY, cropWidth, cropHeight])
+  }, [original, outputWidth, outputHeight, quality, cropX, cropY, cropWidth, cropHeight])
   const { current, image, retry } = usePreview(request)
   const failed = current !== undefined && "failed" in current
 

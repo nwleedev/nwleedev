@@ -55,11 +55,13 @@ export function documentStorage(
     async readDocument(id: string): Promise<ProjectDocument | undefined> {
       const db = await database()
       const tx = db.transaction(stores)
+      const completion = tx.done
+      void completion.catch(() => undefined)
       const range = keyPrefix(id)
       const project = await tx.objectStore("projects").get(id)
 
       if (!project) {
-        await tx.done
+        await completion
         return undefined
       }
 
@@ -74,7 +76,7 @@ export function documentStorage(
       const updates = tx.objectStore("memoUpdates")
       const changes = await Promise.all(memos.map(({ id: memoId }) => updates.getAll(keyPrefix(memoId))))
       const memoUpdates = changes.flat()
-      await tx.done
+      await completion
       const document = { project: validateProject(project), assets, placements, memos, memoUpdates }
       validateDocument(document)
       return document

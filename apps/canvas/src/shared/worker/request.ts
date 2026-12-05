@@ -15,9 +15,13 @@ export async function requestWorker<Request, Result>(
       worker.addEventListener("error", fail, { once: true })
       worker.addEventListener("messageerror", fail, { once: true })
       worker.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
-        const result = decode(data)
-        if (result === undefined) fail()
-        else resolve(result)
+        try {
+          const result = decode(data)
+          if (result === undefined) fail()
+          else resolve(result)
+        } catch (error) {
+          reject(error)
+        }
       }, { once: true })
       worker.postMessage(request)
     })
