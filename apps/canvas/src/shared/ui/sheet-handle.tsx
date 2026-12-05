@@ -16,7 +16,7 @@ type SheetHandleProps = {
 
 export function SheetHandle({ sheet, expanded, expandLabel, collapseLabel, onExpandedChange, onDismiss, disabled = false,
   onBodyPointerDown }: SheetHandleProps) {
-  useSheetGesture({ sheet, expanded, disabled, onExpandedChange, onDismiss, onBodyPointerDown })
+  useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, onBodyPointerDown })
 
   return (
     <>

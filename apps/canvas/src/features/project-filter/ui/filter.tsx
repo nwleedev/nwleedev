@@ -8,7 +8,7 @@ import { Popover } from "react-aria-components/Popover"
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { canStartSheetBodyGesture, Choice, LabeledTextField, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
+import { Choice, LabeledTextField, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -81,8 +81,7 @@ function FilterSheet({ applied, onApply }: FilterCriteriaProps) {
       <Dialog className="project-filter-dialog">
         {({ close }) => <>
           <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
-            expandLabel="필터 시트 전체 화면으로 펼치기" collapseLabel="필터 시트 접기" onDismiss={close}
-            onBodyPointerDown={(event) => canStartSheetBodyGesture(event, expanded, ".project-filter-form")} />
+            expandLabel="필터 시트 전체 화면으로 펼치기" collapseLabel="필터 시트 접기" onDismiss={close} />
           <FilterForm applied={applied} onApply={onApply} mobile close={close} />
         </>}
       </Dialog>

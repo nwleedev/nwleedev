@@ -184,7 +184,7 @@
 
 .project-filter[data-viewport-sheet][data-expanded="false"] .project-filter-form {
   overflow-y: hidden;
-  touch-action: pan-x;
+  touch-action: pan-x pinch-zoom;
 }
 
 .project-filter[data-viewport-sheet] .project-filter-fields {

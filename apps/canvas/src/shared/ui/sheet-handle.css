@@ -1,21 +1,41 @@
+@property --sheet-expansion-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --sheet-drag-offset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 .draggable-sheet {
+  --sheet-expansion-progress: 0;
+  --sheet-drag-offset: 0px;
   --sheet-available-height: var(--sheet-viewport, 100dvh);
   --sheet-resting-size: min(var(--sheet-available-height), var(--sheet-resting-height));
-  --sheet-base-height: var(--sheet-resting-size);
-  --sheet-drag-height: clamp(
+  --sheet-base-height: calc(
+    var(--sheet-resting-size) +
+    (var(--sheet-available-height) - var(--sheet-resting-size)) * var(--sheet-expansion-progress)
+  );
+  --sheet-height: clamp(
     0px,
     calc(var(--sheet-base-height) + var(--sheet-drag-offset)),
     var(--sheet-available-height)
   );
-  --sheet-height: var(--sheet-drag-height, var(--sheet-base-height));
 }
 
 .draggable-sheet[data-viewport-sheet] {
-  transition: block-size 180ms ease;
+  transition: --sheet-expansion-progress 180ms ease, --sheet-drag-offset 180ms ease;
+}
+
+.draggable-sheet[data-viewport-sheet][data-expanded="false"] {
+  touch-action: pan-x pinch-zoom;
 }
 
 .draggable-sheet[data-expanded="true"] {
-  --sheet-base-height: var(--sheet-available-height);
+  --sheet-expansion-progress: 1;
 }
 
 .draggable-sheet[data-viewport-sheet][data-sheet-dragging] {

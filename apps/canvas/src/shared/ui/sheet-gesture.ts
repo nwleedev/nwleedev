@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useRef, type RefObject } from "react"
 
 type SheetGestureOptions = {
   sheet: RefObject<HTMLElement | null>
-  expanded: boolean
   disabled: boolean
   onExpandedChange: (expanded: boolean) => void
   onDismiss: () => void
@@ -11,7 +10,7 @@ type SheetGestureOptions = {
 
 type ActiveGesture = {
   pointerId: number
-  origin: HTMLElement
+  pointerType: string
   startX: number
   startY: number
   startHeight: number
@@ -32,33 +31,58 @@ function readRestingHeight(sheet: HTMLElement) {
   return Number.isFinite(height) ? height : 0
 }
 
-function gestureKind(target: HTMLElement) {
+function gestureKind(target: Element) {
   if (target.closest(".sheet-handle")) return "handle"
   if (target.closest(".sheet-handle-side")) return "side"
+}
+
+function isEditableInput(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLTextAreaElement) return !target.disabled && !target.readOnly
+  if (!(target instanceof HTMLInputElement) || target.disabled || target.readOnly) return false
+
+  return !["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]
+    .includes(target.type)
 }
 
 function dismissDistance(restingHeight: number) {
   return Math.min(maximumDismissDistance, restingHeight * 0.22)
 }
 
-export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, onDismiss, onBodyPointerDown }: SheetGestureOptions) {
+export function useSheetGesture({ sheet, disabled, onExpandedChange, onDismiss, onBodyPointerDown }: SheetGestureOptions) {
   const gesture = useRef<ActiveGesture | null>(null)
   const dismissalTimer = useRef<number | undefined>(undefined)
   const dismissalRevision = useRef(0)
 
+  const clearGesture = (element: HTMLElement, active: ActiveGesture, releaseCapture = false) => {
+    if (gesture.current !== active) return
+    gesture.current = null
+    if (active.frame !== undefined) cancelAnimationFrame(active.frame)
+    if (releaseCapture && element.hasPointerCapture(active.pointerId)) element.releasePointerCapture(active.pointerId)
+    element.removeAttribute("data-sheet-dragging")
+    element.style.removeProperty("--sheet-drag-offset")
+  }
+
   const onPointerDown = useEffectEvent((event: PointerEvent) => {
     const element = sheet.current
-    if (!element || disabled || element.hasAttribute("data-sheet-dismissing")) return
+    if (!element || !event.composedPath().includes(element) || disabled || element.hasAttribute("data-sheet-dismissing")) return
     if (!event.isPrimary || event.button !== 0 || gesture.current) return
-    if (!(event.target instanceof HTMLElement)) return
+    if (!(event.target instanceof Element)) return
 
     const kind = gestureKind(event.target)
-    if (!kind && !onBodyPointerDown?.(event)) return
+    if (!kind) {
+      if (onBodyPointerDown) {
+        if (!onBodyPointerDown(event)) return
+      } else if (event.pointerType !== "touch" || element.dataset.expanded === "true") {
+        return
+      }
+    }
 
     const startHeight = element.getBoundingClientRect().height
     const active: ActiveGesture = {
       pointerId: event.pointerId,
-      origin: event.target,
+      pointerType: event.pointerType,
       startX: event.clientX,
       startY: event.clientY,
       startHeight,
@@ -66,7 +90,13 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
       moved: false,
     }
     gesture.current = active
-    active.origin.setPointerCapture(event.pointerId)
+  })
+
+  const onAdditionalPointerDown = useEffectEvent((event: PointerEvent) => {
+    const element = sheet.current
+    const active = gesture.current
+    if (!element || active?.pointerType !== "touch" || event.pointerType !== "touch" || active.pointerId === event.pointerId) return
+    clearGesture(element, active, true)
   })
 
   const onPointerMove = useEffectEvent((event: PointerEvent) => {
@@ -80,7 +110,12 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
       if (Math.abs(vertical) < activationDistance || Math.abs(vertical) <= Math.abs(horizontal)) return
       active.moved = true
       element.dataset.sheetDragging = ""
-      element.setPointerCapture(event.pointerId)
+      try {
+        element.setPointerCapture(event.pointerId)
+      } catch {
+        clearGesture(element, active)
+        return
+      }
     }
 
     active.offset = vertical
@@ -112,11 +147,12 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
       return
     }
 
+    const isExpanded = element.dataset.expanded === "true"
     if (downward > 0) {
       const endingHeight = Math.max(0, active.startHeight - downward)
-      const restingHeight = expanded ? readRestingHeight(element) : active.startHeight
+      const restingHeight = isExpanded ? readRestingHeight(element) : active.startHeight
       const threshold = dismissDistance(restingHeight)
-      const shouldDismiss = expanded
+      const shouldDismiss = isExpanded
         ? endingHeight <= restingHeight - threshold
         : downward >= threshold
       if (shouldDismiss) {
@@ -138,20 +174,28 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
     }
 
     const nextExpanded = downward < 0
-    element.dataset.expanded = String(nextExpanded)
+    if (nextExpanded !== isExpanded) {
+      element.dataset.expanded = String(nextExpanded)
+      onExpandedChange(nextExpanded)
+    }
     element.removeAttribute("data-sheet-dragging")
     element.style.removeProperty("--sheet-drag-offset")
-    onExpandedChange(nextExpanded)
+  })
+
+  const onFocusIn = useEffectEvent((event: FocusEvent) => {
+    const element = sheet.current
+    if (!element || !event.composedPath().includes(element) || disabled || onBodyPointerDown || element.hasAttribute("data-sheet-dismissing")) return
+    if (!isEditableInput(event.target) || element.dataset.expanded === "true") return
+
+    element.dataset.expanded = "true"
+    onExpandedChange(true)
   })
 
   const onPointerCancel = useEffectEvent((event: PointerEvent) => {
     const element = sheet.current
     const active = gesture.current
     if (!element || active?.pointerId !== event.pointerId) return
-    gesture.current = null
-    if (active.frame !== undefined) cancelAnimationFrame(active.frame)
-    element.removeAttribute("data-sheet-dragging")
-    element.style.removeProperty("--sheet-drag-offset")
+    clearGesture(element, active)
   })
 
   const onLostPointerCapture = useEffectEvent((event: PointerEvent) => {
@@ -159,34 +203,36 @@ export function useSheetGesture({ sheet, expanded, disabled, onExpandedChange, o
     const active = gesture.current
     if (!element || active?.pointerId !== event.pointerId) return
     if (element.hasPointerCapture(event.pointerId)) return
-    gesture.current = null
-    if (active.frame !== undefined) cancelAnimationFrame(active.frame)
-    element.removeAttribute("data-sheet-dragging")
-    element.style.removeProperty("--sheet-drag-offset")
+    clearGesture(element, active)
   })
 
   useEffect(() => {
     const element = sheet.current
     if (!element) return
-    element.addEventListener("pointerdown", onPointerDown)
-    element.addEventListener("pointermove", onPointerMove)
-    element.addEventListener("pointerup", onPointerEnd)
-    element.addEventListener("pointercancel", onPointerCancel)
-    element.addEventListener("lostpointercapture", onLostPointerCapture)
+    element.addEventListener("lostpointercapture", onLostPointerCapture, true)
+    window.addEventListener("pointerdown", onAdditionalPointerDown, true)
+    window.addEventListener("pointerdown", onPointerDown, true)
+    window.addEventListener("focusin", onFocusIn, true)
+    window.addEventListener("pointermove", onPointerMove, true)
+    window.addEventListener("pointerup", onPointerEnd, true)
+    window.addEventListener("pointercancel", onPointerCancel, true)
 
     return () => {
-      element.removeEventListener("pointerdown", onPointerDown)
-      element.removeEventListener("pointermove", onPointerMove)
-      element.removeEventListener("pointerup", onPointerEnd)
-      element.removeEventListener("pointercancel", onPointerCancel)
-      element.removeEventListener("lostpointercapture", onLostPointerCapture)
+      element.removeEventListener("lostpointercapture", onLostPointerCapture, true)
+      window.removeEventListener("pointerdown", onAdditionalPointerDown, true)
+      window.removeEventListener("pointerdown", onPointerDown, true)
+      window.removeEventListener("focusin", onFocusIn, true)
+      window.removeEventListener("pointermove", onPointerMove, true)
+      window.removeEventListener("pointerup", onPointerEnd, true)
+      window.removeEventListener("pointercancel", onPointerCancel, true)
       if (dismissalTimer.current !== undefined) window.clearTimeout(dismissalTimer.current)
       const active = gesture.current
-      if (active?.frame !== undefined) cancelAnimationFrame(active.frame)
-      gesture.current = null
-      element.removeAttribute("data-sheet-dragging")
+      if (active) clearGesture(element, active, true)
+      else {
+        element.removeAttribute("data-sheet-dragging")
+        element.style.removeProperty("--sheet-drag-offset")
+      }
       element.removeAttribute("data-sheet-dismissing")
-      element.style.removeProperty("--sheet-drag-offset")
     }
   }, [sheet])
 }
