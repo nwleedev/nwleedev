@@ -5,7 +5,7 @@
   background: rgb(19 14 21 / 33%);
 }
 
-.export-bottom-sheet-modal {
+.export-bottom-sheet-modal[data-viewport-sheet] {
   --sheet-handle-size: 25px;
   --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
@@ -14,7 +14,7 @@
   overflow: clip;
   border-radius: 15px 15px 0 0;
   background: var(--export-panel-surface);
-  transition: transform 180ms ease, block-size 180ms ease;
+  transition: transform 180ms ease, --sheet-expansion-progress 180ms ease, --sheet-drag-offset 180ms ease;
 }
 
 .export-bottom-sheet-modal[data-expanded="true"] {
@@ -247,7 +247,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .export-bottom-sheet-modal {
+  .export-bottom-sheet-modal[data-viewport-sheet] {
     transition: none;
   }
 }

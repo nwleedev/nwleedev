@@ -574,7 +574,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
 
   const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   const sheetBefore = await sheet.boundingBox()
-  assert.ok(sheetBefore)
+  assert.ok(sheetBefore && sheetBefore.y > 0)
   const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동" })
   const surface = preview.locator(".export-preview-viewport")
@@ -589,11 +589,13 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     assert.ok(restingSurface && restingImage)
     const restingX = restingSurface.x + restingSurface.width / 2
     const restingY = restingSurface.y + restingSurface.height / 2
+    assert.equal(await surface.evaluate((element, point) =>
+      element.contains(document.elementFromPoint(point.x, point.y)), { x: restingX, y: restingY }), true)
     await session.send("Input.dispatchTouchEvent", {
       type: "touchStart", touchPoints: [{ x: restingX, y: restingY }],
     })
     await session.send("Input.dispatchTouchEvent", {
-      type: "touchMove", touchPoints: [{ x: restingX + 36, y: restingY - 42 }],
+      type: "touchMove", touchPoints: [{ x: restingX + 36, y: restingY }],
     })
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     assert.deepEqual(await sheet.boundingBox(), sheetBefore)
@@ -613,19 +615,13 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     assert.deepEqual(await image.boundingBox(), restingImage)
     assert.equal(await zoom.textContent(), restingZoom)
 
-    const restingBody = await body.boundingBox()
-    assert.ok(restingBody)
-    const expandX = restingBody.x + restingBody.width / 2
-    const expandY = (restingBody.y + restingSurface.y) / 2
-    assert.ok(expandY > restingBody.y && expandY < restingSurface.y)
-    assert.equal(await body.evaluate((element, point) =>
-      element.contains(document.elementFromPoint(point.x, point.y)), { x: expandX, y: expandY }), true)
+    const expandDistance = sheetBefore.y * 0.65
     await session.send("Input.dispatchTouchEvent", {
-      type: "touchStart", touchPoints: [{ x: expandX, y: expandY }],
+      type: "touchStart", touchPoints: [{ x: restingX, y: restingY }],
     })
     for (const fraction of [0.25, 0.5, 0.75, 1]) {
       await session.send("Input.dispatchTouchEvent", {
-        type: "touchMove", touchPoints: [{ x: expandX, y: expandY - 180 * fraction }],
+        type: "touchMove", touchPoints: [{ x: restingX, y: restingY - (expandDistance * fraction) }],
       })
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
@@ -656,7 +652,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     const box = await surface.boundingBox()
     const bodyBox = await body.boundingBox()
     const [original, originalZoom] = await Promise.all([image.boundingBox(), zoom.boundingBox()])
-    assert.ok(box && bodyBox && original && originalZoom)
+    assert.ok(fullSheet && box && bodyBox && original && originalZoom)
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
 
@@ -666,6 +662,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
       element.contains(document.elementFromPoint(point.x, point.y)), dragStart), true)
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [dragStart] })
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [dragEnd] })
+    assert.deepEqual(await sheet.boundingBox(), fullSheet)
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     const movedImage = await image.boundingBox()
     assert.ok(movedImage && movedImage.x > original.x && movedImage.y < original.y)
@@ -685,6 +682,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
         { id: 0, x: x - radius, y }, { id: 1, x: x + radius, y },
       ] })
     }
+    assert.deepEqual(await sheet.boundingBox(), fullSheet)
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     const expectedZoom = Math.round(initialZoom * (finalRadius / initialRadius))
     await zoom.getByText(`${expectedZoom}%`, { exact: true }).waitFor()
