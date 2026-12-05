@@ -1,17 +1,19 @@
 import { CircleAlert, LoaderCircle, Upload, X } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
-import { ModalOverlay } from "react-aria-components/Modal"
+import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
-import { useRef, useState } from "react"
+import { SheetContent } from "react-aria-components/Sheet"
+import { useCallback, useRef, useState } from "react"
 
-import { FilePicker, IconButton, ImageThumbnail, SheetHandle, useMobileLayout, ViewportSheet } from "@/shared/ui"
+import { FilePicker, IconButton, ImageThumbnail, MobileSheet, useMobileLayout } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
 import "./project-import.css"
 
 const archiveTypes = [".zip", "application/zip"]
+const snapPoints = ["var(--import-resting-height)"]
 const fileErrors = {
   invalid: "프로젝트 편집 정보를 읽지 못했습니다.",
   "unsupported-version": "지원하지 않는 ZIP 버전입니다.",
@@ -24,8 +26,8 @@ const fileErrors = {
 export function ProjectImport() {
   const { status, fileIssue, filename, canConfirm, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
-  const sheet = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState(false)
+  const resetAfterExit = useRef<() => void>(null)
+  const [open, setOpen] = useState(false)
   const mobile = useMobileLayout()
   const reading = status === "reading"
   const preparingPreview = status === "preparing-preview"
@@ -33,17 +35,69 @@ export function ProjectImport() {
   const busy = reading || saving
   const fileError = fileIssue && fileErrors[fileIssue]
 
+  const bindDialog = useCallback((element: HTMLElement | null) => {
+    dialog.current = element
+    if (!element) {
+      resetAfterExit.current?.()
+      resetAfterExit.current = null
+    }
+  }, [])
+
   function close() {
-    setExpanded(false)
-    reset()
+    if (saving) return
+    resetAfterExit.current = reset
+    setOpen(false)
+  }
+
+  function changeOpen(next: boolean) {
+    if (!next) close()
   }
 
   function pick(files: readonly File[]) {
     const file = files[0]
     if (!file) return
+    resetAfterExit.current = null
     dialog.current?.focus({ preventScroll: true })
+    setOpen(true)
     void inspect(file)
   }
+
+  const content = <>
+    <header className="project-import-heading">
+      <Heading slot="title">프로젝트 불러오기</Heading>
+      <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
+        autoFocus isDisabled={saving} onPress={close}>
+        <X aria-hidden="true" />
+      </IconButton>
+    </header>
+    <div className="project-import-body">
+      <p className="project-import-filename">{filename}</p>
+      <div className="canvas-preview-tile project-import-preview">
+        {(reading || preparingPreview) ? (
+          <span aria-hidden="true"><LoaderCircle className="status-progress" /></span>
+        ) : (
+          <ImageThumbnail original={fileError ? null : preview} alt="프로젝트 캔버스 미리보기" />
+        )}
+      </div>
+      <div className="project-import-status">
+        {busy && <p role="status">{saving && <LoaderCircle className="status-progress" aria-hidden="true" />}
+          {saving ? "프로젝트를 저장하는 중입니다." : "파일을 확인하는 중입니다."}
+        </p>}
+        {preparingPreview && !saving && <p role="status">미리보기를 준비하는 중입니다.</p>}
+        {fileError && <>
+          <p role="alert"><CircleAlert aria-hidden="true" />{fileError}</p>
+          <FilePicker className="project-import-retry" accept={archiveTypes}
+            label="파일 다시 선택" onPick={pick}>파일 다시 선택</FilePicker>
+        </>}
+        {status === "failed" && <p role="alert"><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다.</p>}
+      </div>
+    </div>
+    <footer className="project-import-actions">
+      <Button type="button" isDisabled={saving} onPress={close}>취소</Button>
+      <Button className="project-import-confirm" type="button" isDisabled={!canConfirm} isPending={saving}
+        onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
+    </footer>
+  </>
 
   return (
     <>
@@ -51,52 +105,21 @@ export function ProjectImport() {
         <Upload aria-hidden="true" />
         <span className="projects-action-label">ZIP 불러오기</span>
       </FilePicker>
-      <ModalOverlay className="project-import-overlay" data-mobile={mobile} isOpen={status !== undefined}
-        isKeyboardDismissDisabled={saving} onOpenChange={(open) => {
-          if (!open) close()
-        }}>
-        <ViewportSheet sheetRef={sheet} className="project-import draggable-sheet" anchored={mobile} expanded={expanded}>
-          <Dialog ref={dialog} className="project-import-dialog">
-            {mobile && <SheetHandle sheet={sheet} expanded={expanded} onExpandedChange={setExpanded}
-              expandLabel="프로젝트 불러오기 시트 전체 화면으로 펼치기" collapseLabel="프로젝트 불러오기 시트 접기"
-              onDismiss={close} disabled={saving} />}
-            <header className="project-import-heading">
-              <Heading slot="title">프로젝트 불러오기</Heading>
-              <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
-                autoFocus isDisabled={saving} onPress={close}>
-                <X aria-hidden="true" />
-              </IconButton>
-            </header>
-            <div className="project-import-body">
-              <p className="project-import-filename">{filename}</p>
-              <div className="canvas-preview-tile project-import-preview">
-                {(reading || preparingPreview) ? (
-                  <span aria-hidden="true"><LoaderCircle className="status-progress" /></span>
-                ) : (
-                  <ImageThumbnail original={fileError ? null : preview} alt="프로젝트 캔버스 미리보기" />
-                )}
-              </div>
-              <div className="project-import-status">
-                {busy && <p role="status">{saving && <LoaderCircle className="status-progress" aria-hidden="true" />}
-                  {saving ? "프로젝트를 저장하는 중입니다." : "파일을 확인하는 중입니다."}
-                </p>}
-                {preparingPreview && !saving && <p role="status">미리보기를 준비하는 중입니다.</p>}
-                {fileError && <>
-                  <p role="alert"><CircleAlert aria-hidden="true" />{fileError}</p>
-                  <FilePicker className="project-import-retry" accept={archiveTypes}
-                    label="파일 다시 선택" onPick={pick}>파일 다시 선택</FilePicker>
-                </>}
-                {status === "failed" && <p role="alert"><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다.</p>}
-              </div>
-            </div>
-            <footer className="project-import-actions">
-              <Button type="button" isDisabled={saving} onPress={close}>취소</Button>
-              <Button className="project-import-confirm" type="button" isDisabled={!canConfirm} isPending={saving}
-                onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
-            </footer>
-          </Dialog>
-        </ViewportSheet>
-      </ModalOverlay>
+      {mobile ? (
+        <MobileSheet className="project-import-sheet" snapPoints={snapPoints} isOpen={open}
+          onOpenChange={changeOpen} preventDismissal={saving}>
+          <SheetContent ref={bindDialog}>
+            <div className="project-import-layout">{content}</div>
+          </SheetContent>
+        </MobileSheet>
+      ) : (
+        <ModalOverlay className="project-import-overlay" isOpen={open}
+          isKeyboardDismissDisabled={saving} onOpenChange={changeOpen}>
+          <Modal className="project-import">
+            <Dialog ref={bindDialog} className="project-import-dialog">{content}</Dialog>
+          </Modal>
+        </ModalOverlay>
+      )}
     </>
   )
 }

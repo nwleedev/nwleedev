@@ -7,32 +7,37 @@
   background: rgb(31 21 20 / 61%);
 }
 
-.project-import {
+.project-import,
+.project-import-sheet {
   --import-surface: #fffdf8;
   --import-ink: #30231f;
   --import-danger: #9d2c41;
   --import-focus: #9e2b48;
   --import-heading-inset: 1.0625rem;
+  color: var(--import-ink);
+}
+
+.project-import {
+  inline-size: min(38.75rem, calc(100% - 2.25rem));
   box-sizing: border-box;
   overflow: clip;
   border-radius: var(--preview-radius);
-  color: var(--import-ink);
   background: var(--import-surface);
   box-shadow: 0 1.25rem 3.75rem rgb(37 22 20 / 28%);
 }
 
-.project-import:not([data-viewport-sheet]) {
-  inline-size: min(38.75rem, calc(100% - 2.25rem));
+.project-import-dialog,
+.project-import-layout {
+  display: grid;
+  grid-template-rows: auto minmax(var(--control-touch), 1fr) auto;
+  overflow-wrap: anywhere;
 }
 
 .project-import-dialog {
-  display: grid;
-  grid-template-rows: auto minmax(var(--control-touch), 1fr) auto;
   max-block-size: calc(var(--visual-viewport-height, 100dvb) - 2.25rem);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   outline: none;
-  overflow-wrap: anywhere;
 }
 
 .project-import-heading,
@@ -165,12 +170,12 @@
   opacity: 0.48;
 }
 
-.project-import button:focus-visible {
+:is(.project-import, .project-import-sheet) button:focus-visible {
   outline: 2px solid var(--import-focus);
   outline-offset: 3px;
 }
 
-.project-import button[data-hovered] {
+:is(.project-import, .project-import-sheet) button[data-hovered] {
   background: var(--catalog-hover);
 }
 
@@ -178,55 +183,60 @@
   background: var(--accent-solid-hover);
 }
 
-[data-mobile="true"] .project-import {
-  --sheet-handle-size: 25px;
-  --sheet-resting-height: min(390px, 88dvh);
-  block-size: var(--sheet-height);
-  max-block-size: var(--sheet-available-height);
-  border-start-start-radius: 0.9375rem;
-  border-start-end-radius: 0.9375rem;
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
+.project-import-sheet {
+  --sheet-backdrop: rgb(31 21 20 / 61%);
+  --sheet-surface: var(--import-surface);
+  --import-preview-height: calc((100vi - 2 * var(--space-4)) * 8.5 / 16);
+  --import-status-height: 0px;
+  --import-resting-height: min(88dvh, calc(13.3125rem + var(--import-preview-height) + var(--import-status-height)));
+  --import-visible-height: var(--import-resting-height);
+  z-index: 5;
 }
 
-[data-mobile="true"] .project-import[data-expanded="true"] {
-  max-block-size: var(--sheet-available-height);
-  border-radius: 0;
+.project-import-sheet:has(.project-import-retry) {
+  --import-status-height: calc(1.8125rem + var(--control-touch));
 }
 
-[data-mobile="true"] .project-import-dialog {
-  grid-template-rows: var(--sheet-handle-size) auto minmax(0, 1fr) auto;
-  block-size: 100%;
-  min-block-size: 0;
-  max-block-size: 100%;
-  overflow: clip;
+.project-import-sheet[data-expanded] {
+  --import-visible-height: 100dvh;
 }
 
-[data-mobile="true"] .project-import-body {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: none;
+.project-import-layout {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: max(0px, calc(var(--import-visible-height) - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
+}
+
+.project-import-sheet .project-import-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.625rem;
   padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+  scrollbar-width: none;
 }
 
-[data-mobile="true"] .project-import[data-expanded="false"] .project-import-body {
+.project-import-sheet .project-import-body:has(.project-import-status > p:only-child) {
+  gap: 0.375rem;
+  padding-block-end: 0;
+}
+
+.project-import-sheet .project-import-body > * {
+  flex: none;
+}
+
+.project-import-sheet:not([data-expanded]) .project-import-body {
   overflow-y: hidden;
-  touch-action: pan-x;
 }
 
-[data-mobile="true"] :is(.project-import-filename, .project-import-preview, .project-import-status) {
-  grid-area: auto;
-}
-
-[data-mobile="true"] .project-import-preview {
+.project-import-sheet .project-import-preview {
   --preview-ratio: 16 / 8.5;
 }
 
-[data-mobile="true"] .project-import-status {
+.project-import-sheet .project-import-status {
   gap: 0.625rem;
 }
 
-[data-mobile="true"] .project-import-actions {
+.project-import-sheet .project-import-actions {
   padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
 }
 

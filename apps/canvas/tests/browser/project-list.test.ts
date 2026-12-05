@@ -290,35 +290,6 @@ async function swipeVerticallyFrom(target: Locator, distance: number, steps = 4)
   await swipeVertically(page, { x, y }, distance, steps)
 }
 
-async function expectMobileSheetHeightTransition(dialog: Locator, expandName: string, collapseName: string,
-  content: Locator, expandFromContent = false) {
-  const surface = dialog.locator("..")
-  const resting = await surface.boundingBox()
-  const contentAtRest = await content.boundingBox()
-  assert.ok(resting && contentAtRest)
-  const expand = dialog.getByRole("button", { name: expandName, exact: true })
-  if (expandFromContent) {
-    await swipeVerticallyFrom(content, -resting.height / 3)
-  } else {
-    await expand.click()
-  }
-  const collapse = dialog.getByRole("button", { name: collapseName, exact: true })
-  await collapse.waitFor()
-  await dialog.page().waitForFunction(({ element, height }) =>
-    element.getBoundingClientRect().height > height + 1,
-  { element: await surface.elementHandle(), height: resting.height })
-  const expanded = await surface.boundingBox()
-  assert.ok(expanded)
-  assert.ok(expanded.height > resting.height)
-  assert.equal((await content.boundingBox())?.height, contentAtRest.height)
-  await collapse.click()
-  await expand.waitFor()
-  await dialog.page().waitForFunction(({ element, height }) =>
-    Math.abs(element.getBoundingClientRect().height - height) <= 1,
-  { element: await surface.elementHandle(), height: resting.height })
-  assert.equal((await content.boundingBox())?.height, contentAtRest.height)
-}
-
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
   await page.waitForURL(origin + "/")
@@ -614,7 +585,7 @@ for (const layout of [
   })
 }
 
-async function expandFilterFrom(target: Locator, heading: Locator) {
+async function expandSheetFrom(target: Locator, heading: Locator) {
   const page = target.page()
   const control = await target.elementHandle()
   await control.waitForElementState("stable")
@@ -680,7 +651,7 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   assert.equal(page.url(), origin + "/")
 
   for (const target of [heading, searchLabel]) {
-    await expandFilterFrom(target, heading)
+    await expandSheetFrom(target, heading)
     assert.equal((await search.boundingBox())?.height, searchAtRest.height)
     assert.equal(await search.and(focus).isVisible(), false)
 
@@ -768,7 +739,7 @@ test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 
     await trigger.tap()
     await heading.and(focus).waitFor()
     assert.equal(await search.inputValue(), "")
-    if (expanded) await expandFilterFrom(heading, heading)
+    if (expanded) await expandSheetFrom(heading, heading)
     await expectFullyExposed(search)
     await search.tap()
     await search.and(focus).waitFor()
@@ -917,6 +888,8 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     await chooseArchive()
     await confirm.click()
     await dialog.getByRole("alert").filter({ hasText: "프로젝트를 저장하지 못했습니다." }).waitFor()
+    await dialog.getByText(archive.name, { exact: true }).waitFor()
+    await preview.waitFor()
     assert.equal(await retry.isEnabled(), true)
     const { projectId } = await interrupted.jsonValue()
     assert.ok(projectId)
@@ -947,16 +920,20 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
   }
 })
 
-test("모바일 ZIP 불러오기는 제목, 닫기 버튼과 파일명에서 펼쳐지고 저장 중에는 높이를 유지한다", async (t) => {
+test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고 스냅 위치가 바뀌어도 저장을 계속한다", async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })
+  const viewport = { width: 390, height: 844 }
+  const page = await browser.newPage({ viewport, hasTouch: true })
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   const original = await createProject(page)
-  const color: Color = [50, 120, 170]
-  await upload(page, [{ name: "original.png", color }])
-  await waitForPlacements(page, original, 1)
+  const images: Image[] = [
+    { name: "original.png", color: [50, 120, 170] },
+    { name: "reference.png", color: [180, 60, 100] },
+  ]
+  await upload(page, images)
+  await imagePoint(page, images[0].color)
   const archive = await downloadArchive(page)
   await returnToList(page)
 
@@ -968,41 +945,35 @@ test("모바일 ZIP 불러오기는 제목, 닫기 버튼과 파일명에서 펼
   const close = dialog.getByRole("button", { name: "프로젝트 불러오기 닫기", exact: true })
   const cancel = dialog.getByRole("button", { name: "취소", exact: true })
   const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
-  const expand = dialog.getByRole("button", { name: "프로젝트 불러오기 시트 전체 화면으로 펼치기", exact: true })
-  const collapse = dialog.getByRole("button", { name: "프로젝트 불러오기 시트 접기", exact: true })
   const focus = page.locator(":focus")
   async function chooseArchive() {
     const chooser = page.waitForEvent("filechooser")
     await open.tap()
     await (await chooser).setFiles(archive)
+    await filename.waitFor()
     await preview.waitFor()
+    await (await heading.elementHandle()).waitForElementState("stable")
+  }
+
+  for (const [target, dismiss] of [[filename, close], [preview, cancel]]) {
+    await chooseArchive()
+    const initialPreview = await preview.boundingBox()
+    assert.ok(initialPreview)
+    await expandSheetFrom(target, heading)
+    await filename.waitFor()
+    const expandedPreview = await preview.boundingBox()
+    assert.ok(expandedPreview)
+    assert.ok(Math.abs(expandedPreview.width - initialPreview.width) <= 1)
+    assert.ok(Math.abs(expandedPreview.height - initialPreview.height) <= 1)
+    await dismiss.tap()
+    await dialog.waitFor({ state: "hidden" })
+    await open.and(focus).waitFor()
   }
 
   await chooseArchive()
-  const resting = await dialog.boundingBox()
-  assert.ok(resting && resting.y > 0)
-  const travel = -resting.height / 3
-  for (const [name, target] of [["파일명", filename], ["제목", heading], ["닫기 버튼", close]] as const) {
-    await swipeVerticallyFrom(target, travel)
-    await page.waitForFunction((element) => {
-      const viewport = window.visualViewport
-      return viewport && Math.abs(element.getBoundingClientRect().top - viewport.offsetTop) <= 1
-    }, await dialog.elementHandle()).catch((error: unknown) => {
-      throw new Error(`${name}에서 시작한 위쪽 스와이프로 ZIP 불러오기 시트가 전체 높이로 펼쳐지지 않았습니다.`, { cause: error })
-    })
-    assert.equal(await filename.isVisible(), true)
-    await collapse.tap()
-    assert.deepEqual(await dialog.boundingBox(), resting)
-  }
-
-  await close.tap()
-  await dialog.waitFor({ state: "hidden" })
-  await open.and(focus).waitFor()
-  await chooseArchive()
-  await cancel.tap()
-  await dialog.waitFor({ state: "hidden" })
-  await open.and(focus).waitFor()
-  await chooseArchive()
+  const title = await heading.elementHandle()
+  const resting = await title.boundingBox()
+  assert.ok(resting && resting.y > viewport.height / 3)
   const writeLock = await page.evaluateHandle(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("canvas")
@@ -1023,24 +994,51 @@ test("모바일 ZIP 불러오기는 제목, 닫기 버튼과 파일명에서 펼
     await confirm.tap()
     const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
     await saving.waitFor()
-    const handle = await expand.boundingBox()
-    assert.ok(handle)
-    await swipeVerticallyFrom(filename, travel)
-    assert.deepEqual(await dialog.boundingBox(), resting)
-    await page.touchscreen.tap(handle.x + handle.width / 2, handle.y + handle.height / 2)
-    assert.deepEqual(await dialog.boundingBox(), resting)
+    await expandSheetFrom(filename, heading).catch((error: unknown) => {
+      throw new Error("저장 중 파일명에서 위로 스와이프해도 시트가 펼쳐지지 않았습니다.", { cause: error })
+    })
+    await title.waitForElementState("stable")
+    assert.equal(await filename.isVisible(), true)
+    assert.equal(await saving.isVisible(), true)
+
+    const expanded = await title.boundingBox()
+    assert.ok(expanded)
+    await swipeVerticallyFrom(heading, viewport.height - expanded.y - expanded.height, 16)
+    const waitAtRest = async () => {
+      await page.waitForFunction(({ element, top }) =>
+        Math.abs(element.getBoundingClientRect().top - top) <= 1, { element: title, top: resting.y })
+      await title.waitForElementState("stable")
+    }
+    await waitAtRest()
+    assert.equal(await filename.isVisible(), true)
+    assert.equal(await saving.isVisible(), true)
+
+    for (const control of [close, cancel, confirm]) {
+      assert.equal(await control.isEnabled(), false)
+      const bounds = await control.boundingBox()
+      assert.ok(bounds)
+      await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      assert.equal(await saving.isVisible(), true)
+    }
+    await page.touchscreen.tap(viewport.width / 2, resting.y / 2)
+    assert.equal(await saving.isVisible(), true)
+    await swipeVerticallyFrom(heading, viewport.height - resting.y - resting.height, 12)
+    await waitAtRest()
+    assert.equal(await saving.isVisible(), true)
     await page.keyboard.press("Escape")
     assert.equal(await saving.isVisible(), true)
-    assert.deepEqual(await dialog.boundingBox(), resting)
+    assert.equal(await filename.isVisible(), true)
+    assert.equal(page.url(), origin + "/")
   } finally {
     await writeLock.evaluate((release) => release())
+    await writeLock.dispose()
   }
 
   await page.waitForURL("**/projects/*")
   const restored = new URL(page.url()).pathname.split("/").at(-1) ?? ""
   assert.notEqual(restored, original)
-  await waitForPlacements(page, restored, 1)
-  await imagePoint(page, color)
+  for (const { color } of images) await imagePoint(page, color)
+  assert.deepEqual(new Set((await projects(page)).map(({ id }) => id)), new Set([original, restored]))
 })
 
 test("desktop and mobile project cards keep equal heights and show one canvas composition", async (t) => {
@@ -1137,10 +1135,16 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await waitForPlacements(page, firstId, 8)
     await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
     const exportPanel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+    const exportHeading = exportPanel.getByRole("heading", { name: "이미지 내보내기", exact: true })
+    await expandSheetFrom(exportHeading, exportHeading)
+    await exportPanel.getByRole("button", { name: "미리보기 초기화", exact: true }).and(page.locator(":enabled")).waitFor()
     await exportPanel.getByText("SVG", { exact: true }).click()
+    await exportPanel.getByRole("radio", { name: "SVG", exact: true, checked: true }).waitFor()
+    const save = exportPanel.getByRole("button", { name: "이미지 저장", exact: true }).and(page.locator(":enabled"))
+    await save.waitFor()
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      exportPanel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
+      save.press("Enter"),
     ])
     assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
     const chunks: Buffer[] = []
@@ -1149,7 +1153,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
       new DOMParser().parseFromString(source, "image/svg+xml").querySelectorAll("image").length
     ), Buffer.concat(chunks).toString())
     assert.equal(imageCount, 8)
-    await exportPanel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
+    await exportPanel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).press("Enter")
     const archive = await downloadArchive(page)
     await returnToList(page)
     const chooser = page.waitForEvent("filechooser")
@@ -1157,8 +1161,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await (await chooser).setFiles(archive)
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()
-    await expectMobileSheetHeightTransition(dialog, "프로젝트 불러오기 시트 전체 화면으로 펼치기",
-      "프로젝트 불러오기 시트 접기", dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }), true)
+    await dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }).waitFor()
     await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
     await page.waitForURL("**/projects/*")
     const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""
