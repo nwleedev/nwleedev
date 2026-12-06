@@ -4,6 +4,11 @@
   touch-action: none;
 }
 
+/* React Aria의 인라인 contain을 재정의해 연속 드래그를 끊는 끝단의 튕김을 차단한다. */
+[data-sheet-scroll]:has(.aria-mobile-sheet) {
+  overscroll-behavior-y: none !important;
+}
+
 .aria-mobile-sheet {
   --sheet-grip-row: var(--sheet-handle-size, 25px);
   --sheet-grip-thickness: 3px;

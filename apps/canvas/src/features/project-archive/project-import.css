@@ -223,21 +223,18 @@
   --import-resting-height: min(var(--import-sheet-max),
     calc(var(--import-controls-height) + var(--import-preview-height)));
   --sheet-resting-height: var(--import-resting-height);
-  --import-visible-height: var(--import-resting-height);
   z-index: 5;
 }
 
-.project-import-sheet[data-expanded] {
-  --import-visible-height: 100dvh;
-}
-
 .project-import-layout {
+  --import-visible-height: var(--sheet-initial-height);
   --import-content-height: max(0px, calc(var(--import-visible-height) - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
   grid-template-rows: auto minmax(max-content, 1fr) auto;
   min-block-size: var(--import-content-height);
 }
 
 .project-import-sheet[data-expanded] .project-import-layout {
+  --import-visible-height: var(--sheet-expanded-height);
   grid-template-rows: auto minmax(0, 1fr) auto;
   block-size: var(--import-content-height);
 }

@@ -3,10 +3,11 @@ import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
 import { Button } from "react-aria-components/Button"
-import { useCallback, useRef, useState, type PropsWithChildren, type Ref } from "react"
+import { SheetContent } from "react-aria-components/Sheet"
+import { useCallback, useRef, useState, type PropsWithChildren } from "react"
 import { useNavigate } from "react-router"
 
-import { FilePicker, IconButton, ImageThumbnail, MobileSheet, useMobileLayout } from "@/shared/ui"
+import { AriaMobileSheet, FilePicker, IconButton, ImageThumbnail, useAriaMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
@@ -27,7 +28,7 @@ type ImportSurfaceProps = PropsWithChildren<{
   open: boolean
   saving: boolean
   canDismissOutside: boolean
-  dialogRef: Ref<HTMLElement>
+  dialogRef: (element: HTMLElement | null) => void
   onOpenChange: (open: boolean) => void
   onExitComplete: () => void
 }>
@@ -36,12 +37,12 @@ function ImportSurface({ mobile, open, saving, canDismissOutside, dialogRef, onO
   onExitComplete, children }: ImportSurfaceProps) {
   if (mobile) {
     const closePolicy = saving ? "locked" : canDismissOutside ? "allowed" : "outside-blocked"
-    return <MobileSheet className="project-import-sheet" isOpen={open}
+    return <AriaMobileSheet className="project-import-sheet" isOpen={open}
       onOpenChange={onOpenChange} closePolicy={closePolicy} onExitComplete={onExitComplete}>
-      <Dialog ref={dialogRef}>
+      <SheetContent ref={dialogRef}>
         <div className="project-import-layout">{children}</div>
-      </Dialog>
-    </MobileSheet>
+      </SheetContent>
+    </AriaMobileSheet>
   }
 
   return <ModalOverlay className="project-import-overlay" isOpen={open} isDismissable={canDismissOutside}
@@ -50,6 +51,18 @@ function ImportSurface({ mobile, open, saving, canDismissOutside, dialogRef, onO
       <Dialog ref={dialogRef} className="project-import-dialog">{children}</Dialog>
     </Modal>
   </ModalOverlay>
+}
+
+type ImportCloseProps = { saving: boolean; close: () => void }
+
+function ImportClose({ saving, close }: ImportCloseProps) {
+  const dismiss = useAriaMobileSheetDismiss() ?? close
+  return (
+    <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
+      autoFocus isDisabled={saving} onPress={dismiss}>
+      <X aria-hidden="true" />
+    </IconButton>
+  )
 }
 
 export function ProjectImport() {
@@ -122,10 +135,7 @@ export function ProjectImport() {
         dialogRef={bindDialog} onOpenChange={changeOpen} onExitComplete={finishMobileExit}>
         <header className="project-import-heading">
           <Heading slot="title">프로젝트 불러오기</Heading>
-          <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
-            autoFocus isDisabled={saving} onPress={close}>
-            <X aria-hidden="true" />
-          </IconButton>
+          <ImportClose saving={saving} close={close} />
         </header>
         <div className="project-import-body">
           <p className="project-import-filename">{filename}</p>

@@ -4,10 +4,11 @@ import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { Popover } from "react-aria-components/Popover"
+import { SheetContent } from "react-aria-components/Sheet"
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { Choice, LabeledTextField, MobileSheet, useMobileLayout } from "@/shared/ui"
+import { AriaMobileSheet, Choice, LabeledTextField, useAriaMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -28,6 +29,7 @@ type FilterCriteriaProps = Omit<ProjectFilterProps, "triggerRef">
 type FilterFormProps = FilterCriteriaProps & { mobile: boolean; close: () => void }
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
+  const dismiss = useAriaMobileSheetDismiss() ?? close
   const [draft, setDraft] = useState(applied)
   const title = useRef<HTMLHeadingElement>(null)
   const search = useRef<HTMLInputElement>(null)
@@ -52,7 +54,7 @@ function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
     }}>
       <header className="project-filter-heading">
         <Heading ref={title} slot="title" tabIndex={-1}>프로젝트 필터</Heading>
-        <Button ref={closeButton} type="button" className="project-filter-close" aria-label="필터 닫기" onPress={close}>
+        <Button ref={closeButton} type="button" className="project-filter-close" aria-label="필터 닫기" onPress={dismiss}>
           <X aria-hidden="true" />
         </Button>
       </header>
@@ -89,11 +91,11 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
         </>}
       </Button>
       {mobile ? (
-        <MobileSheet className="project-filter-sheet">
-          <Dialog className="project-filter-dialog">
+        <AriaMobileSheet className="project-filter-sheet">
+          <SheetContent className="project-filter-dialog">
             {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile close={close} />}
-          </Dialog>
-        </MobileSheet>
+          </SheetContent>
+        </AriaMobileSheet>
       ) : (
         <Popover className="project-filter" placement="bottom end">
           <Dialog className="project-filter-dialog">
