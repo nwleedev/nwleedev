@@ -60,8 +60,7 @@
 }
 
 .project-import-close,
-.project-import-actions button,
-.project-import-retry {
+.project-import-actions button {
   min-block-size: var(--control-touch);
   padding-inline: 0.8125rem;
   border: 0;
@@ -145,9 +144,25 @@
   stroke-width: var(--control-primary-stroke);
 }
 
-.project-import-retry {
-  justify-self: start;
-  color: var(--accent-solid);
+.project-import-reselect {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  background: transparent;
+  color: var(--on-accent);
+}
+
+.project-import-reselect svg {
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+}
+
+.project-import-reselect:is([data-hovered], [data-pressed]) {
+  background: var(--control-hover-tint);
 }
 
 .project-import-actions {
@@ -162,8 +177,17 @@
 }
 
 .project-import-actions .project-import-confirm {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-touch);
   background: var(--accent-solid);
   color: var(--on-accent);
+}
+
+.project-import-confirm svg {
+  inline-size: 1.1875rem;
+  block-size: 1.1875rem;
+  stroke-width: var(--control-primary-stroke);
 }
 
 .project-import-actions :is([data-disabled], [data-pending]) {
@@ -175,7 +199,13 @@
   outline-offset: 3px;
 }
 
-:is(.project-import, .project-import-sheet) button[data-hovered] {
+:is(.project-import, .project-import-sheet) .project-import-reselect:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -5px;
+}
+
+.project-import-close[data-hovered],
+.project-import-actions button[data-hovered] {
   background: var(--catalog-hover);
 }
 
@@ -188,17 +218,12 @@
   --sheet-surface: var(--import-surface);
   --import-sheet-max: 88dvh;
   --import-controls-height: 13.3125rem;
-  --import-status-height: 0px;
   --import-preview-height: min(calc((100vi - 2 * var(--space-4)) * 8.5 / 16),
-    max(var(--control-touch), calc(var(--import-sheet-max) - var(--import-controls-height) - var(--import-status-height))));
+    max(var(--control-touch), calc(var(--import-sheet-max) - var(--import-controls-height))));
   --import-resting-height: min(var(--import-sheet-max),
-    calc(var(--import-controls-height) + var(--import-preview-height) + var(--import-status-height)));
+    calc(var(--import-controls-height) + var(--import-preview-height)));
   --import-visible-height: var(--import-resting-height);
   z-index: 5;
-}
-
-.project-import-sheet:has(.project-import-retry) {
-  --import-status-height: calc(1.8125rem + var(--control-touch));
 }
 
 .project-import-sheet[data-expanded] {

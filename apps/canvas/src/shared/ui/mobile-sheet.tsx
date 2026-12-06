@@ -1,10 +1,13 @@
+import { useContext } from "react"
+import { OverlayTriggerStateContext } from "react-aria-components/Dialog"
 import { Sheet, SheetBackdrop, SheetOverlay, type SheetOverlayProps, type SheetProps } from "react-aria-components/Sheet"
 
 import { revealControl } from "@/shared/input"
 
 import "./mobile-sheet.css"
 
-type MobileSheetProps = Pick<SheetOverlayProps, "snapPoints" | "isOpen" | "onOpenChange" | "preventDismissal"> & {
+type MobileSheetProps = Pick<SheetOverlayProps,
+  "snapPoints" | "isOpen" | "onOpenChange" | "preventDismissal" | "shouldCloseOnInteractOutside"> & {
   className: string
   children: SheetProps["children"]
 }
@@ -18,7 +21,6 @@ function observeSheetFocus(sheet: HTMLDivElement | null) {
 
   const reveal = () => {
     frame = 0
-    if (sheet.hasAttribute("data-exiting")) return
     const active = sheet.ownerDocument.activeElement
     if (!(active instanceof HTMLElement) || !sheet.contains(active)) return
     if (viewport.height >= initialHeight && viewport.height >= window.innerHeight) return
@@ -47,10 +49,15 @@ function observeSheetFocus(sheet: HTMLDivElement | null) {
   }
 }
 
-export function MobileSheet({ className, children, snapPoints, isOpen, onOpenChange, preventDismissal }: MobileSheetProps) {
+export function MobileSheet({
+  className, children, snapPoints, isOpen, onOpenChange, preventDismissal, shouldCloseOnInteractOutside,
+}: MobileSheetProps) {
+  const trigger = useContext(OverlayTriggerStateContext)
+  if (!(isOpen ?? trigger?.isOpen)) return null
+
   return (
     <SheetOverlay className={className} snapPoints={snapPoints} isOpen={isOpen} onOpenChange={onOpenChange}
-      preventDismissal={preventDismissal} shouldCloseOnInteractOutside={() => false}>
+      preventDismissal={preventDismissal} shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}>
       <SheetBackdrop className="mobile-sheet-backdrop" />
       <Sheet ref={observeSheetFocus} className="mobile-sheet">
         {(state) => <>

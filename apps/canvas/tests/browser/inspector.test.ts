@@ -802,12 +802,18 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   await close.and(focus).waitFor({ timeout: 2000 })
   const compactHeading = await stableTouchPoint(heading)
   assert.equal(await panel.getByRole("button", { name: /속성 시트 (전체 화면으로 펼치기|접기)/ }).count(), 0)
+  const compactPanel = await panel.boundingBox()
+  assert.ok(compactPanel && filesPoint.y < compactPanel.y)
+  await page.touchscreen.tap(filesPoint.x, filesPoint.y)
+  await panel.waitFor({ state: "hidden" })
+  assert.equal(await page.getByRole("menu").count(), 0)
+  await trigger.and(focus).waitFor()
+
+  await trigger.tap()
+  await close.and(focus).waitFor()
   await filesButton.evaluate((element) => element.focus({ preventScroll: true }))
   await close.and(focus).waitFor()
 
-  await page.touchscreen.tap(filesPoint.x, filesPoint.y)
-  assert.equal(await page.getByRole("menu").count(), 0)
-  assert.equal(await panel.isVisible(), true)
   for (const key of ["Shift+Tab", "Tab", "Tab"]) {
     await page.keyboard.press(key)
     assert.equal(await panel.locator(":focus").count(), 1)

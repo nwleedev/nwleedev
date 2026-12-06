@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { prepareEditorScene } from "./editor-scene.ts"
@@ -317,6 +318,121 @@ async function downloadArchive(page: Page) {
   return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
 }
 
+type Archive = Awaited<ReturnType<typeof downloadArchive>>
+
+async function activate(target: Locator, touch: boolean) {
+  if (touch) await target.tap()
+  else await target.click()
+}
+
+async function chooseImportFile(button: Locator, file: Archive, touch: boolean) {
+  const chooser = button.page().waitForEvent("filechooser")
+  await activate(button, touch)
+  await (await chooser).setFiles(file)
+}
+
+async function projectCardPoint(page: Page) {
+  const card = page.getByRole("link", { name: /제목 없는 프로젝트/ })
+  await card.getByRole("img", { name: "캔버스 미리보기", exact: true }).waitFor()
+  const bounds = await card.boundingBox()
+  assert.ok(bounds)
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 6 }
+}
+
+async function activateOutside(page: Page, dialog: Locator, point: { x: number; y: number }, touch: boolean) {
+  const bounds = await dialog.boundingBox()
+  assert.ok(bounds && (point.y < bounds.y || point.x < bounds.x || point.x > bounds.x + bounds.width))
+  if (touch) await page.touchscreen.tap(point.x, point.y)
+  else await page.mouse.click(point.x, point.y)
+  assert.equal(page.url(), origin + "/")
+}
+
+async function expectIconOnly(button: Locator) {
+  assert.equal(await button.innerText(), "", "복구 버튼은 화면에 텍스트를 표시하지 않아야 한다")
+  assert.equal(await button.locator("svg").isVisible(), true)
+}
+
+async function archiveErrors(original: Uint8Array) {
+  const unsupported = new ZipWriter(new Uint8ArrayWriter())
+  await unsupported.add("manifest.json", new TextReader(JSON.stringify({
+    format: "nwlee.canvas", version: 999, title: "Unsupported archive", assets: [], placements: [], memos: [],
+  })))
+  const overLimit = new ZipWriter(new Uint8ArrayWriter())
+  const names = Array.from({ length: 11 }, (_, index) => `image-${index + 1}.png`)
+  await overLimit.add("manifest.json", new TextReader(JSON.stringify({
+    format: "nwlee.canvas", version: 2, title: "Over limit archive",
+    assets: names.map((name) => ({ id: name, name, mimeType: "image/png", originalWidth: 80, originalHeight: 60 })),
+    placements: [], memos: [],
+  })))
+  for (const [index] of names.entries()) await overLimit.add(`originals/${index}`, new Uint8ArrayReader(original))
+  return [
+    { name: "invalid.zip", buffer: Buffer.from("Invalid archive"), reason: "프로젝트 편집 정보를 읽지 못했습니다." },
+    { name: "unsupported.zip", buffer: Buffer.from(await unsupported.close()), reason: "지원하지 않는 ZIP 버전입니다." },
+    { name: "over-limit.zip", buffer: Buffer.from(await overLimit.close()), reason: "ZIP에 넣을 수 있는 원본 이미지는 최대 10장입니다." },
+  ]
+}
+
+async function holdArchiveRead(page: Page, filename: string) {
+  return page.evaluateHandle((name) => {
+    const archiveSlices = new WeakSet<Blob>()
+    const slice = Blob.prototype.slice
+    const arrayBuffer = Blob.prototype.arrayBuffer
+    const isArchive = (blob: Blob) => archiveSlices.has(blob) || (blob instanceof File && blob.name === name)
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
+    Blob.prototype.slice = function (start, end, type) {
+      const part = slice.call(this, start, end, type)
+      if (isArchive(this)) archiveSlices.add(part)
+      return part
+    }
+    Blob.prototype.arrayBuffer = async function () {
+      if (isArchive(this)) await held
+      return arrayBuffer.call(this)
+    }
+    return () => {
+      Blob.prototype.slice = slice
+      Blob.prototype.arrayBuffer = arrayBuffer
+      release()
+    }
+  }, filename)
+}
+
+async function holdArchivePreview(page: Page) {
+  return page.evaluateHandle(() => {
+    const postMessage = Worker.prototype.postMessage
+    const messages: (() => void)[] = []
+    Worker.prototype.postMessage = function (this: Worker, ...args: [message: unknown, options?: StructuredSerializeOptions | Transferable[]]) {
+      const message = args[0]
+      const send = () => Reflect.apply(postMessage, this, args)
+      if (message && typeof message === "object" && "scale" in message) messages.push(send)
+      else send()
+    }
+    return () => {
+      Worker.prototype.postMessage = postMessage
+      for (const send of messages) send()
+    }
+  })
+}
+
+async function holdProjectWrites(page: Page) {
+  return page.evaluateHandle(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("projects", "readwrite")
+    const projects = transaction.objectStore("projects")
+    let locked = true
+    function keepActive() {
+      if (locked) projects.count().onsuccess = keepActive
+    }
+    transaction.addEventListener("complete", () => database.close(), { once: true })
+    keepActive()
+    return () => { locked = false }
+  })
+}
+
 async function expectCanvasPreview(
   card: Locator, colors: readonly Color[], covered: readonly Color[] = [], layout: "desktop" | "mobile" = "desktop",
 ) {
@@ -617,6 +733,101 @@ async function expandSheetFrom(target: Locator, heading: Locator, duringSwipe?: 
   })
 }
 
+test("모바일 필터는 닫기 입력 직후 카드 조작과 포커스를 복원한다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+
+  const title = "아침 사진"
+  const otherTitle = "저녁 풍경"
+  await createProject(page)
+  await renameProject(page, "제목 없는 프로젝트", otherTitle)
+  await returnToList(page)
+  const projectId = await createProject(page)
+  await renameProject(page, "제목 없는 프로젝트", title)
+  await returnToList(page)
+  await expectCardTitles(page, [title, otherTitle])
+  const listUrl = page.url()
+
+  const trigger = page.getByRole("button", { name: "필터", exact: true })
+  const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+  const heading = filter.getByRole("heading", { name: "프로젝트 필터", exact: true })
+  const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
+  const close = filter.getByRole("button", { name: "필터 닫기", exact: true })
+  const focus = page.locator(":focus")
+
+  const dismissals = [
+    {
+      name: "프로젝트 카드 위 오버레이", event: "click", tapCardAgain: true,
+      dismiss: ({ x, y }: { x: number; y: number }) => page.touchscreen.tap(x, y),
+    },
+    { name: "Escape", event: "keydown", dismiss: () => page.keyboard.press("Escape") },
+    { name: "닫기 버튼", event: "click", dismiss: () => close.tap() },
+  ]
+  for (const { name, event, dismiss, tapCardAgain } of dismissals) {
+    await t.test(name, async () => {
+      await page.goto(listUrl)
+      if (tapCardAgain) {
+        await trigger.tap()
+        await search.fill(title)
+        await filter.getByRole("button", { name: "확인", exact: true }).tap()
+        await filter.waitFor({ state: "hidden" })
+        await expectCardTitles(page, [title])
+      }
+
+      const card = await page.getByRole("link", { name: title, exact: true }).elementHandle()
+      const box = await card.boundingBox()
+      assert.ok(box)
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const hitCard = () => card.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)
+      assert.equal(await hitCard(), true)
+
+      await trigger.tap()
+      await expectFullyExposed(heading)
+      const dialog = await filter.elementHandle()
+      const surface = await dialog.boundingBox()
+      assert.ok(surface && point.y < surface.y)
+      assert.equal(await hitCard(), false)
+      if (tapCardAgain) {
+        assert.equal(await search.inputValue(), title)
+        await search.fill(otherTitle)
+      }
+
+      const frame = await page.evaluateHandle(({ card, dialog, point, event }) => {
+        let observed: { sheetOnScreen: boolean; cardReceivesInput: boolean; url: string } | undefined
+        window.addEventListener(event, () => {
+          requestAnimationFrame(() => {
+            const bounds = dialog.getBoundingClientRect()
+            const onScreen = bounds.height > 0 && bounds.top < window.innerHeight && bounds.bottom > 0
+            observed = {
+              sheetOnScreen: onScreen,
+              cardReceivesInput: card.contains(document.elementFromPoint(point.x, point.y)),
+              url: location.href,
+            }
+          })
+        }, { capture: true, once: true })
+        return () => observed
+      }, { card, dialog, point, event })
+      await dismiss(point)
+      const observed = await page.waitForFunction((read) => read(), frame)
+      const state = await observed.jsonValue()
+      await observed.dispose()
+      await frame.dispose()
+      assert.deepEqual(state, { sheetOnScreen: false, cardReceivesInput: true, url: listUrl })
+      assert.equal(page.url(), listUrl)
+      await trigger.and(focus).waitFor()
+
+      if (tapCardAgain) {
+        await expectCardTitles(page, [title])
+        await page.touchscreen.tap(point.x, point.y)
+        await page.waitForURL(`${origin}/projects/${projectId}`)
+      }
+    })
+  }
+})
+
 test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히면 목록 조작을 복원한다", async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -651,7 +862,6 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   assert.ok(resting && searchAtRest && resting.y > viewport.height / 3)
 
   const backdrop = { x: card.x + card.width / 2, y: (card.y + resting.y) / 2 }
-  await page.touchscreen.tap(backdrop.x, backdrop.y)
   await swipeVertically(page, backdrop, -backdrop.y / 2, 8)
   assert.equal(await filter.isVisible(), true)
   assert.deepEqual(await firstCard.boundingBox(), card)
@@ -842,11 +1052,103 @@ test("image quality and geometry saves update that image timestamp", async (t) =
   }
 })
 
-test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존하고 같은 파일을 복원한다", async (t) => {
+for (const touch of [false, true]) {
+  const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+  const surface = touch ? "모바일" : "데스크톱"
+
+  test(`${surface} ZIP 읽기와 미리보기 준비 중 프로젝트 카드 위치를 눌러도 불러오기를 유지한다`, async (t) => {
+    const browser = await chromium.launch()
+    t.after(() => browser.close())
+    const page = await browser.newPage({ viewport, hasTouch: touch })
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    await createProject(page)
+    await upload(page, [{ name: "source.png", color: [50, 120, 170] }])
+    const archive = await downloadArchive(page)
+    await returnToList(page)
+    const outside = await projectCardPoint(page)
+    const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
+    const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기", exact: true })
+    const filename = dialog.getByText(archive.name, { exact: true })
+    const preview = dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기", exact: true })
+    const cancel = dialog.getByRole("button", { name: "취소", exact: true })
+
+    for (const [message, hold] of [
+      ["파일을 확인하는 중입니다.", () => holdArchiveRead(page, archive.name)],
+      ["미리보기를 준비하는 중입니다.", () => holdArchivePreview(page)],
+    ] as const) {
+      await t.test(message, async () => {
+        const release = await hold()
+        try {
+          await chooseImportFile(open, archive, touch)
+          const status = dialog.getByRole("status").filter({ hasText: message })
+          await expectFullyExposed(status)
+          await activateOutside(page, dialog, outside, touch)
+          assert.equal(await status.isVisible(), true)
+          assert.equal(await filename.isVisible(), true)
+        } finally {
+          await release.evaluate((unlock) => unlock())
+          await release.dispose()
+          if (await dialog.isVisible()) {
+            await preview.waitFor()
+            await activate(cancel, touch)
+            await dialog.waitFor({ state: "hidden" })
+          }
+        }
+      })
+    }
+  })
+
+  test(`${surface} ZIP 검증 오류를 확인하고 아이콘으로 정상 파일을 선택한다`, async (t) => {
+    const browser = await chromium.launch()
+    t.after(() => browser.close())
+    const page = await browser.newPage({ viewport, hasTouch: touch })
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    await createProject(page)
+    const color: Color = [50, 120, 170]
+    const [original] = await imageFiles(page, [{ name: "source.png", color }])
+    await upload(page, [{ name: original.name, color }])
+    const archive = await downloadArchive(page)
+    await returnToList(page)
+    const outside = await projectCardPoint(page)
+    const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
+    const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기", exact: true })
+    const chooseAgain = dialog.getByRole("button", { name: "ZIP 파일 다시 선택", exact: true })
+    const preview = dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기", exact: true })
+
+    const [invalid, ...otherErrors] = await archiveErrors(original.buffer)
+    await chooseImportFile(open, { ...invalid, mimeType: archive.mimeType }, touch)
+    const error = dialog.getByRole("alert").filter({ hasText: invalid.reason })
+    await expectFullyExposed(error)
+    await expectFullyExposed(dialog.getByText(invalid.name, { exact: true }))
+    await t.test("오류 상태에서 바깥 입력으로 닫힌다", async () => {
+      await activateOutside(page, dialog, outside, touch)
+      await dialog.waitFor({ state: "hidden" })
+      await open.and(page.locator(":focus")).waitFor()
+    })
+    if (!(await dialog.isVisible())) await chooseImportFile(open, { ...invalid, mimeType: archive.mimeType }, touch)
+    for (const file of otherErrors) {
+      await chooseImportFile(chooseAgain, { ...file, mimeType: archive.mimeType }, touch)
+      await expectFullyExposed(dialog.getByText(file.name, { exact: true }))
+      await expectFullyExposed(dialog.getByRole("alert").filter({ hasText: file.reason }))
+    }
+    await t.test("파일 다시 선택 버튼에는 아이콘만 표시한다", async () => {
+      await expectIconOnly(chooseAgain)
+    })
+    await chooseImportFile(chooseAgain, archive, touch)
+    await expectFullyExposed(dialog.getByText(archive.name, { exact: true }))
+    await preview.waitFor()
+    assert.equal(await dialog.getByRole("alert").count(), 0)
+  })
+}
+
+for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"} ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존하고 같은 파일을 복원한다`, async (t) => {
   await mkdir(temporaryRoot, { recursive: true })
   const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-import-", temporaryRoot)))
   t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+  const context = await chromium.launchPersistentContext(profile, { viewport, hasTouch: touch })
   try {
     const page = context.pages()[0]
     page.setDefaultTimeout(5000)
@@ -857,22 +1159,23 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     await upload(page, [{ name: "original.png", color }])
     const archive = await downloadArchive(page)
     await returnToList(page)
+    const outside = await projectCardPoint(page)
 
     const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
-    const retry = dialog.getByRole("button", { name: "다시 시도", exact: true })
+    const retry = dialog.getByRole("button", { name: "프로젝트 저장 다시 시도", exact: true })
+    const cancel = dialog.getByRole("button", { name: "취소", exact: true })
+    const close = dialog.getByRole("button", { name: "프로젝트 불러오기 닫기", exact: true })
     const preview = dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" })
     async function chooseArchive() {
-      const chooser = page.waitForEvent("filechooser")
-      await open.click()
-      await (await chooser).setFiles(archive)
+      await chooseImportFile(open, archive, touch)
       await dialog.getByText(archive.name, { exact: true }).waitFor()
       await preview.waitFor()
     }
 
     await chooseArchive()
-    await dialog.getByRole("button", { name: "취소", exact: true }).click()
+    await activate(cancel, touch)
     await dialog.waitFor({ state: "hidden" })
     await open.and(page.locator(":focus")).waitFor()
     const cards = page.getByRole("link", { name: /제목 없는 프로젝트/ })
@@ -894,11 +1197,14 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
       return result
     })
     await chooseArchive()
-    await confirm.click()
-    await dialog.getByRole("alert").filter({ hasText: "프로젝트를 저장하지 못했습니다." }).waitFor()
-    await dialog.getByText(archive.name, { exact: true }).waitFor()
+    await activate(confirm, touch)
+    await expectFullyExposed(dialog.getByRole("alert").filter({ hasText: "프로젝트를 저장하지 못했습니다." }))
+    await expectFullyExposed(dialog.getByText(archive.name, { exact: true }))
     await preview.waitFor()
     assert.equal(await retry.isEnabled(), true)
+    await t.test("저장 재시도 버튼에는 아이콘만 표시한다", async () => {
+      await expectIconOnly(retry)
+    })
     const { projectId } = await interrupted.jsonValue()
     assert.ok(projectId)
 
@@ -910,8 +1216,25 @@ test("ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존
     await returnToList(observer)
     assert.equal(await observer.getByRole("link", { name: /제목 없는 프로젝트/ }).count(), 1)
 
-    await retry.click()
+    let chooserOpened = false
+    page.once("filechooser", () => { chooserOpened = true })
+    const writeLock = await holdProjectWrites(page)
+    try {
+      await activate(retry, touch)
+      const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
+      await expectFullyExposed(saving)
+      await activateOutside(page, dialog, outside, touch)
+      for (const control of [close, cancel, confirm]) assert.equal(await control.isEnabled(), false)
+      await page.keyboard.press("Escape")
+      assert.equal(await saving.isVisible(), true)
+      assert.equal(await dialog.getByText(archive.name, { exact: true }).isVisible(), true)
+      assert.equal(page.url(), origin + "/")
+    } finally {
+      await writeLock.evaluate((release) => release())
+      await writeLock.dispose()
+    }
     await page.waitForURL("**/projects/*")
+    assert.equal(chooserOpened, false)
     const restored = page.url()
     assert.notEqual(restored, existing)
     await imagePoint(page, color)
@@ -986,22 +1309,7 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   const title = await heading.elementHandle()
   const resting = await title.boundingBox()
   assert.ok(resting && resting.y > viewport.height / 3)
-  const writeLock = await page.evaluateHandle(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("canvas")
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    const transaction = database.transaction("projects", "readwrite")
-    const projects = transaction.objectStore("projects")
-    let locked = true
-    function keepActive() {
-      if (locked) projects.count().onsuccess = keepActive
-    }
-    transaction.addEventListener("complete", () => database.close(), { once: true })
-    keepActive()
-    return () => { locked = false }
-  })
+  const writeLock = await holdProjectWrites(page)
   try {
     await confirm.tap()
     const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
@@ -1064,6 +1372,138 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   assert.notEqual(restored, original)
   for (const { color } of images) await imagePoint(page, color)
   assert.deepEqual(new Set((await projects(page)).map(({ id }) => id)), new Set([original, restored]))
+})
+
+async function holdCardPreviewResponse(page: Page, placementId: string) {
+  return page.evaluateHandle((targetId) => {
+    const postMessage = Worker.prototype.postMessage
+    const addEventListener = Worker.prototype.addEventListener
+    const delayed = new WeakSet<Worker>()
+    const responses: (() => void)[] = []
+    type PreviewMessage = { request?: { images?: readonly { id: string }[] } }
+    Worker.prototype.postMessage = function (
+      this: Worker, ...args: [message: PreviewMessage, options?: StructuredSerializeOptions | Transferable[]]
+    ) {
+      const [message] = args
+      if (message?.request?.images?.some(({ id }) => id === targetId)) delayed.add(this)
+      Reflect.apply(postMessage, this, args)
+    }
+    Worker.prototype.addEventListener = function (
+      this: Worker, type: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean,
+    ) {
+      if (type !== "message") {
+        addEventListener.call(this, type, listener, options)
+        return
+      }
+      addEventListener.call(this, type, (event: Event) => {
+        const deliver = () => {
+          if (typeof listener === "function") listener.call(this, event)
+          else listener.handleEvent(event)
+        }
+        if (delayed.has(this)) responses.push(deliver)
+        else deliver()
+      }, options)
+    }
+    const restore = () => {
+      Worker.prototype.postMessage = postMessage
+      Worker.prototype.addEventListener = addEventListener
+    }
+    return {
+      captured: () => responses.length > 0,
+      release: () => {
+        restore()
+        for (const reply of responses.splice(0)) reply()
+      },
+      restore,
+    }
+  }, placementId)
+}
+
+test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이 지나면 오류를 표시한다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+
+  const previewDeadline = 15_000
+  const readyTitle = "정상 캔버스"
+  const delayedTitle = "지연된 캔버스"
+  const readyColor: Color = [30, 180, 60]
+  const delayedColor: Color = [35, 70, 220]
+
+  for (const outcome of ["지연 응답 수신", "응답 기한 초과"] as const) {
+    await t.test(outcome, async () => {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      try {
+        page.setDefaultTimeout(5000)
+        const expires = outcome === "응답 기한 초과"
+        if (expires) await page.clock.install()
+        await page.goto(origin)
+
+        const readyId = await createProject(page)
+        await renameProject(page, "제목 없는 프로젝트", readyTitle)
+        await upload(page, [{ name: "green.png", color: readyColor }])
+        await waitForPlacements(page, readyId, 1)
+        await returnToList(page)
+
+        const delayedId = await createProject(page)
+        await renameProject(page, "제목 없는 프로젝트", delayedTitle)
+        await upload(page, [{ name: "blue.png", color: delayedColor }])
+        await waitForPlacements(page, delayedId, 1)
+        const placement = (await placements(page)).find(({ projectId }) => projectId === delayedId)
+        assert.ok(placement)
+
+        const response = await holdCardPreviewResponse(page, placement.id)
+        try {
+          if (expires) await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+          await returnToList(page)
+          const ready = page.getByRole("link", { name: readyTitle, exact: true })
+          const delayed = page.getByRole("link", { name: delayedTitle, exact: true })
+          const progress = delayed.getByRole("progressbar", { name: "미리보기를 불러오는 중입니다.", exact: true })
+          const error = delayed.getByRole("img", { name: "미리보기를 불러오지 못했습니다.", exact: true })
+          const editorUrl = `${origin}/projects/${delayedId}`
+          await progress.waitFor()
+          await (await page.waitForFunction((state) => state.captured(), response)).dispose()
+          await expectCanvasPreview(ready, [readyColor])
+          assert.equal(await progress.isVisible(), true)
+          const pending = await delayed.boundingBox()
+          assert.ok(pending)
+
+          if (expires) {
+            await page.clock.fastForward(previewDeadline - 1)
+            assert.equal(await progress.isVisible(), true)
+            assert.equal(await error.count(), 0)
+            await page.clock.fastForward(1)
+            await error.waitFor()
+            await progress.waitFor({ state: "hidden" })
+          } else {
+            const [editor] = await Promise.all([
+              page.context().waitForEvent("page"),
+              delayed.click({ modifiers: ["ControlOrMeta"] }),
+            ])
+            await editor.waitForURL(editorUrl)
+            await editor.getByRole("heading", { name: delayedTitle, exact: true }).waitFor()
+            await editor.close()
+
+            await response.evaluate((state) => state.release())
+            await expectCanvasPreview(delayed, [delayedColor])
+            await progress.waitFor({ state: "hidden" })
+          }
+
+          await expectCanvasPreview(ready, [readyColor])
+          const finished = await delayed.boundingBox()
+          assert.ok(finished)
+          assert.ok(Math.abs(finished.height - pending.height) < 1)
+          await delayed.click()
+          await page.waitForURL(editorUrl)
+          await page.getByRole("heading", { name: delayedTitle, exact: true }).waitFor()
+        } finally {
+          await response.evaluate((state) => state.restore())
+          await response.dispose()
+        }
+      } finally {
+        await page.close()
+      }
+    })
+  }
 })
 
 test("desktop and mobile project cards keep equal heights and show one canvas composition", async (t) => {

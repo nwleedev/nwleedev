@@ -68,6 +68,7 @@ export function useProjectImport() {
     fileIssue: state?.status === "file-error" ? state.issue : undefined,
     filename: state?.name,
     canConfirm: verified !== undefined,
+    canDismissOutside: state?.status === "file-error" || (verified !== undefined && verified.status !== "saving"),
     preview: verified?.preview,
     inspect,
     confirm,

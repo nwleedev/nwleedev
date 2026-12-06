@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, Upload, X } from "lucide-react"
+import { CircleAlert, LoaderCircle, RotateCw, Upload, X } from "lucide-react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
@@ -24,7 +24,7 @@ const fileErrors = {
 } satisfies Record<ImportIssue, string>
 
 export function ProjectImport() {
-  const { status, fileIssue, filename, canConfirm, preview, inspect, confirm, reset } = useProjectImport()
+  const { status, fileIssue, filename, canConfirm, canDismissOutside, preview, inspect, confirm, reset } = useProjectImport()
   const dialog = useRef<HTMLElement>(null)
   const resetAfterExit = useRef<() => void>(null)
   const [open, setOpen] = useState(false)
@@ -32,6 +32,7 @@ export function ProjectImport() {
   const reading = status === "reading"
   const preparingPreview = status === "preparing-preview"
   const saving = status === "saving"
+  const saveFailed = status === "failed"
   const busy = reading || saving
   const fileError = fileIssue && fileErrors[fileIssue]
 
@@ -73,29 +74,28 @@ export function ProjectImport() {
     <div className="project-import-body">
       <p className="project-import-filename">{filename}</p>
       <div className="canvas-preview-tile project-import-preview">
-        {(reading || preparingPreview) ? (
+        {(reading || preparingPreview) && (
           <span aria-hidden="true"><LoaderCircle className="status-progress" /></span>
-        ) : (
-          <ImageThumbnail original={fileError ? null : preview} alt="프로젝트 캔버스 미리보기" />
         )}
+        {fileError && <FilePicker className="project-import-reselect" accept={archiveTypes}
+          label="ZIP 파일 다시 선택" onPick={pick}><Upload aria-hidden="true" /></FilePicker>}
+        {canConfirm && <ImageThumbnail original={preview} alt="프로젝트 캔버스 미리보기" />}
       </div>
       <div className="project-import-status">
         {busy && <p role="status">{saving && <LoaderCircle className="status-progress" aria-hidden="true" />}
           {saving ? "프로젝트를 저장하는 중입니다." : "파일을 확인하는 중입니다."}
         </p>}
-        {preparingPreview && !saving && <p role="status">미리보기를 준비하는 중입니다.</p>}
-        {fileError && <>
-          <p role="alert"><CircleAlert aria-hidden="true" />{fileError}</p>
-          <FilePicker className="project-import-retry" accept={archiveTypes}
-            label="파일 다시 선택" onPick={pick}>파일 다시 선택</FilePicker>
-        </>}
-        {status === "failed" && <p role="alert"><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다.</p>}
+        {preparingPreview && <p role="status">미리보기를 준비하는 중입니다.</p>}
+        {fileError && <p role="alert"><CircleAlert aria-hidden="true" />{fileError}</p>}
+        {saveFailed && <p role="alert"><CircleAlert aria-hidden="true" />프로젝트를 저장하지 못했습니다.</p>}
       </div>
     </div>
     <footer className="project-import-actions">
       <Button type="button" isDisabled={saving} onPress={close}>취소</Button>
       <Button className="project-import-confirm" type="button" isDisabled={!canConfirm} isPending={saving}
-        onPress={() => void confirm()}>{status === "failed" ? "다시 시도" : "불러오기"}</Button>
+        aria-label={saveFailed ? "프로젝트 저장 다시 시도" : undefined} onPress={() => void confirm()}>
+        {saveFailed ? <RotateCw aria-hidden="true" /> : "불러오기"}
+      </Button>
     </footer>
   </>
 
@@ -107,13 +107,13 @@ export function ProjectImport() {
       </FilePicker>
       {mobile ? (
         <MobileSheet className="project-import-sheet" snapPoints={snapPoints} isOpen={open}
-          onOpenChange={changeOpen} preventDismissal={saving}>
+          onOpenChange={changeOpen} preventDismissal={saving} shouldCloseOnInteractOutside={() => canDismissOutside}>
           <SheetContent ref={bindDialog}>
             <div className="project-import-layout">{content}</div>
           </SheetContent>
         </MobileSheet>
       ) : (
-        <ModalOverlay className="project-import-overlay" isOpen={open}
+        <ModalOverlay className="project-import-overlay" isOpen={open} isDismissable={canDismissOutside}
           isKeyboardDismissDisabled={saving} onOpenChange={changeOpen}>
           <Modal className="project-import">
             <Dialog ref={bindDialog} className="project-import-dialog">{content}</Dialog>
