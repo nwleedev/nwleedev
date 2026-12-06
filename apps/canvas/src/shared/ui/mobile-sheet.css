@@ -16,7 +16,8 @@
 }
 
 .mobile-sheet-overlay {
-  --sheet-motion-duration: 180ms;
+  --sheet-motion-duration-ms: 180;
+  --sheet-motion-duration: calc(var(--sheet-motion-duration-ms) * 1ms);
   position: fixed;
   inset: 0;
   overflow: clip;

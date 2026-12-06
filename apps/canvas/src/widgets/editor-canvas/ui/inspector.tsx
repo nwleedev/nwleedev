@@ -18,6 +18,7 @@ type InspectorProps = {
   open: boolean
   close: () => void
   panelRef: RefObject<HTMLElement | null>
+  onMobilePresenceChange: (present: boolean) => void
   onExitComplete: () => void
 }
 
@@ -39,7 +40,7 @@ function revealFocusedControl(body: HTMLDivElement) {
   return revealActiveControl(scroller, scroller)
 }
 
-export function Inspector({ mobile, open, close, panelRef, onExitComplete }: InspectorProps) {
+export function Inspector({ mobile, open, close, panelRef, onMobilePresenceChange, onExitComplete }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
@@ -53,7 +54,8 @@ export function Inspector({ mobile, open, close, panelRef, onExitComplete }: Ins
 
   const bindPanel = useCallback((element: HTMLElement | null) => {
     panelRef.current = element
-  }, [panelRef])
+    if (mobile) onMobilePresenceChange(element !== null)
+  }, [mobile, onMobilePresenceChange, panelRef])
 
   const settings = (
     <>

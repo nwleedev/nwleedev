@@ -897,6 +897,52 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
 
+test("일반 모션에서 이미지 속성을 X로 닫는 동안 편집 도구를 숨기고 종료 후 진입 버튼에 초점을 돌린다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "mobile.png", color }])
+  const bounds = await fitImage(page, color)
+  await page.touchscreen.tap(center(bounds).x, center(bounds).y)
+
+  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  const fit = page.getByRole("button", { name: "전체 보기", exact: true })
+  await trigger.tap()
+  const panel = inspectorPanel(page, true)
+  const title = panel.getByRole("heading", { name: "mobile.png", exact: true })
+  const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
+  await title.waitFor({ state: "visible" })
+  await (await title.elementHandle()).waitForElementState("stable")
+  assert.equal(await fit.isVisible(), false)
+
+  const exit = await page.evaluateHandle(({ title, close }) => {
+    const initialTop = title.getBoundingClientRect().top
+    let movingFrames = 0
+    let exposedWhileExiting = false
+    const sample = () => {
+      if (!title.isConnected || title.getClientRects().length === 0) return
+      const bounds = title.getBoundingClientRect()
+      if (bounds.top > initialTop + 1 && bounds.top < innerHeight) {
+        movingFrames++
+        const tool = document.querySelector('button[aria-label="전체 보기"]')
+        if (tool && tool.getClientRects().length > 0) exposedWhileExiting = true
+      }
+      requestAnimationFrame(sample)
+    }
+    close.addEventListener("click", () => requestAnimationFrame(sample), { capture: true, once: true })
+    return () => ({ movingFrames, exposedWhileExiting })
+  }, { title: await title.elementHandle(), close: await close.elementHandle() })
+
+  await close.tap()
+  await panel.waitFor({ state: "hidden" })
+  const observed = await exit.evaluate((read) => read())
+  await exit.dispose()
+  assert.ok(observed.movingFrames > 0, "시트 제목이 화면에서 아래로 이동해야 한다")
+  assert.equal(observed.exposedWhileExiting, false, "시트 표시 중에는 전체 보기 도구를 숨겨야 한다")
+  await trigger.and(page.locator(":focus")).waitFor()
+  assert.equal(await fit.isVisible(), true)
+})
+
 test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란에서 위로 스와이프하면 설정이 더 표시된다", async (t) => {
   const { page } = await openEditor(t, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]

@@ -5,16 +5,18 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
   const trigger = useRef<HTMLButtonElement>(null)
   const compactTrigger = useRef<HTMLButtonElement>(null)
 
+  const restoreFocus = useCallback(() => {
+    const focused = trigger.current ?? compactTrigger.current ?? canvasArea.current
+    const pageZoomed = (window.visualViewport?.scale ?? 1) > 1
+    focused?.focus({ preventScroll: !pageZoomed })
+  }, [canvasArea])
+
   function openPanel() {
     setOpen(true)
   }
 
   function close() {
-    if (!mobile) {
-      const focused = trigger.current ?? compactTrigger.current ?? canvasArea.current
-      const pageZoomed = (window.visualViewport?.scale ?? 1) > 1
-      focused?.focus({ preventScroll: !pageZoomed })
-    }
+    if (!mobile) restoreFocus()
     setOpen(false)
   }
 
@@ -31,6 +33,7 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
     openOnDesktop,
     openPanel,
     closeForEmptySelection,
+    restoreFocus,
     trigger,
     compactTrigger,
     close,

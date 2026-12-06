@@ -63,9 +63,10 @@ export function Editor({ document }: EditorProps) {
   const [headerNotices, setHeaderNotices] = useState<HTMLDivElement | null>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
+  const [mobileInspectorPresent, setMobileInspectorPresent] = useState(false)
   const handledDeletionFocus = useRef<string | undefined>(undefined)
   const inspector = useInspectorPanel(mobile, canvasArea)
-  const { open: hasOpenInspector, closeForEmptySelection } = inspector
+  const { open: hasOpenInspector, closeForEmptySelection, restoreFocus } = inspector
   const {
     placement, selectedId, original, memo, resizeMode, selectPlacement,
     editPlacement, resizeMemo, selectResizeMode, deleteSelectedPlacement, placementDeletionCompleted,
@@ -77,7 +78,7 @@ export function Editor({ document }: EditorProps) {
   const mobileExportOpen = mobile && output.active
   const inspectorOpen = inspector.open && Boolean(placement)
   const inspectorVisible = inspectorOpen && !output.active
-  const mobileInspectorOpen = mobile && inspectorVisible
+  const mobileInspectorOpen = mobile && (inspectorVisible || mobileInspectorPresent)
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
   const focusAfterDeletion = useCallback(() => {
     if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
@@ -85,6 +86,13 @@ export function Editor({ document }: EditorProps) {
     if (selectedId && selectedId !== placementDeletionCompleted) return
     canvasArea.current?.focus({ preventScroll: true })
   }, [placementDeletionCompleted, selectedId])
+  const finishInspectorExit = useCallback(() => {
+    if (placementDeletionCompleted && placementDeletionCompleted !== handledDeletionFocus.current) {
+      focusAfterDeletion()
+      return
+    }
+    restoreFocus()
+  }, [focusAfterDeletion, placementDeletionCompleted, restoreFocus])
 
   useLayoutEffect(() => {
     if (inspectorVisible && !mobile) return observeSheetViewport(inspectorPanel.current)?.unsubscribe
@@ -188,7 +196,7 @@ export function Editor({ document }: EditorProps) {
                     </IconButton>
                   )}
                 </CompactTools>
-                {mobile && !inspector.open && <div ref={setZoomHost} />}
+                {mobile && !mobileInspectorOpen && <div ref={setZoomHost} />}
               </div>
             </div>
           </div>
@@ -207,7 +215,8 @@ export function Editor({ document }: EditorProps) {
                 mobile={mobile}
                 open={inspectorVisible}
                 close={inspector.close}
-                onExitComplete={focusAfterDeletion}
+                onMobilePresenceChange={setMobileInspectorPresent}
+                onExitComplete={finishInspectorExit}
               />
             </SelectedObjectContext>
           </GeometryRevision>

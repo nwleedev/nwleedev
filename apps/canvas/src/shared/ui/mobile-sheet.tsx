@@ -150,7 +150,7 @@ export function MobileSheet({
     const motionPreference = modal?.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)")
     const modalStyle = modal && getComputedStyle(modal)
     const skipMotion = motionPreference?.matches || closedBySnap.current
-    const duration = skipMotion ? 0 : Number.parseFloat(modalStyle?.getPropertyValue("--sheet-motion-duration") ?? "") || 0
+    const duration = skipMotion ? 0 : Number(modalStyle?.getPropertyValue("--sheet-motion-duration-ms")) || 0
     const viewport = modal?.ownerDocument.defaultView?.visualViewport
     const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
     const transform = modalStyle?.transform ?? "none"
