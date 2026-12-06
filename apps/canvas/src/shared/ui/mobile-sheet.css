@@ -64,7 +64,7 @@
   border-radius: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
   overflow-anchor: none;
   scrollbar-width: none;
   scroll-snap-type: y mandatory;

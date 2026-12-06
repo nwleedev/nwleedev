@@ -513,6 +513,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기는 캔버스의 `MobileSheet`를 사용한다. [공용 모바일 바텀 시트 설계와 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#공용-모바일-바텀-시트-설계와-전환)에 React Aria 모달 접근성, 네이티브 스냅, 닫힘 완료와 포커스 복귀의 확인 결과가 있다. X와 바깥 탭은 같은 닫힘 전환을 사용하며 전환 완료에 맞춰 시트와 오버레이를 제거한다. 실제 Android와 iOS 기기에서 화면 키보드 및 입력별 닫힘 시간 검증은 남아 있다.
 
+[위쪽 드래그 중 시트 하단 유지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#위쪽-드래그-중-시트-하단-유지)에 캔버스가 드러난 원인과 수정 전후의 픽셀 검증 결과가 있다. 재검증할 때는 전체 높이에서 위로 드래그하는 동안 화면 하단을 캡처한다. 변경 전 캔버스가 드러날 때도 시트 하단의 DOM 좌표는 유지됐다.
+
 [기존 열림과 닫힘 속도 및 본문 표시 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)에 중간 높이의 본문 잘림 수정, 기존 높이의 측정값과 React Aria 1.23.0 비교 결과가 있다. 새 모달에서 스크롤 및 포커스 잠금을 전환 완료까지 유지하는 검증에 사용한다.
 
 [이전 자체 시트의 닫힘 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에서 속성 시트는 61px, 필터는 16px 높이에 머문 뒤 사라졌다. React Aria로 전환한 뒤에는 Chromium에서 핸들이 시트와 함께 아래로 이동하는 마지막 프레임까지 확인했다.
