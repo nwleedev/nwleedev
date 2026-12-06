@@ -140,6 +140,7 @@
 }
 
 .project-filter-sheet {
+  --sheet-resting-height: min(326px, 100dvh);
   --sheet-backdrop: rgb(31 21 20 / 61%);
   --sheet-surface: var(--filter-surface);
   z-index: 5;

@@ -4,7 +4,6 @@ import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Heading } from "react-aria-components/Heading"
 import { Input } from "react-aria-components/Input"
 import { Popover } from "react-aria-components/Popover"
-import { SheetContent } from "react-aria-components/Sheet"
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
@@ -12,8 +11,6 @@ import { Choice, LabeledTextField, MobileSheet, useMobileLayout } from "@/shared
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
-
-const filterSnapPoints = ["min(326px, 100%)"]
 
 const sortOptions = {
   recent: "최신 업데이트순",
@@ -92,10 +89,10 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
         </>}
       </Button>
       {mobile ? (
-        <MobileSheet className="project-filter-sheet" snapPoints={filterSnapPoints}>
-          <SheetContent className="project-filter-dialog">
+        <MobileSheet className="project-filter-sheet">
+          <Dialog className="project-filter-dialog">
             {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile close={close} />}
-          </SheetContent>
+          </Dialog>
         </MobileSheet>
       ) : (
         <Popover className="project-filter" placement="bottom end">

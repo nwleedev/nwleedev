@@ -1,21 +1,6 @@
 .mobile-sheet-backdrop {
   background: var(--sheet-backdrop, transparent);
-}
-
-.mobile-sheet {
-  --sheet-grip-row: var(--sheet-handle-size, 25px);
-  --sheet-grip-thickness: 3px;
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 100dvh;
-  padding-block-start: var(--space-2);
-  border-radius: var(--sheet-radius, 15px) var(--sheet-radius, 15px) 0 0;
-  overflow: clip;
-  background: var(--sheet-surface, var(--surface));
-}
-
-.mobile-sheet[data-expanded] {
-  border-radius: 0;
+  touch-action: manipulation;
 }
 
 .mobile-sheet-grip {
@@ -30,7 +15,110 @@
   pointer-events: none;
 }
 
-.mobile-sheet > [role="dialog"] {
+.mobile-sheet-overlay {
+  --sheet-motion-duration: 180ms;
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.mobile-sheet-overlay > .mobile-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.mobile-sheet-viewport {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100vw;
+  block-size: 100dvh;
+  --sheet-viewport-height: 100dvh;
+  --sheet-scroll-padding-y: calc(100dvh - var(--sheet-viewport, 100dvh));
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mobile-sheet-viewport[data-page-zoomed] {
+  inset-block-start: var(--sheet-viewport-top, 0px);
+  inset-inline-start: var(--sheet-viewport-left, 0px);
+  inline-size: var(--sheet-viewport-width, 100vw);
+  block-size: var(--sheet-viewport, 100dvh);
+  --sheet-viewport-height: var(--sheet-viewport, 100dvh);
+}
+
+.mobile-sheet-stage {
+  --sheet-grip-row: var(--sheet-handle-size, 25px);
+  --sheet-grip-thickness: 3px;
+  --sheet-resting: min(var(--sheet-viewport-height), var(--sheet-resting-height, 24rem));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border-radius: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: 0;
+  background: transparent;
+  direction: ltr;
+  pointer-events: auto;
+}
+
+.mobile-sheet-spacer {
+  block-size: var(--sheet-viewport-height);
+  flex: none;
+  scroll-snap-align: start;
+  touch-action: none;
+}
+
+.mobile-sheet-resting-marker {
+  position: absolute;
+  inset-block-start: var(--sheet-resting);
+  inline-size: 1px;
+  block-size: 1px;
+  scroll-snap-align: start;
+  pointer-events: none;
+}
+
+.mobile-sheet-stage[data-locked] .mobile-sheet-spacer {
+  block-size: calc(var(--sheet-viewport-height) - var(--sheet-resting));
+  scroll-snap-align: none;
+}
+
+.mobile-sheet-stage[data-locked] .mobile-sheet-resting-marker {
+  inset-block-start: 0;
+}
+
+.mobile-sheet-surface {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--sheet-viewport-height, 100dvh);
+  padding-block-start: var(--space-2);
+  border-radius: var(--sheet-radius, 15px) var(--sheet-radius, 15px) 0 0;
+  background: var(--sheet-surface, var(--surface));
+  box-shadow: var(--sheet-shadow, none);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  pointer-events: auto;
+}
+
+.mobile-sheet-surface > [role="dialog"] {
+  flex: 1;
+  min-block-size: 0;
   box-sizing: border-box;
   padding-block-start: calc(var(--sheet-grip-row) - var(--space-2));
   padding-block-end: var(--sheet-scroll-padding-y);
@@ -39,6 +127,28 @@
   outline: none;
 }
 
-.mobile-sheet[data-expanded] > [role="dialog"] {
+.mobile-sheet-stage[data-expanded] .mobile-sheet-surface {
+  border-radius: 0;
+}
+
+.mobile-sheet-stage[data-expanded] .mobile-sheet-surface > [role="dialog"] {
   overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-sheet-overlay > .mobile-sheet-backdrop {
+    animation: mobile-sheet-backdrop-enter var(--sheet-motion-duration) linear both;
+  }
+
+  .mobile-sheet-viewport {
+    animation: mobile-sheet-enter var(--sheet-motion-duration) cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+
+  @keyframes mobile-sheet-backdrop-enter {
+    from { opacity: 0; }
+  }
+
+  @keyframes mobile-sheet-enter {
+    from { transform: translateY(var(--sheet-resting-height, min(24rem, 100dvh))); }
+  }
 }

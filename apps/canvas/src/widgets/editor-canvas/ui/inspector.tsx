@@ -1,6 +1,6 @@
 import { Trash2, X } from "lucide-react"
 import { Activity, memo, useCallback, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type RefObject } from "react"
-import { SheetContent } from "react-aria-components/Sheet"
+import { Dialog } from "react-aria-components/Dialog"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
@@ -11,8 +11,6 @@ import { IconButton, ImageThumbnail, MobileSheet } from "@/shared/ui"
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
 
-const inspectorSnapPoints = ["var(--inspector-resting-height)"]
-
 type InspectorSection = "image" | "memo"
 
 type InspectorProps = {
@@ -20,6 +18,7 @@ type InspectorProps = {
   open: boolean
   close: () => void
   panelRef: RefObject<HTMLElement | null>
+  onExitComplete: () => void
 }
 
 type InspectorGroupProps = {
@@ -40,7 +39,7 @@ function revealFocusedControl(body: HTMLDivElement) {
   return revealActiveControl(scroller, scroller)
 }
 
-export function Inspector({ mobile, open, close, panelRef }: InspectorProps) {
+export function Inspector({ mobile, open, close, panelRef, onExitComplete }: InspectorProps) {
   const [section, setSection] = useState<InspectorSection>("image")
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const tabBody = useRef<HTMLDivElement>(null)
@@ -99,12 +98,12 @@ export function Inspector({ mobile, open, close, panelRef }: InspectorProps) {
 
   if (mobile) {
     return (
-      <MobileSheet className="editor-inspector-sheet" snapPoints={inspectorSnapPoints}
-        isOpen={open} onOpenChange={(nextOpen) => { if (!nextOpen) close() }}>
-        <SheetContent ref={bindPanel} id="editor-inspector" className="editor-inspector"
+      <MobileSheet className="editor-inspector-sheet"
+        isOpen={open} onOpenChange={(nextOpen) => { if (!nextOpen) close() }} onExitComplete={onExitComplete}>
+        <Dialog ref={bindPanel} id="editor-inspector" className="editor-inspector"
           aria-label="이미지 속성" data-mobile="true">
           <div className="editor-inspector-viewport">{settings}</div>
-        </SheetContent>
+        </Dialog>
       </MobileSheet>
     )
   }

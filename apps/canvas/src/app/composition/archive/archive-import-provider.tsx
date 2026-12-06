@@ -1,5 +1,4 @@
-import { useCallback, type PropsWithChildren } from "react"
-import { useNavigate } from "react-router"
+import type { PropsWithChildren } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 import {
@@ -26,16 +25,10 @@ async function previewArchive(project: ProjectDocument, signal: AbortSignal) {
 }
 
 export function ArchiveImportProvider({ children }: PropsWithChildren) {
-  const navigate = useNavigate()
-  const restore = useCallback(async (document: ProjectDocument) => {
-    await projects.addDocument(document)
-    await navigate(`/projects/${document.project.id}`)
-  }, [navigate])
-
   return (
     <ReadArchiveContext value={readArchive}>
       <PreviewArchiveContext value={previewArchive}>
-        <RestoreArchiveContext value={restore}>{children}</RestoreArchiveContext>
+        <RestoreArchiveContext value={projects.addDocument}>{children}</RestoreArchiveContext>
       </PreviewArchiveContext>
     </ReadArchiveContext>
   )

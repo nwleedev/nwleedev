@@ -1,6 +1,6 @@
 import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { Activity, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
+import { Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -79,22 +79,28 @@ export function Editor({ document }: EditorProps) {
   const inspectorVisible = inspectorOpen && !output.active
   const mobileInspectorOpen = mobile && inspectorVisible
   const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
+  const focusAfterDeletion = useCallback(() => {
+    if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
+    handledDeletionFocus.current = placementDeletionCompleted
+    if (selectedId && selectedId !== placementDeletionCompleted) return
+    canvasArea.current?.focus({ preventScroll: true })
+  }, [placementDeletionCompleted, selectedId])
+
   useLayoutEffect(() => {
     if (inspectorVisible && !mobile) return observeSheetViewport(inspectorPanel.current)?.unsubscribe
   }, [inspectorVisible, mobile])
   useLayoutEffect(() => {
     if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
     if (selectedId && selectedId !== placementDeletionCompleted) {
-      handledDeletionFocus.current = placementDeletionCompleted
+      focusAfterDeletion()
       return
     }
     if (hasOpenInspector) {
       closeForEmptySelection()
       return
     }
-    handledDeletionFocus.current = placementDeletionCompleted
-    canvasArea.current?.focus({ preventScroll: true })
-  }, [placementDeletionCompleted, hasOpenInspector, closeForEmptySelection, selectedId])
+    if (!mobile || !inspectorPanel.current) focusAfterDeletion()
+  }, [placementDeletionCompleted, hasOpenInspector, closeForEmptySelection, selectedId, focusAfterDeletion, mobile])
   const hasWriteNotice = (placementFailed || memoResizeFailed) || (placementDeletionFailed || output.failed)
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -201,6 +207,7 @@ export function Editor({ document }: EditorProps) {
                 mobile={mobile}
                 open={inspectorVisible}
                 close={inspector.close}
+                onExitComplete={focusAfterDeletion}
               />
             </SelectedObjectContext>
           </GeometryRevision>

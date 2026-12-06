@@ -4,12 +4,9 @@ import {
 } from "react"
 import { Dialog } from "react-aria-components/Dialog"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
-import { SheetContent } from "react-aria-components/Sheet"
-
 import { MobileSheet, observeSheetViewportRef } from "@/shared/ui"
 
 import { resizePanelWidth } from "../model/panel-width"
-import { ExportSheetExpansion } from "./export-sheet-expansion"
 import { usePanelDismissal } from "./use-panel-dismissal"
 import "./export-bottom-sheet.css"
 import "./export-offcanvas.css"
@@ -19,8 +16,6 @@ const minimumPanelWidth = 320
 const maximumPanelWidth = 700
 const keyboardStep = 14
 const resizeKeyDelta = { ArrowLeft: -keyboardStep, ArrowRight: keyboardStep } as const
-
-const exportSnapPoints = ["var(--export-resting-height)"]
 
 type ExportPanelProps = {
   desktop: boolean
@@ -108,14 +103,11 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
   }
 
   if (!desktop) {
-    return <MobileSheet className="export-bottom-sheet" snapPoints={exportSnapPoints}
-      isOpen={open} onOpenChange={changeSheetOpen}>
-      {({ isExpanded }) => (
-        <SheetContent ref={overlayRef} className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
-          render={(props) => <section {...props} onKeyDownCapture={onDetailEscape ? trackEscape : undefined} />}>
-          <ExportSheetExpansion value={isExpanded}>{children}</ExportSheetExpansion>
-        </SheetContent>
-      )}
+    return <MobileSheet className="export-bottom-sheet" isOpen={open} onOpenChange={changeSheetOpen}>
+      <Dialog ref={overlayRef} className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
+        render={(props) => <section {...props} onKeyDownCapture={onDetailEscape ? trackEscape : undefined} />}>
+        {children}
+      </Dialog>
     </MobileSheet>
   }
 

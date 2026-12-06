@@ -1290,10 +1290,12 @@
   .editor-inspector-sheet {
     --sheet-surface: var(--inspector-surface);
     --sheet-radius: 14px;
+    --sheet-shadow: var(--editor-floating-shadow);
     --sheet-handle-size: 25px;
     --inspector-padding: min(15px, 5vw);
     --inspector-heading-min: 53px;
     --inspector-resting-height: min(55dvh, 480px);
+    --sheet-resting-height: var(--inspector-resting-height);
     --inspector-focus-height: var(--inspector-resting-height);
     max-block-size: 100dvh;
     --preview-retry-height: var(--control-touch);
@@ -1303,10 +1305,6 @@
 
   .editor-inspector-sheet[data-expanded] {
     --inspector-focus-height: 100dvh;
-  }
-
-  .editor-inspector-sheet .mobile-sheet {
-    box-shadow: var(--editor-floating-shadow);
   }
 
   @media (orientation: portrait) {
@@ -1486,10 +1484,6 @@
   }
 
   @media (max-height: 32rem) {
-    .editor-inspector-viewport:has(:focus-visible) {
-      --inspector-viewport-limit: var(--inspector-focus-height);
-    }
-
     .editor-page {
       block-size: 100dvh;
     }
@@ -1509,8 +1503,8 @@
       --inspector-landscape-width: min(22.5rem, 55vw);
     }
 
-    .editor-inspector-sheet .mobile-sheet {
-      align-self: end;
+    .editor-inspector-sheet .mobile-sheet-stage {
+      inset-inline-start: auto;
       inline-size: var(--inspector-landscape-width);
     }
 

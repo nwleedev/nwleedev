@@ -217,11 +217,12 @@
   --sheet-backdrop: rgb(31 21 20 / 61%);
   --sheet-surface: var(--import-surface);
   --import-sheet-max: 88dvh;
-  --import-controls-height: 13.3125rem;
+  --import-controls-height: 14.5rem;
   --import-preview-height: min(calc((100vi - 2 * var(--space-4)) * 8.5 / 16),
     max(var(--control-touch), calc(var(--import-sheet-max) - var(--import-controls-height))));
   --import-resting-height: min(var(--import-sheet-max),
     calc(var(--import-controls-height) + var(--import-preview-height)));
+  --sheet-resting-height: var(--import-resting-height);
   --import-visible-height: var(--import-resting-height);
   z-index: 5;
 }

@@ -804,8 +804,27 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.equal(await panel.getByRole("button", { name: /속성 시트 (전체 화면으로 펼치기|접기)/ }).count(), 0)
   const compactPanel = await panel.boundingBox()
   assert.ok(compactPanel && filesPoint.y < compactPanel.y)
+  const closing = await page.evaluateHandle(({ title, button, point }) => {
+    let blockedWhileMoving = false
+    window.addEventListener("click", () => {
+      const top = title.getBoundingClientRect().top
+      function sample() {
+        if (!title.isConnected) return
+        const y = title.getBoundingClientRect().top
+        if (y > top && y < window.innerHeight) {
+          blockedWhileMoving = !button.contains(document.elementFromPoint(point.x, point.y))
+        }
+        if (!blockedWhileMoving) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    }, { capture: true, once: true })
+    return () => blockedWhileMoving
+  }, { title: await heading.elementHandle(), button: filesButton, point: filesPoint })
   await page.touchscreen.tap(filesPoint.x, filesPoint.y)
   await panel.waitFor({ state: "hidden" })
+  assert.equal(await closing.evaluate((read) => read()), true,
+    "속성 시트가 내려가는 동안 파일 메뉴를 조작할 수 없어야 한다")
+  await closing.dispose()
   assert.equal(await page.getByRole("menu").count(), 0)
   await trigger.and(focus).waitFor()
 

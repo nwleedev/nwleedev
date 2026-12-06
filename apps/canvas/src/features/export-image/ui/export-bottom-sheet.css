@@ -1,7 +1,7 @@
 .export-bottom-sheet {
   --sheet-backdrop: rgb(19 14 21 / 33%);
   --sheet-surface: var(--export-panel-surface);
-  --export-resting-height: min(69dvh, 630px);
+  --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);
   --export-settings-gap: 1.125rem;
   z-index: 8;
@@ -198,7 +198,7 @@
 
 @media (orientation: landscape) {
   .export-bottom-sheet {
-    --export-resting-height: min(85dvh, calc(100dvh - 24px));
+    --sheet-resting-height: min(85dvh, calc(100dvh - 24px));
     --export-preview-height: clamp(139px, calc(100dvh - 143px), 270px);
   }
 

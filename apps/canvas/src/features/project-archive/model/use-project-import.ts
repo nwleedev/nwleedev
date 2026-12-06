@@ -16,6 +16,7 @@ export function useProjectImport() {
   const renderPreview = usePreviewArchive()
   const restore = useRestoreArchive()
   const request = useRef<AbortController | null>(null)
+  const saving = useRef(false)
   const [state, setState] = useState<ImportState>()
   const verified = state && "project" in state ? state : undefined
 
@@ -40,20 +41,20 @@ export function useProjectImport() {
   }
 
   async function confirm() {
-    if (!verified || verified.status === "saving") return
+    if (!verified || verified.status === "saving" || saving.current) return
     const project = verified.project
-    setState((current) => {
-      if (current?.status !== "ready" && current?.status !== "failed") return current
-      if (current.project !== project) return current
-      return { ...current, status: "saving" }
-    })
+    saving.current = true
+    setState({ ...verified, status: "saving" })
     try {
       await restore(project)
+      return project.project.id
     } catch {
       setState((current) => {
         if (current?.status !== "saving" || current.project !== project) return current
         return { ...current, status: "failed" }
       })
+    } finally {
+      saving.current = false
     }
   }
 

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js"
-import { chromium, type Locator, type Page } from "playwright"
+import { chromium, type JSHandle, type Locator, type Page } from "playwright"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
@@ -341,7 +341,8 @@ async function projectCardPoint(page: Page) {
 
 async function activateOutside(page: Page, dialog: Locator, point: { x: number; y: number }, touch: boolean) {
   const bounds = await dialog.boundingBox()
-  assert.ok(bounds && (point.y < bounds.y || point.x < bounds.x || point.x > bounds.x + bounds.width))
+  assert.ok(bounds && (point.y < bounds.y || point.x < bounds.x || point.x > bounds.x + bounds.width),
+    `목록 카드 입력 지점 ${JSON.stringify(point)}이 대화상자 ${JSON.stringify(bounds)} 바깥에 있어야 한다`)
   if (touch) await page.touchscreen.tap(point.x, point.y)
   else await page.mouse.click(point.x, point.y)
   assert.equal(page.url(), origin + "/")
@@ -733,7 +734,7 @@ async function expandSheetFrom(target: Locator, heading: Locator, duringSwipe?: 
   })
 }
 
-test("모바일 필터는 닫기 입력 직후 카드 조작과 포커스를 복원한다", async (t) => {
+test("모바일 필터는 닫히는 동안 카드 조작을 차단하고 완료 후 포커스와 카드 조작을 복원한다", async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })
@@ -756,6 +757,7 @@ test("모바일 필터는 닫기 입력 직후 카드 조작과 포커스를 복
   const heading = filter.getByRole("heading", { name: "프로젝트 필터", exact: true })
   const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
   const close = filter.getByRole("button", { name: "필터 닫기", exact: true })
+  const apply = filter.getByRole("button", { name: "확인", exact: true })
   const focus = page.locator(":focus")
 
   const dismissals = [
@@ -795,35 +797,74 @@ test("모바일 필터는 닫기 입력 직후 카드 조작과 포커스를 복
         await search.fill(otherTitle)
       }
 
-      const frame = await page.evaluateHandle(({ card, dialog, point, event }) => {
-        let observed: { sheetOnScreen: boolean; cardReceivesInput: boolean; url: string } | undefined
+      const frame = await page.evaluateHandle(({ card, dialog, heading, search, apply, point, event }) => {
+        const initial = {
+          headingTop: heading.getBoundingClientRect().top,
+          searchTop: search.getBoundingClientRect().top,
+          applyTop: apply.getBoundingClientRect().top,
+          scrollTop: document.documentElement.scrollTop,
+        }
+        const samples: {
+          headingTop: number; searchTop: number; applyTop: number;
+          sheetOnScreen: boolean; cardReceivesInput: boolean; focusInside: boolean;
+          searchValue: string; scrollTop: number; url: string;
+        }[] = []
+        let done = false
         window.addEventListener(event, () => {
-          requestAnimationFrame(() => {
+          const sample = () => {
             const bounds = dialog.getBoundingClientRect()
             const onScreen = bounds.height > 0 && bounds.top < window.innerHeight && bounds.bottom > 0
-            observed = {
+            samples.push({
+              headingTop: heading.getBoundingClientRect().top,
+              searchTop: search.getBoundingClientRect().top,
+              applyTop: apply.getBoundingClientRect().top,
               sheetOnScreen: onScreen,
               cardReceivesInput: card.contains(document.elementFromPoint(point.x, point.y)),
+              focusInside: dialog.contains(document.activeElement),
+              searchValue: (search as HTMLInputElement).value,
+              scrollTop: document.documentElement.scrollTop,
               url: location.href,
-            }
-          })
+            })
+            done = !dialog.isConnected || !onScreen
+            if (!done) requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
         }, { capture: true, once: true })
-        return () => observed
-      }, { card, dialog, point, event })
+        return () => ({ initial, samples, done })
+      }, {
+        card, dialog, heading: await heading.elementHandle(), search: await search.elementHandle(),
+        apply: await apply.elementHandle(), point, event,
+      })
       await dismiss(point)
-      const observed = await page.waitForFunction((read) => read(), frame)
-      const state = await observed.jsonValue()
-      await observed.dispose()
+      await page.waitForFunction((read) => read().done, frame)
+      const { initial, samples } = await frame.evaluate((read) => read())
       await frame.dispose()
-      assert.deepEqual(state, { sheetOnScreen: false, cardReceivesInput: true, url: listUrl })
-      assert.equal(page.url(), listUrl)
-      await trigger.and(focus).waitFor()
-
-      if (tapCardAgain) {
-        await expectCardTitles(page, [title])
-        await page.touchscreen.tap(point.x, point.y)
-        await page.waitForURL(`${origin}/projects/${projectId}`)
+      const viewport = page.viewportSize()
+      assert.ok(viewport)
+      const moving = samples.find(({ headingTop, sheetOnScreen }) =>
+        sheetOnScreen && headingTop > initial.headingTop && headingTop < viewport.height)
+      assert.ok(moving, `${name}: 시트가 화면 안에서 아래로 이동한 프레임이 없다`)
+      let previousTop = initial.headingTop
+      for (const sample of samples.filter(({ sheetOnScreen }) => sheetOnScreen)) {
+        const movement = sample.headingTop - initial.headingTop
+        assert.ok(sample.headingTop >= previousTop)
+        assert.ok(Math.abs(sample.searchTop - initial.searchTop - movement) < 2)
+        assert.ok(Math.abs(sample.applyTop - initial.applyTop - movement) < 2)
+        assert.equal(sample.cardReceivesInput, false)
+        assert.equal(sample.focusInside, true)
+        assert.equal(sample.searchValue, tapCardAgain ? otherTitle : "")
+        assert.equal(sample.scrollTop, initial.scrollTop)
+        assert.equal(sample.url, listUrl)
+        previousTop = sample.headingTop
       }
+      assert.equal(samples.at(-1)?.sheetOnScreen, false)
+      assert.equal(page.url(), listUrl)
+      await filter.waitFor({ state: "hidden" })
+      await trigger.and(focus).waitFor()
+      assert.equal(await hitCard(), true)
+      if (tapCardAgain) await expectCardTitles(page, [title])
+      await page.touchscreen.tap(point.x, point.y)
+      await page.waitForURL(`${origin}/projects/${projectId}`)
     })
   }
 })
@@ -885,7 +926,38 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   const full = await titleHandle.boundingBox()
   assert.ok(full)
   const dialogHandle = await filter.elementHandle()
-  await swipeVerticallyFrom(heading, viewport.height - full.y - full.height, 16)
+  const handleRowPoint = async () => {
+    const dialog = await filter.boundingBox()
+    const title = await heading.boundingBox()
+    assert.ok(dialog && title && dialog.y < title.y)
+    return { x: dialog.x + dialog.width * 0.75, y: (dialog.y + title.y) / 2 }
+  }
+  const handlePoint = await handleRowPoint()
+  await page.touchscreen.tap(handlePoint.x, handlePoint.y)
+  await titleHandle.waitForElementState("stable")
+  assert.equal((await heading.boundingBox())?.y, full.y)
+  assert.equal(await filter.isVisible(), true)
+
+  const background = await page.evaluateHandle(({ card, dialog, point, title }) => {
+    const samples: { titleTop: number; cardReceivesInput: boolean; url: string }[] = []
+    let removed = false
+    const sample = () => {
+      if (!dialog.isConnected) {
+        removed = true
+        return
+      }
+      samples.push({
+        titleTop: title.getBoundingClientRect().top,
+        cardReceivesInput: card.contains(document.elementFromPoint(point.x, point.y)),
+        url: location.href,
+      })
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+    return () => ({ samples, removed })
+  }, { card: await firstCard.elementHandle(), dialog: dialogHandle, point: backdrop, title: titleHandle })
+
+  await swipeVertically(page, handlePoint, viewport.height - full.y - full.height, 16)
   await page.waitForFunction(({ dialog, title, initialTop }) => {
     if (!dialog.isConnected) return true
     return title.getBoundingClientRect().top >= initialTop - 1
@@ -893,9 +965,14 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   if (await filter.isVisible()) await titleHandle.waitForElementState("stable")
   const lowered = await titleHandle.boundingBox()
   if (lowered && lowered.y < viewport.height - lowered.height) {
-    await swipeVerticallyFrom(heading, viewport.height - lowered.y - lowered.height, 10)
+    await swipeVertically(page, await handleRowPoint(), viewport.height - lowered.y - lowered.height, 10)
   }
   await filter.waitFor({ state: "hidden" })
+  await page.waitForFunction((read) => read().removed, background)
+  const { samples } = await background.evaluate((read) => read())
+  await background.dispose()
+  assert.ok(samples.some(({ titleTop }) => titleTop > full.y))
+  assert.ok(samples.every(({ cardReceivesInput, url }) => !cardReceivesInput && url === origin + "/"))
   await trigger.and(focus).waitFor()
   assert.deepEqual(await firstCard.boundingBox(), card)
   await expectCardTitles(page, recent)
@@ -962,9 +1039,14 @@ test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 
     await search.tap()
     await search.and(focus).waitFor()
     await page.keyboard.type("오")
-    await setKeyboardOcclusion(page, 312)
+    const titleBeforeKeyboard = await heading.boundingBox()
+    assert.ok(titleBeforeKeyboard)
+    const documentScroll = await page.evaluate(() => document.scrollingElement?.scrollTop)
+    await setKeyboardOcclusion(page, expanded ? 312 : 155)
     try {
       await expectFullyExposed(search)
+      assert.equal((await heading.boundingBox())?.y, titleBeforeKeyboard.y)
+      assert.equal(await page.evaluate(() => document.scrollingElement?.scrollTop), documentScroll)
       await search.and(focus).waitFor()
       await page.keyboard.type("후")
       assert.equal(await search.inputValue(), "오후")
@@ -974,13 +1056,16 @@ test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 
           await control.and(focus).waitFor()
         }
         await expectFullyExposed(apply)
-        await page.keyboard.press("Enter")
       }
     } finally {
       await setKeyboardOcclusion(page, 0)
     }
+    assert.equal((await heading.boundingBox())?.y, titleBeforeKeyboard.y)
+    assert.equal(await page.evaluate(() => document.scrollingElement?.scrollTop), documentScroll)
 
-    if (!expanded) {
+    if (expanded) {
+      await page.keyboard.press("Enter")
+    } else {
       await search.and(focus).waitFor()
       assert.equal(await search.inputValue(), "오후")
       await close.tap()
@@ -1220,9 +1305,13 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
     page.once("filechooser", () => { chooserOpened = true })
     const writeLock = await holdProjectWrites(page)
     try {
+      const beforeSaving = await dialog.boundingBox()
+      assert.ok(beforeSaving)
       await activate(retry, touch)
       const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
       await expectFullyExposed(saving)
+      const afterSaving = await dialog.boundingBox()
+      assert.ok(afterSaving && Math.abs(afterSaving.y - beforeSaving.y) <= 1, "저장을 시작해도 시트 높이 위치를 유지해야 한다")
       await activateOutside(page, dialog, outside, touch)
       for (const control of [close, cancel, confirm]) assert.equal(await control.isEnabled(), false)
       await page.keyboard.press("Escape")
@@ -1268,6 +1357,9 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   const downloaded = await downloadArchive(page)
   const archive = { ...downloaded, name: `${"현장 사진 ".repeat(12)}${downloaded.name}` }
   await returnToList(page)
+  const listUrl = page.url()
+  const cardPoint = await projectCardPoint(page)
+  const card = await page.getByRole("link", { name: /제목 없는 프로젝트/ }).elementHandle()
 
   const open = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
   const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기", exact: true })
@@ -1310,6 +1402,13 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   const resting = await title.boundingBox()
   assert.ok(resting && resting.y > viewport.height / 3)
   const writeLock = await holdProjectWrites(page)
+  let dismissal: JSHandle<() => {
+    samples: {
+      titleTop: number; sheetConnected: boolean; sheetOnScreen: boolean; filenamePresent: boolean;
+      cardReceivesInput: boolean; url: string;
+    }[];
+    removed: boolean;
+  }> | undefined
   try {
     await confirm.tap()
     const saving = dialog.getByRole("status").filter({ hasText: "프로젝트를 저장하는 중입니다." })
@@ -1361,13 +1460,54 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
     await page.keyboard.press("Escape")
     assert.equal(await saving.isVisible(), true)
     assert.equal(await filename.isVisible(), true)
-    assert.equal(page.url(), origin + "/")
+    assert.equal(page.url(), listUrl)
+    dismissal = await page.evaluateHandle(({ dialog, title, filename, card, point, expectedName }) => {
+      const samples: {
+        titleTop: number; sheetConnected: boolean; sheetOnScreen: boolean; filenamePresent: boolean;
+        cardReceivesInput: boolean; url: string;
+      }[] = []
+      let removed = false
+      const sample = () => {
+        const bounds = dialog.getBoundingClientRect()
+        const sheetOnScreen = dialog.isConnected && bounds.height > 0 &&
+          bounds.top < window.innerHeight && bounds.bottom > 0
+        samples.push({
+          titleTop: title.getBoundingClientRect().top,
+          sheetConnected: dialog.isConnected,
+          sheetOnScreen,
+          filenamePresent: filename.isConnected && dialog.contains(filename) && filename.textContent?.trim() === expectedName,
+          cardReceivesInput: card.contains(document.elementFromPoint(point.x, point.y)),
+          url: location.href,
+        })
+        removed = !dialog.isConnected
+        if (!removed) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+      return () => ({ samples, removed })
+    }, {
+      dialog: await dialog.elementHandle(), title, filename: await filename.elementHandle(), card, point: cardPoint,
+      expectedName: archive.name,
+    })
   } finally {
     await writeLock.evaluate((release) => release())
     await writeLock.dispose()
   }
+  assert.ok(dismissal)
+  try {
+    await page.waitForURL("**/projects/*")
+    await page.waitForFunction((read) => read().removed, dismissal)
+    const { samples } = await dismissal.evaluate((read) => read())
+    assert.ok(samples.some(({ titleTop, sheetOnScreen }) =>
+      sheetOnScreen && titleTop > resting.y && titleTop < viewport.height),
+    "ZIP 시트가 파일 저장 뒤 화면 안에서 아래로 이동한 프레임이 없다")
+    assert.ok(samples.every(({ sheetOnScreen, filenamePresent, url }) =>
+      !sheetOnScreen || (filenamePresent && url === listUrl)))
+    assert.ok(samples.every(({ cardReceivesInput, sheetConnected }) =>
+      !sheetConnected || !cardReceivesInput))
+  } finally {
+    await dismissal.dispose()
+  }
 
-  await page.waitForURL("**/projects/*")
   const restored = new URL(page.url()).pathname.split("/").at(-1) ?? ""
   assert.notEqual(restored, original)
   for (const { color } of images) await imagePoint(page, color)
