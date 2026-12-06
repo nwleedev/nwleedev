@@ -511,6 +511,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
+[React Aria Sheet 재도입](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-재도입)은 이미지 속성에서 공용 컴포넌트를 검증한 뒤 나머지 세 화면을 전환하는 계획이다. 이전 브라우저 비교와 후속 백로그는 재도입 계획에서 확인할 수 있다.
+
 모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기는 캔버스의 `MobileSheet`를 사용한다. [공용 모바일 바텀 시트 설계와 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#공용-모바일-바텀-시트-설계와-전환)에 React Aria 모달 접근성, 네이티브 스냅, 닫힘 완료와 포커스 복귀의 확인 결과가 있다. X와 바깥 탭은 같은 닫힘 전환을 사용하며 전환 완료에 맞춰 시트와 오버레이를 제거한다. 실제 Android와 iOS 기기에서 화면 키보드 및 입력별 닫힘 시간 검증은 남아 있다.
 
 [위쪽 드래그 중 시트 하단 유지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#위쪽-드래그-중-시트-하단-유지)에 캔버스가 드러난 원인과 수정 전후의 픽셀 검증 결과가 있다. 재검증할 때는 전체 높이에서 위로 드래그하는 동안 화면 하단을 캡처한다. 변경 전 캔버스가 드러날 때도 시트 하단의 DOM 좌표는 유지됐다.
