@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type MouseEvent, type ReactNode, type UIEvent } from "react"
+import {
+  createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState,
+  type MouseEvent, type ReactNode, type TouchEvent, type UIEvent,
+} from "react"
 import { usePreventScroll } from "react-aria/usePreventScroll"
 import { Sheet, SheetBackdrop, SheetOverlay } from "react-aria-components/Sheet"
 
@@ -8,10 +11,11 @@ import type { Subscription } from "@/shared/observe"
 import { observeSheetDragViewport } from "./sheet-drag-viewport"
 import "./aria-mobile-sheet.css"
 
-const initialSnap = ["var(--sheet-resting-height)"]
+const initialSnap = ["var(--sheet-initial-height)"]
 const initialScroll = { behavior: "instant", block: "start", inline: "nearest", container: "nearest" } as const
 const overlayStyle = { pointerEvents: "none" } as const
 const InstantDismissContext = createContext<(() => void) | undefined>(undefined)
+const ExpansionContext = createContext(false)
 
 type AriaMobileSheetProps = {
   className: string
@@ -21,8 +25,19 @@ type AriaMobileSheetProps = {
   children: ReactNode
 }
 
+type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
+type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
+
+function atSnap(marker: HTMLElement) {
+  return Math.abs(marker.getBoundingClientRect().top - window.innerHeight) <= 1
+}
+
 export function useAriaMobileSheetDismiss() {
   return useContext(InstantDismissContext)
+}
+
+export function useAriaMobileSheetExpanded() {
+  return useContext(ExpansionContext)
 }
 
 function observeFocus(sheet: HTMLDivElement): Subscription | undefined {
@@ -70,7 +85,11 @@ export function AriaMobileSheet({ className, isOpen, onOpenChange, onExitComplet
   const [mounted, setMounted] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLSpanElement>(null)
+  const expandedAnchor = useRef<HTMLSpanElement>(null)
   const entered = useRef(false)
+  const touch = useRef<SheetTouch>(null)
+  const recovering = useRef<SnapRecovery>(null)
+  const recoveryFrame = useRef(0)
   const wasMounted = useRef(false)
   const finishExit = useEffectEvent(() => onExitComplete?.())
 
@@ -90,12 +109,37 @@ export function AriaMobileSheet({ className, isOpen, onOpenChange, onExitComplet
 
   usePreventScroll({ isDisabled: !(isOpen || mounted) })
 
+  const restoreSnap = useCallback(() => {
+    const recovery = recovering.current
+    if (!recovery || recovery.requested) return
+    recovery.requested = true
+    recovery.marker.scrollIntoView(initialScroll)
+  }, [])
+
   const bindOverlay = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
+
+    const settleRecovery = () => {
+      const recovery = recovering.current
+      if (!recovery) return
+      if (atSnap(recovery.marker)) {
+        recovering.current = null
+        return
+      }
+      recovery.requested = false
+      restoreSnap()
+    }
+    element.addEventListener("scrollend", settleRecovery, true)
     entered.current = false
     setMounted(true)
-    return () => setMounted(false)
-  }, [])
+    return () => {
+      element.removeEventListener("scrollend", settleRecovery, true)
+      touch.current = null
+      recovering.current = null
+      cancelAnimationFrame(recoveryFrame.current)
+      setMounted(false)
+    }
+  }, [restoreSnap])
 
   const bindSheet = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
@@ -121,9 +165,53 @@ export function AriaMobileSheet({ className, isOpen, onOpenChange, onExitComplet
     if (!sheet.current?.contains(target)) dismiss()
   }
 
+  function changeOpen(next: boolean) {
+    if (!next) {
+      if (recovering.current) return
+      if (touch.current) {
+        touch.current.closeRequested = true
+        return
+      }
+    }
+    onOpenChange(next)
+  }
+
+  function startTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1 || touch.current) return
+    const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
+    if (!marker) return
+    recovering.current = null
+    cancelAnimationFrame(recoveryFrame.current)
+    touch.current = { start: marker, closeRequested: false }
+  }
+
+  function finishTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length || !touch.current) return
+    const current = touch.current
+    touch.current = null
+    if (current.closeRequested) onOpenChange(false)
+  }
+
+  function cancelTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length || !touch.current) return
+    const marker = touch.current.start
+    touch.current = null
+    if (atSnap(marker)) return
+
+    recovering.current = { marker, requested: false }
+    recoveryFrame.current = requestAnimationFrame(() => {
+      recoveryFrame.current = requestAnimationFrame(restoreSnap)
+    })
+  }
+
   function settleOpening(event: UIEvent<HTMLDivElement>) {
     const target = event.target
-    if (entered.current || !isOpen || !(target instanceof Node)) return
+    if (!(target instanceof Node) || !isOpen || sheet.current?.contains(target)) return
+    if (recovering.current) {
+      restoreSnap()
+      return
+    }
+    if (entered.current) return
     if (!anchor.current || sheet.current?.contains(target)) return
     entered.current = true
     anchor.current.scrollIntoView(initialScroll)
@@ -134,13 +222,19 @@ export function AriaMobileSheet({ className, isOpen, onOpenChange, onExitComplet
   return (
     <InstantDismissContext value={dismiss}>
       <SheetOverlay ref={bindOverlay} className={className} style={overlayStyle} snapPoints={initialSnap} isOpen={isOpen}
-        onOpenChange={onOpenChange} onClick={dismissOutside} onScrollCapture={settleOpening}
+        onOpenChange={changeOpen} onClick={dismissOutside} onScrollCapture={settleOpening}
         shouldCloseOnInteractOutside={() => false}>
         <SheetBackdrop className="aria-mobile-sheet-backdrop" data-react-aria-top-layer="" aria-hidden="true" />
-        <Sheet ref={bindSheet} className="aria-mobile-sheet" overscrollPadding>
-          <span ref={anchor} className="aria-mobile-sheet-anchor" aria-hidden="true" />
-          <span className="aria-mobile-sheet-grip mobile-sheet-grip" aria-hidden="true" />
-          {children}
+        <Sheet ref={bindSheet} className="aria-mobile-sheet" overscrollPadding
+          onTouchStart={startTouch} onTouchEnd={finishTouch} onTouchCancel={cancelTouch}>
+          {({ isExpanded }) => (
+            <ExpansionContext value={isExpanded}>
+              <span ref={anchor} className="aria-mobile-sheet-anchor" aria-hidden="true" />
+              <span ref={expandedAnchor} className="aria-mobile-sheet-anchor aria-mobile-sheet-anchor-expanded" aria-hidden="true" />
+              <span className="aria-mobile-sheet-grip mobile-sheet-grip" aria-hidden="true" />
+              {children}
+            </ExpansionContext>
+          )}
         </Sheet>
       </SheetOverlay>
     </InstantDismissContext>

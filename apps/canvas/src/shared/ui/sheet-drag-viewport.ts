@@ -14,6 +14,14 @@ export function observeSheetDragViewport(sheet: HTMLElement): Subscription | und
   let anchoredHeight: number | undefined
   let adjustment: Animation | undefined
   const motion = view.matchMedia("(prefers-reduced-motion: reduce)")
+  const viewport = view.visualViewport
+
+  const preservePosition = () => {
+    if (anchoredHeight === undefined) return
+    const offset = anchoredHeight - view.innerHeight
+    if (offset) sheet.style.translate = `0 ${offset}px`
+    else sheet.style.removeProperty("translate")
+  }
 
   const start = (event: TouchEvent) => {
     if (event.touches.length !== 1 || anchoredHeight !== undefined) return
@@ -21,7 +29,7 @@ export function observeSheetDragViewport(sheet: HTMLElement): Subscription | und
     const offset = adjustment?.playState === "running" ? verticalTranslation(sheet, view) : 0
     adjustment?.cancel()
     anchoredHeight = view.innerHeight + offset
-    sheet.style.translate = `0 calc(${anchoredHeight}px - 100dvh)`
+    if (offset) preservePosition()
   }
 
   const finish = (event: TouchEvent) => {
@@ -42,11 +50,15 @@ export function observeSheetDragViewport(sheet: HTMLElement): Subscription | und
   sheet.addEventListener("touchstart", start, { passive: true })
   sheet.addEventListener("touchend", finish, { passive: true })
   sheet.addEventListener("touchcancel", finish, { passive: true })
+  view.addEventListener("resize", preservePosition, { passive: true })
+  viewport?.addEventListener("resize", preservePosition, { passive: true })
   return {
     unsubscribe() {
       sheet.removeEventListener("touchstart", start)
       sheet.removeEventListener("touchend", finish)
       sheet.removeEventListener("touchcancel", finish)
+      view.removeEventListener("resize", preservePosition)
+      viewport?.removeEventListener("resize", preservePosition)
       adjustment?.cancel()
       sheet.style.removeProperty("translate")
     },

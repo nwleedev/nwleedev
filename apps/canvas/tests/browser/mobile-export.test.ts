@@ -393,6 +393,51 @@ for (const viewport of viewports) {
   })
 }
 
+test("모션 감소가 꺼져 있을 때 X와 바깥 탭으로 내보내기 시트와 오버레이가 첫 프레임에 사라진다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
+  const filesPoint = await touchPoint(files)
+  const filesButton = await files.elementHandle()
+
+  for (const input of ["X 버튼", "시트 바깥"]) {
+    await t.test(input, async () => {
+      const { sheet, trigger } = await openSheet(page)
+      const close = sheet.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
+      const point = input === "X 버튼" ? await touchPoint(close) : filesPoint
+      const dialog = await sheet.elementHandle()
+      const observation = await page.evaluateHandle(({ dialog, filesButton, filesPoint }) => {
+        const hit = () => document.elementFromPoint(filesPoint.x, filesPoint.y)
+        const backdrop = hit()
+        if (!backdrop || dialog.contains(backdrop) || filesButton.contains(backdrop)) {
+          throw new Error("시트가 열려 있을 때 오버레이가 파일 메뉴 위치의 터치 입력을 차단해야 한다")
+        }
+        const state: { firstFrame: { dialogRemoved: boolean; backdropRemoved: boolean; filesReachable: boolean } | null }
+          = { firstFrame: null }
+        window.addEventListener("click", () => requestAnimationFrame(() => {
+          state.firstFrame = {
+            dialogRemoved: !dialog.isConnected,
+            backdropRemoved: !backdrop.isConnected,
+            filesReachable: filesButton.contains(hit()),
+          }
+        }), { capture: true, once: true })
+        return state
+      }, { dialog, filesButton, filesPoint })
+
+      await page.touchscreen.tap(point.x, point.y)
+      const firstFrame = await page.waitForFunction((state) => state.firstFrame, observation)
+      const result = await firstFrame.jsonValue()
+      await firstFrame.dispose()
+      await observation.dispose()
+
+      await sheet.waitFor({ state: "detached" })
+      await trigger.and(page.locator(":focus")).waitFor()
+      assert.equal(await page.getByRole("menu", { name: "파일 메뉴", exact: true }).count(), 0)
+      assert.deepEqual(result, { dialogRemoved: true, backdropRemoved: true, filesReachable: true })
+    })
+  }
+})
+
 test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫은 뒤 내보내기 버튼에 초점을 돌린다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
   const { sheet, trigger } = await openSheet(page)
@@ -430,7 +475,7 @@ test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거
   await swipe(page, expanded, { x: expanded.x, y: bottom }, "touchCancel")
   await waitForHeadingY(heading, expanded.y)
   const restored = await touchPoint(heading)
-  assert.ok(Math.abs(restored.y - expanded.y) <= 1)
+  assert.ok(Math.abs(restored.y - expanded.y) <= 1, JSON.stringify({ expanded, restored }))
 
   await swipe(page, restored, { x: restored.x, y: bottom })
   await sheet.waitFor({ state: "hidden" })

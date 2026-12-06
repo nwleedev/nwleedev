@@ -3,8 +3,9 @@ import {
   type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode,
 } from "react"
 import { Dialog } from "react-aria-components/Dialog"
+import { SheetContent } from "react-aria-components/Sheet"
 import { Modal, ModalOverlay } from "react-aria-components/Modal"
-import { MobileSheet, observeSheetViewportRef } from "@/shared/ui"
+import { AriaMobileSheet, observeSheetViewportRef } from "@/shared/ui"
 
 import { resizePanelWidth } from "../model/panel-width"
 import { usePanelDismissal } from "./use-panel-dismissal"
@@ -103,12 +104,12 @@ export function ExportPanel({ desktop, close, labelledBy, onDetailEscape, childr
   }
 
   if (!desktop) {
-    return <MobileSheet className="export-bottom-sheet" isOpen={open} onOpenChange={changeSheetOpen}>
-      <Dialog ref={overlayRef} className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
+    return <AriaMobileSheet className="export-bottom-sheet" isOpen={open} onOpenChange={changeSheetOpen}>
+      <SheetContent ref={overlayRef} className="export-bottom-sheet-dialog" aria-labelledby={labelledBy}
         render={(props) => <section {...props} onKeyDownCapture={onDetailEscape ? trackEscape : undefined} />}>
         {children}
-      </Dialog>
-    </MobileSheet>
+      </SheetContent>
+    </AriaMobileSheet>
   }
 
   const style = { "--export-panel-width": `${width}px` } as CSSProperties

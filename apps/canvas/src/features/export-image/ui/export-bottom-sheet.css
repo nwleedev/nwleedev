@@ -18,7 +18,7 @@
   --export-format-gap: 0.3125rem;
   --export-format-inset: 2.5px;
   display: block;
-  block-size: max(0px, calc(100dvh - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
+  block-size: max(0px, calc(var(--sheet-expanded-height) - var(--sheet-grip-row) - var(--sheet-scroll-padding-y)));
   min-block-size: 0;
   padding: 0;
   border: 0;
