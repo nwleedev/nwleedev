@@ -41,7 +41,7 @@ export function revealControl(body: HTMLElement, area: DOMRectReadOnly, control:
   const bottom = control.bottom - area.bottom
   const shift = top < 0 || control.height > area.height ? top : Math.max(0, bottom)
   if (!shift) return false
-  body.scrollBy(0, shift)
+  body.scrollBy(0, shift < 0 ? Math.floor(shift) : Math.ceil(shift))
   return true
 }
 

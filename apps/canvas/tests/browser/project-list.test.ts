@@ -1035,6 +1035,51 @@ async function expectFullyExposed(target: Locator) {
   await target.page().waitForFunction(isFullyExposed, control)
 }
 
+test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필터 확인과 ZIP 취소를 실행한다", async (t) => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 300 }, hasTouch: true })
+  page.setDefaultTimeout(5000)
+  await page.goto(origin)
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
+  const focus = page.locator(":focus")
+
+  async function tabTo(button: Locator) {
+    const focusedButton = button.and(focus)
+    for (let step = 0; step < 16 && !(await focusedButton.count()); step += 1) {
+      await page.keyboard.press("Tab")
+    }
+    await focusedButton.waitFor()
+    await expectFullyExposed(focusedButton)
+  }
+
+  const filterTrigger = page.getByRole("button", { name: "필터", exact: true })
+  const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
+  await tabTo(filterTrigger)
+  await page.keyboard.press("Enter")
+  await tabTo(filter.getByRole("button", { name: "확인", exact: true }))
+  await page.keyboard.press("Enter")
+  await filter.waitFor({ state: "hidden" })
+  await filterTrigger.and(focus).waitFor()
+
+  const importTrigger = page.getByRole("button", { name: "ZIP 불러오기", exact: true })
+  const archive = page.getByRole("dialog", { name: "프로젝트 불러오기", exact: true })
+  await tabTo(importTrigger)
+  const chooser = page.waitForEvent("filechooser")
+  await page.keyboard.press("Enter")
+  await (await chooser).setFiles({
+    name: "invalid.zip", mimeType: "application/zip", buffer: Buffer.from("invalid ZIP"),
+  })
+  await archive.getByRole("alert").waitFor()
+  await tabTo(archive.getByRole("button", { name: "ZIP 파일 다시 선택", exact: true }))
+  await tabTo(archive.getByRole("button", { name: "취소", exact: true }))
+  await page.keyboard.press("Enter")
+  await archive.waitFor({ state: "hidden" })
+  await importTrigger.and(focus).waitFor()
+  assert.equal(page.url(), origin + "/")
+  assert.equal(await page.evaluate(() => window.scrollY), 0)
+})
+
 test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())

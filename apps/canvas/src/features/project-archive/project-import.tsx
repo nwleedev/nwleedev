@@ -7,7 +7,7 @@ import { SheetContent } from "react-aria-components/Sheet"
 import { useCallback, useRef, useState, type PropsWithChildren } from "react"
 import { useNavigate } from "react-router"
 
-import { AriaMobileSheet, FilePicker, IconButton, ImageThumbnail, useAriaMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
+import { MobileSheet, FilePicker, IconButton, ImageThumbnail, useMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
 
 import { maxExtractedMiB, maxOriginalPixels, maxOriginals, maxZipMiB } from "./model/limits"
 import { useProjectImport, type ImportIssue } from "./model/use-project-import"
@@ -37,12 +37,12 @@ function ImportSurface({ mobile, open, saving, canDismissOutside, dialogRef, onO
   onExitComplete, children }: ImportSurfaceProps) {
   if (mobile) {
     const closePolicy = saving ? "locked" : canDismissOutside ? "allowed" : "outside-blocked"
-    return <AriaMobileSheet className="project-import-sheet" isOpen={open}
+    return <MobileSheet className="project-import-sheet" isOpen={open}
       onOpenChange={onOpenChange} closePolicy={closePolicy} onExitComplete={onExitComplete}>
       <SheetContent ref={dialogRef}>
         <div className="project-import-layout">{children}</div>
       </SheetContent>
-    </AriaMobileSheet>
+    </MobileSheet>
   }
 
   return <ModalOverlay className="project-import-overlay" isOpen={open} isDismissable={canDismissOutside}
@@ -56,7 +56,7 @@ function ImportSurface({ mobile, open, saving, canDismissOutside, dialogRef, onO
 type ImportCloseProps = { saving: boolean; close: () => void }
 
 function ImportClose({ saving, close }: ImportCloseProps) {
-  const dismiss = useAriaMobileSheetDismiss() ?? close
+  const dismiss = useMobileSheetDismiss() ?? close
   return (
     <IconButton className="project-import-close" aria-label="프로젝트 불러오기 닫기"
       autoFocus isDisabled={saving} onPress={dismiss}>

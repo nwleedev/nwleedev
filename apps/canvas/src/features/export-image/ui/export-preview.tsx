@@ -2,7 +2,7 @@ import { Crop, RotateCcw } from "lucide-react"
 import { memo, use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { PercentSlider, IconButton, useAriaMobileSheetExpanded } from "@/shared/ui"
+import { PercentSlider, IconButton, useMobileSheetExpanded } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import { maximumPreviewZoom, minimumPreviewZoom } from "../model/preview-view"
@@ -59,7 +59,7 @@ const PreviewZoom = memo(function PreviewZoom({ value, maximum, disabled, onChan
 })
 
 export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpenRange, onResetRange, rangeEditor, mobile, children }: ExportPreviewProps) {
-  const sheetExpanded = useAriaMobileSheetExpanded()
+  const sheetExpanded = useMobileSheetExpanded()
   const session = use(PreviewSession)
   if (!session) throw new Error("Export preview requires an active session")
   const zoomEnabled = !mobile || sheetExpanded

@@ -1,16 +1,50 @@
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import {
+  createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
+  type MouseEvent, type ReactNode, type TouchEvent, type UIEvent,
+} from "react"
+import { usePreventScroll } from "react-aria/usePreventScroll"
 import { OverlayTriggerStateContext } from "react-aria-components/Dialog"
-import { Modal, ModalOverlay } from "react-aria-components/Modal"
+import { Sheet, SheetBackdrop, SheetOverlay } from "react-aria-components/Sheet"
+
 import { revealControl } from "@/shared/input"
 import type { Subscription } from "@/shared/observe"
 
-import { observeSheetSnap } from "./sheet-snap"
-import { observeSheetViewportRef } from "./sheet-viewport"
+import { observeSheetDragViewport } from "./sheet-drag-viewport"
 import "./mobile-sheet.css"
 
-function observeSheetFocus(sheet: HTMLDivElement | null): Subscription | undefined {
-  const viewport = window.visualViewport
-  if (!sheet || !viewport) return
+const initialSnap = ["var(--sheet-initial-height)"]
+const initialScroll = { behavior: "instant", block: "start", inline: "nearest", container: "nearest" } as const
+const overlayStyle = { pointerEvents: "none" } as const
+const InstantDismissContext = createContext<(() => void) | undefined>(undefined)
+const ExpansionContext = createContext(false)
+
+type MobileSheetProps = {
+  className: string
+  isOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  onExitComplete?: () => void
+  closePolicy?: "allowed" | "outside-blocked" | "locked"
+  children: ReactNode
+}
+
+type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
+type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
+
+function atSnap(marker: HTMLElement) {
+  return Math.abs(marker.getBoundingClientRect().top - window.innerHeight) <= 1
+}
+
+export function useMobileSheetDismiss() {
+  return useContext(InstantDismissContext)
+}
+
+export function useMobileSheetExpanded() {
+  return useContext(ExpansionContext)
+}
+
+function observeFocus(sheet: HTMLDivElement): Subscription | undefined {
+  const viewport = sheet.ownerDocument.defaultView?.visualViewport
+  if (!viewport) return
 
   const initialHeight = viewport.height
   let frame = 0
@@ -19,14 +53,14 @@ function observeSheetFocus(sheet: HTMLDivElement | null): Subscription | undefin
     frame = 0
     const active = sheet.ownerDocument.activeElement
     if (!(active instanceof HTMLElement) || !sheet.contains(active)) return
+
     const keyboardOccludes = viewport.height < initialHeight || viewport.height < window.innerHeight
-    if (!keyboardOccludes && !active.matches(":focus-visible:is(input, textarea, [contenteditable=true])")) return
+    if (!keyboardOccludes && !active.matches(":focus-visible")) return
 
     const bounds = active.getBoundingClientRect()
     const visibleBottom = viewport.offsetTop + viewport.height
     for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
-      if (body.scrollHeight <= body.clientHeight) continue
-      if (!["auto", "scroll", "hidden"].includes(getComputedStyle(body).overflowY)) continue
+      if (body.scrollHeight <= body.clientHeight || getComputedStyle(body).overflowY === "visible") continue
       const area = body.getBoundingClientRect()
       const top = Math.max(area.top, viewport.offsetTop)
       const bottom = Math.min(area.bottom, visibleBottom)
@@ -48,181 +82,191 @@ function observeSheetFocus(sheet: HTMLDivElement | null): Subscription | undefin
   }
 }
 
-type ClosePolicy = "allowed" | "outside-blocked" | "locked"
-
-type MobileSheetProps = {
-  className: string
-  children: ReactNode
-  isOpen?: boolean
-  onOpenChange?: (isOpen: boolean) => void
-  closePolicy?: ClosePolicy
-  onExitComplete?: () => void
-}
-
-const MobileSheetExpansionContext = createContext(false)
-
-export function useMobileSheetExpansion() {
-  return useContext(MobileSheetExpansionContext)
-}
-
-function joinClassNames(base: string, className: string) {
-  return [base, className].filter(Boolean).join(" ")
-}
-
 export function MobileSheet({
-  className,
-  children,
-  isOpen,
-  onOpenChange,
-  closePolicy = "allowed",
-  onExitComplete,
+  className, isOpen, onOpenChange, onExitComplete, closePolicy = "allowed", children,
 }: MobileSheetProps) {
   const trigger = useContext(OverlayTriggerStateContext)
-  const requestedOpen = isOpen ?? trigger?.isOpen ?? false
-  const [previousRequestedOpen, setPreviousRequestedOpen] = useState(requestedOpen)
-  const [isExiting, setIsExiting] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-  const present = requestedOpen || isExiting
-  const modalRef = useRef<HTMLDivElement>(null)
-  const backdropRef = useRef<HTMLDivElement>(null)
-  const surfaceRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const restingRef = useRef<HTMLDivElement>(null)
-  const expandedRef = useRef(false)
-  const closedBySnap = useRef(false)
-  const wasPresent = useRef(present)
-
-  if (requestedOpen !== previousRequestedOpen) {
-    setPreviousRequestedOpen(requestedOpen)
-    setIsExiting(!requestedOpen)
-  }
-
-  const bindModal = useCallback((element: HTMLDivElement | null) => {
-    modalRef.current = element
-    return observeSheetViewportRef(element)
-  }, [])
-  const bindSurface = useCallback((element: HTMLDivElement | null) => {
-    surfaceRef.current = element
-    return observeSheetFocus(element)?.unsubscribe
-  }, [])
-
-  function changeOpen(nextOpen: boolean) {
-    if (nextOpen) {
-      if (isOpen !== undefined) onOpenChange?.(true)
-      else trigger?.setOpen(true)
-      return
-    }
-
-    if (!requestedOpen || closePolicy === "locked") return
-    if (isOpen !== undefined) onOpenChange?.(false)
-    else trigger?.setOpen(false)
-  }
-
-  const settled = useEffectEvent((snap: "resting" | "expanded" | "closed") => {
-    if (snap === "closed") {
-      closedBySnap.current = true
-      changeOpen(false)
-      return
-    }
-    const fullyVisible = snap === "expanded"
-    expandedRef.current = fullyVisible
-    setExpanded(fullyVisible)
-  })
-
+  const open = isOpen ?? trigger?.isOpen ?? false
   const locked = closePolicy === "locked"
-  useLayoutEffect(() => {
-    if (!requestedOpen || !stageRef.current || !restingRef.current) return
-    const snap = expandedRef.current ? "expanded" : "resting"
-    return observeSheetSnap(stageRef.current, restingRef.current, snap, (next) => settled(next)).unsubscribe
-  }, [requestedOpen])
+  const requestOpen = onOpenChange ?? trigger?.setOpen
+  const [immediate, setImmediate] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const sheet = useRef<HTMLDivElement>(null)
+  const backdrop = useRef<HTMLDivElement>(null)
+  const anchor = useRef<HTMLSpanElement>(null)
+  const expandedAnchor = useRef<HTMLSpanElement>(null)
+  const entered = useRef(false)
+  const touch = useRef<SheetTouch>(null)
+  const recovering = useRef<SnapRecovery>(null)
+  const recoveryFrame = useRef(0)
+  const wasMounted = useRef(false)
+  const wasLocked = useRef(locked)
+  const finishExit = useEffectEvent(() => onExitComplete?.())
 
-  useLayoutEffect(() => {
-    if (requestedOpen) {
-      closedBySnap.current = false
-      return
-    }
-    if (!isExiting) return
+  if (open && immediate) setImmediate(false)
 
-    let active = true
-    const modal = modalRef.current
-    const backdrop = backdropRef.current
-    const surface = surfaceRef.current
-    const motionPreference = modal?.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)")
-    const modalStyle = modal && getComputedStyle(modal)
-    const skipMotion = motionPreference?.matches || closedBySnap.current
-    const duration = skipMotion ? 0 : Number(modalStyle?.getPropertyValue("--sheet-motion-duration-ms")) || 0
-    const viewport = modal?.ownerDocument.defaultView?.visualViewport
-    const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
-    const transform = modalStyle?.transform ?? "none"
-    const currentY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42
-    const distance = Math.max(0, visibleBottom - (surface?.getBoundingClientRect().top ?? visibleBottom))
-    const modalAnimation = modal?.animate([
-      { transform: `translateY(${currentY}px)` },
-      { transform: `translateY(${currentY + distance}px)` },
-    ], {
-      duration, easing: "cubic-bezier(0.2, 0.75, 0.25, 1)", fill: "forwards",
-    })
-    const opacity = backdrop ? getComputedStyle(backdrop).opacity : "0"
-    const backdropAnimation = backdrop?.animate([{ opacity }, { opacity: 0 }], {
-      duration, easing: "linear", fill: "forwards",
-    })
-    const animations = [modalAnimation, backdropAnimation].filter((animation): animation is Animation => Boolean(animation))
-    const finishReducedMotion = () => {
-      if (!motionPreference?.matches) return
-      for (const animation of animations) animation.finish()
-    }
-    motionPreference?.addEventListener("change", finishReducedMotion)
-
-    void Promise.all(animations.map((animation) => animation.finished.then(() => undefined, () => undefined)))
-      .then(() => {
-        if (!active) return
-        expandedRef.current = false
-        setExpanded(false)
-        setIsExiting(false)
-      })
-
-    return () => {
-      active = false
-      motionPreference?.removeEventListener("change", finishReducedMotion)
-      for (const animation of animations) animation.cancel()
-    }
-  }, [isExiting, requestedOpen])
-
-  const reportExit = useEffectEvent(() => onExitComplete?.())
   useEffect(() => {
-    if (present) {
-      wasPresent.current = true
+    if (mounted) {
+      wasMounted.current = true
       return
     }
-    if (!wasPresent.current) return
+    if (open || !wasMounted.current) return
 
-    wasPresent.current = false
-    const frame = requestAnimationFrame(() => reportExit())
+    wasMounted.current = false
+    const frame = requestAnimationFrame(() => finishExit())
     return () => cancelAnimationFrame(frame)
-  }, [present])
+  }, [open, mounted])
 
-  if (!present) return null
+  usePreventScroll({ isDisabled: !(open || mounted) })
 
-  const dismissable = closePolicy === "allowed"
+  useLayoutEffect(() => {
+    if (open) return
+    const active = sheet.current?.ownerDocument.activeElement
+    const dialog = active?.closest<HTMLElement>('[role="dialog"]')
+    if (dialog && sheet.current?.contains(dialog) && active?.matches(":focus-visible")) {
+      // 본문의 포커스 스크롤이 시트의 퇴장 스크롤을 중단하지 않도록 한다.
+      dialog.focus({ preventScroll: true })
+    }
+  }, [open])
+
+  useLayoutEffect(() => {
+    const changed = wasLocked.current !== locked
+    wasLocked.current = locked
+    if (!changed || !open || touch.current) return
+
+    const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
+    if (marker && !atSnap(marker)) marker.scrollIntoView(initialScroll)
+  }, [locked, open])
+
+  const restoreSnap = useCallback(() => {
+    const recovery = recovering.current
+    if (!recovery || recovery.requested) return
+    recovery.requested = true
+    recovery.marker.scrollIntoView(initialScroll)
+  }, [])
+
+  const bindOverlay = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+
+    const settleRecovery = (event: Event) => {
+      const recovery = recovering.current
+      if (!recovery) return
+      if (event.target instanceof Node && sheet.current?.contains(event.target)) return
+      if (atSnap(recovery.marker)) {
+        recovering.current = null
+        return
+      }
+      recovery.requested = false
+      restoreSnap()
+    }
+    element.addEventListener("scrollend", settleRecovery, true)
+    entered.current = false
+    setMounted(true)
+    return () => {
+      element.removeEventListener("scrollend", settleRecovery, true)
+      touch.current = null
+      recovering.current = null
+      cancelAnimationFrame(recoveryFrame.current)
+      setMounted(false)
+    }
+  }, [restoreSnap])
+
+  const bindSheet = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    sheet.current = element
+    const focus = observeFocus(element)
+    const drag = observeSheetDragViewport(element)
+    return () => {
+      sheet.current = null
+      focus?.unsubscribe()
+      drag?.unsubscribe()
+    }
+  }, [])
+
+  function dismiss() {
+    if (!open || locked) return
+    setImmediate(true)
+    requestOpen?.(false)
+  }
+
+  function dismissOutside(event: MouseEvent<HTMLDivElement>) {
+    if (closePolicy === "allowed" && event.target === backdrop.current) dismiss()
+  }
+
+  function changeOpen(next: boolean) {
+    if (!next) {
+      if (locked || recovering.current) return
+      if (touch.current) {
+        touch.current.closeRequested = true
+        return
+      }
+      const top = sheet.current?.getBoundingClientRect().top
+      if (top !== undefined && top >= window.innerHeight) setImmediate(true)
+    }
+    requestOpen?.(next)
+  }
+
+  function startTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1 || touch.current) return
+    const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
+    if (!marker) return
+    recovering.current = null
+    cancelAnimationFrame(recoveryFrame.current)
+    touch.current = { start: marker, closeRequested: false }
+  }
+
+  function finishTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length || !touch.current) return
+    const current = touch.current
+    touch.current = null
+    if (current.closeRequested) changeOpen(false)
+  }
+
+  function cancelTouch(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length || !touch.current) return
+    const marker = touch.current.start
+    touch.current = null
+    if (atSnap(marker)) return
+
+    recovering.current = { marker, requested: false }
+    recoveryFrame.current = requestAnimationFrame(() => {
+      recoveryFrame.current = requestAnimationFrame(restoreSnap)
+    })
+  }
+
+  function settleOpening(event: UIEvent<HTMLDivElement>) {
+    const target = event.target
+    if (!(target instanceof Node) || !open || sheet.current?.contains(target)) return
+    if (recovering.current) {
+      restoreSnap()
+      return
+    }
+    if (entered.current || touch.current || !anchor.current) return
+    if (!event.currentTarget.hasAttribute("data-entering")) return
+    entered.current = true
+    anchor.current.scrollIntoView(initialScroll)
+  }
+
+  if (!open && immediate) return null
+
   return (
-    <MobileSheetExpansionContext.Provider value={expanded}>
-      <ModalOverlay className={joinClassNames("mobile-sheet-overlay", className)}
-        isOpen={present} onOpenChange={changeOpen} isDismissable={dismissable}
-        isKeyboardDismissDisabled={closePolicy === "locked"} data-expanded={expanded || undefined}>
-        <div ref={backdropRef} className="mobile-sheet-backdrop" aria-hidden="true" />
-        <div ref={bindModal} className="mobile-sheet-viewport"
-          data-expanded={expanded || undefined}>
-          <div ref={stageRef} className="mobile-sheet-stage"
-            data-expanded={expanded || undefined} data-locked={locked || undefined}>
-            <div className="mobile-sheet-spacer" aria-hidden="true" />
-            <div ref={restingRef} className="mobile-sheet-resting-marker" aria-hidden="true" />
-            <Modal ref={bindSurface} className="mobile-sheet-surface">
-              <span className="mobile-sheet-grip" aria-hidden="true" />
+    <InstantDismissContext value={dismiss}>
+      <SheetOverlay ref={bindOverlay} className={className} style={overlayStyle} snapPoints={initialSnap} isOpen={open}
+        onOpenChange={changeOpen} onClick={dismissOutside} onScrollCapture={settleOpening}
+        preventDismissal={locked} shouldCloseOnInteractOutside={() => false}>
+        <SheetBackdrop ref={backdrop} className="aria-mobile-sheet-backdrop" data-react-aria-top-layer="" aria-hidden="true" />
+        <Sheet ref={bindSheet} className="aria-mobile-sheet" overscrollPadding
+          onTouchStart={startTouch} onTouchEnd={finishTouch} onTouchCancel={cancelTouch}>
+          {({ isExpanded }) => (
+            <ExpansionContext value={isExpanded}>
+              <span ref={anchor} className="aria-mobile-sheet-anchor" aria-hidden="true" />
+              <span ref={expandedAnchor} className="aria-mobile-sheet-anchor aria-mobile-sheet-anchor-expanded" aria-hidden="true" />
+              <span className="aria-mobile-sheet-grip mobile-sheet-grip" aria-hidden="true" />
               {children}
-            </Modal>
-          </div>
-        </div>
-      </ModalOverlay>
-    </MobileSheetExpansionContext.Provider>
+            </ExpansionContext>
+          )}
+        </Sheet>
+      </SheetOverlay>
+    </InstantDismissContext>
   )
 }

@@ -8,7 +8,7 @@ import { SheetContent } from "react-aria-components/Sheet"
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type Ref } from "react"
 
 import type { ProjectSortOrder } from "@/entities/project"
-import { AriaMobileSheet, Choice, LabeledTextField, useAriaMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
+import { MobileSheet, Choice, LabeledTextField, useMobileSheetDismiss, useMobileLayout } from "@/shared/ui"
 
 import { defaultCriteria, type FilterCriteria } from "../model/filter"
 import "./filter.css"
@@ -29,7 +29,7 @@ type FilterCriteriaProps = Omit<ProjectFilterProps, "triggerRef">
 type FilterFormProps = FilterCriteriaProps & { mobile: boolean; close: () => void }
 
 function FilterForm({ applied, onApply, mobile, close }: FilterFormProps) {
-  const dismiss = useAriaMobileSheetDismiss() ?? close
+  const dismiss = useMobileSheetDismiss() ?? close
   const [draft, setDraft] = useState(applied)
   const title = useRef<HTMLHeadingElement>(null)
   const search = useRef<HTMLInputElement>(null)
@@ -91,11 +91,11 @@ export function ProjectFilter({ applied, onApply, triggerRef }: ProjectFilterPro
         </>}
       </Button>
       {mobile ? (
-        <AriaMobileSheet className="project-filter-sheet">
+        <MobileSheet className="project-filter-sheet">
           <SheetContent className="project-filter-dialog">
             {({ close }) => <FilterForm applied={applied} onApply={onApply} mobile close={close} />}
           </SheetContent>
-        </AriaMobileSheet>
+        </MobileSheet>
       ) : (
         <Popover className="project-filter" placement="bottom end">
           <Dialog className="project-filter-dialog">

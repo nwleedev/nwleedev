@@ -1,6 +1,6 @@
 import { ArrowLeft, X } from "lucide-react"
 import type { ReactNode, Ref } from "react"
-import { useAriaMobileSheetDismiss } from "./aria-mobile-sheet"
+import { useMobileSheetDismiss } from "./mobile-sheet"
 import { IconButton } from "./icon-button"
 import "./panel-heading.css"
 
@@ -17,7 +17,7 @@ type PanelHeadingProps = {
 
 export function PanelHeading({ title, titleId, close, closeIcon, closeLabel, autoFocus, closeRef, children }: PanelHeadingProps) {
   const closesDialog = close === "dialog"
-  const dismissSheet = useAriaMobileSheetDismiss()
+  const dismissSheet = useMobileSheetDismiss()
   const CloseIcon = closeIcon === "back" ? ArrowLeft : X
 
   return <header className="panel-heading">
