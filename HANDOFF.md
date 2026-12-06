@@ -519,7 +519,11 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [모바일 바텀 시트의 최신 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)에 따라 핸들은 시각 표시로 제공하고, 속성 시트를 닫은 뒤 파일 메뉴를 사용할 수 있다. 화면 키보드의 가림은 시트 안의 스크롤로 보정한다. ZIP 저장 중에는 스냅 위치를 바꿀 수 있으며 닫기와 중복 저장을 차단한다.
 
+[모바일 시트의 즉시 닫힘과 ZIP 복구](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-즉시-닫힘과-zip-복구)에 닫힘, 포커스와 ZIP 오류의 실행 결과가 있다. 공용 시트와 오버레이는 닫힘 상태가 되면 함께 제거한다. 스와이프 닫힘의 확정은 React Aria 1.22.1이 화면 이탈을 확인하는 시점이다. 기본 높이 도달 시간과 ZIP 오류 타일의 시안 좌표 차이에는 별도 검증이 남아 있다.
+
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
+
+[첫 접속과 프로젝트 카드 미리보기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#첫-접속과-프로젝트-카드-미리보기)에 라우트 분리 전후 접속 시간과 카드별 기한 검증을 기록했다. 카드 미리보기는 요청 후 15초가 지나면 해당 카드에 오류를 표시한다. ZIP과 이미지 내보내기에는 이 기한을 적용하지 않는다. 실제 기기에서 보고된 미리보기 대기의 원인은 확인하지 못했다.
 
 전체 및 선택 영역을 이미지로 저장할 때 원본 품질을 유지하는 방법과 확인 기준은 [이미지 내보내기 품질 조사](docs/designs/image-annotation-canvas-2cb1ec/references/image-export-quality.md)에 있다.
 
