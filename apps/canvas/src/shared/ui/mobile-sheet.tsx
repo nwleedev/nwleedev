@@ -134,7 +134,7 @@ export function MobileSheet({
     if (!requestedOpen || !stageRef.current || !restingRef.current) return
     const snap = expandedRef.current ? "expanded" : "resting"
     return observeSheetSnap(stageRef.current, restingRef.current, snap, (next) => settled(next)).unsubscribe
-  }, [locked, requestedOpen])
+  }, [requestedOpen])
 
   useLayoutEffect(() => {
     if (requestedOpen) {

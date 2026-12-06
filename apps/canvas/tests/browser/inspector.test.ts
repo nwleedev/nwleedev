@@ -969,6 +969,91 @@ test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불�
   })
 })
 
+async function sheetEdgePixels(page: Page, gripY: number) {
+  const screenshot = await page.screenshot()
+  return page.evaluate(async ({ imageData, gripY }) => {
+    const image = document.createElement("img")
+    image.src = `data:image/png;base64,${imageData}`
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Screenshot pixels are unavailable")
+    context.drawImage(image, 0, 0)
+    const pixel = (x: number, y: number) =>
+      Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3))
+    return [12, canvas.width - 12].map((x) => ({
+      inside: pixel(x, Math.ceil(gripY + 32)),
+      bottom: [2, 4, 6].map((inset) => pixel(x, canvas.height - inset)),
+    }))
+  }, { imageData: screenshot.toString("base64"), gripY })
+}
+
+for (const { direction, initialHeight, nextHeight, travel } of [
+  { direction: "위", initialHeight: 764, nextHeight: 868, travel: -180 },
+  { direction: "아래", initialHeight: 868, nextHeight: 764, travel: 180 },
+]) {
+  test(`모바일 속성 시트를 ${direction}로 드래그하는 동안 화면 높이가 바뀌어도 위치와 하단 표시를 유지한다`, async (t) => {
+    const width = 447
+    const { context, page } = await openEditor(t, { width, height: initialHeight }, true)
+    const panel = await openSizePanel(page, true)
+    const heading = panel.getByRole("heading", { name: "square.png", exact: true })
+    if (travel > 0) await expandInspectorFrom(heading, panel)
+    const grip = panel.locator("..").locator(".mobile-sheet-grip")
+    const surface = grip.locator("xpath=..")
+    const start = await stableTouchPoint(heading)
+    const session = await context.newCDPSession(page)
+    try {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart", touchPoints: [{ x: start.x, y: start.y }],
+      })
+      for (let step = 1; step <= 12; step++) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove", touchPoints: [{ x: start.x, y: start.y + travel * step / 12 }],
+        })
+        await paintedFrame(page)
+      }
+      const [beforeGrip, beforeHeading] = await Promise.all([grip.boundingBox(), heading.boundingBox()])
+      assert.ok(beforeGrip && beforeHeading)
+      assert.ok(beforeGrip.y > 0 && beforeGrip.y < initialHeight / 2)
+      const beforePixels = await sheetEdgePixels(page, beforeGrip.y)
+      for (const edge of beforePixels) {
+        for (const pixel of edge.bottom) assert.deepEqual(pixel, edge.inside)
+      }
+
+      await page.setViewportSize({ width, height: nextHeight })
+      await paintedFrame(page)
+      const [afterGrip, afterHeading] = await Promise.all([grip.boundingBox(), heading.boundingBox()])
+      assert.ok(afterGrip && afterHeading)
+      const afterPixels = await sheetEdgePixels(page, afterGrip.y)
+      for (const edge of afterPixels) {
+        for (const pixel of edge.bottom) assert.deepEqual(pixel, edge.inside)
+      }
+      assert.deepEqual(afterPixels.map((edge) => edge.bottom), beforePixels.map((edge) => edge.bottom))
+      assert.ok(Math.abs(afterGrip.y - beforeGrip.y) <= 3, JSON.stringify({ beforeGrip, afterGrip }))
+      assert.ok(Math.abs(afterHeading.y - beforeHeading.y) <= 3,
+        JSON.stringify({ beforeHeading, afterHeading }))
+      assert.equal(await surface.evaluate((element, height) => {
+        const point = document.elementFromPoint(innerWidth / 2, height - 2)
+        return point !== null && element.contains(point)
+      }, nextHeight), true, "화면 하단에 시트 표면이 표시되어야 한다")
+
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove", touchPoints: [{ x: start.x, y: start.y + travel + Math.sign(travel) * 24 }],
+      })
+      await paintedFrame(page)
+      const continuedGrip = await grip.boundingBox()
+      assert.ok(continuedGrip)
+      assert.ok((continuedGrip.y - afterGrip.y) * Math.sign(travel) > 4,
+        JSON.stringify({ afterGrip, continuedGrip }))
+    } finally {
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await session.detach()
+    }
+  })
+}
+
 test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async (t) => {
   const viewport = { width: 844, height: 390 }
   const { page } = await openEditor(t, viewport, true)

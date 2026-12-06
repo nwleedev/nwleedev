@@ -2,6 +2,8 @@ import type { Subscription } from "@/shared/observe"
 
 const snapTolerance = 1
 const scrollIdleDelay = 120
+const snapSpacerHeight = "--sheet-snap-spacer-height"
+const snapRestingOffset = "--sheet-snap-resting-offset"
 
 type SheetSnap = "resting" | "expanded" | "closed"
 
@@ -27,22 +29,39 @@ export function observeSheetSnap(
     if (!near(position)) stage.scrollTop = position
   }
 
+  function captureSnapGeometry() {
+    if (stage.style.getPropertyValue(snapSpacerHeight)) return
+    const spacerHeight = expandedPosition()
+    const restingOffset = resting.offsetTop
+    stage.style.setProperty(snapSpacerHeight, `${spacerHeight}px`)
+    stage.style.setProperty(snapRestingOffset, `${restingOffset}px`)
+  }
+
+  function releaseSnapGeometry() {
+    stage.style.removeProperty(snapSpacerHeight)
+    stage.style.removeProperty(snapRestingOffset)
+  }
+
   function settle() {
     if (touchActive) {
       settleAfterTouch = true
       return
     }
     if (!gesture) {
+      releaseSnapGeometry()
       align()
       return
     }
 
     gesture = false
     if (!stage.hasAttribute("data-locked") && near(0) && resting.offsetTop > snapTolerance) {
+      releaseSnapGeometry()
       onSnap("closed")
       return
     }
     snap = near(expandedPosition()) ? "expanded" : "resting"
+    releaseSnapGeometry()
+    align()
     onSnap(snap)
   }
 
@@ -56,6 +75,7 @@ export function observeSheetSnap(
     touchActive = true
     touchStartTop = stage.scrollTop
     gestureBeforeTouch = gesture
+    captureSnapGeometry()
   }
 
   function moveTouch(event: TouchEvent) {
@@ -69,6 +89,8 @@ export function observeSheetSnap(
     if (settleAfterTouch) {
       settleAfterTouch = false
       settle()
+    } else if (!gesture) {
+      settle()
     } else scheduleSettle()
   }
 
@@ -81,6 +103,7 @@ export function observeSheetSnap(
     if (!touchActive && !gesture) align()
   })
   resize.observe(stage)
+  if (stage.firstElementChild) resize.observe(stage.firstElementChild)
   stage.addEventListener("touchstart", startTouch, { passive: true })
   stage.addEventListener("touchmove", moveTouch, { passive: true })
   stage.addEventListener("touchend", endTouch, { passive: true })
@@ -93,6 +116,7 @@ export function observeSheetSnap(
     unsubscribe() {
       window.clearTimeout(idle)
       resize.disconnect()
+      releaseSnapGeometry()
       stage.removeEventListener("touchstart", startTouch)
       stage.removeEventListener("touchmove", moveTouch)
       stage.removeEventListener("touchend", endTouch)

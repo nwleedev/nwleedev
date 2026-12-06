@@ -53,6 +53,8 @@
   --sheet-grip-row: var(--sheet-handle-size, 25px);
   --sheet-grip-thickness: 3px;
   --sheet-resting: min(var(--sheet-viewport-height), var(--sheet-resting-height, 24rem));
+  --sheet-snap-spacer-height: var(--sheet-viewport-height);
+  --sheet-snap-resting-offset: var(--sheet-resting);
   position: absolute;
   inset: 0;
   display: flex;
@@ -75,7 +77,7 @@
 }
 
 .mobile-sheet-spacer {
-  block-size: var(--sheet-viewport-height);
+  block-size: var(--sheet-snap-spacer-height);
   flex: none;
   scroll-snap-align: start;
   touch-action: none;
@@ -83,20 +85,20 @@
 
 .mobile-sheet-resting-marker {
   position: absolute;
-  inset-block-start: var(--sheet-resting);
+  inset-block-start: var(--sheet-snap-resting-offset);
   inline-size: 1px;
   block-size: 1px;
   scroll-snap-align: start;
   pointer-events: none;
 }
 
-.mobile-sheet-stage[data-locked] .mobile-sheet-spacer {
-  block-size: calc(var(--sheet-viewport-height) - var(--sheet-resting));
-  scroll-snap-align: none;
+.mobile-sheet-stage[data-locked] {
+  --sheet-snap-spacer-height: calc(var(--sheet-viewport-height) - var(--sheet-resting));
+  --sheet-snap-resting-offset: 0px;
 }
 
-.mobile-sheet-stage[data-locked] .mobile-sheet-resting-marker {
-  inset-block-start: 0;
+.mobile-sheet-stage[data-locked] .mobile-sheet-spacer {
+  scroll-snap-align: none;
 }
 
 .mobile-sheet-surface {
