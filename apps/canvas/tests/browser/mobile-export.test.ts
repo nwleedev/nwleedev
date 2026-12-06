@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
+import { setTimeout } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
 import { chromium, type Locator, type Page } from "playwright"
@@ -136,6 +137,13 @@ async function tapVisible(target: Locator) {
 
 function sheetHeading(sheet: Locator) {
   return sheet.getByRole("heading", { name: "이미지 내보내기", exact: true })
+}
+
+async function waitForHeadingY(heading: Locator, y: number) {
+  await heading.page().waitForFunction(({ node, expectedY }) => {
+    const bounds = node.getBoundingClientRect()
+    return node.isConnected && Math.abs(bounds.y + bounds.height / 2 - expectedY) <= 1
+  }, { node: await heading.elementHandle(), expectedY: y })
 }
 
 async function previewImagePosition(image: Locator, preview: Locator) {
@@ -409,6 +417,53 @@ test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫�
   await openSheet(page)
   assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
   assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
+})
+
+test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거리를 놓으면 닫힌다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const { sheet, trigger } = await openSheet(page)
+  const heading = sheetHeading(sheet)
+  await expandSheet(sheet)
+  const expanded = await touchPoint(heading)
+  const bottom = await page.evaluate(() => innerHeight - 2)
+
+  await swipe(page, expanded, { x: expanded.x, y: bottom }, "touchCancel")
+  await waitForHeadingY(heading, expanded.y)
+  const restored = await touchPoint(heading)
+  assert.ok(Math.abs(restored.y - expanded.y) <= 1)
+
+  await swipe(page, restored, { x: restored.x, y: bottom })
+  await sheet.waitFor({ state: "hidden" })
+  await trigger.and(page.locator(":focus")).waitFor()
+})
+
+test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와이프하면 시트가 기본 높이에 정착한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const { sheet } = await openSheet(page)
+  const heading = sheetHeading(sheet)
+  const resting = await touchPoint(heading)
+  await expandSheet(sheet)
+  const expanded = await touchPoint(heading)
+  assert.ok(expanded.y < resting.y)
+
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
+  await body.press("Home")
+  await body.and(page.locator(":focus")).waitFor()
+  assert.ok(await body.evaluate((element) => element.scrollTop <= 1))
+  const bounds = await body.boundingBox()
+  assert.ok(bounds)
+  const start = { x: bounds.x + 6, y: bounds.y + 55 }
+  assert.equal(await body.evaluate((element, point) =>
+    element.contains(document.elementFromPoint(point.x, point.y)), start), true)
+
+  const travel = resting.y - expanded.y
+  await swipe(page, start, { x: start.x, y: start.y + travel }, "touchEnd", async () => {
+    // 기본 높이 부근에서 잠시 멈춘 뒤 손을 떼는 조작을 재현한다.
+    await setTimeout(180)
+  })
+  await waitForHeadingY(heading, resting.y)
+  assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
+  assert.equal(await page.evaluate(() => window.scrollY), 0)
 })
 
 test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러난 영역에 파일 설정을 표시한다", async (t) => {

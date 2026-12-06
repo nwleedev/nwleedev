@@ -98,12 +98,26 @@ function observeMobileScroll(body: HTMLDivElement): Subscription {
     revealControl(body, body.getBoundingClientRect(), control.getBoundingClientRect())
   }
 
+  const allowSheetScrollChaining = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") return
+    body.setAttribute("data-allow-scroll-chaining", "")
+  }
+
+  const containKeyboardScroll = () => {
+    body.removeAttribute("data-allow-scroll-chaining")
+  }
+
   body.addEventListener("focusin", revealFocus)
+  body.addEventListener("pointerdown", allowSheetScrollChaining, true)
+  body.addEventListener("keydown", containKeyboardScroll, true)
   return {
     unsubscribe() {
       end.disconnect()
       end.takeRecords()
       body.removeEventListener("focusin", revealFocus)
+      body.removeEventListener("pointerdown", allowSheetScrollChaining, true)
+      body.removeEventListener("keydown", containKeyboardScroll, true)
+      body.removeAttribute("data-allow-scroll-chaining")
       body.removeAttribute("data-more-below")
     },
   }

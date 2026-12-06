@@ -84,7 +84,7 @@
   touch-action: pan-y;
 }
 
-.export-bottom-sheet-dialog .image-export-scroll:is(:focus-visible, :has(:focus-visible)) {
+.export-bottom-sheet-dialog .image-export-scroll:is(:focus-visible, :has(:focus-visible)):not([data-allow-scroll-chaining]) {
   overscroll-behavior-y: contain;
 }
 
