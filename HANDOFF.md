@@ -511,15 +511,17 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
-모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기는 React Aria `Sheet`를 사용한다. [전환 플랜](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-전환)에 화면별 시안 대조, 터치와 키보드 조작, 파일 저장 및 성능 계측 결과를 기록했다. Android Chrome 에뮬레이터에서 검색과 속성 입력에 화면 키보드가 표시되어도 입력란이 보이고 문서 스크롤이 발생하지 않는 것을 확인했다. 실제 Android 및 iOS 기기의 화면 키보드 검증은 남아 있다.
+모바일 프로젝트 필터, 이미지 속성, 이미지 내보내기와 ZIP 불러오기의 현재 코드는 React Aria `Sheet`를 사용한다. 다음 변경의 기준은 [공용 모바일 바텀 시트 설계와 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#공용-모바일-바텀-시트-설계와-전환)이다. X와 바깥 탭은 같은 닫힘 전환을 사용하며, 패널과 오버레이의 제거 및 배경 조작 복귀는 전환 완료에 맞춘다. 실제 Android와 iOS의 화면 키보드 및 입력별 닫힘 시간은 검증이 필요하다.
 
-[열림과 닫힘 속도 및 본문 표시 개선](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)에서 이미지 속성, 이미지 내보내기와 ZIP 불러오기의 본문이 중간 높이에서 잘리는 문제를 수정했다. React Aria 1.23.0은 열림 완료 시간을 유의하게 줄이지 못했고 닫힘 검증을 통과하지 못해 1.22.1을 유지한다. 속도 개선을 재개하려면 닫힘 모션과 모달 동작을 보존하는 공개 방법의 실측 결과가 필요하다.
+[기존 열림과 닫힘 속도 및 본문 표시 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)에 중간 높이의 본문 잘림 수정, 기존 높이의 측정값과 React Aria 1.23.0 비교 결과가 있다. 새 모달에서 스크롤 및 포커스 잠금을 전환 완료까지 유지하는 검증에 사용한다.
 
 [이전 자체 시트의 닫힘 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에서 속성 시트는 61px, 필터는 16px 높이에 머문 뒤 사라졌다. React Aria로 전환한 뒤에는 Chromium에서 핸들이 시트와 함께 아래로 이동하는 마지막 프레임까지 확인했다.
 
 [모바일 바텀 시트의 최신 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)에 따라 핸들은 시각 표시로 제공하고, 속성 시트를 닫은 뒤 파일 메뉴를 사용할 수 있다. 화면 키보드의 가림은 시트 안의 스크롤로 보정한다. ZIP 저장 중에는 스냅 위치를 바꿀 수 있으며 닫기와 중복 저장을 차단한다.
 
-[모바일 시트의 즉시 닫힘과 ZIP 복구](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-즉시-닫힘과-zip-복구)에 닫힘, 포커스와 ZIP 오류의 실행 결과가 있다. 공용 시트와 오버레이는 닫힘 상태가 되면 함께 제거한다. 스와이프 닫힘의 확정은 React Aria 1.22.1이 화면 이탈을 확인하는 시점이다. 기본 높이 도달 시간과 ZIP 오류 타일의 시안 좌표 차이에는 별도 검증이 남아 있다.
+[모바일 시트의 즉시 닫힘과 ZIP 복구](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-즉시-닫힘과-zip-복구)는 전환 전 동작의 기록이다. 기존 공용 시트는 명시적 닫힘 확정 즉시 제거된다. 기본 높이 도달 시간과 ZIP 오류 타일의 시안 좌표 차이는 새 전환에서 비교할 항목이다.
+
+[바깥 입력과 X 버튼의 닫힘 시간](docs/designs/image-annotation-canvas-2cb1ec/plan.md#바깥-입력과-x-버튼의-닫힘-시간)은 포인터 해제부터 측정해 `click` 전달 전 대기를 포함한다. 로컬 Chromium과 WebKit의 필터에서는 첫 관찰 프레임에 시트가 제거됐으며 실기기의 체감 차이는 추가 재현이 필요하다.
 
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
 
