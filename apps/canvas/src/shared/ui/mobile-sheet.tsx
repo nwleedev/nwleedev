@@ -14,6 +14,7 @@ import "./mobile-sheet.css"
 
 const initialSnap = ["var(--sheet-initial-height)"]
 const initialScroll = { behavior: "instant", block: "start", inline: "nearest", container: "nearest" } as const
+const openingDuration = 64
 const overlayStyle = { pointerEvents: "none" } as const
 const InstantDismissContext = createContext<(() => void) | undefined>(undefined)
 const ExpansionContext = createContext(false)
@@ -29,9 +30,69 @@ type MobileSheetProps = {
 
 type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
 type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
+type FocusObservation = Subscription & { reveal: () => void }
 
 function atSnap(marker: HTMLElement) {
   return Math.abs(marker.getBoundingClientRect().top - window.innerHeight) <= 1
+}
+
+function animateOpening(
+  scroller: HTMLElement, surface: HTMLElement, marker: HTMLElement, onSettled: () => void,
+): Subscription | undefined {
+  const edge = window.innerHeight
+  const current = scroller.scrollTop
+  const to = current + (marker.getBoundingClientRect().top - edge)
+  const distanceToVisibleEdge = surface.getBoundingClientRect().top - (edge - 1)
+  const from = current + Math.max(1, distanceToVisibleEdge)
+
+  if (from >= to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    marker.scrollIntoView(initialScroll)
+    onSettled()
+    return
+  }
+
+  const snap = scroller.style.scrollSnapType
+  let frame = 0
+  let running = true
+
+  function unsubscribe() {
+    if (!running) return
+    running = false
+    cancelAnimationFrame(frame)
+    if (scroller.style.scrollSnapType === "none") scroller.style.scrollSnapType = snap
+    surface.removeEventListener("touchmove", unsubscribe)
+    window.removeEventListener("resize", finish)
+  }
+
+  function finish() {
+    unsubscribe()
+    marker.scrollIntoView(initialScroll)
+    onSettled()
+  }
+
+  // 스냅을 유지하면 브라우저가 각 중간 위치를 기본 높이로 보정한다.
+  scroller.style.scrollSnapType = "none"
+  scroller.scrollTo({ top: from, behavior: "instant" })
+  surface.addEventListener("touchmove", unsubscribe, { passive: true })
+  window.addEventListener("resize", finish, { passive: true })
+  const started = performance.now()
+
+  function move(now: number) {
+    const progress = Math.max(0, (now - started) / openingDuration)
+    if (progress >= 1) {
+      finish()
+      return
+    }
+
+    const easing = 3 - (2 * progress)
+    const eased = (progress * progress) * easing
+    const top = from + ((to - from) * eased)
+    scroller.scrollTo({ top, behavior: "instant" })
+    frame = requestAnimationFrame(move)
+  }
+
+  frame = requestAnimationFrame(move)
+  return { unsubscribe }
 }
 
 export function useMobileSheetDismiss() {
@@ -42,7 +103,7 @@ export function useMobileSheetExpanded() {
   return useContext(ExpansionContext)
 }
 
-function observeFocus(sheet: HTMLDivElement): Subscription | undefined {
+function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
   const viewport = sheet.ownerDocument.defaultView?.visualViewport
   if (!viewport) return
 
@@ -74,6 +135,7 @@ function observeFocus(sheet: HTMLDivElement): Subscription | undefined {
   sheet.addEventListener("focusin", scheduleReveal)
   viewport.addEventListener("resize", scheduleReveal, { passive: true })
   return {
+    reveal: scheduleReveal,
     unsubscribe() {
       cancelAnimationFrame(frame)
       sheet.removeEventListener("focusin", scheduleReveal)
@@ -96,6 +158,8 @@ export function MobileSheet({
   const anchor = useRef<HTMLSpanElement>(null)
   const expandedAnchor = useRef<HTMLSpanElement>(null)
   const entered = useRef(false)
+  const opening = useRef<Subscription>(null)
+  const focusObservation = useRef<FocusObservation | undefined>(undefined)
   const touch = useRef<SheetTouch>(null)
   const recovering = useRef<SnapRecovery>(null)
   const recoveryFrame = useRef(0)
@@ -121,6 +185,8 @@ export function MobileSheet({
 
   useLayoutEffect(() => {
     if (open) return
+    opening.current?.unsubscribe()
+    opening.current = null
     const active = sheet.current?.ownerDocument.activeElement
     const dialog = active?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && sheet.current?.contains(dialog) && active?.matches(":focus-visible")) {
@@ -134,6 +200,8 @@ export function MobileSheet({
     wasLocked.current = locked
     if (!changed || !open || touch.current) return
 
+    opening.current?.unsubscribe()
+    opening.current = null
     const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
     if (marker && !atSnap(marker)) marker.scrollIntoView(initialScroll)
   }, [locked, open])
@@ -164,6 +232,8 @@ export function MobileSheet({
     setMounted(true)
     return () => {
       element.removeEventListener("scrollend", settleRecovery, true)
+      opening.current?.unsubscribe()
+      opening.current = null
       touch.current = null
       recovering.current = null
       cancelAnimationFrame(recoveryFrame.current)
@@ -175,9 +245,11 @@ export function MobileSheet({
     if (!element) return
     sheet.current = element
     const focus = observeFocus(element)
+    focusObservation.current = focus
     const drag = observeSheetDragViewport(element)
     return () => {
       sheet.current = null
+      focusObservation.current = undefined
       focus?.unsubscribe()
       drag?.unsubscribe()
     }
@@ -236,7 +308,8 @@ export function MobileSheet({
 
   function settleOpening(event: UIEvent<HTMLDivElement>) {
     const target = event.target
-    if (!(target instanceof Node) || !open || sheet.current?.contains(target)) return
+    const surface = sheet.current
+    if (!(target instanceof HTMLElement) || !surface || !open || surface.contains(target)) return
     if (recovering.current) {
       restoreSnap()
       return
@@ -244,7 +317,7 @@ export function MobileSheet({
     if (entered.current || touch.current || !anchor.current) return
     if (!event.currentTarget.hasAttribute("data-entering")) return
     entered.current = true
-    anchor.current.scrollIntoView(initialScroll)
+    opening.current = animateOpening(target, surface, anchor.current, () => focusObservation.current?.reveal()) ?? null
   }
 
   if (!open && immediate) return null

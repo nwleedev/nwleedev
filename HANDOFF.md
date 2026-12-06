@@ -513,6 +513,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 모바일 이미지 속성, 이미지 내보내기, 프로젝트 필터와 ZIP 불러오기는 React Aria 기반 [`MobileSheet`](apps/canvas/src/shared/ui/mobile-sheet.tsx)를 사용한다. 펼친 시트 위에는 여백이 남으며 아래로 스와이프하면 시트가 화면 아래로 이동한다. X와 바깥 탭은 시트와 오버레이를 즉시 제거한다. ZIP 저장 중에는 스냅 위치 변경을 허용하고 닫기와 중복 저장을 차단한다. [React Aria Sheet 재도입](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-재도입)에 화면별 검증 및 운영 빌드 계측 결과가 있다.
 
+활성화와 재활성화에서 시트 전체가 화면 하단부터 기본 높이까지 이동한다. [첫 열림 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-첫-열림-전환)에 첫 표시와 기본 높이 도달의 비교 기준, 화면 대조 결과와 포커스 회귀 검증을 기록했다.
+
 실제 Android Brave와 iOS Safari에서의 주소창 이동 및 화면 키보드 검증은 [재도입 후속 백로그](docs/designs/image-annotation-canvas-2cb1ec/plan.md#재도입-후속-백로그)에 남아 있다. React Aria를 갱신할 때에는 연속 스와이프와 ZIP 저장 전후의 스냅 위치를 다시 확인한다.
 
 [위쪽 드래그 중 시트 하단 유지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#위쪽-드래그-중-시트-하단-유지)에 캔버스가 드러난 원인과 수정 전후의 픽셀 검증 결과가 있다. 재검증할 때는 전체 높이에서 위로 드래그하는 동안 화면 하단을 캡처한다. 변경 전 캔버스가 드러날 때도 시트 하단의 DOM 좌표는 유지됐다.

@@ -190,14 +190,16 @@ async function panWithTouch(
 async function stableTouchPoint(target: Locator) {
   const page = target.page()
   const control = await target.elementHandle()
-  await control.waitForElementState("stable")
-  const point = await page.waitForFunction((element) => {
+  const exposedCenter = (element: Element) => {
     const bounds = element.getBoundingClientRect()
     const x = bounds.x + bounds.width / 2
     const y = bounds.y + bounds.height / 2
     const hit = document.elementFromPoint(x, y)
     return hit && element.contains(hit) && { x, y }
-  }, control)
+  }
+  await page.waitForFunction(exposedCenter, control)
+  await control.waitForElementState("stable")
+  const point = await page.waitForFunction(exposedCenter, control)
   const hit = await point.jsonValue()
   assert.ok(hit)
   return hit
@@ -392,10 +394,9 @@ test("모바일에서 배치 비율을 끄는 동안 입력란과 현재 치수�
   const panel = await openSizePanel(page, true)
   const slider = panel.getByRole("slider", { name: "배치 비율" })
   const track = panel.locator(".editor-image-width .percent-track")
-  await track.scrollIntoViewIfNeeded()
+  const { y } = await stableTouchPoint(track)
   const bounds = await track.boundingBox()
   assert.ok(bounds)
-  const y = bounds.y + bounds.height / 2
   const touch = await context.newCDPSession(page)
   try {
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart",

@@ -260,7 +260,9 @@ async function chooseSort(page: Page, name: string) {
   const trigger = page.getByRole("button", { name: "필터", exact: true })
   await trigger.click()
   const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
-  await filter.getByRole("button", { name: /정렬/ }).click()
+  const sort = filter.getByRole("button", { name: /정렬/ })
+  await expectFullyExposed(sort)
+  await sort.click()
   await page.getByRole("option", { name, exact: true }).click()
   await filter.getByRole("button", { name: "확인", exact: true }).click()
   await filter.waitFor({ state: "hidden" })
@@ -623,12 +625,14 @@ test("project filters sort both layouts, apply name searches, and preserve missi
     const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
     const search = filter.getByRole("searchbox", { name: "프로젝트 이름", exact: true })
     await trigger.click()
+    await expectFullyExposed(search)
     await search.fill("  토리 ")
     await filter.getByRole("button", { name: "확인", exact: true }).click()
     await filter.waitFor({ state: "hidden" })
     await expectCardTitles(page, ["도토리 수정"])
 
     await trigger.click()
+    await expectFullyExposed(search)
     await search.fill("검색 결과 없음")
     await filter.getByRole("button", { name: "확인", exact: true }).click()
     await page.getByText("검색 조건과 일치하는 프로젝트가 없습니다.", { exact: true }).waitFor()
@@ -718,6 +722,7 @@ for (const layout of [
 
 async function expandSheetFrom(target: Locator, heading: Locator, duringSwipe?: () => Promise<void>) {
   const page = target.page()
+  await expectFullyExposed(heading)
   const control = await target.elementHandle()
   await control.waitForElementState("stable")
   const start = await page.waitForFunction(({ control, title }) => {
@@ -1031,8 +1036,8 @@ function isFullyExposed(element: Element) {
 
 async function expectFullyExposed(target: Locator) {
   const control = await target.elementHandle()
-  await control.waitForElementState("stable")
   await target.page().waitForFunction(isFullyExposed, control)
+  await control.waitForElementState("stable")
 }
 
 test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필터 확인과 ZIP 취소를 실행한다", async (t) => {
@@ -1847,7 +1852,9 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     const dialog = page.getByRole("dialog", { name: "프로젝트 불러오기" })
     await dialog.getByText(archive.name, { exact: true }).waitFor()
     await dialog.getByRole("img", { name: "프로젝트 캔버스 미리보기" }).waitFor()
-    await dialog.getByRole("button", { name: "불러오기", exact: true }).click()
+    const confirm = dialog.getByRole("button", { name: "불러오기", exact: true })
+    await expectFullyExposed(confirm)
+    await confirm.click()
     await page.waitForURL("**/projects/*")
     const importedId = new URL(page.url()).pathname.split("/").at(-1) ?? ""
     assert.notEqual(importedId, firstId)
