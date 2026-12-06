@@ -1303,8 +1303,8 @@
     z-index: 6;
   }
 
-  .editor-inspector-sheet[data-expanded] {
-    --inspector-focus-height: 100dvh;
+  .editor-inspector-sheet[data-expanded] .editor-inspector-viewport {
+    --inspector-focus-height: var(--sheet-expanded-height, 100dvh);
   }
 
   @media (orientation: portrait) {
@@ -1323,13 +1323,24 @@
 
   .editor-inspector-viewport {
     /* 화면 하단이 가려지면 현재 스냅 높이를 기준으로 포커스 영역을 제한한다. */
-    --inspector-viewport-limit: calc(100dvh - sign(max(0px, var(--sheet-scroll-padding-y)))
-      * (100dvh - var(--inspector-focus-height)));
+    --inspector-sheet-height: var(--sheet-expanded-height, 100dvh);
+    --inspector-viewport-limit: calc(var(--inspector-sheet-height) - sign(max(0px, var(--sheet-scroll-padding-y)))
+      * (var(--inspector-sheet-height) - var(--inspector-focus-height)));
     position: relative;
     inset-block-start: calc(-1 * var(--space-2));
     container: inspector-viewport / size;
     block-size: max(0px, calc(var(--inspector-viewport-limit) - var(--sheet-scroll-padding-y)
       - max(var(--space-2), env(safe-area-inset-bottom))));
+  }
+
+  .editor-inspector-viewport:has(:focus-visible) {
+    --inspector-viewport-limit: var(--inspector-focus-height);
+  }
+
+  @media (max-height: 22rem) {
+    .editor-inspector-viewport {
+      --inspector-viewport-limit: var(--inspector-focus-height);
+    }
   }
 
   .editor-inspector-viewport > .editor-inspector-tabs {
@@ -1503,8 +1514,8 @@
       --inspector-landscape-width: min(22.5rem, 55vw);
     }
 
-    .editor-inspector-sheet .mobile-sheet-stage {
-      inset-inline-start: auto;
+    .editor-inspector-sheet .aria-mobile-sheet {
+      align-self: flex-end;
       inline-size: var(--inspector-landscape-width);
     }
 

@@ -1,12 +1,12 @@
 import { Trash2, X } from "lucide-react"
 import { Activity, memo, useCallback, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode, type RefObject } from "react"
-import { Dialog } from "react-aria-components/Dialog"
+import { SheetContent } from "react-aria-components/Sheet"
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "react-aria-components/Tabs"
 
 import type { Asset } from "@/entities/project"
 import { ImageOpacity, ImageSize, MemoAttachment, MemoBackgroundLayout } from "@/features/edit-project"
 import { revealActiveControl } from "@/shared/input"
-import { IconButton, ImageThumbnail, MobileSheet } from "@/shared/ui"
+import { AriaMobileSheet, IconButton, ImageThumbnail, useAriaMobileSheetDismiss } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -100,13 +100,13 @@ export function Inspector({ mobile, open, close, panelRef, onMobilePresenceChang
 
   if (mobile) {
     return (
-      <MobileSheet className="editor-inspector-sheet"
+      <AriaMobileSheet className="editor-inspector-sheet"
         isOpen={open} onOpenChange={(nextOpen) => { if (!nextOpen) close() }} onExitComplete={onExitComplete}>
-        <Dialog ref={bindPanel} id="editor-inspector" className="editor-inspector"
+        <SheetContent ref={bindPanel} id="editor-inspector" className="editor-inspector"
           aria-label="이미지 속성" data-mobile="true">
           <div className="editor-inspector-viewport">{settings}</div>
-        </Dialog>
-      </MobileSheet>
+        </SheetContent>
+      </AriaMobileSheet>
     )
   }
 
@@ -120,10 +120,11 @@ export function Inspector({ mobile, open, close, panelRef, onMobilePresenceChang
 
 function InspectorHeading({ close, mobile }: InspectorHeadingProps) {
   const { original } = useSelectedObject()
+  const dismiss = useAriaMobileSheetDismiss() ?? close
   return <header className="panel-heading editor-inspector-heading">
     {original && <SelectionSummary key={original.id} asset={original} />}
     <div className="editor-inspector-actions">
-      <IconButton autoFocus={mobile} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={close}>
+      <IconButton autoFocus={mobile} className="editor-inspector-close" aria-label="이미지 속성 닫기" onPress={dismiss}>
         <X aria-hidden="true" />
       </IconButton>
     </div>

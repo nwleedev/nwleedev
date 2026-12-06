@@ -804,27 +804,8 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.equal(await panel.getByRole("button", { name: /속성 시트 (전체 화면으로 펼치기|접기)/ }).count(), 0)
   const compactPanel = await panel.boundingBox()
   assert.ok(compactPanel && filesPoint.y < compactPanel.y)
-  const closing = await page.evaluateHandle(({ title, button, point }) => {
-    let blockedWhileMoving = false
-    window.addEventListener("click", () => {
-      const top = title.getBoundingClientRect().top
-      function sample() {
-        if (!title.isConnected) return
-        const y = title.getBoundingClientRect().top
-        if (y > top && y < window.innerHeight) {
-          blockedWhileMoving = !button.contains(document.elementFromPoint(point.x, point.y))
-        }
-        if (!blockedWhileMoving) requestAnimationFrame(sample)
-      }
-      requestAnimationFrame(sample)
-    }, { capture: true, once: true })
-    return () => blockedWhileMoving
-  }, { title: await heading.elementHandle(), button: filesButton, point: filesPoint })
   await page.touchscreen.tap(filesPoint.x, filesPoint.y)
   await panel.waitFor({ state: "hidden" })
-  assert.equal(await closing.evaluate((read) => read()), true,
-    "속성 시트가 내려가는 동안 파일 메뉴를 조작할 수 없어야 한다")
-  await closing.dispose()
   assert.equal(await page.getByRole("menu").count(), 0)
   await trigger.and(focus).waitFor()
 
@@ -833,10 +814,7 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   await filesButton.evaluate((element) => element.focus({ preventScroll: true }))
   await close.and(focus).waitFor()
 
-  for (const key of ["Shift+Tab", "Tab", "Tab"]) {
-    await page.keyboard.press(key)
-    assert.equal(await panel.locator(":focus").count(), 1)
-  }
+  const beforeBackgroundGestures = await stableTouchPoint(close)
 
   const canvasX = stageBox.x + 20
   const canvasY = (stageBox.y + compactHeading.y) / 2
@@ -857,7 +835,15 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.deepEqual(await imageBounds(page, color), bounds)
   assert.equal(await panel.isVisible(), true)
 
-  await close.tap()
+  const afterBackgroundGestures = await stableTouchPoint(close)
+  assert.deepEqual(afterBackgroundGestures, beforeBackgroundGestures)
+
+  for (const key of ["Shift+Tab", "Tab", "Tab"]) {
+    await page.keyboard.press(key)
+    assert.equal(await panel.locator(":focus").count(), 1)
+  }
+  const closePoint = await stableTouchPoint(close)
+  await page.touchscreen.tap(closePoint.x, closePoint.y)
   await panel.waitFor({ state: "hidden" })
   await trigger.and(focus).waitFor()
   assert.equal(await trigger.getAttribute("aria-expanded"), "false")
@@ -897,51 +883,67 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.equal(await memo.inputValue(), "모바일 메모")
 })
 
-test("일반 모션에서 이미지 속성을 X로 닫는 동안 편집 도구를 숨기고 종료 후 진입 버튼에 초점을 돌린다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
-  await page.emulateMedia({ reducedMotion: "no-preference" })
-  const color: Color = [145, 65, 185]
-  await upload(page, [{ name: "mobile.png", color }])
-  const bounds = await fitImage(page, color)
-  await page.touchscreen.tap(center(bounds).x, center(bounds).y)
+for (const { input, outside } of [
+  { input: "X 버튼", outside: false },
+  { input: "시트 바깥", outside: true },
+]) {
+  test(`일반 모션에서 ${input}을 탭하면 이미지 속성과 오버레이가 첫 프레임에 사라진다`, async (t) => {
+    const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const color: Color = [145, 65, 185]
+    await upload(page, [{ name: "mobile.png", color }])
+    const bounds = await fitImage(page, color)
+    const image = center(bounds)
+    await page.touchscreen.tap(image.x, image.y)
 
-  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
-  const fit = page.getByRole("button", { name: "전체 보기", exact: true })
-  await trigger.tap()
-  const panel = inspectorPanel(page, true)
-  const title = panel.getByRole("heading", { name: "mobile.png", exact: true })
-  const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
-  await title.waitFor({ state: "visible" })
-  await (await title.elementHandle()).waitForElementState("stable")
-  assert.equal(await fit.isVisible(), false)
+    const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+    const fit = page.getByRole("button", { name: "전체 보기", exact: true })
+    const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
+    const filesPoint = await stableTouchPoint(files)
+    const filesButton = await files.elementHandle()
 
-  const exit = await page.evaluateHandle(({ title, close }) => {
-    const initialTop = title.getBoundingClientRect().top
-    let movingFrames = 0
-    let exposedWhileExiting = false
-    const sample = () => {
-      if (!title.isConnected || title.getClientRects().length === 0) return
-      const bounds = title.getBoundingClientRect()
-      if (bounds.top > initialTop + 1 && bounds.top < innerHeight) {
-        movingFrames++
-        const tool = document.querySelector('button[aria-label="전체 보기"]')
-        if (tool && tool.getClientRects().length > 0) exposedWhileExiting = true
+    await trigger.tap()
+    const panel = inspectorPanel(page, true)
+    const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
+    const point = outside ? filesPoint : await stableTouchPoint(close)
+    const sheet = await panel.elementHandle()
+    await sheet.waitForElementState("stable")
+    assert.equal(await fit.isVisible(), false)
+
+    const observation = await page.evaluateHandle(({ sheet, files, point }) => {
+      const blocker = document.elementFromPoint(point.x, point.y)
+      if (!blocker || sheet.contains(blocker) || files.contains(blocker)) {
+        throw new Error("파일 메뉴 위치를 오버레이가 가려야 한다")
       }
-      requestAnimationFrame(sample)
-    }
-    close.addEventListener("click", () => requestAnimationFrame(sample), { capture: true, once: true })
-    return () => ({ movingFrames, exposedWhileExiting })
-  }, { title: await title.elementHandle(), close: await close.elementHandle() })
+      const state: {
+        firstFrame: { sheetRemoved: boolean; backdropRemoved: boolean; filesReachable: boolean } | null
+      } = { firstFrame: null }
+      window.addEventListener("click", () => requestAnimationFrame(() => {
+        state.firstFrame = {
+          sheetRemoved: !sheet.isConnected,
+          backdropRemoved: !blocker.isConnected,
+          filesReachable: files.contains(document.elementFromPoint(point.x, point.y)),
+        }
+      }), { capture: true, once: true })
+      return state
+    }, { sheet, files: filesButton, point: filesPoint })
 
-  await close.tap()
-  await panel.waitFor({ state: "hidden" })
-  const observed = await exit.evaluate((read) => read())
-  await exit.dispose()
-  assert.ok(observed.movingFrames > 0, "시트 제목이 화면에서 아래로 이동해야 한다")
-  assert.equal(observed.exposedWhileExiting, false, "시트 표시 중에는 전체 보기 도구를 숨겨야 한다")
-  await trigger.and(page.locator(":focus")).waitFor()
-  assert.equal(await fit.isVisible(), true)
-})
+    await page.touchscreen.tap(point.x, point.y)
+    const firstFrame = await page.waitForFunction((state) => state.firstFrame, observation)
+    assert.deepEqual(await firstFrame.jsonValue(), {
+      sheetRemoved: true,
+      backdropRemoved: true,
+      filesReachable: true,
+    })
+    await firstFrame.dispose()
+    await observation.dispose()
+
+    await trigger.and(page.locator(":focus")).waitFor()
+    await fit.waitFor()
+    assert.equal(await page.getByRole("menu", { name: "파일 메뉴", exact: true }).count(), 0)
+    assert.deepEqual(await imageBounds(page, color), bounds)
+  })
+}
 
 test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란에서 위로 스와이프하면 설정이 더 표시된다", async (t) => {
   const { page } = await openEditor(t, { width: 390, height: 844 }, true)
@@ -1013,6 +1015,24 @@ test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불�
     })
     assert.equal(receivesTouch, true, "드러난 불투명도 입력란이 터치 대상이어야 한다")
   })
+})
+
+test("모바일 이미지 속성을 펼치면 위로 배경이 드러나고 핸들을 탭해도 높이를 유지한다", async (t) => {
+  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  const panel = await openSizePanel(page, true)
+  const heading = panel.getByRole("heading", { name: "square.png", exact: true })
+  const grip = panel.locator("..").locator(".mobile-sheet-grip")
+  const surface = grip.locator("..")
+  await expandInspectorFrom(heading, panel)
+
+  const expanded = await surface.boundingBox()
+  const handle = await grip.boundingBox()
+  assert.ok(expanded && handle)
+  await page.touchscreen.tap(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await paintedFrame(page)
+  await (await surface.elementHandle()).waitForElementState("stable")
+  assert.deepEqual(await surface.boundingBox(), expanded)
+  assert.ok(expanded.y > 0, "펼친 시트 위에 배경이 드러나야 한다")
 })
 
 async function sheetEdgePixels(page: Page, gripY: number) {
@@ -1333,7 +1353,8 @@ test("모바일 이미지 속성에서 화면 키보드가 치수를 가리지 �
     const restored = center(await fitImage(page, color))
     await page.touchscreen.tap(restored.x, restored.y)
     await trigger.tap()
-    await imageTab.tap()
+    const imageTabPoint = await stableTouchPoint(imageTab)
+    await page.touchscreen.tap(imageTabPoint.x, imageTabPoint.y)
     assert.equal(await width.inputValue(), String(nextWidth))
     assert.equal(await height.inputValue(), String(nextHeight))
     await memoTab.tap()

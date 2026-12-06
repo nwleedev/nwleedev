@@ -1,0 +1,55 @@
+.aria-mobile-sheet-backdrop {
+  background: var(--sheet-backdrop, transparent);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.aria-mobile-sheet {
+  --sheet-grip-row: var(--sheet-handle-size, 25px);
+  --sheet-grip-thickness: 3px;
+  --sheet-top-clearance: max(2rem, env(safe-area-inset-top));
+  --sheet-expanded-height: calc(100dvh - var(--sheet-top-clearance));
+  box-sizing: content-box;
+  inline-size: 100%;
+  block-size: calc(var(--sheet-expanded-height) - var(--space-2));
+  padding-block-start: var(--space-2);
+  border-start-start-radius: var(--sheet-radius, 15px);
+  border-start-end-radius: var(--sheet-radius, 15px);
+  overflow: clip;
+  pointer-events: auto;
+  background: var(--sheet-surface, var(--surface));
+  box-shadow: var(--sheet-shadow, none);
+}
+
+.aria-mobile-sheet-anchor {
+  position: absolute;
+  inset-block-start: var(--sheet-resting-height);
+  inset-inline-start: 0;
+  scroll-margin-block-start: 100dvh;
+  pointer-events: none;
+}
+
+.aria-mobile-sheet-grip {
+  position: absolute;
+  inset-block-start: calc((var(--sheet-grip-row) - var(--sheet-grip-thickness)) / 2);
+  inset-inline: 0;
+  inline-size: 31px;
+  block-size: var(--sheet-grip-thickness);
+  margin-inline: auto;
+  border-radius: var(--control-radius);
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.aria-mobile-sheet > [role="dialog"] {
+  box-sizing: border-box;
+  padding-block-start: calc(var(--sheet-grip-row) - var(--space-2));
+  padding-block-end: var(--sheet-scroll-padding-y);
+  scroll-padding-block-end: var(--sheet-scroll-padding-y);
+  overflow: hidden;
+  outline: none;
+}
+
+.aria-mobile-sheet[data-expanded] > [role="dialog"] {
+  overflow-y: auto;
+}
