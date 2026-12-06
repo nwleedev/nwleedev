@@ -2,15 +2,12 @@ import { createBrowserRouter, data, isRouteErrorResponse, Outlet, redirect, useA
 
 import { EditorPage } from "@/pages/editor"
 import { ProjectsError, ProjectsLoading, ProjectsPage, ProjectsPending } from "@/pages/projects"
-import { Editor, EditorLoadError } from "@/widgets/editor-canvas"
+import { EditorLoadError } from "@/widgets/editor-canvas"
 import { ProjectCatalogResults } from "@/widgets/project-preview"
 
-import { ArchiveDownloadProvider, ArchiveImportProvider } from "../composition/archive/archive-providers"
-import { SelectionSampleProvider } from "../composition/editor/selection-sample-provider"
+import { ArchiveImportProvider } from "../composition/archive/archive-import-provider"
 import { ProjectPreviewProvider } from "../composition/export/project-preview-provider"
-import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { projects } from "../composition/storage/browser-projects"
-import { ProjectEditorProvider } from "../composition/storage/project-editor-provider"
 import { useProjectRevalidation } from "./use-project-revalidation"
 
 async function readEditorDocument(id: string | undefined) {
@@ -59,28 +56,6 @@ function ProjectListRoute() {
   )
 }
 
-function ProjectRoute() {
-  const document = useLoaderData() as Awaited<ReturnType<typeof readEditorDocument>>
-  const { id } = document.project
-  useProjectRevalidation(projects.subscribe, ({ projectId, revision }) =>
-    projectId === id && revision > document.project.revision,
-  )
-
-  return (
-    <ImageExportProvider>
-      <ArchiveDownloadProvider projectId={id}>
-        <ProjectEditorProvider key={id} projectId={id}>
-          <EditorPage>
-            <SelectionSampleProvider>
-              <Editor document={document} />
-            </SelectionSampleProvider>
-          </EditorPage>
-        </ProjectEditorProvider>
-      </ArchiveDownloadProvider>
-    </ImageExportProvider>
-  )
-}
-
 function ProjectRouteError() {
   const error: unknown = useRouteError()
   const missing = isRouteErrorResponse(error) && error.status === 404
@@ -114,7 +89,7 @@ export const router = createBrowserRouter([
       {
         path: "projects/:id",
         loader: ({ params }) => readEditorDocument(params.id),
-        Component: ProjectRoute,
+        lazy: () => import("./project"),
       },
     ],
   },

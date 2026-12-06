@@ -5,7 +5,6 @@ import type { RenderedThumbnail } from "@/features/export-image"
 import { ReadPreviewContext } from "@/widgets/project-preview/composition"
 
 import { projects } from "../storage/browser-projects"
-import { refreshProjectThumbnail } from "./render-project-thumbnail"
 
 const previewCacheBudget = 8 * 1024 * 1024
 
@@ -22,6 +21,7 @@ function createPreviewReader() {
     const saved = await projects.readDocument(id)
     if (!saved) throw new Error("Project unavailable")
     const candidate = previous ?? previews.get(id)
+    const { refreshProjectThumbnail } = await import("./render-project-thumbnail")
     const thumbnail = await refreshProjectThumbnail(saved, size, signal, candidate)
     signal.throwIfAborted()
 

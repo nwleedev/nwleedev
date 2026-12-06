@@ -3,15 +3,14 @@ import { useNavigate } from "react-router"
 
 import type { ProjectDocument } from "@/entities/project"
 import {
-  ArchiveLimitExceeded, checkOriginalCount, PrepareArchiveContext, PreviewArchiveContext, ReadArchiveContext, RestoreArchiveContext,
+  ArchiveLimitExceeded, PreviewArchiveContext, ReadArchiveContext, RestoreArchiveContext,
 } from "@/features/project-archive/composition"
 
-import { renderProjectThumbnail } from "../export/render-project-thumbnail"
 import { projects } from "../storage/browser-projects"
-import { prepareArchive } from "./prepare-archive"
-import { readProjectArchive, UnsupportedArchiveVersion } from "./read-project"
 
 async function readArchive(file: File, signal: AbortSignal) {
+  const { readProjectArchive, UnsupportedArchiveVersion } = await import("./read-project")
+  signal.throwIfAborted()
   try {
     return { project: await readProjectArchive(file, signal) }
   } catch (error) {
@@ -19,6 +18,11 @@ async function readArchive(file: File, signal: AbortSignal) {
     if (error instanceof ArchiveLimitExceeded) return { issue: error.limit }
     throw error
   }
+}
+
+async function previewArchive(project: ProjectDocument, signal: AbortSignal) {
+  const { renderProjectThumbnail } = await import("../export/render-project-thumbnail")
+  return renderProjectThumbnail(project, signal)
 }
 
 export function ArchiveImportProvider({ children }: PropsWithChildren) {
@@ -30,22 +34,9 @@ export function ArchiveImportProvider({ children }: PropsWithChildren) {
 
   return (
     <ReadArchiveContext value={readArchive}>
-      <PreviewArchiveContext value={renderProjectThumbnail}>
+      <PreviewArchiveContext value={previewArchive}>
         <RestoreArchiveContext value={restore}>{children}</RestoreArchiveContext>
       </PreviewArchiveContext>
     </ReadArchiveContext>
   )
-}
-
-type ArchiveDownloadProviderProps = { projectId: string }
-
-export function ArchiveDownloadProvider({ children, projectId }: PropsWithChildren<ArchiveDownloadProviderProps>) {
-  const prepare = useCallback(async () => {
-    const document = await projects.readDocument(projectId)
-    if (!document) throw new Error("Project not found")
-    checkOriginalCount(document.assets.length)
-    return { blob: await prepareArchive(document), title: document.project.title }
-  }, [projectId])
-
-  return <PrepareArchiveContext value={prepare}>{children}</PrepareArchiveContext>
 }
