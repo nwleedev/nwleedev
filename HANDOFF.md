@@ -517,7 +517,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [이미지 파일로 저장](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)과 [모바일 내보내기 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-내보내기-ui)에 파일 생성 및 표시 기준이 있다. 시안에 남아 있는 용량 표시와 기본 높이에서 비활성 조작의 색상은 최신 요구사항을 따른다. [내보내기와 토스트, 모바일 시트 표시 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기와-토스트-모바일-시트-표시-갱신)에 절차별 완료 상태와 브라우저 검증 결과를 기록했다.
 
-[`ToastProvider`](apps/canvas/src/shared/ui/toast.tsx)는 편집기와 프로젝트 목록에 화면별 인스턴스를 제공한다. 기능에서는 `useToast()`로 `showToast(message, kind?)` 명령을 얻는다. `placement="canvas"`는 모바일 도구 모음 위와 데스크톱 파일 조작 왼쪽에 배치하며, 기본 배치는 목록의 오른쪽 하단에 표시한다. 편집용 ZIP 요청, 이미지 추가 결과별 오류와 프로젝트 생성 오류가 이 인터페이스를 사용한다.
+[`ToastProvider`](apps/canvas/src/shared/ui/toast.tsx)는 편집기와 프로젝트 목록에 화면별 인스턴스를 제공한다. 기능에서는 `useToast()`로 `showToast(message, kind?)` 명령을 얻는다. `placement="canvas"`는 모바일 도구 모음 위에서 화면 가운데에 맞추고, 데스크톱 파일 도구 모음 아래에서 오른쪽 끝을 맞춘다. 기본 배치는 목록의 오른쪽 하단에 표시한다. 편집용 ZIP 요청, 이미지 추가 결과별 오류와 프로젝트 생성 오류가 이 인터페이스를 사용한다.
 
 독립 HTML 시안에서 토스트의 기본 위치를 기준으로 모바일은 높이의 50% 이상 상하로, 데스크톱은 너비의 50% 이상 좌우로 이동한 뒤 손을 떼면 닫힌다. 두 시안 모두 드래그와 닫힘 전환 중 같은 기준 위치에서 이동 방향에 해당하는 토스트 치수의 80%까지만 이동한다. 자동 닫힘과 X 버튼은 표시 위치에서 페이드아웃하고, 스와이프는 이동 방향을 따라 페이드아웃한다. Chromium 터치 에뮬레이션으로 스와이프 거리별 불투명도, 토스트와 겹치는 도구 모음의 입력 차단, 취소 시 복귀, 패널이 열려 있을 때의 가림과 4초 만료를 확인했다. 프로젝트 목록의 생성 오류 알림도 4초 동안 최신 알림 하나를 표시한다.
 

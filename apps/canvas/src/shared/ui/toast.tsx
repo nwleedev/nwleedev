@@ -78,6 +78,7 @@ const ToastContext = createContext<ToastCommand | null>(null)
 function observeToastAnchor(anchor: HTMLElement, listener: () => void) {
   const observer = new ResizeObserver(listener)
   observer.observe(anchor)
+  if (anchor.parentElement) observer.observe(anchor.parentElement)
   window.addEventListener("resize", listener)
   window.visualViewport?.addEventListener("resize", listener)
   window.visualViewport?.addEventListener("scroll", listener)
@@ -180,8 +181,8 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
 
     function updatePosition() {
       const bounds = anchorElement.getBoundingClientRect()
-      container.style.setProperty("--shared-toast-top", `${bounds.top}px`)
-      container.style.setProperty("--shared-toast-end", `${window.innerWidth - bounds.left + 8}px`)
+      container.style.setProperty("--shared-toast-anchor-bottom", `${bounds.bottom}px`)
+      container.style.setProperty("--shared-toast-end", `${container.clientWidth - bounds.right}px`)
     }
 
     updatePosition()
@@ -189,7 +190,7 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
 
     return () => {
       observation.unsubscribe()
-      container.style.removeProperty("--shared-toast-top")
+      container.style.removeProperty("--shared-toast-anchor-bottom")
       container.style.removeProperty("--shared-toast-end")
     }
   }, [anchor, mobile, placement])

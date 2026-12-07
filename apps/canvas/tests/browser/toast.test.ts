@@ -42,13 +42,31 @@ async function canFocusControl(control: Locator) {
   })
 }
 
+async function toastBounds(message: Locator, close: Locator) {
+  return close.evaluate((button, content) => {
+    let card = button.parentElement
+    while (card && !card.contains(content)) card = card.parentElement
+    if (!card) throw new Error("The message and close action are missing their shared toast.")
+    const { top, right, bottom, left } = card.getBoundingClientRect()
+    return { top, right, bottom, left }
+  }, await message.elementHandle())
+}
+
 test("ZIP 다운로드 후 알림을 클릭과 키보드로 닫아도 파일을 저장할 수 있다", async (t) => {
   const page = await openEditor(t)
   const toast = page.getByRole("status").filter({ hasText: downloadNotice })
   const close = page.getByRole("button", { name: "알림 닫기", exact: true })
+  const toolbar = page.getByRole("group", { name: "파일 작업", exact: true })
+  const toolbarBefore = await toolbar.boundingBox()
+  assert.ok(toolbarBefore)
 
   await saveArchive(page)
   await toast.waitFor({ state: "visible" })
+  await (await toast.elementHandle()).waitForElementState("stable")
+  const firstPosition = await toastBounds(toast, close)
+  assert.deepEqual(await toolbar.boundingBox(), toolbarBefore)
+  assert.ok(firstPosition.top > toolbarBefore.y + toolbarBefore.height)
+  assert.ok(Math.abs(firstPosition.right - (toolbarBefore.x + toolbarBefore.width)) <= 1)
   assert.equal(await toast.count(), 1)
   await close.click()
   await toast.waitFor({ state: "hidden" })
@@ -130,6 +148,12 @@ test("모바일에서 ZIP 알림의 터치를 취소하면 복귀하고 위아�
   await saveArchive(page, true)
   const first = await toast.elementHandle()
   await first.waitForElementState("stable")
+  const card = await toastBounds(toast, close)
+  const upload = await addImage.boundingBox()
+  const viewport = page.viewportSize()
+  assert.ok(upload && viewport)
+  assert.ok(card.bottom < upload.y)
+  assert.ok(Math.abs((card.left + card.right) / 2 - viewport.width / 2) <= 1)
   const firstBox = await toast.boundingBox()
   assert.ok(firstBox)
   const firstPoint = { x: firstBox.x + firstBox.width / 3, y: firstBox.y + firstBox.height / 2 }

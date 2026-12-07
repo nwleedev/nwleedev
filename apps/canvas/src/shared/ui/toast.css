@@ -23,8 +23,8 @@
   --shared-toast-enter-x: 10px;
   --shared-toast-enter-y: 0px;
   position: fixed;
-  inset-block-start: var(--shared-toast-top, 4.375rem);
-  inset-inline-end: max(var(--shared-toast-end, 1.125rem), env(safe-area-inset-right));
+  inset-block-start: calc(var(--shared-toast-anchor-bottom, 3.875rem) + var(--space-2));
+  inset-inline-end: var(--shared-toast-end, max(1.125rem, env(safe-area-inset-right)));
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -153,9 +153,8 @@
     + var(--editor-dock-block-size, var(--control-touch))
     + 18px
   );
-  inset-inline-start: 50%;
-  inset-inline-end: auto;
-  translate: -50% 0;
+  inset-inline: 0;
+  margin-inline: auto;
   max-inline-size: calc(100vw - 2 * max(16px, env(safe-area-inset-left), env(safe-area-inset-right)));
 }
 
