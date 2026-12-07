@@ -87,7 +87,6 @@
 
 .editor-page:has(.editor-inspector[data-open="true"][data-mobile="false"]) .editor-header {
   inset-inline-end: var(--editor-inspector-clearance);
-  --download-toast-end: var(--editor-inspector-clearance);
 }
 
 .editor-document,
@@ -918,7 +917,6 @@
   }
 
   .editor-header {
-    --download-toast-top: max(4.375rem, calc(var(--editor-header-size) + var(--space-2)));
     --editor-header-edge: 11px;
     --editor-header-button-size: var(--control-touch);
     --editor-header-top: var(--editor-header-offset);
@@ -957,21 +955,6 @@
   @media (max-height: 22rem) {
     .editor-header[data-inspector-open="false"] .editor-header-notices:has(.editor-upload-status:not(:empty)) {
       --editor-notice-bottom-clearance: calc(var(--editor-dock-inset) + var(--editor-dock-block-size));
-    }
-  }
-
-  body:has(.editor-inspector-sheet[data-expanded]) .editor-header {
-    --download-toast-top: max(var(--editor-edge), env(safe-area-inset-top));
-    --download-toast-end: var(--editor-edge);
-    --download-toast-max-width: calc((100vw - var(--inspector-grip-width)) / 2 - var(--editor-edge) - 4px);
-  }
-
-  @media (max-width: 26rem) {
-    body:has(.editor-inspector-sheet[data-expanded]) .editor-header {
-      --download-toast-text-size: min(var(--text-meta), 3.75vw);
-      --download-toast-gap: 4px;
-      --download-toast-padding: 3px 4px;
-      --download-toast-icon-size: 14px;
     }
   }
 

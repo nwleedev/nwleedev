@@ -1,0 +1,159 @@
+.shared-toast-viewport {
+  --shared-toast-surface: #fffcf8;
+  --shared-toast-ink: #2e2229;
+  --shared-toast-info: #655c65;
+  --shared-toast-success: #415a48;
+  --shared-toast-warning: #805318;
+  --shared-toast-error: #a3324f;
+  --shared-toast-shadow: 0 0.625rem 2.5rem rgb(39 25 38 / 20%);
+  position: fixed;
+  z-index: 8;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-in 0ms;
+}
+
+.shared-toast-viewport[data-overlay-open="true"] {
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shared-toast-card {
+  --shared-toast-enter-x: 10px;
+  --shared-toast-enter-y: 0px;
+  position: fixed;
+  inset-block-start: var(--shared-toast-top, 4.375rem);
+  inset-inline-end: max(var(--shared-toast-end, 1.125rem), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: min(28rem, calc(100vw - 2 * max(var(--space-3), env(safe-area-inset-left), env(safe-area-inset-right))));
+  padding: 0.125rem 0.1875rem 0.125rem var(--space-3);
+  border-radius: var(--control-primary-radius);
+  background: var(--shared-toast-surface);
+  color: var(--shared-toast-ink);
+  box-shadow: var(--shared-toast-shadow);
+  font-size: var(--text-control);
+  line-height: 1.3;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  transform: translate3d(var(--shared-toast-x, 0px), var(--shared-toast-y, 0px), 0);
+  opacity: var(--shared-toast-opacity, 1);
+  transition: transform 160ms ease-in 0ms, opacity 160ms ease-in 0ms;
+}
+
+.shared-toast-card[data-entering="true"] {
+  transform: translate3d(var(--shared-toast-enter-x), var(--shared-toast-enter-y), 0);
+  opacity: 0;
+}
+
+.shared-toast-card[data-dragging="true"] {
+  transition: none;
+}
+
+.shared-toast-card[data-closing="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shared-toast-message {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding-block: 0.625rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.shared-toast-message > svg {
+  flex: none;
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+  color: var(--shared-toast-info);
+}
+
+.shared-toast-card[data-kind="success"] .shared-toast-message > svg {
+  color: var(--shared-toast-success);
+}
+
+.shared-toast-card[data-kind="warning"] .shared-toast-message > svg {
+  color: var(--shared-toast-warning);
+}
+
+.shared-toast-card[data-kind="error"] .shared-toast-message > svg {
+  color: var(--shared-toast-error);
+}
+
+.shared-toast-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.shared-toast-close[data-hovered],
+.shared-toast-close[data-pressed] {
+  background: color-mix(in srgb, var(--shared-toast-ink) 9%, transparent);
+}
+
+.shared-toast-close[data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.shared-toast-close > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.shared-toast-viewport[data-placement="viewport"] .shared-toast-card {
+  --shared-toast-enter-x: 0px;
+  --shared-toast-enter-y: 0px;
+  inset-block-start: auto;
+  inset-block-end: max(18px, env(safe-area-inset-bottom));
+  inset-inline-end: max(18px, env(safe-area-inset-right));
+  pointer-events: none;
+  touch-action: auto;
+}
+
+.shared-toast-viewport[data-placement="canvas"][data-mobile="true"] .shared-toast-card {
+  --shared-toast-enter-x: 0px;
+  --shared-toast-enter-y: 10px;
+  inset-block-start: auto;
+  inset-block-end: calc(
+    var(--editor-dock-inset, max(13px, env(safe-area-inset-bottom)))
+    + var(--editor-dock-block-size, var(--control-touch))
+    + 18px
+  );
+  inset-inline-start: 50%;
+  inset-inline-end: auto;
+  translate: -50% 0;
+  max-inline-size: calc(100vw - 2 * max(16px, env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .shared-toast-close {
+    inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shared-toast-viewport,
+  .shared-toast-card {
+    transition-duration: 0.01ms !important;
+  }
+}

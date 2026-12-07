@@ -1,12 +1,13 @@
-import { Archive, Check, CircleAlert, Ellipsis, LoaderCircle } from "lucide-react"
+import { Archive, CircleAlert, Ellipsis, LoaderCircle } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu"
 import { Popover } from "react-aria-components/Popover"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { useEffect, useRef, useState, type RefObject } from "react"
+import { useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 
 import { downloadBlob, downloadName } from "@/shared/download"
+import { useToast } from "@/shared/ui"
 
 import { usePrepareArchive } from "./archive-context"
 import { ArchiveLimitExceeded, maxOriginals } from "./model/limits"
@@ -19,7 +20,7 @@ type ProjectDownloadProps = {
   noticeHost: HTMLDivElement | null
 }
 
-type DownloadStatus = "idle" | "pending" | "failed" | "too-many-images" | "limit-exceeded" | "requested"
+type DownloadStatus = "idle" | "pending" | "failed" | "too-many-images" | "limit-exceeded"
 
 const downloadErrors = {
   failed: "편집용 ZIP을 저장하지 못했습니다.",
@@ -27,12 +28,12 @@ const downloadErrors = {
   "limit-exceeded": "편집용 ZIP의 파일 용량 또는 원본 이미지 픽셀 수가 한도를 넘었습니다.",
 }
 
-const downloadNoticeDuration = 2400
 const menuViewportPadding = 8
 const archiveLabel = "편집용 ZIP 저장"
 
 export function ProjectDownload({ beforeDownload, menuAnchor, noticeHost }: ProjectDownloadProps) {
   const prepare = usePrepareArchive()
+  const showToast = useToast()
   const trigger = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<DownloadStatus>("idle")
   const [menuOpen, setMenuOpen] = useState(false)
@@ -41,19 +42,14 @@ export function ProjectDownload({ beforeDownload, menuAnchor, noticeHost }: Proj
   const error = (status === "failed" || status === "too-many-images" || status === "limit-exceeded")
     ? downloadErrors[status] : undefined
 
-  useEffect(() => {
-    if (status !== "requested") return
-    const timer = window.setTimeout(() => setStatus("idle"), downloadNoticeDuration)
-    return () => window.clearTimeout(timer)
-  }, [status])
-
   async function download() {
     setStatus("pending")
     try {
       await beforeDownload()
       const archive = await prepare()
       downloadBlob(archive.blob, downloadName(archive.title, "zip"))
-      setStatus("requested")
+      setStatus("idle")
+      showToast("편집용 ZIP 다운로드를 요청했습니다.", "success")
     } catch (error) {
       if (error instanceof ArchiveLimitExceeded) {
         setStatus(error.limit === "original-count" ? "too-many-images" : "limit-exceeded")
@@ -73,7 +69,6 @@ export function ProjectDownload({ beforeDownload, menuAnchor, noticeHost }: Proj
       {menuAnchor ? <MenuTrigger isOpen={menuOpen} onOpenChange={(open) => {
         if (open) {
           menu.prepareToOpen()
-          setStatus((current) => current === "requested" ? "idle" : current)
         }
         setMenuOpen(open)
       }}>
@@ -104,9 +99,6 @@ export function ProjectDownload({ beforeDownload, menuAnchor, noticeHost }: Proj
             aria-label="편집용 ZIP 저장 다시 시도" onPress={retry}>다시 시도</Button>}
         </div>}
       </div>, noticeHost)}
-      <p role="status" className="project-download-toast">
-        {status === "requested" && <><Check aria-hidden="true" />편집용 ZIP 다운로드를 요청했습니다.</>}
-      </p>
     </div>
   )
 }

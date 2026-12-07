@@ -16,7 +16,7 @@ import { Inspector } from "./inspector"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { ProjectDownload } from "@/features/project-archive"
-import { IconButton, observeSheetViewport, useMediaQuery, useMobileLayout } from "@/shared/ui"
+import { IconButton, observeSheetViewport, ToastProvider, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
 import "./editor.css"
 
@@ -124,7 +124,13 @@ export function Editor({ document }: EditorProps) {
   }
 
   return (
-    <ObjectActionsContext value={objectActions}>
+    <ToastProvider
+      anchor={fileActions}
+      mobile={mobile}
+      overlayOpen={mobileInspectorOpen || output.active}
+      placement="canvas"
+    >
+      <ObjectActionsContext value={objectActions}>
       <header className="editor-header" ref={header} data-export-open={mobileExportOpen}
         data-inspector-open={mobileInspectorOpen}>
         <EditorToolbar>
@@ -223,6 +229,7 @@ export function Editor({ document }: EditorProps) {
         </Activity>
       </div>
       <UnsavedMemos values={unsaved} />
-    </ObjectActionsContext>
+      </ObjectActionsContext>
+    </ToastProvider>
   )
 }
