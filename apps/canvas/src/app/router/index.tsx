@@ -1,7 +1,9 @@
+import { useEffect } from "react"
 import { createBrowserRouter, data, isRouteErrorResponse, Outlet, redirect, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteError, useSubmit } from "react-router"
 
 import { EditorPage } from "@/pages/editor"
 import { ProjectsError, ProjectsLoading, ProjectsPage, ProjectsPending } from "@/pages/projects"
+import { ToastProvider, useMobileLayout, useToast } from "@/shared/ui"
 import { EditorLoadError } from "@/widgets/editor-canvas"
 import { ProjectCatalogResults } from "@/widgets/project-preview"
 
@@ -16,16 +18,30 @@ async function readEditorDocument(id: string | undefined) {
   return document
 }
 function ProjectsLayout() {
+  const mobile = useMobileLayout()
+
+  return (
+    <ToastProvider mobile={mobile}>
+      <ProjectsRoute />
+    </ToastProvider>
+  )
+}
+
+function ProjectsRoute() {
   const submit = useSubmit()
   const creation = useActionData<typeof createProject>()
   const navigation = useNavigation()
+  const showToast = useToast()
   const creating = navigation.formMethod === "POST" && navigation.formAction === "/"
+
+  useEffect(() => {
+    if (creation?.failed) showToast("프로젝트를 만들지 못했습니다. 다시 시도해 주세요.", "error")
+  }, [creation, showToast])
 
   return (
     <ArchiveImportProvider>
       <ProjectsPage
         onCreate={creating ? undefined : () => void submit(null, { method: "post", action: "/" })}
-        createFailed={!creating && creation?.failed === true}
       >
         <Outlet />
       </ProjectsPage>

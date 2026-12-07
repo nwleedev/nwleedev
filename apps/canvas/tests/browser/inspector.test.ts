@@ -1629,6 +1629,56 @@ async function selectFirstImage(page: Page, image: Image) {
   await waitForThumbnail(page, image.color)
 }
 
+test("손상된 이미지만 선택하면 객체를 추가하지 않고 같은 파일 선택에서 다시 추가할 수 있다", async (t) => {
+  const { page } = await openEditor(t, { width: 1440, height: 900 })
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click()
+  await download
+  await page.getByRole("status").getByText("편집용 ZIP 다운로드를 요청했습니다.", { exact: true }).waitFor()
+  const damaged = { name: "repair.png", mimeType: "image/png", buffer: Buffer.from("damaged image") }
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
+  await (await chooser).setFiles([damaged])
+
+  await page.getByRole("status").getByText("이미지를 불러오지 못했습니다.", { exact: true }).waitFor()
+  assert.equal(await page.getByRole("status").filter({ hasText: "편집용 ZIP 다운로드를 요청했습니다." }).count(), 0)
+  assert.equal(await page.getByRole("region", { name: "캔버스" }).getByText("캔버스에 이미지가 없습니다.").isVisible(), true)
+  assert.deepEqual((await savedObjects(page)).placements, [])
+
+  const color: Color = [144, 65, 185]
+  await upload(page, [{ name: damaged.name, color }])
+  await imageBounds(page, color)
+  assert.deepEqual((await savedObjects(page)).placements.map(({ name }) => name), [damaged.name])
+})
+
+for (const damagedFirst of [true, false]) {
+  test(`${damagedFirst ? "첫" : "마지막"} 파일이 손상되면 정상 이미지만 선택하고 다시 열어도 유지한다`, async (t) => {
+    const { page } = await openEditor(t, { width: 1440, height: 900 })
+    const color: Color = [28, 134, 207]
+    const valid = (await imageFiles(page, [{ name: "saved.png", color }]))[0]
+    const damaged = { name: "damaged.png", mimeType: "image/png", buffer: Buffer.from("damaged image") }
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
+    await (await chooser).setFiles(damagedFirst ? [damaged, valid] : [valid, damaged])
+
+    await page.getByRole("status").getByText("일부 이미지를 불러오지 못했습니다.", { exact: true }).waitFor()
+    await imageBounds(page, color)
+    const panel = page.getByRole("complementary", { name: "이미지 속성" })
+    if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).click()
+    await panel.getByRole("heading", { name: valid.name, exact: true }).waitFor()
+    assert.deepEqual((await savedObjects(page)).placements.map(({ name }) => name), [valid.name])
+
+    await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
+    await page.getByRole("list", { name: "프로젝트 목록" })
+      .getByRole("link", { name: "제목 없는 프로젝트", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    const bounds = await imageBounds(page, color)
+    await page.mouse.click(center(bounds).x, center(bounds).y)
+    await panel.getByRole("heading", { name: valid.name, exact: true }).waitFor()
+    assert.deepEqual((await savedObjects(page)).placements.map(({ name }) => name), [valid.name])
+  })
+}
+
 async function expectFirstImageDeleted(page: Page, first: Image, firstId: string, memoId: string, second: Image) {
   const saved = await savedObjects(page)
   assert.deepEqual(saved.placements.map(({ name }) => name), [second.name])

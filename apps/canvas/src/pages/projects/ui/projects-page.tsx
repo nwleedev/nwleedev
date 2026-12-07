@@ -10,10 +10,7 @@ import { ProjectCatalog, ProjectCatalogHeader, ProjectHeading } from "@/widgets/
 
 import "./projects-page.css"
 
-type ProjectsPageProps = PropsWithChildren<{
-  onCreate?: () => void
-  createFailed?: boolean
-}>
+type ProjectsPageProps = PropsWithChildren<{ onCreate?: () => void }>
 
 type ProjectsProgressProps = { label: string }
 
@@ -64,7 +61,7 @@ export function ProjectsError() {
   )
 }
 
-export function ProjectsPage({ children, onCreate, createFailed }: ProjectsPageProps) {
+export function ProjectsPage({ children, onCreate }: ProjectsPageProps) {
   const creating = onCreate === undefined
 
   return (
@@ -82,9 +79,6 @@ export function ProjectsPage({ children, onCreate, createFailed }: ProjectsPageP
         </ProjectCatalogHeader>
         <section className="projects-content" aria-label="저장된 프로젝트">{children}</section>
       </ProjectCatalog>
-      <p className="projects-create-status" role="status">
-        {createFailed && <><CircleAlert aria-hidden="true" />프로젝트를 만들지 못했습니다. 다시 시도해 주세요.</>}
-      </p>
     </main>
   )
 }

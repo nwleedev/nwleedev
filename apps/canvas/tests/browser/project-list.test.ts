@@ -239,6 +239,66 @@ async function createProject(page: Page) {
   return new URL(page.url()).pathname.split("/").at(-1) ?? ""
 }
 
+test("프로젝트 생성 저장이 연속 실패해도 기존 카드를 유지하고 알림을 갱신한 뒤 다시 생성한다", async (t) => {
+  await mkdir(temporaryRoot, { recursive: true })
+  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-create-failure-", temporaryRoot)))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = context.pages()[0]
+    page.setDefaultTimeout(5000)
+    await page.goto(origin)
+    const existingId = await createProject(page)
+    await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
+    const catalog = page.getByRole("list", { name: "프로젝트 목록", exact: true })
+    const existing = catalog.getByRole("link", { name: "제목 없는 프로젝트", exact: true })
+    await existing.waitFor()
+    await page.clock.install()
+
+    const restore = await page.evaluateHandle(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, "add")
+      if (!descriptor) throw new Error("IndexedDB add is unavailable")
+      Object.defineProperty(IDBObjectStore.prototype, "add", {
+        ...descriptor,
+        value: function (this: IDBObjectStore, ...args: unknown[]) {
+          if (this.name === "projects") throw new DOMException("Project write failed", "AbortError")
+          return Reflect.apply(descriptor.value, this, args)
+        },
+      })
+      return () => Object.defineProperty(IDBObjectStore.prototype, "add", descriptor)
+    })
+
+    try {
+      const notice = page.getByRole("status").filter({ hasText: "프로젝트를 만들지 못했습니다. 다시 시도해 주세요." })
+      await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+      await notice.waitFor({ state: "visible" })
+      assert.equal(new URL(page.url()).pathname, "/")
+      assert.equal(await existing.isVisible(), true)
+      assert.deepEqual((await projects(page)).map(({ id }) => id), [existingId])
+
+      await page.clock.runFor(2500)
+      await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+      await notice.waitFor({ state: "visible" })
+      assert.equal(await notice.count(), 1)
+      await page.clock.runFor(2000)
+      assert.equal(await notice.isVisible(), true)
+      assert.equal(await existing.isVisible(), true)
+      await page.clock.runFor(2200)
+      await notice.waitFor({ state: "hidden" })
+      assert.deepEqual((await projects(page)).map(({ id }) => id), [existingId])
+    } finally {
+      await restore.evaluate((reset: () => void) => reset())
+      await restore.dispose()
+    }
+
+    await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+    await page.waitForURL("**/projects/*")
+    assert.equal((await projects(page)).length, 2)
+  } finally {
+    await context.close()
+  }
+})
+
 async function renameProject(page: Page, previous: string, next: string) {
   await page.getByRole("heading", { name: previous, exact: true }).hover()
   await page.getByRole("button", { name: "프로젝트 제목 수정", exact: true }).click()

@@ -1,14 +1,14 @@
-import { CircleAlert, ImagePlus, LoaderCircle } from "lucide-react"
+import { ImagePlus, LoaderCircle } from "lucide-react"
 import { createContext, useContext, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { FileTrigger } from "react-aria-components/FileTrigger"
 
-import { FilePicker, IconButton } from "@/shared/ui"
+import { FilePicker, IconButton, useToast } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
 type ImageUploadProps = { onAdded: (id: string) => void; children: ReactNode }
-type UploadState = { pending: boolean; failedCount: number; upload: (files: readonly File[]) => Promise<void> }
+type UploadState = { pending: boolean; upload: (files: readonly File[]) => Promise<void> }
 
 const UploadContext = createContext<UploadState | null>(null)
 const imageTypes = ["image/*"]
@@ -21,28 +21,33 @@ function useUpload() {
 
 export function ImageUpload({ onAdded, children }: ImageUploadProps) {
   const { addImages } = useEditPlacement()
+  const showToast = useToast()
   const inFlight = useRef(false)
   const [pending, setPending] = useState(false)
-  const [failedCount, setFailedCount] = useState(0)
 
   async function upload(files: readonly File[]) {
     if (inFlight.current || files.length === 0) return
     inFlight.current = true
     setPending(true)
-    setFailedCount(0)
     try {
       const result = await addImages(files)
       if (result.lastAddedId) onAdded(result.lastAddedId)
-      setFailedCount(result.failedNames.length)
+      if (result.failedNames.length > 0) {
+        const allFailed = result.failedNames.length === files.length
+        showToast(
+          allFailed ? "이미지를 불러오지 못했습니다." : "일부 이미지를 불러오지 못했습니다.",
+          allFailed ? "error" : "warning",
+        )
+      }
     } catch {
-      setFailedCount(files.length)
+      showToast("이미지를 불러오지 못했습니다.", "error")
     } finally {
       inFlight.current = false
       setPending(false)
     }
   }
 
-  return <UploadContext value={{ pending, failedCount, upload }}>{children}</UploadContext>
+  return <UploadContext value={{ pending, upload }}>{children}</UploadContext>
 }
 
 export function UploadButton() {
@@ -81,14 +86,10 @@ export function UploadTool({ noticeHost }: UploadToolProps) {
 }
 
 function UploadNotice() {
-  const { pending, failedCount } = useUpload()
+  const { pending } = useUpload()
   return (
     <div className="editor-upload-status" role="status">
       {pending && <span>이미지를 추가하는 중입니다.</span>}
-      {failedCount > 0 && <>
-        <p><CircleAlert aria-hidden="true" />이미지 {failedCount}개를 추가하지 못했습니다.</p>
-        <IconButton className="editor-upload-retry" aria-label="이미지 추가 다시 시도">다시 시도</IconButton>
-      </>}
     </div>
   )
 }

@@ -2,8 +2,6 @@
   --catalog-paper: #f8f4ee;
   --catalog-ink: #30231f;
   --catalog-meta-ink: #6b5b54;
-  --catalog-feedback-ink: #9d2c41;
-  --catalog-feedback-surface: #fffdf8;
   --catalog-meta-size: 0.75rem;
   --catalog-mark-size: 2rem;
   --catalog-mark-icon-size: 1.125rem;
@@ -41,40 +39,6 @@
 
 .projects .projects-create:is([data-hovered], [data-pressed]) {
   background: var(--accent-solid-hover);
-}
-
-.projects-create-status {
-  --feedback-inset: 18px;
-  --feedback-start: max(var(--feedback-inset), env(safe-area-inset-left));
-  --feedback-end: max(var(--feedback-inset), env(safe-area-inset-right));
-  position: fixed;
-  z-index: 1;
-  inset-inline-end: var(--feedback-end);
-  inset-block-end: max(var(--feedback-inset), env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  display: flex;
-  align-items: start;
-  gap: 8px;
-  max-inline-size: calc(100% - var(--feedback-start) - var(--feedback-end));
-  margin: 0;
-  border-radius: var(--control-radius);
-  color: var(--catalog-feedback-ink);
-  background: var(--catalog-feedback-surface);
-  font-size: var(--text-control);
-  pointer-events: none;
-}
-
-.projects-create-status:not(:empty) {
-  padding: 11px 15px;
-  box-shadow: 0 8px 30px rgb(48 28 21 / 17%);
-}
-
-.projects-create-status > svg {
-  flex: none;
-  inline-size: 17px;
-  block-size: 17px;
-  margin-block-start: 2px;
-  stroke-width: var(--catalog-icon-stroke);
 }
 
 .projects-progress {
