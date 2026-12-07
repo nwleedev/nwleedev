@@ -782,6 +782,62 @@ async function downloadComposite(page: Page, panel: Locator) {
   return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
 }
 
+test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 해상도를 표시한다", async (t) => {
+  const page = await openEditor(t)
+  const title = await page.getByRole("heading", { level: 1 }).textContent()
+  const decodeGate = await page.evaluateHandle(() => {
+    const decode = HTMLImageElement.prototype.decode
+    let release: () => void = () => {}
+    let blocked = new Promise<void>((resolve) => { release = resolve })
+    const gate = { pending: false, advance() {
+      release()
+      gate.pending = false
+      blocked = new Promise<void>((resolve) => { release = resolve })
+    } }
+    HTMLImageElement.prototype.decode = async function () {
+      if (this.src.startsWith("blob:")) {
+        gate.pending = true
+        await blocked
+      }
+      return decode.call(this)
+    }
+    return gate
+  })
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const formats = panel.getByRole("radiogroup", { name: "파일 형식" })
+  const size = panel.getByText(/^\d+ × \d+ px$/)
+  const save = panel.getByRole("button", { name: "이미지 저장", exact: true })
+  const retiredMetadata = panel.getByText(/^(?:계산 중|예상 용량.*|[\d,]+\s*B|\/)$/).filter({ visible: true })
+  const initialSize = await size.textContent()
+  for (const format of ["PNG", "SVG", "JPG"]) {
+    await formats.getByText(format, { exact: true }).click()
+    await page.waitForFunction((gate) => gate.pending, decodeGate)
+    const filename = panel.getByRole("group", { name: `${title}.nwlee.${format.toLowerCase()}`, exact: true })
+    assert.equal(await filename.isVisible(), true)
+    assert.equal(await size.textContent(), initialSize)
+    assert.equal(await retiredMetadata.count(), 0, `${format} 미리보기 생성 중 파일 정보`)
+
+    await decodeGate.evaluate((gate) => gate.advance())
+    await save.and(page.locator(":enabled")).waitFor()
+    assert.equal(await filename.isVisible(), true)
+    assert.equal(await size.textContent(), initialSize)
+    assert.equal(await retiredMetadata.count(), 0, `${format} 미리보기 완료 후 파일 정보`)
+  }
+
+  const info = panel.getByRole("button", { name: "한도 상세", exact: true })
+  await info.click()
+  const limits = page.getByRole("dialog", { name: "한도 상세", exact: true })
+  for (const limit of [/각 12,288 px$/, /28,000,000$/, /^(?:최대 )?64 MiB$/]) {
+    await limits.getByText(limit).waitFor()
+  }
+  await limits.getByRole("button", { name: "내보내기 설정으로 돌아가기" }).click()
+  await limits.waitFor({ state: "hidden" })
+  await info.and(page.locator(":focus")).waitFor()
+  assert.equal(await formats.getByRole("radio", { name: "JPG" }).isChecked(), true)
+  assert.equal(await size.textContent(), initialSize)
+})
+
 test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 메모 색상을 반영한다", async (t) => {
   const page = await openEditor(t, true)
   const inspector = await openPhotoProperties(page)
@@ -834,6 +890,12 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
       const file = await sampleComposite(page, { bytes: Array.from(saved.bytes), mimeType })
       assert.equal(shown.width, expectedWidth)
       assert.deepEqual({ width: shown.width, height: shown.height }, { width: file.width, height: file.height })
+      assert.equal(await dimensions.textContent(), `${file.width} × ${file.height} px`)
+      if (format === "PNG") {
+        assert.equal(saved.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+        assert.equal(saved.bytes.readUInt32BE(16), file.width)
+        assert.equal(saved.bytes.readUInt32BE(20), file.height)
+      }
       for (const sample of [shown, file]) {
         assertColor(sample.memo, [42, 107, 205, 255], format === "JPG" ? 8 : 2)
         if (format === "JPG") {
@@ -845,6 +907,19 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
           assertColor(sample.transparent, [0, 0, 0, 0])
           assertColor(sample.margin, [0, 0, 0, 0])
         }
+      }
+      if (format === "JPG" && !selected) {
+        const quality = panel.getByRole("slider", { name: "전체 JPG 품질" })
+        await quality.press("Home")
+        const compressed = await downloadComposite(page, panel)
+        assert.equal(compressed.name, saved.name)
+        assert.equal(compressed.bytes.readUInt16BE(0), 0xffd8)
+        assert.ok(compressed.bytes.length < saved.bytes.length)
+        const smaller = await sampleComposite(page, { bytes: Array.from(compressed.bytes), mimeType })
+        assert.equal(smaller.width, file.width)
+        assert.equal(smaller.height, file.height)
+        await quality.press("End")
+        await panel.getByRole("button", { name: "이미지 저장" }).and(page.locator(":enabled")).waitFor()
       }
     }
   }

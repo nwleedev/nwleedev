@@ -523,7 +523,7 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 독립 모바일 캔버스 시안의 객체 속성과 내보내기 시트는 같은 전체 화면 오버레이를 사용한다. 시트가 열리면 캔버스 상단 조작을 숨기고, 시트를 닫으면 다시 표시한다. Chromium과 WebKit에서 객체 속성 시트의 오버레이와 상단 조작 복원을 확인했다.
 
-모바일 캔버스에서 이미지 저장을 시작하면 시트가 즉시 닫힌다. 알림을 닫은 뒤에도 PNG를 다운로드할 수 있다. 모바일 및 데스크톱 시안에서 이미지 불러오기의 전체 실패와 일부 실패를 확인했으며, 일부 실패 시 정상 이미지는 캔버스에 추가됐다.
+모바일에서 [이미지 내보내기](apps/canvas/src/features/export-image/ui/image-export.tsx)는 저장 입력의 파일명과 출력 설정으로 최종 파일을 생성한다. 시트를 닫거나 알림을 없애도 생성은 계속되고, 프로젝트를 이탈하면 요청을 취소한다. [미리보기 디코딩](apps/canvas/src/features/export-image/model/use-preview.ts)이 진행 중이면 디코딩이 끝날 때까지 해당 이미지 URL을 유지한다. 늦은 응답으로 다른 시트의 미리보기를 갱신하지 않는다.
 
 실제 Android Brave와 iOS Safari에서의 주소창 이동 및 화면 키보드 검증은 [재도입 후속 백로그](docs/designs/image-annotation-canvas-2cb1ec/plan.md#재도입-후속-백로그)에 남아 있다. React Aria를 갱신할 때에는 연속 스와이프와 ZIP 저장 전후의 스냅 위치를 다시 확인한다.
 

@@ -1,4 +1,4 @@
-import { Info, LoaderCircle } from "lucide-react"
+import { Info } from "lucide-react"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Popover } from "react-aria-components/Popover"
 import type { ReactNode, RefObject } from "react"
@@ -10,12 +10,10 @@ import { IconButton, observeSheetViewportRef, PanelHeading } from "@/shared/ui"
 type ExportFileProps = {
   filename: string
   bounds?: Rect
-  bytes?: number
-  calculating: boolean
   children: ReactNode
 }
 
-type ExportLimitListProps = Pick<ExportFileProps, "bounds" | "bytes" | "calculating">
+type ExportLimitListProps = Pick<ExportFileProps, "bounds">
 type ExportLimitsProps = ExportLimitListProps & { anchor: RefObject<HTMLElement | null> }
 
 const applicationExtension = ".nwlee."
@@ -23,7 +21,7 @@ const number = new Intl.NumberFormat("ko-KR")
 const limitsGap = 11
 const limitsViewportInset = 14
 
-export function ExportFile({ filename, bounds, bytes, calculating, children }: ExportFileProps) {
+export function ExportFile({ filename, bounds, children }: ExportFileProps) {
   const extensionStart = filename.lastIndexOf(applicationExtension)
 
   return (
@@ -38,20 +36,12 @@ export function ExportFile({ filename, bounds, bytes, calculating, children }: E
           <span className="image-export-detailed-metadata">{bounds.width} × {bounds.height} px</span>
           <span className="image-export-compact-metadata" aria-hidden="true">{bounds.width}×{bounds.height}px</span>
         </>}
-        {bounds && (calculating || bytes !== undefined) && <span aria-hidden="true">/</span>}
-        {calculating && <span className="image-export-calculating" role="status">
-          <LoaderCircle className="status-progress" aria-hidden="true" />계산 중
-        </span>}
-        {bytes !== undefined && <>
-          <span className="image-export-detailed-metadata">예상 용량 {number.format(bytes)}바이트</span>
-          <span className="image-export-compact-metadata" aria-hidden="true">{bytes} B</span>
-        </>}
       </div>
     </div>
   )
 }
 
-export function ExportLimits({ anchor, bounds, bytes, calculating }: ExportLimitsProps) {
+export function ExportLimits({ anchor, bounds }: ExportLimitsProps) {
   return (
     <DialogTrigger>
       <IconButton className="image-export-limits" aria-label="한도 상세"><Info aria-hidden="true" /></IconButton>
@@ -60,18 +50,17 @@ export function ExportLimits({ anchor, bounds, bytes, calculating }: ExportLimit
         <Dialog className="image-export-limits-dialog" aria-label="한도 상세">
           <PanelHeading title="한도 상세" close="dialog" closeIcon="back"
             closeLabel="내보내기 설정으로 돌아가기" autoFocus />
-          <ExportLimitList bounds={bounds} bytes={bytes} calculating={calculating} />
+          <ExportLimitList bounds={bounds} />
         </Dialog>
       </Popover>
     </DialogTrigger>
   )
 }
 
-export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitListProps) {
+export function ExportLimitList({ bounds }: ExportLimitListProps) {
   const dimensionLimit = number.format(maximumExportDimension)
   const dimensions = bounds ? `${number.format(bounds.width)} × ${number.format(bounds.height)} px` : "없음"
   const pixels = bounds ? number.format(bounds.width * bounds.height) : "없음"
-  const capacity = bytes === undefined ? (calculating ? "계산 중" : "없음") : `${number.format(bytes)} 바이트`
   const capacityLimit = number.format(maximumExportBytes / (1024 ** 2))
 
   return (
@@ -86,7 +75,7 @@ export function ExportLimitList({ bounds, bytes, calculating }: ExportLimitListP
       </div>
       <div>
         <dt>파일 용량</dt>
-        <dd>{capacity} / {capacityLimit} MiB</dd>
+        <dd>최대 {capacityLimit} MiB</dd>
       </div>
     </dl>
   )

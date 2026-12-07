@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises"
 import { test, type TestContext } from "node:test"
 import { setTimeout } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
-import { chromium, type Locator, type Page } from "playwright"
+import { chromium, type Download, type Locator, type Page } from "playwright"
 
 const origin = "http://127.0.0.1:5173"
 const temporaryRoot = new URL("../../../../temps/", import.meta.url)
@@ -192,17 +192,83 @@ async function scrollSettings(body: Locator, key: "Home" | "End") {
   }
 }
 
-async function downloadImage(page: Page) {
-  const sheet = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+async function saveControl(sheet: Locator) {
   const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   await scrollSettings(body, "End")
-  const save = sheet.getByRole("button", { name: "이미지 저장" }).and(page.locator(":enabled"))
-  const ready = page.waitForEvent("download")
-  await tapVisible(save)
-  const download = await ready
+  return sheet.getByRole("button", { name: "이미지 저장", exact: true })
+}
+
+async function readDownload(download: Download) {
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
   return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
+}
+
+async function downloadImage(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const save = (await saveControl(sheet)).and(page.locator(":enabled"))
+  const [download] = await Promise.all([page.waitForEvent("download"), tapVisible(save)])
+  return readDownload(download)
+}
+
+const saveStarted = "이미지 저장을 시작합니다."
+
+function canvasToast(page: Page, message: string | RegExp) {
+  return page.getByRole("status").filter({ hasText: message })
+}
+
+async function holdFinalExport(page: Page) {
+  return page.evaluateHandle(() => {
+    type Message = { request?: { previewOnly?: boolean; format: string; quality: number }; scale?: number }
+    type Result = { blob: Blob; clippedMemo: boolean }
+    const postMessage = Worker.prototype.postMessage
+    const addEventListener = Worker.prototype.addEventListener
+    const requests: { format: string; quality: number }[] = []
+    const finalWorkers = new WeakSet<Worker>()
+    let held: { data: Result; deliver: (result: Result | null) => void } | undefined
+    Worker.prototype.postMessage = function (this: Worker, ...args: [Message, (StructuredSerializeOptions | Transferable[])?]) {
+      const [{ request, scale }] = args
+      if (request && scale === undefined && !request.previewOnly) {
+        requests.push({ format: request.format, quality: request.quality })
+        finalWorkers.add(this)
+      }
+      Reflect.apply(postMessage, this, args)
+    }
+    Worker.prototype.addEventListener = function (
+      this: Worker, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions,
+    ) {
+      if (type !== "message" || typeof listener !== "function") {
+        addEventListener.call(this, type, listener, options)
+        return
+      }
+      addEventListener.call(this, type, (event: Event) => {
+        if (!finalWorkers.has(this) || !(event instanceof MessageEvent)) {
+          listener.call(this, event)
+          return
+        }
+        held = {
+          data: event.data as Result,
+          deliver: (data) => listener.call(this, new MessageEvent("message", { data })),
+        }
+      }, options)
+    }
+    return {
+      requests: () => requests,
+      pending: () => held !== undefined,
+      release: (outcome?: number | "failure") => {
+        if (!held) throw new Error("No final image response is pending")
+        const { data, deliver } = held
+        held = undefined
+        Worker.prototype.postMessage = postMessage
+        Worker.prototype.addEventListener = addEventListener
+        if (typeof outcome === "number") {
+          const padding = new Uint8Array(outcome - data.blob.size)
+          data.blob = new Blob([data.blob, padding], { type: data.blob.type })
+        }
+        deliver(outcome === "failure" ? null : data)
+      },
+    }
+  })
 }
 
 async function imageBounds(page: Page, minLeft?: number) {
@@ -265,7 +331,7 @@ const viewports = [
   { width: 853, height: 308 },
 ]
 
-test("짧은 모바일 화면에서 메모 경고와 저장 오류가 함께 표시되어도 배치가 유지된다", async (t) => {
+test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 요청 실패 뒤 다시 JPG를 저장할 수 있다", async (t) => {
   const page = await openEditor(t, { width: 320, height: 480 })
   const memo = await openMemo(page)
   await memo.fill("작업 참고 메모\n".repeat(8))
@@ -274,12 +340,9 @@ test("짧은 모바일 화면에서 메모 경고와 저장 오류가 함께 표
   await sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("JPG", { exact: true }).tap()
   const warning = sheet.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." })
   const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
-  const save = sheet.getByRole("button", { name: "이미지 저장", exact: true })
-  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   await warning.waitFor()
   await preview.waitFor()
-  await scrollSettings(body, "End")
-  const before = [await preview.boundingBox(), await save.boundingBox()]
+  const save = await saveControl(sheet)
   await page.evaluate(() => {
     const click = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function () {
@@ -290,12 +353,22 @@ test("짧은 모바일 화면에서 메모 경고와 저장 오류가 함께 표
       click.call(this)
     }
   })
-  await save.tap()
-  await sheet.getByRole("alert").filter({ hasText: /다운로드를 요청하지 못했습니다/ }).waitFor()
-  assert.equal(await warning.isVisible(), true)
-  assert.deepEqual([await preview.boundingBox(), await save.boundingBox()], before)
+  const downloads: Download[] = []
+  page.on("download", (download) => downloads.push(download))
+  await tapVisible(save)
+  await canvasToast(page, /다운로드를 요청하지 못했습니다/).waitFor()
+  assert.equal(await sheet.count(), 0)
+  assert.equal(downloads.length, 0)
+
+  await openSheet(page)
+  await expandSheet(sheet)
+  await sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("JPG", { exact: true }).tap()
+  await warning.waitFor()
+  await preview.waitFor()
   const result = await downloadImage(page)
   assert.match(result.name, /\.nwlee\.jpg$/)
+  assert.equal(result.bytes.readUInt16BE(0), 0xffd8)
+  assert.equal(downloads.length, 1)
 })
 
 for (const viewport of viewports) {
@@ -342,12 +415,14 @@ for (const viewport of viewports) {
       const note = sheet.getByText("JPG는 손실 압축으로 이미지 품질이 달라질 수 있습니다.", { exact: true })
       assert.equal(await note.isVisible(), format === "JPG")
       const filename = sheet.getByText(new RegExp(`\\.nwlee\\.${format.toLowerCase()}$`))
-      const resolution = viewport.width === 320 ? sheet.getByText(/^\d+×\d+px$/) : sheet.getByText(/^\d+ × \d+ px$/)
-      const capacity = viewport.width === 320 ? sheet.getByText(/^\d+ B$/) : sheet.getByText(/^예상 용량 [\d,]+바이트/)
+      const resolution = sheet.getByText(/^\d+\s*×\s*\d+\s*px$/).filter({ visible: true }).last()
       const save = sheet.getByRole("button", { name: "이미지 저장" })
-      await capacity.waitFor()
+      const image = sheet.getByRole("img", { name: "내보내기 미리보기" })
+      await image.waitFor({ state: "visible" })
+      const retiredMetadata = sheet.getByText(/^(?:계산 중|예상 용량.*|[\d,]+\s*B|\/)$/).filter({ visible: true })
+      assert.equal(await retiredMetadata.count(), 0, `${format} 파일 정보`)
       await scrollSettings(body, "Home")
-      for (const control of [previewRegion, reset, formats, save, filename, resolution, capacity]) {
+      for (const control of [previewRegion, reset, formats, save, filename, resolution]) {
         if (control !== previewRegion && control !== reset) await control.scrollIntoViewIfNeeded()
         const box = await control.boundingBox()
         assert.ok(box)
@@ -356,16 +431,12 @@ for (const viewport of viewports) {
       }
       const filenameBox = await filename.boundingBox()
       const resolutionBox = await resolution.boundingBox()
-      const capacityBox = await capacity.boundingBox()
-      assert.ok(filenameBox && resolutionBox && capacityBox)
+      assert.ok(filenameBox && resolutionBox)
       assert.ok(filenameBox.y + filenameBox.height <= resolutionBox.y + 1)
-      assert.ok(Math.abs(resolutionBox.y - capacityBox.y) <= 2)
-      const weights = await Promise.all([filename, resolution, capacity].map((item) =>
+      const weights = await Promise.all([filename, resolution].map((item) =>
         item.evaluate((element) => Number(getComputedStyle(element).fontWeight)),
       ))
-      assert.ok(weights[0] > weights[1] && weights[0] > weights[2])
-      const image = sheet.getByRole("img", { name: "내보내기 미리보기" })
-      await image.waitFor({ state: "visible" })
+      assert.ok(weights[0] > weights[1])
       const preview = await image.boundingBox()
       assert.ok(preview && preview.width > 0 && preview.height > 0)
       const ratio = await image.evaluate((element) => {
@@ -655,6 +726,9 @@ test("한도 상세를 왕복하면 파일 형식, 품질, 미리보기와 초�
   for (const name of ["출력 치수", "총 픽셀 수", "파일 용량"]) {
     assert.equal(await detail.getByText(name, { exact: true }).isVisible(), true)
   }
+  for (const limit of [/각 12,288 px$/, /28,000,000$/, /^(?:최대 )?64 MiB$/]) {
+    await detail.getByText(limit).waitFor()
+  }
   const back = detail.getByRole("button", { name: "내보내기 설정으로 돌아가기" })
   await back.and(page.locator(":focus")).waitFor()
   const backPosition = await touchPoint(back)
@@ -725,15 +799,11 @@ for (const viewport of viewports) {
     await fit.tap()
     assert.equal(await zoom.textContent(), "100%")
 
-    const dimensions = sheet.getByText(/^\d+×\d+px$/)
-    const capacity = sheet.getByText(/^\d+(?:\.\d+)? (?:B|KiB|MiB)$/)
-    await capacity.waitFor()
-    await capacity.scrollIntoViewIfNeeded()
-    const fileGeometry = await Promise.all([dimensions.boundingBox(), capacity.boundingBox()])
-    const [dimensionsBox, capacityBox] = fileGeometry
-    assert.ok(dimensionsBox && capacityBox)
-    assert.ok(Math.abs(dimensionsBox.y - capacityBox.y) <= 1)
-    assert.ok(capacityBox.x + capacityBox.width <= viewport.width)
+    const dimensions = sheet.getByText(/^\d+\s*×\s*\d+\s*px$/).filter({ visible: true }).last()
+    await dimensions.scrollIntoViewIfNeeded()
+    const dimensionsBox = await dimensions.boundingBox()
+    assert.ok(dimensionsBox)
+    assert.ok(dimensionsBox.x + dimensionsBox.width <= viewport.width)
 
     const overflow = await sheet.evaluate((element) => ({
       sheetWidth: element.scrollWidth - element.clientWidth,
@@ -748,8 +818,7 @@ for (const viewport of viewports) {
     assert.ok(filename)
     assert.equal(download.name.normalize(), filename.normalize())
     assert.deepEqual([...download.bytes.subarray(0, 2)], [0xff, 0xd8])
-    await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
-    await sheet.waitFor({ state: "hidden" })
+    await sheet.waitFor({ state: "detached" })
     await trigger.and(page.locator(":focus")).waitFor()
   })
 }
@@ -786,6 +855,343 @@ test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거
   assert.equal(await quality.inputValue(), "100")
 })
 
+test("모바일에서 미리보기와 JPG 설정 변경은 이미지 저장을 누를 때까지 최종 파일을 생성하지 않는다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const title = await page.getByRole("heading", { level: 1 }).textContent()
+  const worker = await page.evaluateHandle(() => {
+    type Request = { format: string; quality: number; previewOnly?: boolean }
+    type Message = { request?: Request; scale?: number }
+    const postMessage = Worker.prototype.postMessage
+    const requests: Request[] = []
+    const queued: (() => void)[] = []
+    let waitingForFirstPreview = true
+    Worker.prototype.postMessage = function (this: Worker, ...args: [Message, (StructuredSerializeOptions | Transferable[])?]) {
+      const [message] = args
+      const send = () => Reflect.apply(postMessage, this, args)
+      if (message.request && message.scale === undefined) {
+        requests.push(message.request)
+        if (waitingForFirstPreview) {
+          queued.push(send)
+          return
+        }
+      }
+      send()
+    }
+    return {
+      requested: () => requests.length > 0,
+      release: () => {
+        waitingForFirstPreview = false
+        for (const send of queued.splice(0)) send()
+      },
+      final: () => requests.filter(({ previewOnly }) => !previewOnly).map(({ format, quality }) => ({ format, quality })),
+    }
+  })
+  const { sheet } = await openSheet(page)
+  const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+  const quality = sheet.getByRole("slider", { name: "전체 JPG 품질" })
+  const size = sheet.getByText(/^\d+ × \d+ px$/)
+  const retiredMetadata = sheet.getByText(/^(?:계산 중|예상 용량.*|[\d,]+\s*B|\/)$/).filter({ visible: true })
+  const currentFinalRequests = () => worker.evaluate((probe) => probe.final())
+
+  await page.waitForFunction((probe) => probe.requested(), worker)
+  assert.deepEqual(await currentFinalRequests(), [], "시트를 열 때 미리보기만 요청한다")
+  assert.equal(await sheet.getByRole("group", { name: `${title}.nwlee.png`, exact: true }).isVisible(), true)
+  const dimensions = await size.textContent()
+  assert.equal(await retiredMetadata.count(), 0, "PNG 미리보기 생성 중 파일 정보")
+  await worker.evaluate((probe) => probe.release())
+  await preview.waitFor()
+  await expandSheet(sheet)
+
+  async function waitForUpdatedPreview(action: () => Promise<void>) {
+    const previous = await preview.getAttribute("src")
+    await action()
+    await page.waitForFunction(({ image, previous }) => {
+      return image instanceof HTMLImageElement && image.src !== previous && image.complete
+    }, { image: await preview.elementHandle(), previous })
+  }
+
+  for (const format of ["SVG", "JPG"]) {
+    await waitForUpdatedPreview(() => formats.getByText(format, { exact: true }).tap())
+    assert.deepEqual(await currentFinalRequests(), [], `${format} 선택 후 미리보기만 요청한다`)
+    assert.equal(await sheet.getByRole("group", { name: `${title}.nwlee.${format.toLowerCase()}`, exact: true }).isVisible(), true)
+    assert.equal(await size.textContent(), dimensions)
+    assert.equal(await retiredMetadata.count(), 0, `${format} 미리보기 완료 후 파일 정보`)
+  }
+
+  await waitForUpdatedPreview(() => quality.press("Home"))
+  assert.equal(await quality.inputValue(), "0")
+  assert.deepEqual(await currentFinalRequests(), [], "JPG 품질 변경 후 미리보기만 요청한다")
+  const download = await downloadImage(page)
+  assert.deepEqual(await currentFinalRequests(), [{ format: "jpg", quality: 0 }])
+  assert.equal(download.name, `${title}.nwlee.jpg`)
+  assert.equal(download.bytes.readUInt16BE(0), 0xffd8)
+  const saved = await sampleAppearance(page, { bytes: Array.from(download.bytes), mimeType: "image/jpeg" })
+  assert.equal(`${saved.width} × ${saved.height} px`, dimensions)
+})
+
+test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버레이가 사라지고 토스트를 닫아도 PNG를 저장한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const title = await page.getByRole("heading", { level: 1 }).textContent()
+  const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
+  const filesPoint = await touchPoint(files)
+  const filesButton = await files.elementHandle()
+  const worker = await holdFinalExport(page)
+  const decoding = await page.evaluateHandle(() => {
+    const decode = HTMLImageElement.prototype.decode
+    let started = false
+    let outcome: "decoded" | "failed" | undefined
+    let release: () => void = () => undefined
+    const ready = new Promise<void>((resolve) => { release = resolve })
+    HTMLImageElement.prototype.decode = async function () {
+      if (this.src.startsWith("blob:") && !started) {
+        started = true
+        await ready
+        try {
+          await decode.call(this)
+          outcome = "decoded"
+        } catch (error) {
+          outcome = "failed"
+          throw error
+        }
+        return
+      }
+      await decode.call(this)
+    }
+    return {
+      started: () => started,
+      outcome: () => outcome,
+      release: () => {
+        HTMLImageElement.prototype.decode = decode
+        release()
+      },
+    }
+  })
+
+  const { sheet, trigger, address } = await openSheet(page)
+  await expandSheet(sheet)
+  await page.waitForFunction((probe) => probe.started(), decoding)
+  const loading = sheet.getByRole("status", { name: "미리보기를 생성하는 중입니다.", exact: true })
+  assert.equal(await loading.isVisible(), true)
+  const dimensions = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
+  const save = await saveControl(sheet)
+  assert.equal(await save.isEnabled(), true, "미리보기 디코딩 중에도 저장할 수 있어야 한다")
+  const point = await touchPoint(save)
+  const dialog = await sheet.elementHandle()
+  const observation = await page.evaluateHandle(({ dialog, filesButton, filesPoint, saveStarted }) => {
+    const hit = () => document.elementFromPoint(filesPoint.x, filesPoint.y)
+    const backdrop = hit()
+    if (!backdrop || dialog.contains(backdrop) || filesButton.contains(backdrop)) {
+      throw new Error("시트가 열려 있을 때 오버레이가 파일 메뉴 위치의 터치 입력을 차단해야 한다")
+    }
+    let firstFrame: { dialogRemoved: boolean; backdropRemoved: boolean; filesReachable: boolean; toast: boolean } | undefined
+    window.addEventListener("click", () => requestAnimationFrame(() => {
+      firstFrame = {
+        dialogRemoved: !dialog.isConnected,
+        backdropRemoved: !backdrop.isConnected,
+        filesReachable: filesButton.contains(hit()),
+        toast: Array.from(document.querySelectorAll('[role="status"]')).some((status) => status.textContent === saveStarted),
+      }
+    }), { capture: true, once: true })
+    return { firstFrame: () => firstFrame }
+  }, { dialog, filesButton, filesPoint, saveStarted })
+
+  await page.touchscreen.tap(point.x, point.y)
+  const firstFrame = await page.waitForFunction((probe) => probe.firstFrame(), observation)
+  assert.deepEqual(await firstFrame.jsonValue(), { dialogRemoved: true, backdropRemoved: true, filesReachable: true, toast: true })
+  await firstFrame.dispose()
+  await observation.dispose()
+  await trigger.and(page.locator(":focus")).waitFor()
+  assert.equal(page.url(), address)
+
+  await page.waitForFunction((probe) => probe.pending(), worker)
+  const toast = canvasToast(page, saveStarted)
+  await toast.waitFor()
+  const icon = toast.locator('svg[aria-hidden="true"]')
+  await icon.waitFor()
+  assert.equal(await icon.evaluate((element) => element.getAnimations().length), 0)
+  const downloads: Download[] = []
+  page.on("download", (download) => downloads.push(download))
+  await tapVisible(page.getByRole("button", { name: "알림 닫기", exact: true }))
+  await toast.waitFor({ state: "detached" })
+  assert.equal(await sheet.count(), 0)
+  assert.equal(downloads.length, 0)
+  assert.equal(await decoding.evaluate((probe) => probe.outcome()), undefined)
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    worker.evaluate((probe) => probe.release()),
+  ])
+  const png = await readDownload(download)
+  assert.equal(png.name, `${title}.nwlee.png`)
+  assert.equal(png.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+  assert.equal(`${png.bytes.readUInt32BE(16)} × ${png.bytes.readUInt32BE(20)} px`, dimensions)
+  assert.equal(await decoding.evaluate((probe) => probe.outcome()), undefined)
+  assert.equal(await sheet.count(), 0)
+  assert.equal(await toast.count(), 0)
+  assert.equal(downloads.length, 1)
+
+  await openSheet(page)
+  await expandSheet(sheet)
+  const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  const previewRegion = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
+  const priorSource = await preview.getAttribute("src")
+  const svg = sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("SVG", { exact: true })
+  await svg.tap()
+  await page.waitForFunction(({ region, priorSource }) => {
+    const image = region.querySelector("img")
+    return image?.complete && image.getAttribute("src") !== priorSource
+  }, { region: await previewRegion.elementHandle(), priorSource })
+  const source = await preview.getAttribute("src")
+  await decoding.evaluate((probe) => probe.release())
+  const decoded = await page.waitForFunction((probe) => probe.outcome(), decoding)
+  assert.equal(await decoded.jsonValue(), "decoded")
+  await decoded.dispose()
+  await nextFrame(page)
+  assert.equal(await preview.getAttribute("src"), source)
+})
+
+test("최종 파일을 생성하는 동안 시트를 다시 열어도 중복 저장을 막고 저장 당시 JPG 설정을 유지한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const title = await page.getByRole("heading", { level: 1 }).textContent()
+  const worker = await holdFinalExport(page)
+  const { sheet } = await openSheet(page)
+  await expandSheet(sheet)
+  const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+  const quality = sheet.getByRole("slider", { name: "전체 JPG 품질" })
+  await formats.getByText("JPG", { exact: true }).tap()
+  await quality.press("Home")
+  assert.equal(await quality.inputValue(), "0")
+  const dimensions = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
+  await tapVisible(await saveControl(sheet))
+  await page.waitForFunction((probe) => probe.pending(), worker)
+  await canvasToast(page, saveStarted).waitFor()
+
+  await openSheet(page)
+  await expandSheet(sheet)
+  await formats.getByText("JPG", { exact: true }).tap()
+  await quality.press("Home")
+  const duplicate = await saveControl(sheet)
+  await duplicate.tap({ force: true })
+  await sheet.waitFor({ state: "visible" })
+  await quality.press("End")
+  assert.equal(await quality.inputValue(), "100")
+  await formats.getByText("SVG", { exact: true }).tap()
+  assert.equal(await formats.getByRole("radio", { name: "SVG" }).isChecked(), true)
+
+  const downloads: Download[] = []
+  page.on("download", (download) => downloads.push(download))
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    worker.evaluate((probe) => probe.release()),
+  ])
+  const result = await readDownload(download)
+  assert.equal(result.name, `${title}.nwlee.jpg`)
+  assert.equal(result.bytes.readUInt16BE(0), 0xffd8)
+  const saved = await sampleAppearance(page, { bytes: Array.from(result.bytes), mimeType: "image/jpeg" })
+  assert.equal(`${saved.width} × ${saved.height} px`, dimensions)
+  assert.deepEqual(await worker.evaluate((probe) => probe.requests()), [{ format: "jpg", quality: 0 }])
+  assert.equal(downloads.length, 1)
+  assert.equal(await formats.getByRole("radio", { name: "SVG" }).isChecked(), true)
+})
+
+test("출력 너비가 한도보다 1px 크면 시트에 배치 조정 안내를 표시하고 저장을 비활성화한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const bounds = await fitImage(page)
+  await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
+  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
+  const properties = page.getByRole("dialog", { name: "이미지 속성", exact: true })
+  await swipeToExpand(properties.getByRole("heading", { name: "reference.png", exact: true }))
+  await properties.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).press("Space")
+  const width = properties.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  await width.fill(String(12_288 - 2 * 32 + 1))
+  await width.press("Enter")
+  await properties.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
+
+  const worker = await holdFinalExport(page)
+  const { sheet } = await openSheet(page)
+  await expandSheet(sheet)
+  const dimensions = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
+  assert.match(dimensions ?? "", /^12289 × \d{2,3} px$/)
+  await sheet.getByRole("alert").filter({ hasText: /출력 크기 한도를 넘었습니다.*시트를 닫고 배치를 조정/ }).waitFor()
+  const save = await saveControl(sheet)
+  assert.equal(await save.isDisabled(), true)
+  await save.tap({ force: true })
+  assert.deepEqual(await worker.evaluate((probe) => probe.requests()), [])
+  assert.equal(await sheet.isVisible(), true)
+  assert.equal(await canvasToast(page, saveStarted).count(), 0)
+})
+
+for (const failure of ["size", "encoding"] as const) {
+  test(`최종 파일의 ${failure === "size" ? "64 MiB 초과" : "인코딩 실패"}를 캔버스에 표시하고 다시 열어 저장할 수 있다`, async (t) => {
+    const page = await openEditor(t, { width: 390, height: 844 })
+    const maxBytes = 64 * 1024 * 1024
+    const worker = await holdFinalExport(page)
+    const { sheet } = await openSheet(page)
+    await expandSheet(sheet)
+    const downloads: Download[] = []
+    page.on("download", (download) => downloads.push(download))
+    await tapVisible(await saveControl(sheet))
+    await page.waitForFunction((probe) => probe.pending(), worker)
+    await canvasToast(page, saveStarted).waitFor()
+    const outcome: number | "failure" = failure === "size" ? maxBytes + 1 : "failure"
+    await worker.evaluate((probe, value) => probe.release(value), outcome)
+    const message = failure === "size" ? /파일 크기가 64 MiB를 초과했습니다/ : /이미지.*생성하지 못했습니다/
+    await canvasToast(page, message).waitFor()
+    assert.equal(await canvasToast(page, saveStarted).count(), 0)
+    assert.equal(await sheet.count(), 0)
+    assert.equal(downloads.length, 0)
+
+    if (failure === "encoding") {
+      await openSheet(page)
+      await expandSheet(sheet)
+      const result = await downloadImage(page)
+      assert.match(result.name, /\.nwlee\.png$/)
+      assert.equal(result.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+    } else {
+      const retry = await holdFinalExport(page)
+      await openSheet(page)
+      await expandSheet(sheet)
+      await tapVisible(await saveControl(sheet))
+      await page.waitForFunction((probe) => probe.pending(), retry)
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        retry.evaluate((probe, bytes) => probe.release(bytes), maxBytes),
+      ])
+      assert.match(download.suggestedFilename(), /\.nwlee\.png$/)
+      const path = await download.path()
+      assert.equal((await stat(path)).size, maxBytes)
+    }
+    assert.equal(downloads.length, 1)
+  })
+}
+
+for (const outcome of ["success", "failure"] as const) {
+  test(`최종 파일 생성 중 다른 프로젝트를 열면 이전 프로젝트의 ${outcome === "success" ? "다운로드를 요청하지" : "오류 안내를 표시하지"} 않는다`, async (t) => {
+    const page = await openEditor(t, { width: 390, height: 844 })
+    const worker = await holdFinalExport(page)
+    const { sheet, address } = await openSheet(page)
+    await expandSheet(sheet)
+    const downloads: Download[] = []
+    page.on("download", (download) => downloads.push(download))
+    await tapVisible(await saveControl(sheet))
+    await page.waitForFunction((probe) => probe.pending(), worker)
+    await canvasToast(page, saveStarted).waitFor()
+
+    await page.getByRole("link", { name: "프로젝트 목록", exact: true }).tap()
+    await page.getByRole("button", { name: "새 프로젝트", exact: true }).tap()
+    await page.waitForURL((url) => url.pathname.startsWith("/projects/") && url.href !== address)
+    await page.getByRole("button", { name: "이미지 추가", exact: true }).waitFor()
+    await worker.evaluate((probe, failed) => probe.release(failed ? "failure" : undefined), outcome === "failure")
+    await nextFrame(page)
+    await nextFrame(page)
+    assert.equal(downloads.length, 0)
+    assert.equal(await canvasToast(page, /이미지 저장|이미지.*생성하지 못했습니다|다운로드를 요청하지 못했습니다/).count(), 0)
+    assert.equal(await sheet.count(), 0)
+  })
+}
+
 test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분리되고 같은 PNG를 저장한다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 540 })
   const { sheet } = await openSheet(page)
@@ -795,8 +1201,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     return button instanceof HTMLButtonElement && !button.disabled
   })
   const size = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
-  const capacity = await sheet.getByText(/^예상 용량 [\d,]+바이트/).textContent()
-  assert.ok(size && capacity)
+  assert.ok(size)
 
   const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
   const sheetBefore = await sheet.boundingBox()
@@ -889,7 +1294,9 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     assert.equal(before.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
     const dimensions = `${before.bytes.readUInt32BE(16)} × ${before.bytes.readUInt32BE(20)} px`
     assert.equal(dimensions, size)
-    assert.equal(before.bytes.length, Number(capacity.match(/[\d,]+/)?.[0].replaceAll(",", "")))
+    await openSheet(page)
+    await expandSheet(sheet)
+    await image.waitFor()
     await scrollSettings(body, "Home")
     const box = await surface.boundingBox()
     const bodyBox = await body.boundingBox()
@@ -932,13 +1339,15 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     assert.ok(enlarged && enlarged.width > original.width)
     assert.equal(await body.evaluate((element) => element.scrollTop), 0)
     assert.equal(await sheet.getByText(/^\d+ × \d+ px$/).textContent(), size)
-    assert.equal(await sheet.getByText(/^예상 용량 [\d,]+바이트/).textContent(), capacity)
     assert.equal(await save.isEnabled(), true)
 
     const after = await downloadImage(page)
     assert.equal(after.name, before.name)
     assert.deepEqual(after.bytes, before.bytes)
 
+    await openSheet(page)
+    await expandSheet(sheet)
+    await image.waitFor()
     await scrollSettings(body, "Home")
     assert.equal(await zoom.textContent(), enlargedZoom)
     await sheet.getByRole("button", { name: "미리보기 초기화" }).tap()
@@ -1003,8 +1412,7 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   await expandSheet(first.sheet)
   await first.sheet.getByRole("button", { name: "이미지 저장" }).waitFor({ state: "visible" })
   const baseline = await downloadImage(page)
-  await tapVisible(first.sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
-  await first.sheet.waitFor({ state: "hidden" })
+  await first.sheet.waitFor({ state: "detached" })
 
   const memo = await openMemo(page)
   await memo.fill("새로 입력한 메모")
@@ -1074,7 +1482,7 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   await expandSheet(sheet)
   const saved = await downloadImage(page)
   assert.equal(saved.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
-  await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
+  await sheet.waitFor({ state: "detached" })
   await page.reload()
   assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
@@ -1123,9 +1531,12 @@ test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 �
   assert.notEqual(await size.textContent(), initial)
   assert.equal(await zoom.textContent(), "100%")
   await preview.and(page.locator(":focus")).waitFor()
+  const changedSize = await size.textContent()
   const changed = await downloadImage(page)
-  assert.equal(`${changed.bytes.readUInt32BE(16)} × ${changed.bytes.readUInt32BE(20)} px`, await size.textContent())
+  assert.equal(`${changed.bytes.readUInt32BE(16)} × ${changed.bytes.readUInt32BE(20)} px`, changedSize)
 
+  await openSheet(page)
+  await expandSheet(sheet)
   await preview.focus()
   await width.fill(originalWidth)
   await width.press("Enter")
@@ -1195,7 +1606,8 @@ async function sampleAppearance(page: Page, source: { url: string } | { bytes: n
       if (!context) throw new Error("Canvas 2D is unavailable")
       context.drawImage(image, 0, 0)
       const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data)
-      return { image: pixel(72, 82), transparent: pixel(152, 82), memo: pixel(72, 150), margin: pixel(8, 8) }
+      return { width: canvas.width, height: canvas.height,
+        image: pixel(72, 82), transparent: pixel(152, 82), memo: pixel(72, 150), margin: pixel(8, 8) }
     } finally {
       if (!("url" in input)) URL.revokeObjectURL(url)
     }
@@ -1222,12 +1634,12 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
   await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
 
-  const { sheet } = await openSheet(page)
-  await expandSheet(sheet)
-  const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
-  const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
-  await preview.waitFor({ state: "visible" })
   for (const format of ["PNG", "SVG", "JPG"] as const) {
+    const { sheet } = await openSheet(page)
+    await expandSheet(sheet)
+    const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
+    const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
+    await preview.waitFor({ state: "visible" })
     const previous = await preview.getAttribute("src")
     await formats.getByText(format, { exact: true }).tap()
     if (format !== "PNG") {
@@ -1239,10 +1651,12 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
     const url = await preview.getAttribute("src")
     assert.ok(url)
     const shown = await sampleAppearance(page, { url })
+    const dimensions = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
     const downloaded = await downloadImage(page)
     assert.match(downloaded.name, new RegExp(`\\.nwlee\\.${format.toLowerCase()}$`))
     const mimeType = format === "JPG" ? "image/jpeg" : format === "SVG" ? "image/svg+xml" : "image/png"
     const saved = await sampleAppearance(page, { bytes: Array.from(downloaded.bytes), mimeType })
+    assert.equal(`${saved.width} × ${saved.height} px`, dimensions)
     for (const sample of [shown, saved]) {
       const tolerance = format === "JPG" ? 8 : 2
       const expectedImage = format === "JPG" ? [241, 165, 169, 255] : [220, 30, 40, 102]

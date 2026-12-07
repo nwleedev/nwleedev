@@ -193,18 +193,6 @@
   white-space: nowrap;
 }
 
-.image-export-calculating {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.image-export-calculating svg {
-  flex: none;
-  inline-size: 1em;
-  block-size: 1em;
-}
-
 .image-export-compact-metadata {
   display: none;
 }

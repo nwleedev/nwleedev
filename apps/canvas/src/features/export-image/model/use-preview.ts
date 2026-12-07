@@ -66,7 +66,6 @@ export function usePreview(request: ExportRequest | undefined) {
     })
     return () => {
       controller.abort()
-      revokeDecodingUrl()
     }
   }, [attempt, request, render])
 
