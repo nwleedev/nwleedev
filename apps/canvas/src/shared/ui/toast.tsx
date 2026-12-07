@@ -44,6 +44,7 @@ type ToastViewportProps = {
 
 type ToastCardProps = {
   notification: ToastNotification
+  anchor?: RefObject<HTMLElement | null>
   mobile: boolean
   placement: ToastPlacement
   closing: boolean
@@ -236,6 +237,7 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
       {notification && <ToastCard
         key={notification.id}
         notification={notification}
+        anchor={anchor}
         mobile={mobile}
         placement={placement}
         closing={closing}
@@ -245,11 +247,12 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
   )
 }
 
-function ToastCard({ notification, mobile, placement, closing, onClose }: ToastCardProps) {
+function ToastCard({ notification, anchor, mobile, placement, closing, onClose }: ToastCardProps) {
   const card = useRef<HTMLDivElement>(null)
   const drag = useRef<ToastDrag | null>(null)
   const pendingDistance = useRef<number | null>(null)
   const animationFrame = useRef<number | null>(null)
+  const blockedControls = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     const element = card.current
@@ -261,9 +264,21 @@ function ToastCard({ notification, mobile, placement, closing, onClose }: ToastC
     return () => window.cancelAnimationFrame(frame)
   }, [notification.id])
 
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     if (animationFrame.current !== null) window.cancelAnimationFrame(animationFrame.current)
+    if (blockedControls.current) blockedControls.current.inert = false
   }, [])
+
+  function updateControlInteraction(distance: number) {
+    const controls = distance > 0 ? (anchor?.current ?? null) : null
+    if (blockedControls.current === controls) return
+    if (blockedControls.current) blockedControls.current.inert = false
+    blockedControls.current = null
+    if (controls && !controls.inert) {
+      controls.inert = true
+      blockedControls.current = controls
+    }
+  }
 
   function paint(distance: number, size: number, axis: "x" | "y") {
     const element = card.current
@@ -272,6 +287,7 @@ function ToastCard({ notification, mobile, placement, closing, onClose }: ToastC
     element.style.setProperty("--shared-toast-y", axis === "y" ? `${distance}px` : "0px")
     const opacity = Math.max(0.2, 1 - Math.abs(distance) / size)
     element.style.setProperty("--shared-toast-opacity", String(opacity))
+    updateControlInteraction(distance)
   }
 
   function updatePointer(event: ReactPointerEvent<HTMLDivElement>, session: ToastDrag) {

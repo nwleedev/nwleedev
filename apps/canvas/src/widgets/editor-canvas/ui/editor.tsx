@@ -125,7 +125,7 @@ export function Editor({ document }: EditorProps) {
 
   return (
     <ToastProvider
-      anchor={fileActions}
+      anchor={mobile ? dock : fileActions}
       mobile={mobile}
       overlayOpen={mobileInspectorOpen || output.active}
       placement="canvas"
