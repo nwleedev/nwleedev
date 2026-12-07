@@ -266,6 +266,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (forced-colors: none) {
+  .export-bottom-sheet:not([data-expanded]) .export-preview-tools .percent-slider[data-disabled] {
+    --percent-fill-color: var(--accent);
+  }
+
+  .export-bottom-sheet:not([data-expanded]) .export-preview-tools .percent-slider[data-disabled] .percent-track::before {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+
+  .export-bottom-sheet:not([data-expanded]) .export-preview-actions .export-preview-icon:is(:disabled, [aria-disabled="true"]) {
+    color: inherit;
+    opacity: 1;
+  }
+}
+
 .export-preview-zoom {
   flex: none;
   display: grid;

@@ -438,8 +438,19 @@ test("모션 감소가 꺼져 있을 때 X와 바깥 탭으로 내보내기 시�
   }
 })
 
-test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫은 뒤 내보내기 버튼에 초점을 돌린다", async (t) => {
+test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스와이프로 닫으면 포커스를 복원한다", async (t) => {
   const page = await openEditor(t, { width: 390, height: 844 })
+  const headerControls = [
+    page.getByRole("link", { name: "프로젝트 목록", exact: true }),
+    page.getByRole("heading", { level: 1 }),
+    page.getByRole("button", { name: "프로젝트 제목 수정", exact: true }),
+    page.getByRole("button", { name: "이미지 내보내기", exact: true }),
+    page.getByRole("button", { name: "파일 메뉴", exact: true }),
+  ]
+  const headerElements = await Promise.all(headerControls.map((control) => control.elementHandle()))
+  const visibleHeader = () => page.evaluate((elements) => elements.map((element) =>
+    element.checkVisibility({ opacityProperty: true, visibilityProperty: true })), headerElements)
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
   const { sheet, trigger } = await openSheet(page)
   const heading = sheetHeading(sheet)
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
@@ -447,10 +458,12 @@ test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫�
   await image.waitFor()
   const resting = await touchPoint(heading)
   const previewHeight = await preview.evaluate((element) => element.getBoundingClientRect().height)
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "기본 높이에서 홈, 제목과 파일 조작을 숨긴다")
 
   await expandSheet(sheet)
   const expanded = await touchPoint(heading)
   assert.ok(expanded.y < resting.y)
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "펼친 높이에서 홈, 제목과 파일 조작을 숨긴다")
   assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
   assert.equal(await sheet.getByRole("button", { name: /내보내기 시트 .*펼치기|내보내기 시트 접기/ }).count(), 0)
 
@@ -458,6 +471,8 @@ test("머리글을 스와이프할 때 미리보기 높이를 유지하고 닫�
   await swipe(page, expanded, { x: expanded.x, y: screenBottom })
   await sheet.waitFor({ state: "hidden" })
   await trigger.and(page.locator(":focus")).waitFor()
+  for (const control of headerControls) await control.waitFor()
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
 
   await openSheet(page)
   assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
@@ -509,6 +524,66 @@ test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와�
   await waitForHeadingY(heading, resting.y)
   assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
   assert.equal(await page.evaluate(() => window.scrollY), 0)
+})
+
+test("기본 높이에서 미리보기 배율과 초기화 입력을 차단하고 펼친 높이에서 다시 허용한다", async (t) => {
+  const page = await openEditor(t, { width: 390, height: 844 })
+  const { sheet } = await openSheet(page)
+  const heading = sheetHeading(sheet)
+  const resting = await touchPoint(heading)
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
+  const slider = sheet.getByRole("slider", { name: "미리보기 배율", exact: true })
+  const reset = sheet.getByRole("button", { name: "미리보기 초기화", exact: true })
+  const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율", exact: true })
+  const label = sheet.getByText("미리보기 배율", { exact: true })
+  const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
+  const resetAppearance = () => reset.evaluate((element) => {
+    const { color, opacity } = getComputedStyle(element)
+    return { color, opacity }
+  })
+  const trackCenter = async () => {
+    const [caption, value] = await Promise.all([label.boundingBox(), zoom.boundingBox()])
+    assert.ok(caption && value)
+    return { x: Math.floor((caption.x + caption.width + value.x) / 2), y: Math.floor(value.y + value.height / 2) }
+  }
+  const trackSample = ({ x, y }: { x: number; y: number }) => page.screenshot({ clip: { x, y, width: 4, height: 1 } })
+  await preview.waitFor()
+  const restingAppearance = await resetAppearance()
+
+  await expandSheet(sheet)
+  const expanded = await touchPoint(heading)
+  assert.equal(await slider.isEnabled(), true)
+  await slider.press("End")
+  assert.equal(await zoom.textContent(), "400%")
+  await body.press("Home")
+
+  await swipe(page, expanded, { x: expanded.x, y: resting.y }, "touchEnd", async () => {
+    await setTimeout(180)
+  })
+  await waitForHeadingY(heading, resting.y)
+  const focus = page.locator(":focus")
+  for (const control of [slider, reset]) {
+    assert.equal(await control.isDisabled(), true)
+    await control.focus()
+    assert.equal(await control.and(focus).count(), 0)
+  }
+  await page.keyboard.press("Home")
+  await tapVisible(reset)
+  assert.equal(await zoom.textContent(), "400%")
+
+  const restingTrack = await trackCenter()
+  await page.touchscreen.tap(restingTrack.x, restingTrack.y)
+  assert.equal(await zoom.textContent(), "400%")
+  const restingTrackColor = await trackSample(restingTrack)
+
+  await expandSheet(sheet)
+  assert.deepEqual(restingAppearance, await resetAppearance())
+  const expandedTrack = await trackCenter()
+  assert.ok(restingTrackColor.equals(await trackSample(expandedTrack)), "두 높이에서 같은 배율의 슬라이더 트랙 색상을 유지한다")
+  await page.touchscreen.tap(expandedTrack.x, expandedTrack.y)
+  assert.notEqual(await zoom.textContent(), "400%")
+  await tapVisible(reset)
+  assert.equal(await zoom.textContent(), "100%")
 })
 
 test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러난 영역에 파일 설정을 표시한다", async (t) => {

@@ -1,5 +1,9 @@
+:root {
+  --mobile-sheet-backdrop: rgb(19 14 21 / 33%);
+}
+
 .aria-mobile-sheet-backdrop {
-  background: var(--sheet-backdrop, transparent);
+  background: var(--sheet-backdrop, var(--mobile-sheet-backdrop));
   pointer-events: auto;
   touch-action: none;
 }

@@ -515,11 +515,9 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 활성화와 재활성화에서 시트 전체가 화면 하단부터 기본 높이까지 이동한다. [첫 열림 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-첫-열림-전환)에 첫 표시와 기본 높이 도달의 비교 기준, 화면 대조 결과와 포커스 회귀 검증을 기록했다.
 
-[이미지 파일로 저장](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)과 [모바일 내보내기 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-내보내기-ui)에 최신 요구사항이 있다. 현행 구현은 저장 버튼을 누르기 전에 최종 파일을 생성하고 내보내기 화면에 용량을 표시한다. 현행 구현은 미리보기 디코딩 뒤에 저장을 활성화하며 이미지 다운로드 요청 뒤 시트를 유지한다.
+[이미지 파일로 저장](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)과 [모바일 내보내기 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-내보내기-ui)에 파일 생성 및 표시 기준이 있다. 시안에 남아 있는 용량 표시와 기본 높이에서 비활성 조작의 색상은 최신 요구사항을 따른다. [내보내기와 토스트, 모바일 시트 표시 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기와-토스트-모바일-시트-표시-갱신)에 절차별 완료 상태와 브라우저 검증 결과를 기록했다.
 
-[내보내기와 토스트, 모바일 시트 표시 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기와-토스트-모바일-시트-표시-갱신)에 시안에서 요구사항을 우선할 두 항목, 구현 순서와 브라우저 검증 조건이 있다. 구현과 테스트는 대기 상태다.
-
-[캔버스 토스트 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#캔버스-토스트)을 적용할 때 [이미지 추가의 기존 상태 표시](apps/canvas/src/features/edit-project/ui/image-upload.tsx)와 새 토스트에서 같은 오류가 중복 표시되는지 확인한다.
+[`ToastProvider`](apps/canvas/src/shared/ui/toast.tsx)는 편집기와 프로젝트 목록에 화면별 인스턴스를 제공한다. 기능에서는 `useToast()`로 `showToast(message, kind?)` 명령을 얻는다. `placement="canvas"`는 모바일 도구 모음 위와 데스크톱 파일 조작 왼쪽에 배치하며, 기본 배치는 목록의 오른쪽 하단에 표시한다. 편집용 ZIP 요청, 이미지 추가 결과별 오류와 프로젝트 생성 오류가 이 인터페이스를 사용한다.
 
 독립 HTML 시안에서 토스트의 기본 위치를 기준으로 모바일은 높이의 50% 이상 상하로, 데스크톱은 너비의 50% 이상 좌우로 이동한 뒤 손을 떼면 닫힌다. 두 시안 모두 드래그와 닫힘 전환 중 같은 기준 위치에서 이동 방향에 해당하는 토스트 치수의 80%까지만 이동한다. 자동 닫힘과 X 버튼은 표시 위치에서 페이드아웃하고, 스와이프는 이동 방향을 따라 페이드아웃한다. Chromium 터치 에뮬레이션으로 스와이프 거리별 불투명도, 토스트와 겹치는 도구 모음의 입력 차단, 취소 시 복귀, 패널이 열려 있을 때의 가림과 4초 만료를 확인했다. 프로젝트 목록의 생성 오류 알림도 4초 동안 최신 알림 하나를 표시한다.
 

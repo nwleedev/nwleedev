@@ -1,5 +1,4 @@
 .export-bottom-sheet {
-  --sheet-backdrop: rgb(19 14 21 / 33%);
   --sheet-surface: var(--export-panel-surface);
   --sheet-resting-height: min(69dvh, 630px);
   --export-preview-height: clamp(138px, calc(54dvh - 167px), 270px);

@@ -778,7 +778,7 @@ async function tapSelectedMemo(page: Page) {
   await page.touchscreen.tap(x, y)
 }
 
-test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 차단하고 닫으면 ZIP을 저장할 수 있다", async (t) => {
+test("모바일 이미지 속성의 두 높이에서 상단 조작을 숨기고 닫으면 포커스와 ZIP 저장을 복원한다", async (t) => {
   const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
@@ -788,13 +788,23 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
 
   const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
   const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
+  const headerControls = [
+    page.getByRole("link", { name: "프로젝트 목록", exact: true }),
+    page.getByRole("heading", { level: 1 }),
+    page.getByRole("button", { name: "프로젝트 제목 수정", exact: true }),
+    page.getByRole("button", { name: "이미지 내보내기", exact: true }),
+    files,
+  ]
+  const headerElements = await Promise.all(headerControls.map((control) => control.elementHandle()))
+  const visibleHeader = () => page.evaluate((elements) => elements.map((element) =>
+    element.checkVisibility({ opacityProperty: true, visibilityProperty: true })), headerElements)
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
   const stage = page.getByRole("region", { name: "캔버스", exact: true })
   const filesPoint = await stableTouchPoint(files)
-  const filesButton = await files.elementHandle()
   const stageBox = await stage.boundingBox()
   assert.ok(stageBox)
 
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
   await trigger.tap()
   const panel = inspectorPanel(page, true)
   const close = panel.getByRole("button", { name: "이미지 속성 닫기", exact: true })
@@ -805,14 +815,15 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   assert.equal(await panel.getByRole("button", { name: /속성 시트 (전체 화면으로 펼치기|접기)/ }).count(), 0)
   const compactPanel = await panel.boundingBox()
   assert.ok(compactPanel && filesPoint.y < compactPanel.y)
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "기본 높이에서 홈, 제목과 파일 조작을 숨긴다")
   await page.touchscreen.tap(filesPoint.x, filesPoint.y)
   await panel.waitFor({ state: "hidden" })
   assert.equal(await page.getByRole("menu").count(), 0)
   await trigger.and(focus).waitFor()
+  for (const control of headerControls) await control.waitFor()
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
 
   await trigger.tap()
-  await close.and(focus).waitFor()
-  await filesButton.evaluate((element) => element.focus({ preventScroll: true }))
   await close.and(focus).waitFor()
 
   const beforeBackgroundGestures = await stableTouchPoint(close)
@@ -839,6 +850,8 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   const afterBackgroundGestures = await stableTouchPoint(close)
   assert.deepEqual(afterBackgroundGestures, beforeBackgroundGestures)
 
+  await expandInspectorFrom(heading, panel)
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "펼친 높이에서 홈, 제목과 파일 조작을 숨긴다")
   for (const key of ["Shift+Tab", "Tab", "Tab"]) {
     await page.keyboard.press(key)
     assert.equal(await panel.locator(":focus").count(), 1)
@@ -849,6 +862,20 @@ test("모바일 이미지 속성이 열린 동안 캔버스와 파일 메뉴를 
   await trigger.and(focus).waitFor()
   assert.equal(await trigger.getAttribute("aria-expanded"), "false")
   assert.deepEqual(await imageBounds(page, color), bounds)
+  for (const control of headerControls) await control.waitFor()
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
+
+  await trigger.tap()
+  await expandInspectorFrom(heading, panel)
+  const expandedHeading = await stableTouchPoint(heading)
+  const bottom = await page.evaluate(() => innerHeight - 2)
+  await panWithTouch(context, page, expandedHeading.x, expandedHeading.y, { x: 0, y: bottom - expandedHeading.y }, 12)
+  await panel.waitFor({ state: "hidden" })
+  await trigger.and(focus).waitFor()
+  for (const control of headerControls) await control.waitFor()
+  assert.deepEqual(await visibleHeader(), headerControls.map(() => true))
+  assert.deepEqual(await imageBounds(page, color), bounds)
+
   await files.tap()
   const saveZip = page.getByRole("menuitem", { name: "편집용 ZIP 저장", exact: true })
   const [download] = await Promise.all([page.waitForEvent("download"), saveZip.tap()])
