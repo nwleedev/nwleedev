@@ -254,16 +254,6 @@ function ToastCard({ notification, anchor, mobile, placement, closing, onClose }
   const animationFrame = useRef<number | null>(null)
   const blockedControls = useRef<HTMLElement | null>(null)
 
-  useLayoutEffect(() => {
-    const element = card.current
-    if (!element) return
-    element.dataset.entering = "true"
-    const frame = window.requestAnimationFrame(() => {
-      delete element.dataset.entering
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [notification.id])
-
   useLayoutEffect(() => () => {
     if (animationFrame.current !== null) window.cancelAnimationFrame(animationFrame.current)
     if (blockedControls.current) blockedControls.current.inert = false
