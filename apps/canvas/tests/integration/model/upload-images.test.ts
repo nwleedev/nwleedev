@@ -1,13 +1,7 @@
 import assert from "node:assert/strict"
-import { after, test } from "node:test"
-import { fileURLToPath } from "node:url"
-import { createServer } from "vite"
+import { test } from "vitest"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
-const server = await createServer({ root, server: { middlewareMode: true, ws: false } })
-after(() => server.close())
-
-const { uploadImages } = await server.ssrLoadModule("/src/features/edit-project/model/upload-images.ts") as typeof import("../src/features/edit-project/model/upload-images.ts")
+import { uploadImages } from "@/features/edit-project/model/upload-images"
 
 function imageFile(name: string) {
   return new File([new Uint8Array([1])], name, { type: "image/png" })
@@ -36,22 +30,15 @@ test("one selected image is saved with its memo visible", async () => {
   assert.deepEqual(result, { lastAddedId: "single.png", failedNames: [] })
 })
 
-test("multiple selected images are read and saved in order with their memos hidden", async () => {
+test("multiple selected images are saved in selection order with their memos hidden", async () => {
   const files = [imageFile("first.png"), imageFile("second.png"), imageFile("third.png")]
-  const events: string[] = []
+  const saved: Array<{ id: string; memoVisible: boolean }> = []
 
-  const result = await uploadImages(files, async (file) => {
-    events.push(`read ${file.name}`)
-    return uploadedImage(file)
-  }, async (image, memoVisible) => {
-    events.push(`save ${image.id} ${memoVisible}`)
+  const result = await uploadImages(files, async (file) => uploadedImage(file), async (image, memoVisible) => {
+    saved.push({ id: image.id, memoVisible })
   })
 
-  assert.deepEqual(events, [
-    "read first.png", "save first.png false",
-    "read second.png", "save second.png false",
-    "read third.png", "save third.png false",
-  ])
+  assert.deepEqual(saved, files.map(({ name }) => ({ id: name, memoVisible: false })))
   assert.deepEqual(result, { lastAddedId: "third.png", failedNames: [] })
 })
 

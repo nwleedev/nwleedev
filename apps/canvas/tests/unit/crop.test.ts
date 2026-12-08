@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
-import { cropCorner, cropEdge, cropToDimension, initialCrop } from "../src/entities/project/model/crop.ts"
+import { cropCorner, cropEdge, cropToDimension, initialCrop } from "@/entities/project/model/crop"
 
 test("covering a stretched frame keeps the original aspect ratio and centers the source", () => {
   const original = { originalWidth: 400, originalHeight: 300 }

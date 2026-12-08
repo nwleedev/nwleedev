@@ -1,27 +1,19 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
-import { fileURLToPath } from "node:url"
-import { chromium, type Locator, type Page } from "playwright"
+import type { Locator, Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openEditor(t: TestContext, transparent = false) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-export-", temporaryRoot)))
-  const context = await chromium.launchPersistentContext(profile, {
+async function openEditor(openContext: OpenContext, transparent = false) {
+
+  const context = await openContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
   })
-  t.after(async () => {
-    await context.close()
-    await rm(profile, { recursive: true, force: true })
-  })
 
-  const page = context.pages()[0]
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
@@ -129,8 +121,8 @@ async function readSvgExport(page: Page, panel: Locator) {
   }, Buffer.concat(buffers).toString())
 }
 
-test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 초점 복귀를 제공한다", async (t) => {
-  const page = await openEditor(t)
+test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 초점 복귀를 제공한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const canvas = page.getByRole("region", { name: "캔버스", exact: true })
   const before = await canvas.boundingBox()
   assert.ok(before)
@@ -376,8 +368,8 @@ async function narrowExportRange(page: Page, panel: Locator) {
   await range.waitFor({ state: "hidden" })
 }
 
-test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제목과 적용 버튼에 접근한다", async (t) => {
-  const page = await openEditor(t)
+test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제목과 적용 버튼에 접근한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   await page.setViewportSize({ width: 780, height: 360 })
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -441,8 +433,8 @@ test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제�
   }
 })
 
-test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async (t) => {
-  const page = await openEditor(t)
+test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   const outputSize = panel.getByText(/^\d+ × \d+ px$/)
@@ -490,8 +482,8 @@ async function openPhotoProperties(page: Page) {
   return page.getByRole("complementary", { name: "이미지 속성" })
 }
 
-test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위와 미리보기 배율이 초기화된다", async (t) => {
-  const page = await openEditor(t)
+test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위와 미리보기 배율이 초기화된다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   const outputSize = panel.getByText(/^\d+ × \d+ px$/)
@@ -545,8 +537,8 @@ async function cropRightHalf(inspector: Locator) {
   return { width: croppedWidth, height }
 }
 
-test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async (t) => {
-  const page = await openEditor(t)
+test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const frame = await cropRightHalf(await openPhotoProperties(page))
 
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
@@ -556,8 +548,8 @@ test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 �
   assert.deepEqual(images, [{ ...frame, containsBlue: false, containsInk: false }])
 })
 
-test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영역을 제외한다", async (t) => {
-  const page = await openEditor(t)
+test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영역을 제외한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const inspector = await openPhotoProperties(page)
   const label = "선택한 이미지의 JPG 품질 미리보기"
   const preview = inspector.getByRole("img", { name: label, exact: true })
@@ -624,8 +616,8 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   assert.deepEqual(result.color, compressed.color)
 })
 
-test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async (t) => {
-  const page = await openEditor(t)
+test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const inspector = await openPhotoProperties(page)
   const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
   const originalQuality = await quality.inputValue()
@@ -673,8 +665,8 @@ test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 �
   assert.equal(await quality.inputValue(), "0")
 })
 
-test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async (t) => {
-  const page = await openEditor(t)
+test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const photo = await fitPhoto(page)
   await page.mouse.dblclick(photo.x, photo.bottom + 24)
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
@@ -703,8 +695,8 @@ test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않�
   ])
 })
 
-test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG 값은 복원한다", async (t) => {
-  const page = await openEditor(t)
+test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG 값은 복원한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   await panel.waitFor({ state: "visible" })
@@ -782,8 +774,8 @@ async function downloadComposite(page: Page, panel: Locator) {
   return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
 }
 
-test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 해상도를 표시한다", async (t) => {
-  const page = await openEditor(t)
+test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 해상도를 표시한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const title = await page.getByRole("heading", { level: 1 }).textContent()
   const decodeGate = await page.evaluateHandle(() => {
     const decode = HTMLImageElement.prototype.decode
@@ -838,8 +830,8 @@ test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 �
   assert.equal(await size.textContent(), initialSize)
 })
 
-test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 메모 색상을 반영한다", async (t) => {
-  const page = await openEditor(t, true)
+test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 메모 색상을 반영한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, true)
   const inspector = await openPhotoProperties(page)
   const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
   await opacity.fill("40")

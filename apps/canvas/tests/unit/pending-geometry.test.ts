@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
 import {
   queueGeometry,
   settleGeometry,
   visibleGeometry,
-} from "../src/features/edit-project/model/pending-geometry.ts"
+} from "@/features/edit-project/model/pending-geometry"
 
 test("an earlier save finishing leaves the latest drag position visible", () => {
   const firstDrag = Symbol()

@@ -1,16 +1,10 @@
 import assert from "node:assert/strict"
-import { after, test } from "node:test"
-import { fileURLToPath } from "node:url"
-import { createServer } from "vite"
+import { test } from "vitest"
 
-import type { ProjectDocument } from "../src/entities/project/index.ts"
+import type { ProjectDocument } from "@/entities/project/index"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
-const server = await createServer({ root, server: { middlewareMode: true, ws: false } })
-after(() => server.close())
-
-const { attachMemo, placeOriginal, validateDocument } = await server.ssrLoadModule("/src/entities/project/index.ts") as typeof import("../src/entities/project/index.ts")
-const { exportImages } = await server.ssrLoadModule("/src/features/export-image/model/request.ts") as typeof import("../src/features/export-image/model/request.ts")
+import { attachMemo, placeOriginal, validateDocument } from "@/entities/project/index"
+import { exportImages } from "@/features/export-image/model/request"
 
 const project = { id: "project", title: "참고 이미지", revision: 1, updatedAt: 0 }
 const original = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })

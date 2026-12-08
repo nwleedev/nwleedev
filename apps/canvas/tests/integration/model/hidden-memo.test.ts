@@ -1,19 +1,13 @@
 import assert from "node:assert/strict"
-import { after, test } from "node:test"
-import { fileURLToPath } from "node:url"
-import { createServer } from "vite"
+import { test } from "vitest"
 
-import type { Memo, ProjectDocument } from "../src/entities/project/index.ts"
+import type { Memo, ProjectDocument } from "@/entities/project/index"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
-const server = await createServer({ root, server: { middlewareMode: true, ws: false } })
-after(() => server.close())
-
-const { exportImages, requestBounds } = await server.ssrLoadModule("/src/features/export-image/model/request.ts") as typeof import("../src/features/export-image/model/request.ts")
-const { buildManifest, format, version } = await server.ssrLoadModule("/src/features/project-archive/model/manifest.ts") as typeof import("../src/features/project-archive/model/manifest.ts")
-const { parseManifest } = await server.ssrLoadModule("/src/features/project-archive/model/parse-manifest.ts") as typeof import("../src/features/project-archive/model/parse-manifest.ts")
-const { restoreDocument } = await server.ssrLoadModule("/src/features/project-archive/model/restore-document.ts") as typeof import("../src/features/project-archive/model/restore-document.ts")
-const { createMemoText } = await server.ssrLoadModule("/src/entities/project/index.ts") as typeof import("../src/entities/project/index.ts")
+import { exportImages, requestBounds } from "@/features/export-image/model/request"
+import { buildManifest, format, version } from "@/features/project-archive/model/manifest"
+import { parseManifest } from "@/features/project-archive/model/parse-manifest"
+import { restoreDocument } from "@/features/project-archive/model/restore-document"
+import { createMemoText } from "@/entities/project/index"
 
 const original = new Uint8Array([1])
 const project = { id: "project", title: "참고 이미지", revision: 1, updatedAt: 0 }

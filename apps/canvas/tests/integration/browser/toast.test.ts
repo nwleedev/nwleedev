@@ -1,15 +1,14 @@
 import assert from "node:assert/strict"
-import { test, type TestContext } from "node:test"
-import { chromium, type Locator, type Page } from "playwright"
+import type { Locator, Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 const origin = "http://127.0.0.1:5173"
 const downloadNotice = "편집용 ZIP 다운로드를 요청했습니다."
 
-async function openEditor(t: TestContext, mobile = false) {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
+async function openEditor(openContext: OpenContext, mobile = false) {
+
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
-  const context = await browser.newContext({ viewport, hasTouch: mobile, acceptDownloads: true })
+  const context = await openContext({ viewport, hasTouch: mobile, acceptDownloads: true })
   const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
@@ -52,8 +51,8 @@ async function toastBounds(message: Locator, close: Locator) {
   }, await message.elementHandle())
 }
 
-test("ZIP 다운로드 후 알림을 클릭과 키보드로 닫아도 파일을 저장할 수 있다", async (t) => {
-  const page = await openEditor(t)
+test("ZIP 다운로드 후 알림을 클릭과 키보드로 닫아도 파일을 저장할 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const toast = page.getByRole("status").filter({ hasText: downloadNotice })
   const close = page.getByRole("button", { name: "알림 닫기", exact: true })
   const toolbar = page.getByRole("group", { name: "파일 작업", exact: true })
@@ -79,8 +78,8 @@ test("ZIP 다운로드 후 알림을 클릭과 키보드로 닫아도 파일을 
   await toast.waitFor({ state: "hidden" })
 })
 
-test("데스크톱에서 ZIP 다운로드 알림을 오른쪽으로 절반 넘게 밀면 닫힌다", async (t) => {
-  const page = await openEditor(t)
+test("데스크톱에서 ZIP 다운로드 알림을 오른쪽으로 절반 넘게 밀면 닫힌다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const toast = page.getByRole("status").filter({ hasText: downloadNotice })
   const close = page.getByRole("button", { name: "알림 닫기", exact: true })
   const archive = page.getByRole("button", { name: "편집용 ZIP 저장", exact: true })
@@ -110,8 +109,8 @@ test("데스크톱에서 ZIP 다운로드 알림을 오른쪽으로 절반 넘�
   assert.equal(await canFocusControl(archive), true)
 })
 
-test("내보내기 패널이 ZIP 알림을 가려도 처음 표시한 시점부터 4초에 알림이 만료된다", async (t) => {
-  const page = await openEditor(t)
+test("내보내기 패널이 ZIP 알림을 가려도 처음 표시한 시점부터 4초에 알림이 만료된다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
   const png = await page.evaluate(() => document.createElement("canvas").toDataURL("image/png").split(",")[1])
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
@@ -135,15 +134,12 @@ test("내보내기 패널이 ZIP 알림을 가려도 처음 표시한 시점부�
   assert.equal(await toast.count(), 0)
 })
 
-test("모바일에서 ZIP 알림의 터치를 취소하면 복귀하고 위아래 스와이프로 닫을 수 있다", async (t) => {
-  const page = await openEditor(t, true)
+test("모바일에서 ZIP 알림의 터치를 취소하면 복귀하고 위아래 스와이프로 닫을 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext, true)
   const toast = page.getByRole("status").filter({ hasText: downloadNotice })
   const close = page.getByRole("button", { name: "알림 닫기", exact: true })
   const addImage = page.getByRole("button", { name: "이미지 추가", exact: true })
   const session = await page.context().newCDPSession(page)
-  t.after(async () => {
-    if (!page.isClosed()) await session.detach()
-  })
 
   await saveArchive(page, true)
   const first = await toast.elementHandle()

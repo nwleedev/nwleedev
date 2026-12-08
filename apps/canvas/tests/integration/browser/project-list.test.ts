@@ -1,14 +1,11 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test } from "node:test"
-import { fileURLToPath } from "node:url"
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js"
-import { chromium, type JSHandle, type Locator, type Page } from "playwright"
+import type { JSHandle, Locator, Page } from "playwright"
+import { test } from "./context.ts"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
 type Color = readonly [number, number, number]
 type Image = { name: string; color: Color }
@@ -239,13 +236,11 @@ async function createProject(page: Page) {
   return new URL(page.url()).pathname.split("/").at(-1) ?? ""
 }
 
-test("프로젝트 생성 저장이 연속 실패해도 기존 카드를 유지하고 알림을 갱신한 뒤 다시 생성한다", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-create-failure-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("프로젝트 생성 저장이 연속 실패해도 기존 카드를 유지하고 알림을 갱신한 뒤 다시 생성한다", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const existingId = await createProject(page)
@@ -566,13 +561,11 @@ async function expectMatchingCardHeights(first: Locator, second: Locator) {
   }
 }
 
-test("new projects record their creation time and preserve it after editing", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-created-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("new projects record their creation time and preserve it after editing", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const beforeCreate = Date.now()
@@ -590,13 +583,11 @@ test("new projects record their creation time and preserve it after editing", as
   }
 })
 
-test("ZIP import records a new local creation time and preserves it after editing", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-import-date-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("ZIP import records a new local creation time and preserves it after editing", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const originalId = await createProject(page)
@@ -629,13 +620,11 @@ test("ZIP import records a new local creation time and preserves it after editin
   }
 })
 
-test("project filters sort both layouts, apply name searches, and preserve missing creation dates", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-sort-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("project filters sort both layouts, apply name searches, and preserve missing creation dates", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const entries = [
@@ -708,19 +697,14 @@ for (const layout of [
   { name: "데스크톱", viewport: { width: 1200, height: 760 }, hasTouch: false },
   { name: "모바일", viewport: { width: 390, height: 844 }, hasTouch: true },
 ]) {
-  test(`${layout.name}에서 필터를 확인하기 전 닫으면 적용값을 유지하고 초기화 후 확인하면 전체 목록을 복원한다`, async (t) => {
-    await mkdir(temporaryRoot, { recursive: true })
-    const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-filter-", temporaryRoot)))
-    const context = await chromium.launchPersistentContext(profile, {
+  test(`${layout.name}에서 필터를 확인하기 전 닫으면 적용값을 유지하고 초기화 후 확인하면 전체 목록을 복원한다`, async ({ openContext }) => {
+
+    const context = await openContext({
       viewport: layout.viewport,
       hasTouch: layout.hasTouch,
     })
-    t.after(async () => {
-      await context.close()
-      await rm(profile, { recursive: true, force: true })
-    })
 
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const first = "DUNE 아침"
@@ -806,10 +790,9 @@ async function expandSheetFrom(target: Locator, heading: Locator, duringSwipe?: 
   })
 }
 
-test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조작을 복원한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })
+test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조작을 복원한다", async ({ openContext }) => {
+
+  const page = await (await openContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })).newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
 
@@ -848,7 +831,7 @@ test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조
     { name: "확인", event: "click", immediate: false, appliesFilter: true, dismiss: () => apply.tap() },
   ]
   for (const { name, event, immediate, appliesFilter, dismiss } of dismissals) {
-    await t.test(name, async () => {
+    await test.step(name, async () => {
       await page.goto(listUrl)
       await expectCardTitles(page, recent)
       const triggerBounds = await trigger.boundingBox()
@@ -961,11 +944,10 @@ test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조
   }
 })
 
-test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히면 목록 조작을 복원한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
+test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히면 목록 조작을 복원한다", async ({ openContext }) => {
+
   const viewport = { width: 390, height: 844 }
-  const page = await browser.newPage({ viewport, hasTouch: true, reducedMotion: "reduce" })
+  const page = await (await openContext({ viewport, hasTouch: true, reducedMotion: "reduce" })).newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   const titles = ["아침 사진", "오후 사진", "저녁 사진", "주말 사진", "휴일 사진"]
@@ -1100,10 +1082,9 @@ async function expectFullyExposed(target: Locator) {
   await control.waitForElementState("stable")
 }
 
-test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필터 확인과 ZIP 취소를 실행한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 320, height: 300 }, hasTouch: true })
+test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필터 확인과 ZIP 취소를 실행한다", async ({ openContext }) => {
+
+  const page = await (await openContext({ viewport: { width: 320, height: 300 }, hasTouch: true })).newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
@@ -1145,10 +1126,9 @@ test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필
   assert.equal(await page.evaluate(() => window.scrollY), 0)
 })
 
-test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })
+test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 위로 검색란과 확인을 표시한다", async ({ openContext }) => {
+
+  const page = await (await openContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })).newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   const titles = ["오후 사진", "저녁 사진"]
@@ -1213,13 +1193,11 @@ test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 
   }
 })
 
-test("upload commits a millisecond timestamp for each image placement", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-upload-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("upload commits a millisecond timestamp for each image placement", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const projectId = await createProject(page)
@@ -1237,13 +1215,11 @@ test("upload commits a millisecond timestamp for each image placement", async (t
   }
 })
 
-test("image quality and geometry saves update that image timestamp", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-edits-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("image quality and geometry saves update that image timestamp", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const projectId = await createProject(page)
@@ -1278,10 +1254,9 @@ for (const touch of [false, true]) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const surface = touch ? "모바일" : "데스크톱"
 
-  test(`${surface} ZIP 읽기와 미리보기 준비 중 프로젝트 카드 위치를 눌러도 불러오기를 유지한다`, async (t) => {
-    const browser = await chromium.launch()
-    t.after(() => browser.close())
-    const page = await browser.newPage({ viewport, hasTouch: touch })
+  test(`${surface} ZIP 읽기와 미리보기 준비 중 프로젝트 카드 위치를 눌러도 불러오기를 유지한다`, async ({ openContext }) => {
+
+    const page = await (await openContext({ viewport, hasTouch: touch })).newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     await createProject(page)
@@ -1299,7 +1274,7 @@ for (const touch of [false, true]) {
       ["파일을 확인하는 중입니다.", () => holdArchiveRead(page, archive.name)],
       ["미리보기를 준비하는 중입니다.", () => holdArchivePreview(page)],
     ] as const) {
-      await t.test(message, async () => {
+      await test.step(message, async () => {
         const release = await hold()
         try {
           await chooseImportFile(open, archive, touch)
@@ -1321,10 +1296,9 @@ for (const touch of [false, true]) {
     }
   })
 
-  test(`${surface} ZIP 검증 오류를 확인하고 아이콘으로 정상 파일을 선택한다`, async (t) => {
-    const browser = await chromium.launch()
-    t.after(() => browser.close())
-    const page = await browser.newPage({ viewport, hasTouch: touch })
+  test(`${surface} ZIP 검증 오류를 확인하고 아이콘으로 정상 파일을 선택한다`, async ({ openContext }) => {
+
+    const page = await (await openContext({ viewport, hasTouch: touch })).newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     await createProject(page)
@@ -1344,7 +1318,7 @@ for (const touch of [false, true]) {
     const error = dialog.getByRole("alert").filter({ hasText: invalid.reason })
     await expectFullyExposed(error)
     await expectFullyExposed(dialog.getByText(invalid.name, { exact: true }))
-    await t.test("오류 상태에서 바깥 입력으로 닫힌다", async () => {
+    await test.step("오류 상태에서 바깥 입력으로 닫힌다", async () => {
       await activateOutside(page, dialog, outside, touch)
       await dialog.waitFor({ state: "hidden" })
       await open.and(page.locator(":focus")).waitFor()
@@ -1355,7 +1329,7 @@ for (const touch of [false, true]) {
       await expectFullyExposed(dialog.getByText(file.name, { exact: true }))
       await expectFullyExposed(dialog.getByRole("alert").filter({ hasText: file.reason }))
     }
-    await t.test("파일 다시 선택 버튼에는 아이콘만 표시한다", async () => {
+    await test.step("파일 다시 선택 버튼에는 아이콘만 표시한다", async () => {
       await expectIconOnly(chooseAgain)
     })
     await chooseImportFile(chooseAgain, archive, touch)
@@ -1365,14 +1339,12 @@ for (const touch of [false, true]) {
   })
 }
 
-for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"} ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존하고 같은 파일을 복원한다`, async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-import-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
+for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"} ZIP 불러오기 취소와 저장 실패 뒤 기존 프로젝트를 보존하고 같은 파일을 복원한다`, async ({ openContext }) => {
+
   const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }
-  const context = await chromium.launchPersistentContext(profile, { viewport, hasTouch: touch })
+  const context = await openContext({ viewport, hasTouch: touch })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     await createProject(page)
@@ -1432,7 +1404,7 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
     await expectFullyExposed(dialog.getByText(archive.name, { exact: true }))
     await preview.waitFor()
     assert.equal(await retry.isEnabled(), true)
-    await t.test("저장 재시도 버튼에는 아이콘만 표시한다", async () => {
+    await test.step("저장 재시도 버튼에는 아이콘만 표시한다", async () => {
       await expectIconOnly(retry)
     })
     const { projectId } = await interrupted.jsonValue()
@@ -1485,11 +1457,10 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
   }
 })
 
-test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고 스냅 위치가 바뀌어도 저장을 계속한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
+test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고 스냅 위치가 바뀌어도 저장을 계속한다", async ({ openContext }) => {
+
   const viewport = { width: 390, height: 844 }
-  const page = await browser.newPage({ viewport, hasTouch: true })
+  const page = await (await openContext({ viewport, hasTouch: true })).newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   const original = await createProject(page)
@@ -1704,9 +1675,7 @@ async function holdCardPreviewResponse(page: Page, placementId: string) {
   }, placementId)
 }
 
-test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이 지나면 오류를 표시한다", async (t) => {
-  const browser = await chromium.launch()
-  t.after(() => browser.close())
+test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이 지나면 오류를 표시한다", async ({ openContext }) => {
 
   const previewDeadline = 15_000
   const readyTitle = "정상 캔버스"
@@ -1715,8 +1684,8 @@ test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이
   const delayedColor: Color = [35, 70, 220]
 
   for (const outcome of ["지연 응답 수신", "응답 기한 초과"] as const) {
-    await t.test(outcome, async () => {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await test.step(outcome, async () => {
+      const page = await (await openContext({ viewport: { width: 1440, height: 900 } })).newPage()
       try {
         page.setDefaultTimeout(5000)
         const expires = outcome === "응답 기한 초과"
@@ -1791,13 +1760,11 @@ test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이
   }
 })
 
-test("desktop and mobile project cards keep equal heights and show one canvas composition", async (t) => {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-list-cards-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  const context = await chromium.launchPersistentContext(profile, { viewport: { width: 1440, height: 900 } })
+test("desktop and mobile project cards keep equal heights and show one canvas composition", async ({ openContext }) => {
+
+  const context = await openContext({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     await page.goto(origin)
     const firstTitle = "이미지 배치 연습"

@@ -1,26 +1,19 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm, stat } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
+import { stat } from "node:fs/promises"
 import { setTimeout } from "node:timers/promises"
-import { fileURLToPath } from "node:url"
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
-import { chromium, type Download, type Locator, type Page } from "playwright"
+import type { Download, Locator, Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openEditor(t: TestContext, viewport: { width: number; height: number }, title?: string, transparent = false) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-mobile-export-", temporaryRoot)))
-  const context = await chromium.launchPersistentContext(profile, {
+async function openEditor(openContext: OpenContext, viewport: { width: number; height: number }, title?: string, transparent = false) {
+
+  const context = await openContext({
     viewport, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce",
   })
-  t.after(async () => {
-    await context.close()
-    await rm(profile, { recursive: true, force: true })
-  })
 
-  const page = context.pages()[0]
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   if (title) {
@@ -331,8 +324,8 @@ const viewports = [
   { width: 853, height: 308 },
 ]
 
-test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 요청 실패 뒤 다시 JPG를 저장할 수 있다", async (t) => {
-  const page = await openEditor(t, { width: 320, height: 480 })
+test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 요청 실패 뒤 다시 JPG를 저장할 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 320, height: 480 })
   const memo = await openMemo(page)
   await memo.fill("작업 참고 메모\n".repeat(8))
   const { sheet } = await openSheet(page)
@@ -372,9 +365,9 @@ test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 �
 })
 
 for (const viewport of viewports) {
-  test(`${viewport.width}×${viewport.height} 터치 화면에서 시트 본문을 스크롤해 내보내기 설정과 저장에 접근하고 닫으면 초점을 돌린다`, async (t) => {
+  test(`${viewport.width}×${viewport.height} 터치 화면에서 시트 본문을 스크롤해 내보내기 설정과 저장에 접근하고 닫으면 초점을 돌린다`, async ({ openContext }) => {
     const title = viewport.width === 320 ? "긴 프로젝트 제목을 가진 이미지 ".repeat(16).trim() : undefined
-    const page = await openEditor(t, viewport, title)
+    const page = await openEditor(openContext, viewport, title)
     const { sheet, trigger, address } = await openSheet(page)
     const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
     const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
@@ -464,15 +457,15 @@ for (const viewport of viewports) {
   })
 }
 
-test("모션 감소가 꺼져 있을 때 X와 바깥 탭으로 내보내기 시트와 오버레이가 첫 프레임에 사라진다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모션 감소가 꺼져 있을 때 X와 바깥 탭으로 내보내기 시트와 오버레이가 첫 프레임에 사라진다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
   const filesPoint = await touchPoint(files)
   const filesButton = await files.elementHandle()
 
   for (const input of ["X 버튼", "시트 바깥"]) {
-    await t.test(input, async () => {
+    await test.step(input, async () => {
       const { sheet, trigger } = await openSheet(page)
       const close = sheet.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
       const point = input === "X 버튼" ? await touchPoint(close) : filesPoint
@@ -509,8 +502,8 @@ test("모션 감소가 꺼져 있을 때 X와 바깥 탭으로 내보내기 시�
   }
 })
 
-test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스와이프로 닫으면 포커스를 복원한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스와이프로 닫으면 포커스를 복원한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const headerControls = [
     page.getByRole("link", { name: "프로젝트 목록", exact: true }),
     page.getByRole("heading", { level: 1 }),
@@ -550,8 +543,8 @@ test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스�
   assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
 })
 
-test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거리를 놓으면 닫힌다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거리를 놓으면 닫힌다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet, trigger } = await openSheet(page)
   const heading = sheetHeading(sheet)
   await expandSheet(sheet)
@@ -568,8 +561,8 @@ test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거
   await trigger.and(page.locator(":focus")).waitFor()
 })
 
-test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와이프하면 시트가 기본 높이에 정착한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와이프하면 시트가 기본 높이에 정착한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
   const heading = sheetHeading(sheet)
   const resting = await touchPoint(heading)
@@ -597,8 +590,8 @@ test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와�
   assert.equal(await page.evaluate(() => window.scrollY), 0)
 })
 
-test("기본 높이에서 미리보기 배율과 초기화 입력을 차단하고 펼친 높이에서 다시 허용한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("기본 높이에서 미리보기 배율과 초기화 입력을 차단하고 펼친 높이에서 다시 허용한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
   const heading = sheetHeading(sheet)
   const resting = await touchPoint(heading)
@@ -657,9 +650,9 @@ test("기본 높이에서 미리보기 배율과 초기화 입력을 차단하�
   assert.equal(await zoom.textContent(), "100%")
 })
 
-test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러난 영역에 파일 설정을 표시한다", async (t) => {
+test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러난 영역에 파일 설정을 표시한다", async ({ openContext }) => {
   const viewport = { width: 390, height: 540 }
-  const page = await openEditor(t, viewport)
+  const page = await openEditor(openContext, viewport)
   const { sheet } = await openSheet(page)
   const heading = sheetHeading(sheet)
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
@@ -696,8 +689,8 @@ test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러
   })
 })
 
-test("한도 상세를 왕복하면 파일 형식, 품질, 미리보기와 초점을 복원한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("한도 상세를 왕복하면 파일 형식, 품질, 미리보기와 초점을 복원한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet, trigger } = await openSheet(page)
   const preview = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
   const image = preview.getByRole("img", { name: "내보내기 미리보기", exact: true })
@@ -755,9 +748,9 @@ test("한도 상세를 왕복하면 파일 형식, 품질, 미리보기와 초�
 })
 
 for (const viewport of viewports) {
-  test(`${viewport.width}×${viewport.height}에서 글자를 확대해도 시트 안에서 JPG 설정, 미리보기와 저장을 사용한다`, async (t) => {
+  test(`${viewport.width}×${viewport.height}에서 글자를 확대해도 시트 안에서 JPG 설정, 미리보기와 저장을 사용한다`, async ({ openContext }) => {
     const title = "길게 기록한 프로젝트 제목 ".repeat(8).trim()
-    const page = await openEditor(t, viewport, title)
+    const page = await openEditor(openContext, viewport, title)
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%"
     })
@@ -823,8 +816,8 @@ for (const viewport of viewports) {
   })
 }
 
-test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거쳐 복원되고 양 끝값을 고를 수 있다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거쳐 복원되고 양 끝값을 고를 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet } = await openSheet(page)
   await expandSheet(sheet)
   const formats = sheet.getByRole("radiogroup", { name: "파일 형식" })
@@ -855,8 +848,8 @@ test("모바일에서 JPG 품질 37은 PNG와 SVG의 100 비활성 상태를 거
   assert.equal(await quality.inputValue(), "100")
 })
 
-test("모바일에서 미리보기와 JPG 설정 변경은 이미지 저장을 누를 때까지 최종 파일을 생성하지 않는다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일에서 미리보기와 JPG 설정 변경은 이미지 저장을 누를 때까지 최종 파일을 생성하지 않는다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const title = await page.getByRole("heading", { level: 1 }).textContent()
   const worker = await page.evaluateHandle(() => {
     type Request = { format: string; quality: number; previewOnly?: boolean }
@@ -930,8 +923,8 @@ test("모바일에서 미리보기와 JPG 설정 변경은 이미지 저장을 �
   assert.equal(`${saved.width} × ${saved.height} px`, dimensions)
 })
 
-test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버레이가 사라지고 토스트를 닫아도 PNG를 저장한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버레이가 사라지고 토스트를 닫아도 PNG를 저장한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const title = await page.getByRole("heading", { level: 1 }).textContent()
   const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
@@ -1052,8 +1045,8 @@ test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버�
   assert.equal(await preview.getAttribute("src"), source)
 })
 
-test("최종 파일을 생성하는 동안 시트를 다시 열어도 중복 저장을 막고 저장 당시 JPG 설정을 유지한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("최종 파일을 생성하는 동안 시트를 다시 열어도 중복 저장을 막고 저장 당시 JPG 설정을 유지한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const title = await page.getByRole("heading", { level: 1 }).textContent()
   const worker = await holdFinalExport(page)
   const { sheet } = await openSheet(page)
@@ -1096,8 +1089,8 @@ test("최종 파일을 생성하는 동안 시트를 다시 열어도 중복 저
   assert.equal(await formats.getByRole("radio", { name: "SVG" }).isChecked(), true)
 })
 
-test("출력 너비가 한도보다 1px 크면 시트에 배치 조정 안내를 표시하고 저장을 비활성화한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("출력 너비가 한도보다 1px 크면 시트에 배치 조정 안내를 표시하고 저장을 비활성화한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
   await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
@@ -1124,8 +1117,8 @@ test("출력 너비가 한도보다 1px 크면 시트에 배치 조정 안내를
 })
 
 for (const failure of ["size", "encoding"] as const) {
-  test(`최종 파일의 ${failure === "size" ? "64 MiB 초과" : "인코딩 실패"}를 캔버스에 표시하고 다시 열어 저장할 수 있다`, async (t) => {
-    const page = await openEditor(t, { width: 390, height: 844 })
+  test(`최종 파일의 ${failure === "size" ? "64 MiB 초과" : "인코딩 실패"}를 캔버스에 표시하고 다시 열어 저장할 수 있다`, async ({ openContext }) => {
+    const page = await openEditor(openContext, { width: 390, height: 844 })
     const maxBytes = 64 * 1024 * 1024
     const worker = await holdFinalExport(page)
     const { sheet } = await openSheet(page)
@@ -1168,8 +1161,8 @@ for (const failure of ["size", "encoding"] as const) {
 }
 
 for (const outcome of ["success", "failure"] as const) {
-  test(`최종 파일 생성 중 다른 프로젝트를 열면 이전 프로젝트의 ${outcome === "success" ? "다운로드를 요청하지" : "오류 안내를 표시하지"} 않는다`, async (t) => {
-    const page = await openEditor(t, { width: 390, height: 844 })
+  test(`최종 파일 생성 중 다른 프로젝트를 열면 이전 프로젝트의 ${outcome === "success" ? "다운로드를 요청하지" : "오류 안내를 표시하지"} 않는다`, async ({ openContext }) => {
+    const page = await openEditor(openContext, { width: 390, height: 844 })
     const worker = await holdFinalExport(page)
     const { sheet, address } = await openSheet(page)
     await expandSheet(sheet)
@@ -1192,8 +1185,8 @@ for (const outcome of ["success", "failure"] as const) {
   })
 }
 
-test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분리되고 같은 PNG를 저장한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 540 })
+test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분리되고 같은 PNG를 저장한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 540 })
   const { sheet } = await openSheet(page)
   const save = sheet.getByRole("button", { name: "이미지 저장" })
   await page.waitForFunction(() => {
@@ -1359,8 +1352,8 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
   }
 })
 
-test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을 각각 움직인다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 540 })
+test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을 각각 움직인다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 540 })
   const { sheet } = await openSheet(page)
   await expandSheet(sheet)
   const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
@@ -1406,8 +1399,8 @@ test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을
   assert.equal(await zoom.textContent(), "400%")
 })
 
-test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용으로 PNG를 내려받는다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용으로 PNG를 내려받는다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const first = await openSheet(page)
   await expandSheet(first.sheet)
   await first.sheet.getByRole("button", { name: "이미지 저장" }).waitFor({ state: "visible" })
@@ -1428,8 +1421,8 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   assert.equal(await (await openMemo(page)).inputValue(), "새로 입력한 메모")
 })
 
-test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장하고 원본 메모를 다시 열 수 있다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장하고 원본 메모를 다시 열 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const memo = await openMemo(page)
   const control = String.fromCodePoint(0x0c)
   const body = `A${control}<&😀`
@@ -1453,8 +1446,8 @@ test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장�
   assert.equal(await (await openMemo(page)).inputValue(), body)
 })
 
-test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시트를 열지 않으며 재시도할 수 있다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시트를 열지 않으며 재시도할 수 있다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const memo = await openMemo(page)
 
   const restore = await page.evaluateHandle(() => {
@@ -1487,8 +1480,8 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
 
-test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 다른 탭에서 편집하면 배율과 시점만 초기화한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 다른 탭에서 편집하면 배율과 시점만 초기화한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const { sheet, trigger: exportButton, address } = await openSheet(page)
   await expandSheet(sheet)
   const size = sheet.getByText(/^\d+ × \d+ px$/)
@@ -1557,8 +1550,8 @@ test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 �
   assert.equal(await zoom.textContent(), "125%")
 })
 
-test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점이 유지된다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 })
+test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점이 유지된다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 })
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
   const properties = page.getByRole("button", { name: "이미지 속성", exact: true })
@@ -1614,8 +1607,8 @@ async function sampleAppearance(page: Page, source: { url: string } | { bytes: n
   }, source)
 }
 
-test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 불투명도와 메모 색상을 반영한다", async (t) => {
-  const page = await openEditor(t, { width: 390, height: 844 }, undefined, true)
+test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 불투명도와 메모 색상을 반영한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 390, height: 844 }, undefined, true)
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
   await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()

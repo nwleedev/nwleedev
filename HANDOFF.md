@@ -559,6 +559,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 [캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치, 필요한 FSD 레이어를 추가하는 기준과 브라우저 구현 연결 방식이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
 
+캔버스 테스트는 저장소 최상위에서 `pnpm canvas:test`로 전체를 실행한다. [테스트 환경 전환 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md#테스트-환경-전환)에 종류별 명령, 5173번 포트 조건과 검증 범위가 있으며, [기존 테스트 목록](docs/designs/image-annotation-canvas-2cb1ec/references/test-scenarios.md)에 이전한 검증과 파일 위치가 있다.
+
 구현 계획에는 [캔버스 편집과 ZIP 처리 라이브러리 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/canvas-and-zip-libraries.md)을 적용한다.
 
 로컬 저장 구현에서 필드나 인덱스를 추가할 때는 [저장 스키마](docs/designs/image-annotation-canvas-2cb1ec/references/local-storage-schema.md)에 정의된 관계와 변경 기준을 확인한다.

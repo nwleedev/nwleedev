@@ -1,13 +1,10 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
-import { fileURLToPath } from "node:url"
 import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from "@zip.js/zip.js"
-import { chromium, type Page } from "playwright"
+import type { Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 const origin = "http://127.0.0.1:5173"
 const setupUrl = `${origin}/storage-upgrade-test`
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 const original = { width: 80, height: 60 }
 const color = [36, 120, 165] as const
 const timestamp = "2026-11-10T08:09:10.123Z"
@@ -17,17 +14,13 @@ const placement = { id: "first-placement", assetId: asset.id, x: 48, y: 30, widt
 const memo = { id: "first-memo", placementId: placement.id, side: "bottom", width: 120, height: 72 }
 const invalidProject = { id: "last-project", title: "복구할 프로젝트", updatedAt: "invalid timestamp", revision: 1 }
 
-async function openSetup(t: TestContext) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-storage-upgrade-", temporaryRoot)))
-  const context = await chromium.launchPersistentContext(profile, {
+async function openSetup(openContext: OpenContext) {
+
+  const context = await openContext({
     viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1,
   })
-  t.after(async () => {
-    await context.close()
-    await rm(profile, { recursive: true, force: true })
-  })
-  const page = context.pages()[0]
+
+  const page = await context.newPage()
   await context.route(setupUrl, (route) => route.fulfill({ contentType: "text/html", body: "<title>이전 저장소</title>" }))
   await page.goto(setupUrl)
   return { context, page }
@@ -133,8 +126,8 @@ async function openMemo(page: Page) {
 }
 
 for (const version of [1, 3] as const) {
-  test(`IndexedDB 버전 ${version}에서 저장한 프로젝트를 최신 편집기에서 열 수 있다`, async (t) => {
-    const { page } = await openSetup(t)
+  test(`IndexedDB 버전 ${version}에서 저장한 프로젝트를 최신 편집기에서 열 수 있다`, async ({ openContext }) => {
+    const { page } = await openSetup(openContext)
     const { connection, bytes } = await seed(page, version)
     await connection.evaluate((db) => db.close())
     await page.goto(origin)
@@ -143,8 +136,8 @@ for (const version of [1, 3] as const) {
   })
 }
 
-test("IndexedDB 버전 2 프로젝트를 열고 메모를 편집한 뒤 ZIP으로 복원한다", async (t) => {
-  const { page } = await openSetup(t)
+test("IndexedDB 버전 2 프로젝트를 열고 메모를 편집한 뒤 ZIP으로 복원한다", async ({ openContext }) => {
+  const { page } = await openSetup(openContext)
   const { connection, bytes } = await seed(page, 2)
   await connection.evaluate((db) => db.close())
   await page.goto(origin)
@@ -166,8 +159,8 @@ test("IndexedDB 버전 2 프로젝트를 열고 메모를 편집한 뒤 ZIP으�
   assert.equal(await (await openMemo(page)).inputValue(), body)
 })
 
-test("이전 탭이 저장소 연결을 닫으면 대기 중인 프로젝트 목록이 열린다", async (t) => {
-  const { context, page: oldTab } = await openSetup(t)
+test("이전 탭이 저장소 연결을 닫으면 대기 중인 프로젝트 목록이 열린다", async ({ openContext }) => {
+  const { context, page: oldTab } = await openSetup(openContext)
   const { connection } = await seed(oldTab, 2)
   await connection.evaluate((db) => {
     db.onversionchange = (event) => {
@@ -183,8 +176,8 @@ test("이전 탭이 저장소 연결을 닫으면 대기 중인 프로젝트 목
   await checkProject(page)
 })
 
-test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정 후 다시 열 수 있다", async (t) => {
-  const { context, page } = await openSetup(t)
+test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정 후 다시 열 수 있다", async ({ openContext }) => {
+  const { context, page } = await openSetup(openContext)
   const { connection, bytes } = await seed(page, 2, true)
   await connection.evaluate((db) => db.close())
   await page.goto(origin)

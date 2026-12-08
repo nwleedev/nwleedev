@@ -1,20 +1,15 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
-import { fileURLToPath } from "node:url"
 import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
-import { chromium, type BrowserContext, type Page } from "playwright"
+import type { BrowserContext, Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
-async function openProject(t: TestContext, mobile = false) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-title-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
+async function openProject(openContext: OpenContext, mobile = false) {
+
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
-  const context = await chromium.launchPersistentContext(profile, { viewport, hasTouch: mobile })
-  const page = context.pages()[0]
+  const context = await openContext({ viewport, hasTouch: mobile })
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   const create = page.getByRole("button", { name: "새 프로젝트", exact: true })
@@ -95,8 +90,8 @@ async function downloadArchive(page: Page) {
   }
 }
 
-test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다", async (t) => {
-  const { context, page } = await openProject(t)
+test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다", async ({ openContext }) => {
+  const { context, page } = await openProject(openContext)
   try {
     const heading = page.getByRole("heading", { name: "제목 없는 프로젝트", exact: true })
     const initial = await heading.boundingBox()
@@ -140,8 +135,8 @@ test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다
   }
 })
 
-test("모바일에서 현재 위치의 제목을 탭으로 편집하고 저장한 제목을 목록에서 다시 연다", async (t) => {
-  const { context, page, projectUrl } = await openProject(t, true)
+test("모바일에서 현재 위치의 제목을 탭으로 편집하고 저장한 제목을 목록에서 다시 연다", async ({ openContext }) => {
+  const { context, page, projectUrl } = await openProject(openContext, true)
   try {
     const initialTitle = "제목 없는 프로젝트"
     const title = "모바일에서 저장한 제목"
@@ -186,8 +181,8 @@ test("모바일에서 현재 위치의 제목을 탭으로 편집하고 저장�
   }
 })
 
-test("저장한 제목은 다른 탭과 목록, 새로고침 및 편집용 ZIP 복원에 남는다", async (t) => {
-  const { context, page, projectUrl, projectId } = await openProject(t)
+test("저장한 제목은 다른 탭과 목록, 새로고침 및 편집용 ZIP 복원에 남는다", async ({ openContext }) => {
+  const { context, page, projectUrl, projectId } = await openProject(openContext)
   try {
     const title = "참고 이미지 캔버스"
     const other = await context.newPage()
@@ -223,8 +218,8 @@ test("저장한 제목은 다른 탭과 목록, 새로고침 및 편집용 ZIP �
   }
 })
 
-test("키보드로 제목 저장에 실패하면 이전 제목과 현재 입력값 및 초점을 유지한다", async (t) => {
-  const { context, page, projectId } = await openProject(t)
+test("키보드로 제목 저장에 실패하면 이전 제목과 현재 입력값 및 초점을 유지한다", async ({ openContext }) => {
+  const { context, page, projectId } = await openProject(openContext)
   try {
     const previous = "저장된 제목"
     const next = "다시 저장할 제목"

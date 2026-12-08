@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
-import { applyPlacementGeometry, attachedMemoRect, resizeMemo, resizePlacementAtWidth, resizePlacementDimension } from "../src/entities/project/model/geometry.ts"
-import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "../src/widgets/editor-canvas/model/resize-edge.ts"
+import { applyPlacementGeometry, attachedMemoRect, resizeMemo, resizePlacementAtWidth, resizePlacementDimension } from "@/entities/project/model/geometry"
+import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "@/widgets/editor-canvas/model/resize-edge"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
   const stretched = { width: 160, height: 90 }

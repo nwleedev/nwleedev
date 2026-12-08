@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
-import { exportRequestFormat } from "../src/features/export-image/model/export-quality.ts"
+import { exportRequestFormat } from "@/features/export-image/model/export-quality"
 
 test("JPG 품질 0과 100을 인코더 범위의 양 끝으로 변환한다", () => {
   assert.deepEqual(exportRequestFormat("jpg", 0), { format: "jpg", quality: 0 })

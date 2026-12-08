@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
-import { classifyPointerStart, fitViewport, shouldCancelGesture, zoomAt, zoomTo } from "../src/widgets/editor-canvas/model/viewport.ts"
+import { classifyPointerStart, fitViewport, shouldCancelGesture, zoomAt, zoomTo } from "@/widgets/editor-canvas/model/viewport"
 
 test("zoom keeps the document point under the pointer fixed after the view moves", () => {
   const view = { x: 60, y: -30, scale: 2 }

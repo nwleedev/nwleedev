@@ -1,18 +1,11 @@
 import assert from "node:assert/strict"
-import { after, test } from "node:test"
-import { fileURLToPath } from "node:url"
-import { createServer } from "vite"
+import { test } from "vitest"
 
-import { resizeSelection, selectionInBounds } from "../src/features/export-image/model/resize-selection.ts"
-import type { ProjectDocument } from "../src/entities/project/index.ts"
-import { exportBounds, fitsOutput } from "../src/shared/export/index.ts"
+import { resizeSelection, selectionInBounds } from "@/features/export-image/model/resize-selection"
+import type { ProjectDocument } from "@/entities/project/index"
+import { exportBounds, fitsOutput } from "@/shared/export/index"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
-const server = await createServer({ root, server: { middlewareMode: true, ws: false } })
-after(() => server.close())
-const { exportContentKey, selectionForContent, updateExportSelection } = await server.ssrLoadModule(
-  "/src/features/export-image/model/export-selection-state.ts",
-) as typeof import("../src/features/export-image/model/export-selection-state.ts")
+import { exportContentKey, selectionForContent, updateExportSelection } from "@/features/export-image/model/export-selection-state"
 
 test("the initial export includes 32 pixels around the content", () => {
   const source = exportBounds([{ x: 40, y: 60, width: 200, height: 100 }], 32)

@@ -1,14 +1,11 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
-import { fileURLToPath } from "node:url"
 import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
-import { chromium, type Page } from "playwright"
+import type { Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
 const original = { width: 320, height: 240 }
 const color = [18, 131, 41] as const
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
 async function upload(page: Page) {
   const png = await page.evaluate(({ original, color }) => {
@@ -120,11 +117,9 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, ca
   return during
 }
 
-async function launchResizeContext(t: TestContext, touch = false) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-resize-", temporaryRoot)))
-  t.after(() => rm(profile, { recursive: true, force: true }))
-  return chromium.launchPersistentContext(profile, {
+async function launchResizeContext(openContext: OpenContext, touch = false) {
+
+  return openContext({
     viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     hasTouch: touch,
     deviceScaleFactor: 1,
@@ -165,10 +160,10 @@ async function savedGeometry(page: Page) {
   }
 }
 
-test("resize handles keep the last preview outside the square and discard cancelled changes", async (t) => {
-  const context = await launchResizeContext(t)
+test("resize handles keep the last preview outside the square and discard cancelled changes", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
 
     let start = await fittedObject(page)
@@ -231,10 +226,10 @@ test("resize handles keep the last preview outside the square and discard cancel
   }
 })
 
-test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스만 확대하고 배치는 저장하지 않는다", async (t) => {
-  const context = await launchResizeContext(t, true)
+test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스만 확대하고 배치는 저장하지 않는다", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext, true)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
     const originalFrame = await fittedObject(page)
     await waitForSelection(page, true)
@@ -286,10 +281,10 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
   }
 })
 
-test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에서 알리고 다시 조절한 값을 내보낸다", async (t) => {
-  const context = await launchResizeContext(t)
+test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에서 알리고 다시 조절한 값을 내보낸다", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
     const start = await fittedObject(page)
     await waitForSelection(page, true)
@@ -345,10 +340,10 @@ test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에�
   }
 })
 
-test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저장한다", async (t) => {
-  const context = await launchResizeContext(t)
+test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저장한다", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
     await fittedObject(page)
     const baseline = await savedGeometry(page)
@@ -411,10 +406,10 @@ test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저
   }
 })
 
-test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편집과 ZIP에 반영한다", async (t) => {
-  const context = await launchResizeContext(t)
+test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편집과 ZIP에 반영한다", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
     const photo = await fittedObject(page)
     const center = (photo.left + photo.right) / 2
@@ -446,10 +441,10 @@ test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편
   }
 })
 
-test("free resizing the right edge preserves a height edit saved from another tab", async (t) => {
-  const context = await launchResizeContext(t)
+test("free resizing the right edge preserves a height edit saved from another tab", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
   try {
-    const page = context.pages()[0]
+    const page = await context.newPage()
     await createResizeProject(page)
     const inspector = page.getByRole("complementary", { name: "이미지 속성" })
     const first = await fittedObject(page)

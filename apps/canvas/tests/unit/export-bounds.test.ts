@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { test } from "vitest"
 
-import { exportBounds, fitsOutput, overlapsOutput } from "../src/shared/export/index.ts"
+import { exportBounds, fitsOutput, overlapsOutput } from "@/shared/export/index"
 
 test("export bounds encloses every rectangle at integer pixel edges", () => {
   const rectangles = [

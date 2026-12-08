@@ -1,29 +1,22 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
-import { test, type TestContext } from "node:test"
-import { fileURLToPath } from "node:url"
-import { chromium, type BrowserContext, type Locator, type Page } from "playwright"
+import type { BrowserContext, Locator, Page } from "playwright"
+import { test, type OpenContext } from "./context.ts"
 
-import type { Asset, Memo, MemoUpdate, Placement, Project } from "../../src/entities/project/index.ts"
+import type { Asset, Memo, MemoUpdate, Placement, Project } from "@/entities/project"
 
 import { prepareEditorScene } from "./editor-scene.ts"
 
 const origin = "http://127.0.0.1:5173"
-const temporaryRoot = new URL("../../../../temps/", import.meta.url)
 
 type Color = readonly [number, number, number]
 type Image = { name: string; color: Color }
 type Bounds = { left: number; right: number; top: number; bottom: number; firstX: number; firstY: number }
 
-async function openEditor(t: TestContext, viewport: { width: number; height: number }, hasTouch = false) {
-  await mkdir(temporaryRoot, { recursive: true })
-  const profile = await mkdtemp(fileURLToPath(new URL("canvas-inspector-", temporaryRoot)))
-  const context = await chromium.launchPersistentContext(profile, { viewport, hasTouch, deviceScaleFactor: 1 })
-  t.after(async () => {
-    await context.close()
-    await rm(profile, { recursive: true, force: true })
-  })
-  const page = context.pages()[0]
+async function openEditor(openContext: OpenContext, viewport: { width: number; height: number }, hasTouch = false) {
+
+  const context = await openContext({ viewport, hasTouch, deviceScaleFactor: 1 })
+
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(origin)
   await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
@@ -281,8 +274,8 @@ for (const layout of [
   { name: "글자를 두 배로 키운 짧은 모바일 화면", viewport: { width: 320, height: 300 }, hasTouch: true, textSize: "200%" },
   { name: "글자를 두 배로 키운 높이 240px 모바일 화면", viewport: { width: 320, height: 240 }, hasTouch: true, textSize: "200%" },
 ]) {
-  test(`${layout.name}에서 빈 캔버스의 이미지 추가로 첫 사진을 열면 내보내기가 활성화된다`, async (t) => {
-    const { page } = await openEditor(t, layout.viewport, layout.hasTouch)
+  test(`${layout.name}에서 빈 캔버스의 이미지 추가로 첫 사진을 열면 내보내기가 활성화된다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, layout.viewport, layout.hasTouch)
     await page.evaluate((size) => { document.documentElement.style.fontSize = size }, layout.textSize)
     const canvas = page.getByRole("region", { name: "캔버스", exact: true })
     const empty = canvas.getByText("캔버스에 이미지가 없습니다.", { exact: true })
@@ -321,8 +314,8 @@ for (const layout of [
   })
 }
 
-test("데스크톱에서 이미지 선택으로 속성을 열고 닫으면 진입 버튼에 초점을 돌린다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("데스크톱에서 이미지 선택으로 속성을 열고 닫으면 진입 버튼에 초점을 돌린다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [220, 30, 40]
   await upload(page, [{ name: "portrait.png", color }])
   const bounds = await fitImage(page, color)
@@ -389,11 +382,11 @@ async function expectPlacementSize(panel: Locator, width: number, height: number
   assert.equal(Number(await slider.inputValue()), Number((width / 500 * 100).toFixed(2)))
 }
 
-test("모바일에서 배치 비율을 끄는 동안 입력란과 현재 치수가 함께 바뀐다", async (t) => {
-  const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일에서 배치 비율을 끄는 동안 입력란과 현재 치수가 함께 바뀐다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const panel = await openSizePanel(page, true)
   const slider = panel.getByRole("slider", { name: "배치 비율" })
-  const track = panel.locator(".editor-image-width .percent-track")
+  const track = panel.getByRole("group", { name: "배치 비율", exact: true }).locator(".percent-track")
   const { y } = await stableTouchPoint(track)
   const bounds = await track.boundingBox()
   assert.ok(bounds)
@@ -418,8 +411,8 @@ test("모바일에서 배치 비율을 끄는 동안 입력란과 현재 치수�
   }
 })
 
-test("치수 입력을 확정하면 배치 비율과 다른 치수가 편집 모드에 맞춰 바뀐다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("치수 입력을 확정하면 배치 비율과 다른 치수가 편집 모드에 맞춰 바뀐다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const panel = await openSizePanel(page)
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)" })
@@ -436,8 +429,8 @@ test("치수 입력을 확정하면 배치 비율과 다른 치수가 편집 모
   await expectPlacementSize(panel, 450, 700)
 })
 
-test("저장이 지연되는 동안 배치 비율을 변경했다가 되돌려도 마지막 치수를 저장한다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("저장이 지연되는 동안 배치 비율을 변경했다가 되돌려도 마지막 치수를 저장한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const panel = await openSizePanel(page)
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const projectId = new URL(page.url()).pathname.split("/").at(-1)
@@ -504,8 +497,8 @@ test("저장이 지연되는 동안 배치 비율을 변경했다가 되돌려�
   await expectPlacementSize(panel, 500, 500)
 })
 
-test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하고 다시 열어 저장값을 읽는다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하고 다시 열어 저장값을 읽는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [30, 150, 75]
   await upload(page, [{ name: "memo.png", color }])
   let bounds = await fitImage(page, color)
@@ -535,8 +528,8 @@ test("데스크톱에서 메모를 더블클릭하면 캔버스에서 편집하�
   assert.equal(await memo.inputValue(), "그림의 자세를 참고")
 })
 
-test("SVG 메모가 단어 사이에서 줄을 바꾸고 편집기에서 보이는 세 번째 줄까지 담는다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("SVG 메모가 단어 사이에서 줄을 바꾸고 편집기에서 보이는 세 번째 줄까지 담는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [30, 150, 75]
   await upload(page, [{ name: "memo.png", color }])
   const bounds = await fitImage(page, color)
@@ -573,8 +566,8 @@ test("SVG 메모가 단어 사이에서 줄을 바꾸고 편집기에서 보이�
   await warning.waitFor()
 })
 
-test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면 두 삭제가 모두 저장된다", async (t) => {
-  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면 두 삭제가 모두 저장된다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [30, 150, 75]
   await upload(page, [{ name: "memo.png", color }])
 
@@ -602,8 +595,8 @@ test("두 탭에서 반복된 메모 글자의 서로 다른 위치를 지우면
   await waitForBody(other, expected)
 })
 
-test("늦거나 중복된 알림을 받아도 최신 메모를 유지하고 놓친 편집과 저장 대기 중인 입력을 합친다", async (t) => {
-  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+test("늦거나 중복된 알림을 받아도 최신 메모를 유지하고 놓친 편집과 저장 대기 중인 입력을 합친다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [30, 150, 75]
   await upload(page, [{ name: "memo.png", color }])
   const first = await openMemo(page, color)
@@ -682,8 +675,8 @@ test("늦거나 중복된 알림을 받아도 최신 메모를 유지하고 놓�
   await waitForBody(other, merged)
 })
 
-test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하고 스크롤을 유지한다", async (t) => {
-  const { page } = await openEditor(t, { width: 1024, height: 480 })
+test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하고 스크롤을 유지한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1024, height: 480 })
   const red: Color = [220, 30, 40]
   const blue: Color = [35, 70, 220]
   await upload(page, [
@@ -725,8 +718,8 @@ test("같은 이름의 이미지를 바꾸면 썸네일 한 세트만 갱신하�
 for (const { viewport, size, touch } of [
   { viewport: { width: 1440, height: 900 }, size: { width: 1040, height: 500 }, touch: false },
 ]) {
-  test(`${viewport.width}px에서 전체 보기를 누르면 열린 속성 패널이 이미지와 메모를 가리지 않는다`, async (t) => {
-    const { page } = await openEditor(t, viewport, touch)
+  test(`${viewport.width}px에서 전체 보기를 누르면 열린 속성 패널이 이미지와 메모를 가리지 않는다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, viewport, touch)
     const color: Color = [220, 30, 40]
     await upload(page, [{ name: "fit.png", color }], size)
     const initial = await fitImage(page, color)
@@ -778,8 +771,8 @@ async function tapSelectedMemo(page: Page) {
   await page.touchscreen.tap(x, y)
 }
 
-test("모바일 이미지 속성의 두 높이에서 상단 조작을 숨기고 닫으면 포커스와 ZIP 저장을 복원한다", async (t) => {
-  const { context, page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일 이미지 속성의 두 높이에서 상단 조작을 숨기고 닫으면 포커스와 ZIP 저장을 복원한다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
   const bounds = await fitImage(page, color)
@@ -915,8 +908,8 @@ for (const { input, outside } of [
   { input: "X 버튼", outside: false },
   { input: "시트 바깥", outside: true },
 ]) {
-  test(`일반 모션에서 ${input}을 탭하면 이미지 속성과 오버레이가 첫 프레임에 사라진다`, async (t) => {
-    const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+  test(`일반 모션에서 ${input}을 탭하면 이미지 속성과 오버레이가 첫 프레임에 사라진다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const color: Color = [145, 65, 185]
     await upload(page, [{ name: "mobile.png", color }])
@@ -973,8 +966,8 @@ for (const { input, outside } of [
   })
 }
 
-test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란에서 위로 스와이프하면 설정이 더 표시된다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란에서 위로 스와이프하면 설정이 더 표시된다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
   const point = center(await fitImage(page, color))
@@ -1005,9 +998,9 @@ test("모바일 이미지 속성의 파일명, 이미지 탭과 너비 입력란
   }
 })
 
-test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불투명도 입력란을 표시한다", async (t) => {
+test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불투명도 입력란을 표시한다", async ({ openContext }) => {
   const viewport = { width: 390, height: 844 }
-  const { context, page } = await openEditor(t, viewport, true)
+  const { context, page } = await openEditor(openContext, viewport, true)
   const panel = await openSizePanel(page, true)
   const heading = panel.getByRole("heading", { name: "square.png", exact: true })
   await stableTouchPoint(heading)
@@ -1045,8 +1038,8 @@ test("모바일 이미지 속성은 스와이프 도중 드러난 영역에 불�
   })
 })
 
-test("모바일 이미지 속성을 펼치면 위로 배경이 드러나고 핸들을 탭해도 높이를 유지한다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일 이미지 속성을 펼치면 위로 배경이 드러나고 핸들을 탭해도 높이를 유지한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const panel = await openSizePanel(page, true)
   const heading = panel.getByRole("heading", { name: "square.png", exact: true })
   const grip = panel.locator("..").locator(".mobile-sheet-grip")
@@ -1088,9 +1081,9 @@ for (const { direction, initialHeight, nextHeight, travel } of [
   { direction: "위", initialHeight: 764, nextHeight: 868, travel: -180 },
   { direction: "아래", initialHeight: 868, nextHeight: 764, travel: 180 },
 ]) {
-  test(`모바일 속성 시트를 ${direction}로 드래그하는 동안 화면 높이가 바뀌어도 위치와 하단 표시를 유지한다`, async (t) => {
+  test(`모바일 속성 시트를 ${direction}로 드래그하는 동안 화면 높이가 바뀌어도 위치와 하단 표시를 유지한다`, async ({ openContext }) => {
     const width = 447
-    const { context, page } = await openEditor(t, { width, height: initialHeight }, true)
+    const { context, page } = await openEditor(openContext, { width, height: initialHeight }, true)
     const panel = await openSizePanel(page, true)
     const heading = panel.getByRole("heading", { name: "square.png", exact: true })
     if (travel > 0) await expandInspectorFrom(heading, panel)
@@ -1148,9 +1141,9 @@ for (const { direction, initialHeight, nextHeight, travel } of [
   })
 }
 
-test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async (t) => {
+test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 크기를 유지하며 펼쳐진다", async ({ openContext }) => {
   const viewport = { width: 844, height: 390 }
-  const { page } = await openEditor(t, viewport, true)
+  const { page } = await openEditor(openContext, viewport, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "landscape.png", color }])
   const point = center(await fitImage(page, color))
@@ -1174,9 +1167,9 @@ test("가로 모바일 화면에서 속성 시트는 오른쪽 너비와 입력 
   assert.equal(expandedField.height, field.height)
 })
 
-test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 위치를 유지하고 입력을 저장한다", async (t) => {
+test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 위치를 유지하고 입력을 저장한다", async ({ openContext }) => {
   const viewport = { width: 390, height: 844 }
-  const { context, page } = await openEditor(t, viewport, true)
+  const { context, page } = await openEditor(openContext, viewport, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "memo.png", color }], { width: 204, height: 142 })
   const fitted = await fitImage(page, color)
@@ -1218,8 +1211,8 @@ test("모바일에서 가장자리에 걸친 메모를 한 번 탭하면 화면 
   assert.equal(await memo.inputValue(), text)
 })
 
-test("모바일 키보드가 메모 커서를 가릴 때만 시점을 옮기고 닫으면 복귀한다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일 키보드가 메모 커서를 가릴 때만 시점을 옮기고 닫으면 복귀한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "memo.png", color }])
   const before = await fitImage(page, color)
@@ -1305,10 +1298,10 @@ async function expectFullyExposed(target: Locator) {
   }, await target.elementHandle())
 }
 
-test("모바일 이미지 속성에서 화면 키보드가 치수를 가리지 않고 이미지와 메모 편집값을 유지한다", async (t) => {
+test("모바일 이미지 속성에서 화면 키보드가 치수를 가리지 않고 이미지와 메모 편집값을 유지한다", async ({ openContext }) => {
   const viewport = { width: 390, height: 844 }
   const keyboardHeight = 312
-  const { page } = await openEditor(t, viewport, true)
+  const { page } = await openEditor(openContext, viewport, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
   const point = center(await fitImage(page, color))
@@ -1392,9 +1385,9 @@ test("모바일 이미지 속성에서 화면 키보드가 치수를 가리지 �
   }
 })
 
-test("높이가 짧은 모바일 이미지 속성에서 Tab으로 높이 입력에 도달해 편집한다", async (t) => {
+test("높이가 짧은 모바일 이미지 속성에서 Tab으로 높이 입력에 도달해 편집한다", async ({ openContext }) => {
   const viewport = { width: 320, height: 280 }
-  const { page } = await openEditor(t, viewport, true)
+  const { page } = await openEditor(openContext, viewport, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
   const point = center(await fitImage(page, color))
@@ -1426,8 +1419,8 @@ test("높이가 짧은 모바일 이미지 속성에서 Tab으로 높이 입력�
   await panel.waitFor({ state: "hidden" })
 })
 
-test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄여도 속성을 조작할 수 있다", async (t) => {
-  const { page } = await openEditor(t, { width: 320, height: 600 }, true)
+test("320px 모바일 화면에서 글자를 두 배로 키우고 높이를 줄여도 속성을 조작할 수 있다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 320, height: 600 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "canvas-reference.png", color }])
   const point = center(await fitImage(page, color))
@@ -1490,8 +1483,8 @@ for (const { viewport, touch } of [
   { viewport: { width: 1440, height: 460 }, touch: false },
   { viewport: { width: 320, height: 480 }, touch: true },
 ]) {
-  test(`${viewport.width}px 속성 패널에서 메모 배경색 선택기를 화면 안에 열고 Escape로 닫는다`, async (t) => {
-    const { page } = await openEditor(t, viewport, touch)
+  test(`${viewport.width}px 속성 패널에서 메모 배경색 선택기를 화면 안에 열고 Escape로 닫는다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, viewport, touch)
     const color: Color = [220, 30, 40]
     await upload(page, [{ name: "appearance.png", color }])
     const bounds = await fitImage(page, color)
@@ -1542,8 +1535,8 @@ for (const { viewport, touch } of [
   })
 }
 
-test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시하고 다시 열어도 유지한다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시하고 다시 열어도 유지한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const color: Color = [220, 30, 40]
   await upload(page, [{ name: "appearance.png", color }])
   const bounds = await fitImage(page, color)
@@ -1656,8 +1649,8 @@ async function selectFirstImage(page: Page, image: Image) {
   await waitForThumbnail(page, image.color)
 }
 
-test("손상된 이미지만 선택하면 객체를 추가하지 않고 같은 파일 선택에서 다시 추가할 수 있다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("손상된 이미지만 선택하면 객체를 추가하지 않고 같은 파일 선택에서 다시 추가할 수 있다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click()
   await download
@@ -1679,8 +1672,8 @@ test("손상된 이미지만 선택하면 객체를 추가하지 않고 같은 �
 })
 
 for (const damagedFirst of [true, false]) {
-  test(`${damagedFirst ? "첫" : "마지막"} 파일이 손상되면 정상 이미지만 선택하고 다시 열어도 유지한다`, async (t) => {
-    const { page } = await openEditor(t, { width: 1440, height: 900 })
+  test(`${damagedFirst ? "첫" : "마지막"} 파일이 손상되면 정상 이미지만 선택하고 다시 열어도 유지한다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, { width: 1440, height: 900 })
     const color: Color = [28, 134, 207]
     const valid = (await imageFiles(page, [{ name: "saved.png", color }]))[0]
     const damaged = { name: "damaged.png", mimeType: "image/png", buffer: Buffer.from("damaged image") }
@@ -1745,8 +1738,8 @@ async function expectSecondImageDeleted(page: Page, first: Image, second: Image,
 }
 
 for (const input of ["버튼", "Delete"] as const) {
-  test(`데스크톱에서 ${input === "버튼" ? "속성 버튼으로" : "Delete 키로"} 선택한 객체와 메모를 삭제하고 다른 이미지를 유지한다`, async (t) => {
-    const { page } = await openEditor(t, { width: 1440, height: 900 })
+  test(`데스크톱에서 ${input === "버튼" ? "속성 버튼으로" : "Delete 키로"} 선택한 객체와 메모를 삭제하고 다른 이미지를 유지한다`, async ({ openContext }) => {
+    const { page } = await openEditor(openContext, { width: 1440, height: 900 })
     const { first, second, firstPlacement, firstMemo } = await twoImagesWithMemo(page)
     await selectFirstImage(page, first)
     const panel = page.getByRole("complementary", { name: "이미지 속성" })
@@ -1769,8 +1762,8 @@ for (const input of ["버튼", "Delete"] as const) {
   })
 }
 
-test("모바일 속성에서 선택된 객체를 삭제하면 작업면으로 초점이 복귀한다", async (t) => {
-  const { page } = await openEditor(t, { width: 390, height: 844 }, true)
+test("모바일 속성에서 선택된 객체를 삭제하면 작업면으로 초점이 복귀한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const { first, second, firstMemo } = await twoImagesWithMemo(page, true)
   const panel = inspectorPanel(page, true)
   if (!await panel.isVisible()) await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
@@ -1788,8 +1781,8 @@ test("모바일 속성에서 선택된 객체를 삭제하면 작업면으로 �
   await expectSecondImageDeleted(page, first, second, firstMemo.id)
 })
 
-test("선택이 없거나 제목과 메모를 편집할 때 Delete는 객체를 삭제하지 않는다", async (t) => {
-  const { page } = await openEditor(t, { width: 1440, height: 900 })
+test("선택이 없거나 제목과 메모를 편집할 때 Delete는 객체를 삭제하지 않는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
   const { first, second } = await twoImagesWithMemo(page)
   const before = await savedObjects(page)
   const bounds = await imageBounds(page, first.color)
@@ -1820,8 +1813,8 @@ test("선택이 없거나 제목과 메모를 편집할 때 Delete는 객체를 
   await imageBounds(page, second.color)
 })
 
-test("배치 삭제 트랜잭션이 중단되면 이미지와 메모를 보존하고 다시 삭제할 수 있다", async (t) => {
-  const { context, page } = await openEditor(t, { width: 1440, height: 900 })
+test("배치 삭제 트랜잭션이 중단되면 이미지와 메모를 보존하고 다시 삭제할 수 있다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, { width: 1440, height: 900 })
   const { first, second, firstPlacement, firstMemo } = await twoImagesWithMemo(page)
   await selectFirstImage(page, first)
   const interrupted = await page.evaluateHandle((targetId) => {
