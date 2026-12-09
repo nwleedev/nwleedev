@@ -4548,7 +4548,23 @@ FFprobe로 21.58초 녹화를 확인하고 FFmpeg로 1초 간격 프레임을 �
 
    **완료.** `pnpm canvas:test:unit` 58건과 `pnpm canvas:test` 205건이 각각 통과했다. 전체 실행에서 Vitest는 79건, Playwright는 운영 빌드의 브라우저 통합 및 E2E 126건을 검증했다. Playwright가 5173번 포트에서 미리보기 서버를 시작했다. 테스트 종료 후 5173번 포트에서 수신 대기 중인 서버가 없음을 확인했다.
 
-실제 배포에는 정적 호스팅 대상과 게시 방식의 확정이 필요하다. 게시 후에는 [배포 이후 확인](#배포-이후-확인)의 기준을 적용한다.
+실제 게시에는 배포 주소와 게시 방식의 확정이 필요하다. 호스팅 설정은 [Cloudflare 배포 설정](#cloudflare-배포-설정)에서 검증한다. 게시 후에는 [배포 이후 확인](#배포-이후-확인)의 기준을 적용한다.
+
+## Cloudflare 배포 설정
+
+Canvas의 Vite 운영 빌드를 Cloudflare Workers Static Assets로 제공할 수 있도록 구성한다. [실행 명령과 배포](requirements.md#실행-명령과-배포) 및 [저장소 개발 지침](../../dev/README.md)
+
+1. `apps/canvas/wrangler.jsonc`에서 `dist`를 제공하는 정적 자산 설정을 구성한다. Entry처럼 Worker 스크립트 없이 정적 자산을 제공하는 구성을 적용한다. Notes의 OpenNext 구성은 서버 런타임이 필요한 경우에 적용한다. [Entry 설정](../../../apps/entry/wrangler.jsonc) 및 [Notes 설정](../../../apps/notes/wrangler.jsonc)
+
+   **완료.** Canvas의 Worker 이름과 정적 자산 디렉터리를 지정했다. 호환 날짜는 Wrangler 4.136.0의 로컬 런타임이 허용하는 최신 날짜인 `2026-09-28`로 지정했다.
+
+2. 편집 주소에만 앱 HTML을 제공하는 규칙을 `apps/canvas/public/_redirects`에 구성한다. 브라우저가 편집 주소를 유지해야 하며, 누락된 JavaScript 요청은 HTTP 404로 응답해야 한다. 전체 SPA 대체 응답을 지정하면 누락된 자산 요청에도 앱 HTML을 제공할 수 있다.
+
+   **완료.** `/projects/:id`와 `/projects/:id/`는 주소를 유지하면서 앱 HTML을 HTTP 200으로 응답하도록 설정했다. Vite 빌드가 이 규칙을 운영 빌드 디렉터리에 복사하는 것을 확인했다.
+
+3. `pnpm canvas:build`로 운영 빌드를 생성한 뒤 Wrangler의 배포 모의 실행으로 자산을 확인한다. 5173번 포트에서 Wrangler 로컬 서버를 실행해 프로젝트 목록과 편집 주소의 HTML 응답, 실제 JavaScript와 CSS의 미디어 유형, 누락된 JavaScript의 HTTP 404를 확인한다. 브라우저에서 프로젝트를 생성해 편집 주소로 직접 접속하고 새로고침했을 때 같은 프로젝트가 표시되면 이 절차를 완료한다.
+
+   **완료.** 운영 빌드와 `wrangler deploy --dry-run`이 통과했다. Wrangler 로컬 서버에서 목록과 편집 주소는 HTTP 200으로 같은 HTML을 제공했다. HTML이 참조하는 JavaScript와 CSS는 각각 올바른 미디어 유형으로 응답했고, 누락된 JavaScript는 HTTP 404로 응답했다. Chromium에서 프로젝트를 생성하고 제목을 저장한 뒤 두 편집 주소 형태로 직접 접속하고 새로고침해 같은 제목이 표시되는 것을 확인했다.
 
 ## 배포 전 필수 확인
 
