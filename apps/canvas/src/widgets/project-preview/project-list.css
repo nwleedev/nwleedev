@@ -1,0 +1,123 @@
+.project-card time {
+  color: var(--catalog-meta-ink);
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.8125rem), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 1.625rem 1.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-grid > li {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.project-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.625rem;
+  border-radius: 0.5625rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.project-card:hover :is(h2, .project-card-arrow) {
+  color: var(--accent-solid);
+}
+
+.project-card:focus-visible {
+  outline-offset: var(--space-1);
+}
+
+.project-card h2 {
+  overflow: hidden;
+  margin-block: 0 0.1875rem;
+  font-size: 0.9375rem;
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: -0.022em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card time {
+  display: block;
+  font-size: var(--catalog-meta-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.project-card-details {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.project-card-details > div {
+  min-inline-size: 0;
+}
+
+.project-card-arrow {
+  flex: none;
+  margin-block-start: 0.0625rem;
+  inline-size: var(--text-section);
+  block-size: var(--text-section);
+  color: var(--catalog-meta-ink);
+  stroke-width: var(--control-primary-stroke);
+}
+
+.project-card .project-card-preview {
+  --preview-foreground: #efdfdd;
+  --preview-error: #ffbbc6;
+}
+
+.project-card-preview {
+  --preview-ratio: 16 / 10;
+  --preview-inline-inset: 6.5%;
+  --preview-block-inset: 8.5%;
+}
+
+.project-card .project-card-preview > img {
+  padding-inline: var(--preview-inline-inset);
+  padding-block: calc(var(--preview-block-inset) / (var(--preview-ratio)));
+}
+
+.project-card .project-card-preview svg {
+  inline-size: var(--catalog-status-icon-size);
+  block-size: var(--catalog-status-icon-size);
+  stroke-width: var(--catalog-icon-stroke);
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-card {
+    gap: var(--space-2);
+  }
+
+  .project-card-preview {
+    --preview-ratio: 16 / 8.5;
+  }
+
+  .project-card h2 {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .project-card-details {
+    min-block-size: 3.9375rem;
+  }
+}

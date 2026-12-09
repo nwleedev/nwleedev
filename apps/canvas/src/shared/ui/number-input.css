@@ -1,0 +1,47 @@
+.number-input-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.number-input-value button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+}
+
+.number-input-value button:disabled {
+  color: var(--muted);
+}
+
+.number-input-value button[data-hovered] {
+  background: var(--work-surface);
+}
+
+.number-input-value button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  .number-input-value button {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+}
+
+.number-input-unit-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

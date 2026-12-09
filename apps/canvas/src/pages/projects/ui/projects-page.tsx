@@ -1,66 +1,84 @@
-import { Button } from "react-aria-components/Button"
-import { Link } from "react-router"
+import { CircleAlert, LoaderCircle, Plus } from "lucide-react"
+import type { PropsWithChildren } from "react"
+import { useSlottedContext } from "react-aria-components"
+import { ProgressBarContext } from "react-aria-components/ProgressBar"
+import { useRevalidator } from "react-router"
 
-import type { ProjectDocument } from "@/entities/project"
-
-import { CardPreview, type ReadPreview } from "./card-preview"
-import { ProjectImport, type ReadArchive } from "./project-import"
+import { ProjectImport } from "@/features/project-archive"
+import { IconButton } from "@/shared/ui"
+import { ProjectCatalog, ProjectCatalogHeader, ProjectHeading } from "@/widgets/project-preview"
 
 import "./projects-page.css"
 
-type ProjectCard = {
-  id: string
-  href: string
-  title: string
-  updatedAt: number
-  revision: number
-}
+type ProjectsPageProps = PropsWithChildren<{ onCreate?: () => void }>
 
-type Props = {
-  projects?: readonly ProjectCard[]
-  readPreview: ReadPreview
-  onCreate?: () => void
-  readArchive: ReadArchive
-  restore: (project: ProjectDocument) => Promise<void>
-  createFailed?: boolean
-}
+type ProjectsProgressProps = { label: string }
 
-const dateFormat = new Intl.DateTimeFormat("ko-KR", {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
+function ProjectsProgress({ label }: ProjectsProgressProps) {
+  const progress = useSlottedContext(ProgressBarContext)
 
-export function ProjectsPage({ projects = [], readPreview, onCreate, readArchive, restore, createFailed }: Props) {
   return (
-    <>
-      <header className="projects-header">
-        <span className="projects-logo" aria-hidden="true" />
-        <div className="projects-actions">
-          <Button type="button" className="projects-create" aria-label="새 프로젝트" onPress={onCreate} isDisabled={!onCreate}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </Button>
-          <ProjectImport read={readArchive} restore={restore} />
-        </div>
-      </header>
-      <main className="projects">
-        <h1>이 브라우저의 프로젝트</h1>
-        {createFailed && <p role="alert">프로젝트를 만들지 못했습니다. 다시 시도해 주세요.</p>}
-        {projects.length === 0 ? (
-          <p className="projects-empty">저장된 프로젝트가 없습니다.</p>
-        ) : (
-          <ul className="project-grid">
-            {projects.map(({ id, href, title, updatedAt, revision }) => (
-              <li key={id}>
-                <Link className="project-card" to={href}>
-                  <CardPreview key={revision} id={id} read={readPreview} />
-                  <h2>{title}</h2>
-                  <time dateTime={new Date(updatedAt).toISOString()}>{dateFormat.format(new Date(updatedAt))}</time>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </main>
-    </>
+    <span id={progress?.id} className="projects-progress" role="progressbar" aria-label={label}>
+      <LoaderCircle className="status-progress" aria-hidden="true" />
+    </span>
+  )
+}
+
+export function ProjectsLoading() {
+  const label = "프로젝트를 불러오는 중입니다."
+  return (
+    <div className="projects-list-status">
+      <ProjectsProgress label={label} />
+      <p aria-hidden="true">{label}</p>
+    </div>
+  )
+}
+
+export function ProjectsPending() {
+  return (
+    <main className="projects">
+      <header className="projects-header"><ProjectHeading /></header>
+      <div className="projects-content">
+        <ProjectsLoading />
+      </div>
+    </main>
+  )
+}
+
+export function ProjectsError() {
+  const { revalidate, state } = useRevalidator()
+  const retrying = state === "loading"
+
+  return (
+    <div className="projects-list-status" data-error>
+      <CircleAlert aria-hidden="true" />
+      <p role="alert">프로젝트를 불러오지 못했습니다.</p>
+      <IconButton className="projects-action projects-reset" aria-label="다시 시도" onPress={() => void revalidate()} isPending={retrying}>
+        {retrying && <ProjectsProgress label="프로젝트를 다시 불러오는 중입니다." />}
+        다시 시도
+      </IconButton>
+    </div>
+  )
+}
+
+export function ProjectsPage({ children, onCreate }: ProjectsPageProps) {
+  const creating = onCreate === undefined
+
+  return (
+    <main className="projects">
+      <ProjectCatalog>
+        <ProjectCatalogHeader>
+          <ProjectImport />
+          <IconButton className="projects-action projects-create" aria-label="새 프로젝트"
+            onPress={onCreate} isPending={creating}>
+            {creating
+              ? <ProjectsProgress label="프로젝트를 생성하는 중입니다." />
+              : <Plus aria-hidden="true" />}
+            <span className="projects-action-label">새 프로젝트</span>
+          </IconButton>
+        </ProjectCatalogHeader>
+        <section className="projects-content" aria-label="저장된 프로젝트">{children}</section>
+      </ProjectCatalog>
+    </main>
   )
 }

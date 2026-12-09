@@ -1,0 +1,83 @@
+.memo-attachment-settings {
+  container: memo-settings / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6875rem;
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] {
+  gap: 0.375rem;
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3125rem;
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio {
+  justify-content: start;
+  gap: 0.375rem;
+  min-block-size: 2.3125rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-control);
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .react-aria-Radio[data-selected] {
+  background: var(--control-selection-surface);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--text);
+  font-weight: 760;
+}
+
+.memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options svg {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+}
+
+.memo-attachment-settings .react-aria-NumberField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.memo-attachment-settings .number-input-value {
+  gap: var(--space-1);
+}
+
+.memo-attachment-settings .unit-field {
+  flex: none;
+  inline-size: 3.875rem;
+}
+
+.memo-attachment-settings .memo-background-color {
+  margin-block-start: var(--space-2);
+}
+
+@container memo-settings (inline-size < 9rem) {
+  .memo-attachment-settings .radio-choices[data-layout="grid"] .radio-choices-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .memo-attachment-settings :is(.control-switch, .number-input-value) {
+    flex-wrap: wrap;
+  }
+
+  .memo-attachment-settings .number-input-value {
+    min-inline-size: 0;
+  }
+
+  .memo-attachment-settings .unit-field {
+    max-inline-size: 100%;
+  }
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .memo-attachment-settings .number-input-value button {
+    min-inline-size: var(--control-touch);
+    min-block-size: var(--control-touch);
+  }
+}

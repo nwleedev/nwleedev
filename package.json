@@ -7,6 +7,15 @@
     "pnpm": "11.25.0"
   },
   "scripts": {
+    "canvas:build": "pnpm --filter @nwleedev/canvas build",
+    "canvas:dev": "pnpm --filter @nwleedev/canvas dev",
+    "canvas:lint": "pnpm --filter @nwleedev/canvas lint",
+    "canvas:preview": "pnpm --filter @nwleedev/canvas preview",
+    "canvas:test": "pnpm --filter @nwleedev/canvas test",
+    "canvas:test:unit": "pnpm --filter @nwleedev/canvas test:unit",
+    "canvas:test:integration": "pnpm --filter @nwleedev/canvas test:integration",
+    "canvas:test:e2e": "pnpm --filter @nwleedev/canvas test:e2e",
+    "canvas:typecheck": "pnpm --filter @nwleedev/canvas typecheck",
     "notes:build": "pnpm --filter notes-app build",
     "notes:cloudflare:build": "pnpm --filter notes-app cloudflare:build",
     "notes:cloudflare:deploy": "pnpm --filter notes-app cloudflare:deploy",

@@ -1,0 +1,159 @@
+.editor-image-width {
+  --size-reset-visual: 1.6875rem;
+  --size-row-gap: 0.6875rem;
+  container-type: inline-size;
+  display: grid;
+}
+
+.editor-image-width h3 {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 760;
+}
+
+.image-mode,
+.editor-image-modes {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+
+.image-mode {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-block-start: var(--size-row-gap);
+}
+
+.editor-image-modes {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+:is(.editor-image-modes .react-aria-Radio, .editor-image-reset) {
+  display: grid;
+  place-items: center;
+  inline-size: var(--size-control, var(--control-primary));
+  min-block-size: var(--size-control, var(--control-primary));
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+  color: var(--text);
+}
+
+.editor-image-reset {
+  --size-control: var(--size-reset-visual);
+  --size-icon: 0.9375rem;
+  justify-self: center;
+}
+
+.editor-image-modes .react-aria-Radio {
+  cursor: pointer;
+}
+
+.editor-image-modes .react-aria-Radio[data-hovered],
+.editor-image-reset[data-hovered] {
+  background: var(--work-surface);
+}
+
+.editor-image-modes .react-aria-Radio[data-selected] {
+  background: var(--control-selection-surface);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.editor-image-modes .react-aria-Radio[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+@media (forced-colors: active) {
+  .editor-image-modes .react-aria-Radio[data-focus-visible] {
+    outline-color: Highlight;
+  }
+}
+
+:is(.editor-image-modes .react-aria-Radio, .editor-image-reset) svg {
+  inline-size: var(--size-icon, 1.125rem);
+  block-size: var(--size-icon, 1.125rem);
+  stroke-width: var(--control-primary-stroke);
+}
+
+.editor-image-reset[disabled] {
+  color: var(--muted);
+}
+
+.editor-size-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) 0.5625rem;
+  margin-block-start: var(--size-row-gap);
+}
+
+.image-dimension {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+
+.editor-size-fields > .editor-field-error {
+  grid-column: 1 / -1;
+}
+
+.editor-image-width .percent-slider {
+  grid-template-columns: minmax(0, 1fr) auto var(--size-reset-slot, var(--size-reset-visual));
+  align-items: center;
+  gap: var(--space-1) 0.4375rem;
+}
+
+.editor-image-dimensions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .editor-image-width {
+    --size-reset-slot: max(var(--size-reset-visual),
+      calc(var(--control-touch) - 2 * var(--control-inline-end-gutter, 0px)));
+    --size-reset-overlap: max(0px, calc(var(--control-touch) - var(--size-reset-visual)));
+  }
+
+  .editor-size-fields > .editor-field-error {
+    margin-inline-end: calc(var(--control-touch) + var(--space-1));
+  }
+
+  .editor-image-width .editor-image-reset {
+    margin-block-start: calc(-1 * var(--size-reset-overlap));
+    padding-block-start: var(--size-reset-overlap);
+  }
+
+  :is(.editor-image-modes .react-aria-Radio, .editor-image-reset) {
+    --size-control: var(--control-touch);
+  }
+}
+
+@container (inline-size < 9rem) {
+  .editor-size-fields,
+  .editor-image-width .percent-slider {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-image-width .percent-slider > span {
+    overflow-wrap: anywhere;
+  }
+
+  .editor-image-width .editor-image-reset {
+    justify-self: end;
+    margin-block-start: 0;
+    padding-block-start: 0;
+  }
+
+  .editor-size-fields > .editor-field-error {
+    margin-inline-end: 0;
+  }
+}

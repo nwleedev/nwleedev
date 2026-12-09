@@ -1,0 +1,43 @@
+.preview-feedback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: safe center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  overflow: auto;
+  background: var(--preview-feedback-surface, var(--work-surface));
+  color: var(--muted);
+  font-size: var(--text-control);
+  text-align: center;
+}
+
+.preview-feedback p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--error);
+}
+
+.preview-feedback svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.preview-retry {
+  min-block-size: var(--preview-retry-height, var(--control-desktop));
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  color: var(--text);
+  background: var(--surface);
+  font-size: var(--text-control);
+  font-weight: 600;
+}
+
+.preview-retry:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
+}

@@ -1,0 +1,114 @@
+.project-title {
+  --title-action-size: var(--editor-header-button-size, var(--control-primary));
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: min(100%, calc(var(--title-action-size) + 2.25rem));
+  font-size: var(--editor-title-size, var(--text-item));
+  font-weight: 720;
+}
+
+.project-title-heading {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-title[data-editing="true"] :is(.project-title-heading, .project-title-edit-action) {
+  visibility: hidden;
+}
+
+.project-title-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--title-action-size);
+  block-size: var(--title-action-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.project-title-action svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.project-title-action:is([data-hovered], [data-pressed]) {
+  background: var(--editor-chrome-hover);
+}
+
+.project-title-action[data-disabled] {
+  opacity: 0.48;
+}
+
+.project-title-form {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--title-action-size);
+  align-items: center;
+}
+
+.project-title-field {
+  min-inline-size: 0;
+}
+
+.project-title-field label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.project-title-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: min(1.8125rem, var(--title-action-size));
+  padding: 0;
+  border: 0;
+  border-block-end: 1px solid var(--focus);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.project-title-input:focus {
+  box-shadow: 0 1px var(--focus);
+}
+
+.project-title-status {
+  display: flex;
+  align-items: center;
+  order: -1;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  gap: var(--control-primary-gap);
+  margin: 0;
+  padding: var(--editor-notice-padding);
+  border-radius: var(--control-primary-radius);
+  background: var(--editor-notice-surface);
+  color: var(--error);
+  box-shadow: var(--editor-notice-shadow);
+  overflow-wrap: anywhere;
+}
+
+.project-title-status svg {
+  flex: none;
+  inline-size: var(--editor-notice-icon-size);
+  block-size: var(--editor-notice-icon-size);
+}

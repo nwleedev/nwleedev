@@ -1,154 +1,111 @@
-import { createBrowserRouter, data, isRouteErrorResponse, Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator, useRouteError } from "react-router"
-import { useCallback } from "react"
+import { useEffect } from "react"
+import { createBrowserRouter, data, isRouteErrorResponse, Outlet, redirect, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteError, useSubmit } from "react-router"
 
-import type { MemoUpdate } from "@/entities/project"
+import { EditorPage } from "@/pages/editor"
+import { ProjectsError, ProjectsLoading, ProjectsPage, ProjectsPending } from "@/pages/projects"
+import { ToastProvider, useMobileLayout, useToast } from "@/shared/ui"
+import { EditorLoadError } from "@/widgets/editor-canvas"
+import { ProjectCatalogResults } from "@/widgets/project-preview"
 
-import { EditorPage, exportImages, requestBounds } from "@/pages/editor"
-import { ProjectsPage } from "@/pages/projects"
-
-import { prepareArchive } from "../composition/archive/prepare-archive"
-import { readProjectArchive, UnsupportedArchiveVersion } from "../composition/archive/read-project"
-import { prepareExport, prepareThumbnail } from "../composition/export/prepare-export"
-import { composeProjects } from "../composition/storage/projects"
+import { ArchiveImportProvider } from "../composition/archive/archive-import-provider"
+import { ProjectPreviewProvider } from "../composition/export/project-preview-provider"
+import { projects } from "../composition/storage/browser-projects"
 import { useProjectRevalidation } from "./use-project-revalidation"
-
-const projects = composeProjects()
 
 async function readEditorDocument(id: string | undefined) {
   const document = id ? await projects.readDocument(id) : undefined
   if (!document) throw data(null, { status: 404 })
   return document
 }
-const cardPreviewSize = 320
+function ProjectsLayout() {
+  const mobile = useMobileLayout()
 
-async function readCardPreview(id: string, signal: AbortSignal) {
-  const saved = await projects.readDocument(id)
-  if (!saved) return undefined
-  const images = exportImages(saved)
-  const bounds = requestBounds(images, 0)
-  if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return undefined
+  return (
+    <ToastProvider mobile={mobile}>
+      <ProjectsRoute />
+    </ToastProvider>
+  )
+}
 
-  const scale = Math.min(1, cardPreviewSize / Math.max(bounds.width, bounds.height))
-  const theme = getComputedStyle(document.documentElement)
-  const { blob } = await prepareThumbnail({
-    bounds,
-    images,
-    format: "png",
-    quality: 1,
-    ink: theme.getPropertyValue("--text").trim(),
-    paper: theme.getPropertyValue("--surface").trim(),
-  }, scale, signal)
-  return blob
+function ProjectsRoute() {
+  const submit = useSubmit()
+  const creation = useActionData<typeof createProject>()
+  const navigation = useNavigation()
+  const showToast = useToast()
+  const creating = navigation.formMethod === "POST" && navigation.formAction === "/"
+
+  useEffect(() => {
+    if (creation?.failed) showToast("프로젝트를 만들지 못했습니다. 다시 시도해 주세요.", "error")
+  }, [creation, showToast])
+
+  return (
+    <ArchiveImportProvider>
+      <ProjectsPage
+        onCreate={creating ? undefined : () => void submit(null, { method: "post", action: "/" })}
+      >
+        <Outlet />
+      </ProjectsPage>
+    </ArchiveImportProvider>
+  )
+}
+
+async function createProject() {
+  try {
+    const project = await projects.create()
+    return redirect(`/projects/${project.id}`)
+  } catch {
+    return data({ failed: true }, { status: 500 })
+  }
 }
 
 function ProjectListRoute() {
-  const navigate = useNavigate()
   const saved = useLoaderData<typeof projects.list>()
   useProjectRevalidation(projects.subscribe, ({ projectId, revision }) => {
     const project = saved.find(({ id }) => id === projectId)
     return project === undefined || revision > project.revision
   })
-  const creation = useFetcher<{ failed: true }>()
-  const creating = creation.state !== "idle"
 
   return (
-    <ProjectsPage
-      projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))}
-      readPreview={readCardPreview}
-      onCreate={creating ? undefined : () => creation.submit(null, { method: "post" })}
-      createFailed={!creating && creation.data?.failed === true}
-      readArchive={async (file, signal) => {
-        try {
-          return { project: await readProjectArchive(file, signal) }
-        } catch (error) {
-          if (error instanceof UnsupportedArchiveVersion) return { issue: "unsupported-version" }
-          throw error
-        }
-      }}
-      restore={async (document) => {
-        await projects.addDocument(document)
-        await navigate(`/projects/${document.project.id}`)
-      }}
-    />
+    <ProjectPreviewProvider>
+      <ProjectCatalogResults projects={saved.map((project) => ({ ...project, href: `/projects/${project.id}` }))} />
+    </ProjectPreviewProvider>
   )
-}
-
-function ProjectRoute() {
-  const { revalidate } = useRevalidator()
-  const document = useLoaderData() as Awaited<ReturnType<typeof readEditorDocument>>
-  const { id } = document.project
-  const saveMemo = useCallback(async (update: MemoUpdate) => {
-    await projects.saveMemoUpdate(id, update)
-    await revalidate()
-  }, [id, revalidate])
-  useProjectRevalidation(projects.subscribe, ({ projectId, revision }) =>
-    projectId === id && revision > document.project.revision,
-  )
-
-  async function commit(operation: Promise<unknown>) {
-    await operation
-    await revalidate()
-  }
-  return (
-    <EditorPage
-      key={id}
-      document={document}
-      saveMemo={saveMemo}
-      renderExport={prepareExport}
-      readSavedRevision={async () => {
-        const saved = await projects.read(id)
-        if (!saved) throw data(null, { status: 404 })
-        return saved.revision
-      }}
-      prepareArchive={async () => prepareArchive(await readEditorDocument(id))}
-      addImage={(image) => commit(projects.addImage(id, { ...image, projectId: id }))}
-      updatePlacement={(placementId, change) => commit(projects.updatePlacement(id, placementId, change))}
-      addMemo={(placementId) => commit(projects.addMemo(id, placementId))}
-      updateMemoSide={(memoId, side) => commit(projects.updateMemoSide(id, memoId, side))}
-      updateMemoSize={(memoId, size) => commit(projects.updateMemoSize(id, memoId, size))}
-    />
-  )
-}
-
-function PendingProjects() {
-  return <p role="status">프로젝트를 불러오는 중입니다.</p>
 }
 
 function ProjectRouteError() {
   const error: unknown = useRouteError()
   const missing = isRouteErrorResponse(error) && error.status === 404
-
+  const { revalidate, state } = useRevalidator()
   return (
-    <main>
-      <h1>{missing ? "프로젝트를 찾을 수 없습니다." : "프로젝트를 불러오지 못했습니다."}</h1>
-      <Link to="/">프로젝트 목록</Link>
-    </main>
+    <EditorPage>
+      <EditorLoadError missing={missing} onRetry={() => void revalidate()} retrying={state === "loading"} />
+    </EditorPage>
   )
 }
 
 export const router = createBrowserRouter([
   {
-    path: "/",
-    HydrateFallback: PendingProjects,
+    HydrateFallback: ProjectsPending,
     ErrorBoundary: ProjectRouteError,
     children: [
       {
-        index: true,
-        loader: projects.list,
-        async action() {
-          try {
-            const project = await projects.create()
-            return redirect(`/projects/${project.id}`)
-          } catch {
-            return data({ failed: true }, { status: 500 })
-          }
-        },
-        Component: ProjectListRoute,
+        path: "/",
+        action: createProject,
+        Component: ProjectsLayout,
+        children: [
+          {
+            index: true,
+            HydrateFallback: ProjectsLoading,
+            ErrorBoundary: ProjectsError,
+            loader: projects.list,
+            Component: ProjectListRoute,
+          },
+        ],
       },
       {
         path: "projects/:id",
         loader: ({ params }) => readEditorDocument(params.id),
-        Component: ProjectRoute,
+        lazy: () => import("./project"),
       },
     ],
   },

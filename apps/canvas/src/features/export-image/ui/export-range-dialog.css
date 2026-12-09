@@ -1,0 +1,201 @@
+.export-range-overlay {
+  --range-edge-gap: var(--space-3);
+  --range-viewport-width: 100vw;
+  --range-viewport-height: 100dvb;
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  background: rgb(17 13 19 / 76%);
+}
+
+.export-range-overlay[data-page-zoomed] {
+  --range-edge-gap: min(var(--space-3), 12px);
+  --range-viewport-width: var(--sheet-viewport-width);
+  --range-viewport-height: var(--sheet-viewport);
+  inset: auto;
+  left: var(--sheet-viewport-left);
+  top: var(--sheet-viewport-top);
+  inline-size: var(--range-viewport-width);
+  block-size: var(--range-viewport-height);
+}
+
+.export-range-modal {
+  container: export-range / inline-size;
+  --range-height-limit: calc(var(--range-viewport-height) - 2 * var(--range-edge-gap));
+  --range-minimum-height: 16rem;
+  --range-ink: #2e2229;
+  inline-size: max(calc(var(--range-viewport-width) / 2),
+    min(32rem, calc(var(--range-viewport-width) - 2 * var(--range-edge-gap))));
+  block-size: clamp(min(var(--range-minimum-height), var(--range-height-limit)),
+    calc(var(--range-viewport-height) / 2), var(--range-height-limit));
+  border-radius: var(--preview-radius);
+  background: var(--export-panel-surface);
+  box-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
+}
+
+.export-range-dialog {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(var(--control-touch), auto) minmax(0, 1fr);
+  gap: var(--space-2);
+  block-size: 100%;
+  padding: var(--space-3) 0.8125rem;
+  color: var(--range-ink);
+  outline: none;
+}
+
+.export-range-overlay[data-page-zoomed] .export-range-dialog {
+  grid-template-rows: max-content minmax(10rem, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.export-range-overlay[data-page-zoomed] .export-range-heading {
+  min-block-size: var(--control-touch);
+}
+
+.export-range-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--control-primary-gap);
+  min-inline-size: 0;
+}
+
+.export-range-heading h2 {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.export-range-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-desktop);
+  min-inline-size: var(--control-desktop);
+  block-size: var(--control-desktop);
+  min-block-size: var(--control-desktop);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.export-range-action svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.export-range-actions {
+  display: flex;
+  flex: none;
+  justify-content: end;
+  gap: var(--control-primary-gap);
+  margin-inline-start: auto;
+}
+
+@container export-range (inline-size < 20rem) {
+  .export-range-heading {
+    flex-wrap: wrap;
+  }
+
+  .export-range-actions {
+    inline-size: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+@container export-range (inline-size < 14rem) {
+  .export-range-dialog {
+    padding-inline: var(--space-2);
+  }
+
+  .export-range-heading {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+}
+
+.export-range-action:last-child {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.export-range-action:first-child:is([data-hovered], [data-pressed]) {
+  background: color-mix(in srgb, var(--placeholder), var(--text) 6%);
+}
+
+.export-range-action:last-child:is([data-hovered], [data-pressed]) {
+  background: var(--accent-hover);
+}
+
+.export-range-dialog .export-preview:not([hidden]) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+.export-range-dialog .export-preview-frame {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.export-range-overlay[data-page-zoomed] .export-preview-frame {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.export-range-dialog .export-preview-viewport {
+  --preview-inset: clamp(16px, 11cqh, 29px);
+  position: relative;
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+}
+
+.export-range-dialog .export-preview-inset {
+  position: absolute;
+  inset: 0;
+}
+
+.export-range-dialog .export-preview-image {
+  --preview-double-inset: calc(2 * var(--preview-inset));
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  inline-size: calc(min(max(0px, 100% - var(--preview-double-inset)),
+    max(0px, var(--preview-height) - var(--preview-double-inset)) * var(--preview-aspect)) * var(--preview-scale));
+  translate: calc(-50% + var(--preview-x)) calc(-50% + var(--preview-y));
+  scale: none;
+}
+
+.export-range-dialog .export-preview-tools {
+  --line: #efefef;
+  --line-strong: #b2b2b2;
+  inline-size: min(23.125rem, 100%);
+  min-block-size: 32px;
+  margin-inline: auto;
+  column-gap: 0.375rem;
+  font-weight: 640;
+}
+
+.export-range-dialog .export-preview-tools output {
+  inline-size: 2rem;
+  font-variant-numeric: normal;
+}
+
+.export-range-dialog .percent-slider {
+  --percent-thumb-size: 0.9375rem;
+}
+
+.export-range-dialog .percent-track {
+  min-block-size: max(26px, var(--percent-thumb-size));
+}

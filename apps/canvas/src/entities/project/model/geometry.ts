@@ -1,13 +1,29 @@
 import type { Asset, Memo, Placement } from "./records"
 
-const aspectRatioTolerance = 1e-9
+const cropTolerance = 1e-9
 
 export type Size = Pick<Placement, "width" | "height">
 export type Rect = Pick<Placement, "x" | "y"> & Size
+export type PlacementResizeMode = "ratio" | "free" | "crop"
+
+export type ChangedSize = { width: number; height?: number } | { width?: number; height: number }
 
 export type PlacementGeometry =
   | ({ kind: "position" } & Pick<Placement, "x" | "y">)
-  | ({ kind: "size" } & Size)
+  | ({ kind: "size"; dx?: number; dy?: number } & ChangedSize)
+  | ({ kind: "crop"; crop: NonNullable<Placement["crop"]>; dx?: number; dy?: number } & Size)
+  | { kind: "ratio"; keepRatio: boolean }
+  | { kind: "restore"; size: Size }
+  | PlacementDimensionChange
+
+export type PlacementDimensionChange = {
+  kind: "dimension"
+  dimension: "width" | "height"
+  value: number
+  mode: PlacementResizeMode
+}
+
+export type StoredPlacementGeometry = Exclude<PlacementGeometry, PlacementDimensionChange>
 
 export function validateSize({ width, height }: Size) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
@@ -17,42 +33,90 @@ export function validateSize({ width, height }: Size) {
 
 export function validatePlacementGeometry(placement: Placement, asset: Asset) {
   validateSize(placement)
-  const { x, y, width, height } = placement
-  const expectedHeight = (width / asset.originalWidth) * asset.originalHeight
-  if (
-    !Number.isFinite(x) || !Number.isFinite(y) ||
-    width > asset.originalWidth || height > asset.originalHeight ||
-    Math.abs(height - expectedHeight) > expectedHeight * aspectRatioTolerance
-  ) throw new Error("Invalid placement geometry")
+  const { x, y, crop, keepRatio } = placement
+  if (!Number.isFinite(x) || !Number.isFinite(y) ||
+      (keepRatio !== undefined && typeof keepRatio !== "boolean")) {
+    throw new Error("Invalid placement geometry")
+  }
+  if (crop === undefined) return
+  validateSize(crop)
+  if (!Number.isFinite(crop.x) || !Number.isFinite(crop.y) || crop.x < 0 || crop.y < 0 ||
+      crop.x + crop.width > asset.originalWidth + cropTolerance ||
+      crop.y + crop.height > asset.originalHeight + cropTolerance) {
+    throw new Error("Invalid source crop")
+  }
 }
 
-export function imageSizeAtWidth(original: Pick<Asset, "originalWidth" | "originalHeight">, requestedWidth: number): Size {
-  if (!Number.isFinite(requestedWidth) || requestedWidth <= 0) throw new Error("Invalid image width")
-  const width = Math.min(requestedWidth, original.originalWidth)
-  const height = (width / original.originalWidth) * original.originalHeight
-  const size = { width, height }
+export function resizePlacementAtWidth(placement: Size & Pick<Placement, "keepRatio">, width: number): Size {
+  return resizePlacementDimension(placement, "width", width)
+}
+
+export function resizePlacementDimension(
+  placement: Size & Pick<Placement, "keepRatio">,
+  dimension: "width" | "height",
+  value: number,
+): Size {
+  validateSize(placement)
+  if ((dimension !== "width" && dimension !== "height") || !Number.isFinite(value) || value <= 0) {
+    throw new Error("Invalid placement dimension")
+  }
+
+  const size = dimension === "width"
+    ? { width: value, height: placement.keepRatio === false ? placement.height : (value / placement.width) * placement.height }
+    : { width: placement.keepRatio === false ? placement.width : (value / placement.height) * placement.width, height: value }
   validateSize(size)
   return size
 }
 
-export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): Rect {
-  const { width, height } = memo
-  const centerX = image.x + (image.width - width) / 2
-  const centerY = image.y + (image.height - height) / 2
-  switch (memo.side) {
-    case "top": return { x: centerX, y: image.y - height, width, height }
-    case "right": return { x: image.x + image.width, y: centerY, width, height }
-    case "bottom": return { x: centerX, y: image.y + image.height, width, height }
-    case "left": return { x: image.x - width, y: centerY, width, height }
+const memoTextPadding = 12
+
+export function memoTextRect(box: Rect): Rect {
+  return {
+    x: box.x + memoTextPadding,
+    y: box.y + memoTextPadding,
+    width: Math.max(0, box.width - memoTextPadding * 2),
+    height: Math.max(0, box.height - memoTextPadding * 2),
   }
 }
 
-export function applyPlacementGeometry(placement: Placement, change: PlacementGeometry): Placement {
-  if (change.kind === "position") return { ...placement, x: change.x, y: change.y }
-  return { ...placement, width: change.width, height: change.height }
+export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): Rect {
+  const { x, y, width, height } = image
+  switch (memo.side) {
+    case "top": return { x, y: y - memo.height, width, height: memo.height }
+    case "right": return { x: x + width, y, width: memo.width, height }
+    case "bottom": return { x, y: y + height, width, height: memo.height }
+    case "left": return { x: x - memo.width, y, width: memo.width, height }
+  }
 }
 
-export function resizeMemo(memo: Memo, size: Size): Memo {
-  validateSize(size)
-  return { ...memo, width: size.width, height: size.height }
+export function applyPlacementGeometry(placement: Placement, change: StoredPlacementGeometry): Placement {
+  if (change.kind === "position") return { ...placement, x: change.x, y: change.y }
+  if (change.kind === "ratio") return { ...placement, keepRatio: change.keepRatio }
+  if (change.kind === "restore") return { ...placement, ...change.size, crop: undefined }
+  const frame = {
+    x: placement.x + (change.dx ?? 0),
+    y: placement.y + (change.dy ?? 0),
+    width: change.width ?? placement.width,
+    height: change.height ?? placement.height,
+  }
+  if (change.kind === "crop") return { ...placement, ...frame, crop: change.crop }
+  return { ...placement, ...frame }
+}
+
+export function samePlacementGeometry(left: Placement, right: Placement) {
+  const leftCrop = left.crop
+  const rightCrop = right.crop
+  const cropMatches = leftCrop === rightCrop || (
+    leftCrop !== undefined && rightCrop !== undefined &&
+    leftCrop.x === rightCrop.x && leftCrop.y === rightCrop.y &&
+    leftCrop.width === rightCrop.width && leftCrop.height === rightCrop.height
+  )
+  return left.x === right.x && left.y === right.y && left.width === right.width &&
+    left.height === right.height && left.keepRatio === right.keepRatio && cropMatches
+}
+
+export function resizeMemo(memo: Memo, size: ChangedSize): Memo {
+  const resized = { ...memo, ...size }
+  validateSize(resized)
+  return resized
 }

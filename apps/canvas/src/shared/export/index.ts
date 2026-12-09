@@ -1,10 +1,9 @@
 type Rect = { x: number; y: number; width: number; height: number }
 
-export const maximumExportMargin = 24
 export const maximumExportBytes = 64 * 1024 ** 2
 
-const maximumExportDimension = 12_288
-const maximumExportPixels = 28_000_000
+export const maximumExportDimension = 12_288
+export const maximumExportPixels = 28_000_000
 
 export function exportBounds(rectangles: readonly Rect[], margin: number): Rect | undefined {
   if (rectangles.length === 0) return undefined

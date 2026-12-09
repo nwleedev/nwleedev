@@ -1,0 +1,337 @@
+:is(.image-export-modal, .export-bottom-sheet, .image-export-limits-popover, .export-range-modal) {
+  --export-panel-surface: #fffcf8;
+  --export-panel-ink: #2e2229;
+  --export-panel-muted: #655761;
+}
+
+.image-export {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--space-4);
+  background: var(--export-panel-surface);
+}
+
+.image-export p {
+  margin: 0;
+}
+
+.image-export-content {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.image-export-scroll-layout:not([hidden]) {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+  overflow: clip;
+}
+
+.image-export-preview-host {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.image-export-preview-host :is(.export-preview-frame, .export-preview-tools button, .percent-track, label) {
+  pointer-events: auto;
+}
+
+.image-export-content .export-preview-tools .percent-track {
+  margin-inline-end: calc(var(--percent-thumb-radius) + var(--percent-focus-ring));
+}
+
+.image-export-settings {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--space-4);
+}
+
+.image-export-content .panel-heading {
+  margin-block-end: 0;
+  color: var(--export-panel-ink);
+}
+
+:is(.image-export-content, .image-export-limits-dialog) .panel-heading h2 {
+  font-size: 1.0625rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+:is(.image-export-content, .image-export-limits-dialog) .panel-heading svg {
+  inline-size: 18px;
+  block-size: 18px;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.image-export-content .image-export-controls {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.image-export-content .radio-choices[data-layout="row"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.image-export-content .radio-choices[data-layout="row"] .radio-choices-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--export-format-gap, var(--space-1));
+}
+
+.image-export-content :is(.react-aria-Label, .percent-slider > span) {
+  font-size: var(--text-meta);
+  font-weight: 650;
+  line-height: 1rem;
+}
+
+.image-export-content .percent-slider > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.image-export-content .radio-choices[data-layout="row"] .react-aria-Radio {
+  --format-surface: color-mix(in srgb, var(--accent-ink) 5%, var(--work-surface));
+  position: relative;
+  isolation: isolate;
+  min-block-size: calc(var(--control-desktop) + 0.125rem);
+  border: 0;
+  border-radius: 0.375rem;
+  font-size: var(--text-control);
+  background: transparent;
+}
+
+.image-export-content .radio-choices[data-layout="row"] .react-aria-Radio::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--export-format-inset, 0) 0;
+  border-radius: inherit;
+  background: var(--format-surface);
+  box-shadow: var(--format-selection, none);
+  pointer-events: none;
+  content: "";
+}
+
+.image-export-content .radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio[data-selected] {
+  --format-surface: color-mix(in srgb, var(--accent-ink) 13%, var(--surface));
+  --format-selection: inset 0 -2px var(--accent);
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.image-export-content .image-export-jpg-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.image-export-content .image-export-footer {
+  container: export-file / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: stretch;
+  gap: var(--space-2);
+}
+
+.image-export-footer > * {
+  min-inline-size: 0;
+}
+
+.image-export-content .image-export-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.image-export-content .image-export-filename {
+  display: flex;
+  align-items: end;
+  min-inline-size: 0;
+  color: var(--text);
+  font-size: var(--text-control);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.image-export-filename-stem {
+  display: -webkit-box;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--export-filename-lines, 2);
+}
+
+.image-export-filename-extension {
+  flex: none;
+  white-space: nowrap;
+}
+
+.image-export-content .image-export-metadata {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-block-size: 1lh;
+  gap: var(--space-1);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.image-export-compact-metadata {
+  display: none;
+}
+
+@container export-file (width <= 19rem) {
+  .image-export-content .image-export-metadata {
+    font-size: min(var(--text-meta), 5dvw);
+  }
+
+  .image-export-content .image-export-detailed-metadata {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .image-export-content .image-export-compact-metadata {
+    display: inline;
+  }
+}
+
+.image-export-limits {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  place-items: center;
+  min-inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  padding: 0;
+  color: var(--export-panel-ink);
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: transparent;
+}
+
+.image-export-limits:is([data-hovered], [data-pressed]) {
+  background: var(--placeholder);
+}
+
+.image-export-limits svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.image-export-limits-popover {
+  z-index: 9;
+  box-sizing: border-box;
+  inline-size: min(15.25rem, calc(100dvw - var(--space-8)));
+  max-block-size: calc(100dvh - var(--space-4));
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: calc(var(--control-radius) + 0.0625rem);
+  background: var(--export-panel-surface);
+  color: var(--export-panel-ink);
+  box-shadow: 0 0.5rem 1.5rem rgb(33 29 32 / 20%);
+  font-size: var(--text-control);
+}
+
+.image-export-limits-dialog {
+  outline: none;
+}
+
+.image-export-limits-dialog .panel-heading {
+  margin-block-end: calc(var(--space-2) + 0.0625rem);
+}
+
+:is(.image-export-modal, .image-export-limits-dialog) .panel-heading button {
+  min-inline-size: var(--control-primary);
+  min-block-size: var(--control-primary);
+  border-radius: var(--control-primary-radius);
+}
+
+.image-export-limit-list {
+  display: grid;
+  gap: calc(var(--space-3) + 0.0625rem);
+  margin: 0;
+  color: var(--export-panel-ink);
+  font-size: var(--text-meta);
+}
+
+.image-export-limit-list dt {
+  font-weight: 730;
+}
+
+.image-export-limit-list dd {
+  margin: 0.125rem 0 0;
+  color: var(--export-panel-muted);
+}
+
+.image-export-notices {
+  display: grid;
+  grid-template-rows: minmax(1lh, auto) minmax(2lh, auto);
+  align-items: start;
+  gap: var(--space-1);
+  color: var(--error);
+  font-size: var(--text-meta);
+  line-height: 1.25;
+}
+
+.image-export-notices p {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.image-export-notices svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block-start: 0.125em;
+}
+
+.image-export-content .image-export-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--control-primary-gap);
+  min-block-size: var(--control-primary);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--control-primary-radius);
+  background: var(--accent);
+  color: var(--text);
+  font-size: var(--text-control);
+  font-weight: var(--control-primary-weight);
+}
+
+.image-export-save svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.image-export-content .image-export-save:is([data-hovered], [data-pressed]) {
+  background: var(--accent-hover);
+}
+
+.image-export-content .image-export-save:disabled {
+  background: var(--placeholder);
+  color: var(--muted);
+}

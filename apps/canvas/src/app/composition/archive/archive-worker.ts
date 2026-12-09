@@ -1,11 +1,14 @@
 import type { ProjectDocument } from "@/entities/project"
+import { ArchiveLimitExceeded } from "@/features/project-archive/composition"
+import { respondToWorkerRequest } from "@/shared/worker"
 
 import { writeProject } from "./write-project"
 
-self.addEventListener("message", async ({ data }: MessageEvent<ProjectDocument>) => {
+respondToWorkerRequest(async (document: ProjectDocument) => {
   try {
-    self.postMessage(await writeProject(data))
-  } catch {
-    self.postMessage(null)
+    return await writeProject(document)
+  } catch (error) {
+    if (error instanceof ArchiveLimitExceeded) return { limit: error.limit }
+    throw error
   }
-}, { once: true })
+})

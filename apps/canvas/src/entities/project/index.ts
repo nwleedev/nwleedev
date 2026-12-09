@@ -1,36 +1,15 @@
-import type { Asset, Memo, Placement } from "./model/records"
-
-export type { Asset, Memo, Placement } from "./model/records"
-export { applyPlacementGeometry, attachedMemoRect, imageSizeAtWidth, resizeMemo, validatePlacementGeometry, validateSize } from "./model/geometry"
-export type { PlacementGeometry, Rect, Size } from "./model/geometry"
+export { attachMemo, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, maximumImageOpacity, maximumMemoFontSize, minimumImageOpacity, minimumMemoFontSize, placeOriginal, validateMemoFontSize } from "./model/records"
+export type { Asset, Memo, MemoUpdate, Placement } from "./model/records"
+export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, samePlacementGeometry, validatePlacementGeometry, validateSize } from "./model/geometry"
+export type { ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
+export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
+export { memoInk } from "./model/memo-ink"
+export { layoutMemoLines, memoLineCapacity } from "./model/memo-lines"
 
-export type Project = {
-  id: string
-  title: string
-  updatedAt: number
-  revision: number
-}
+export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop } from "./model/crop"
+export { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoBackgroundColor, validateMemoUpdate, validateOpacity, validatePlacementTimestamp, validateQuality } from "./model/validate-document"
 
-export type ListProjects = () => Promise<readonly Project[]>
-export type ReadProject = (id: string) => Promise<Project | undefined>
-export type CreateProject = () => Promise<Project>
-
-export type MemoUpdate = {
-  memoId: string
-  updateId: string
-  payload: Uint8Array
-}
-
-export type ProjectChange = {
-  projectId: string
-  revision: number
-}
-
-export type ProjectDocument = {
-  project: Project
-  assets: readonly Asset[]
-  placements: readonly Placement[]
-  memos: readonly Memo[]
-  memoUpdates: readonly MemoUpdate[]
-}
+export { isValidProjectTitle, recordProjectEdit, validateProject } from "./model/project"
+export type { CreateProject, ListProjects, Project, ProjectChange, ProjectDocument, ReadProject } from "./model/project"
+export { sortProjects, type ProjectSortOrder } from "./model/sort"

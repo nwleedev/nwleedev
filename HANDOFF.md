@@ -511,15 +511,57 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 # 이미지와 메모를 배치하는 캔버스
 
+모바일 이미지 속성, 이미지 내보내기, 프로젝트 필터와 ZIP 불러오기는 React Aria 기반 [`MobileSheet`](apps/canvas/src/shared/ui/mobile-sheet.tsx)를 사용한다. 펼친 시트 위에는 여백이 남으며 아래로 스와이프하면 시트가 화면 아래로 이동한다. X와 바깥 탭은 시트와 오버레이를 즉시 제거한다. ZIP 저장 중에는 스냅 위치 변경을 허용하고 닫기와 중복 저장을 차단한다. [React Aria Sheet 재도입](docs/designs/image-annotation-canvas-2cb1ec/plan.md#react-aria-sheet-재도입)에 화면별 검증 및 운영 빌드 계측 결과가 있다.
+
+활성화와 재활성화에서 시트 전체가 화면 하단부터 기본 높이까지 이동한다. [첫 열림 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-첫-열림-전환)에 첫 표시와 기본 높이 도달의 비교 기준, 화면 대조 결과와 포커스 회귀 검증을 기록했다.
+
+[이미지 파일로 저장](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)과 [모바일 내보내기 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-내보내기-ui)에 파일 생성 및 표시 기준이 있다. 시안에 남아 있는 용량 표시와 기본 높이에서 비활성 조작의 색상은 최신 요구사항을 따른다. [내보내기와 토스트, 모바일 시트 표시 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기와-토스트-모바일-시트-표시-갱신)에 절차별 완료 상태와 브라우저 검증 결과를 기록했다.
+
+[`ToastProvider`](apps/canvas/src/shared/ui/toast.tsx)는 편집기와 프로젝트 목록에 화면별 인스턴스를 제공한다. 기능에서는 `useToast()`로 `showToast(message, kind?)` 명령을 얻는다. `placement="canvas"`는 모바일 도구 모음 위에서 화면 가운데에 맞추고, 데스크톱 파일 도구 모음 아래에서 오른쪽 끝을 맞춘다. 기본 배치는 목록의 오른쪽 하단에 표시한다. 편집용 ZIP 요청, 이미지 추가 결과별 오류와 프로젝트 생성 오류가 이 인터페이스를 사용한다.
+
+독립 HTML 시안에서 토스트의 기본 위치를 기준으로 모바일은 높이의 50% 이상 상하로, 데스크톱은 너비의 50% 이상 좌우로 이동한 뒤 손을 떼면 닫힌다. 두 시안 모두 드래그와 닫힘 전환 중 같은 기준 위치에서 이동 방향에 해당하는 토스트 치수의 80%까지만 이동한다. 자동 닫힘과 X 버튼은 표시 위치에서 페이드아웃하고, 스와이프는 이동 방향을 따라 페이드아웃한다. Chromium 터치 에뮬레이션으로 스와이프 거리별 불투명도, 토스트와 겹치는 도구 모음의 입력 차단, 취소 시 복귀, 패널이 열려 있을 때의 가림과 4초 만료를 확인했다. 프로젝트 목록의 생성 오류 알림도 4초 동안 최신 알림 하나를 표시한다.
+
+독립 모바일 캔버스 시안의 객체 속성과 내보내기 시트는 같은 전체 화면 오버레이를 사용한다. 시트가 열리면 캔버스 상단 조작을 숨기고, 시트를 닫으면 다시 표시한다. Chromium과 WebKit에서 객체 속성 시트의 오버레이와 상단 조작 복원을 확인했다.
+
+모바일에서 [이미지 내보내기](apps/canvas/src/features/export-image/ui/image-export.tsx)는 저장 입력의 파일명과 출력 설정으로 최종 파일을 생성한다. 시트를 닫거나 알림을 없애도 생성은 계속되고, 프로젝트를 이탈하면 요청을 취소한다. [미리보기 디코딩](apps/canvas/src/features/export-image/model/use-preview.ts)이 진행 중이면 디코딩이 끝날 때까지 해당 이미지 URL을 유지한다. 늦은 응답으로 다른 시트의 미리보기를 갱신하지 않는다.
+
+실제 Android Brave와 iOS Safari에서의 주소창 이동 및 화면 키보드 검증은 [재도입 후속 백로그](docs/designs/image-annotation-canvas-2cb1ec/plan.md#재도입-후속-백로그)에 남아 있다. React Aria를 갱신할 때에는 연속 스와이프와 ZIP 저장 전후의 스냅 위치를 다시 확인한다.
+
+[위쪽 드래그 중 시트 하단 유지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#위쪽-드래그-중-시트-하단-유지)에 캔버스가 드러난 원인과 수정 전후의 픽셀 검증 결과가 있다. 재검증할 때는 전체 높이에서 위로 드래그하는 동안 화면 하단을 캡처한다. 변경 전 캔버스가 드러날 때도 시트 하단의 DOM 좌표는 유지됐다.
+
+[실기기에서 시트 드래그와 배경 위치 유지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#실기기에서-시트-드래그와-배경-위치-유지)에 원본 프레임 분석과 드래그 기준 치수 및 정착 판정의 재현 결과를 기록했다. 드래그의 스냅 기준 고정, 취소 후 시트 유지, 키보드 포커스 뒤 내보내기 본문의 터치 전달을 브라우저에서 검증했다. 실제 Android Brave와 iOS Safari에서 주소창이 움직이는 구간은 아직 계측하지 않았다.
+
+[기존 열림과 닫힘 속도 및 본문 표시 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#열림과-닫힘-속도-및-본문-표시-개선)에 중간 높이의 본문 잘림 수정, 기존 높이의 측정값과 React Aria 1.23.0 비교 결과가 있다. 새 모달에서 스크롤 및 포커스 잠금을 전환 완료까지 유지하는 검증에 사용한다.
+
+[이전 자체 시트의 닫힘 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이전-모바일-시트-호환성-검증과-적용-결과)에서 속성 시트는 61px, 필터는 16px 높이에 머문 뒤 사라졌다. React Aria로 전환한 뒤에는 Chromium에서 핸들이 시트와 함께 아래로 이동하는 마지막 프레임까지 확인했다.
+
+[모바일 바텀 시트의 최신 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)에 따라 핸들은 시각 표시로 제공하고, 속성 시트를 닫은 뒤 파일 메뉴를 사용할 수 있다. 화면 키보드의 가림은 시트 안의 스크롤로 보정한다. ZIP 저장 중에는 스냅 위치를 바꿀 수 있으며 닫기와 중복 저장을 차단한다.
+
+[모바일 시트의 즉시 닫힘과 ZIP 복구](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-시트의-즉시-닫힘과-zip-복구)는 전환 전 동작의 기록이다. 기존 공용 시트는 명시적 닫힘 확정 즉시 제거된다. 기본 높이 도달 시간과 ZIP 오류 타일의 시안 좌표 차이는 새 전환에서 비교할 항목이다.
+
+[바깥 입력과 X 버튼의 닫힘 시간](docs/designs/image-annotation-canvas-2cb1ec/plan.md#바깥-입력과-x-버튼의-닫힘-시간)은 포인터 해제부터 측정해 `click` 전달 전 대기를 포함한다. 로컬 Chromium과 WebKit의 필터에서는 첫 관찰 프레임에 시트가 제거됐으며 실기기의 체감 차이는 추가 재현이 필요하다.
+
 [캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에는 이미지 배치, 메모 부착, 모바일 사용, 전체 이미지 저장과 다른 기기에서 편집을 재개하는 조건이 있다. 편집용 ZIP의 내부 구성과 버전 호환 정책은 [파일 형식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/editable-file-format.md)를 바탕으로 정한다.
+
+[첫 접속과 프로젝트 카드 미리보기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#첫-접속과-프로젝트-카드-미리보기)에 라우트 분리 전후 접속 시간과 카드별 기한 검증을 기록했다. 카드 미리보기는 요청 후 15초가 지나면 해당 카드에 오류를 표시한다. ZIP과 이미지 내보내기에는 이 기한을 적용하지 않는다. 실제 기기에서 보고된 미리보기 대기의 원인은 확인하지 못했다.
 
 전체 및 선택 영역을 이미지로 저장할 때 원본 품질을 유지하는 방법과 확인 기준은 [이미지 내보내기 품질 조사](docs/designs/image-annotation-canvas-2cb1ec/references/image-export-quality.md)에 있다.
 
 ## 후속 설계에서 확인할 항목
 
+다음 캔버스 디자인 검토에는 [편집 화면의 디자인 사례](docs/designs/image-annotation-canvas-2cb1ec/references/editor-visual-research.md)와 [기기별 화면 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-도구와-작업면-정비)을 사용한다. 모바일 터치와 화면 키보드 검증은 모바일 브라우저 실기기 검증 항목으로 남아 있다.
+
+[캔버스 디자인 체계](apps/canvas/DESIGN.md)를 캔버스 UI의 시각 기준으로 사용한다. 화면 적용 순서와 기존 기능의 재검증 항목은 [최신 디자인 체계 적용과 기능 회귀 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#최신-디자인-체계-적용과-기능-회귀-검증)에 따른다.
+
+[캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)의 이미지 배치, 메모 부착과 편집 조작 항목에서 한 쌍으로 선택하는 기준과 크기 조절 방법을 확인한다. [변경된 요구사항 우선 적용](docs/designs/image-annotation-canvas-2cb1ec/plan.md#변경된-요구사항-우선-적용)에서 배치와 저장 호환, 편집 조작, 출력 검증과 기기별 UI 적용 순서를 확인한다. 아이콘은 [Lucide 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/icon-library.md)을 따른다. 자르기 토글, 미리보기와 드래그 종료 시 저장 조건은 위 요구사항의 이미지 배치 항목을 따른다.
+
 기능 코드를 작성하기 전에 [ESLint 설정 절차](docs/designs/image-annotation-canvas-2cb1ec/plan.md#구현-전-eslint-설정)를 진행한다. 모듈 책임, React 합성과 상태에 대한 검토는 [코드 구조 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#코드-구조)을 따른다.
 
-[캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치와 브라우저 구현 연결 기준이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
+[캔버스 구현 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md)을 작업 순서와 절차별 검증의 기준으로 사용한다. [FSD 파일 구성과 의존성 조립](docs/designs/image-annotation-canvas-2cb1ec/plan.md#fsd-파일-구성과-의존성-조립)에 파일 배치, 필요한 FSD 레이어를 추가하는 기준과 브라우저 구현 연결 방식이 있다. 아직 결정이 필요한 항목과 진행할 수 있는 작업은 계획의 진행 조건에 있다.
+
+캔버스 테스트는 저장소 최상위에서 `pnpm canvas:test`로 전체를 실행한다. [테스트 환경 전환 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md#테스트-환경-전환)에 종류별 명령, 5173번 포트 조건과 검증 범위가 있으며, [기존 테스트 목록](docs/designs/image-annotation-canvas-2cb1ec/references/test-scenarios.md)에 이전한 검증과 파일 위치가 있다.
+
+개발 서버, 운영 빌드, 로컬 미리보기와 정적 검사는 저장소 최상위의 `canvas:` 명령으로 실행한다. 명령별 실행 조건과 검증 상태는 [저장소 최상위 실행 명령](docs/designs/image-annotation-canvas-2cb1ec/plan.md#저장소-최상위-실행-명령)에 있다.
 
 구현 계획에는 [캔버스 편집과 ZIP 처리 라이브러리 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/canvas-and-zip-libraries.md)을 적용한다.
 
@@ -553,14 +595,107 @@ IndexedDB v4에 메모 변경분을 저장하고 커밋을 다른 탭에 알린�
 
 [이미지 편집 후 프레임 공백](docs/designs/image-annotation-canvas-2cb1ec/references/edit-rendering-performance.md)에 전후 수치와 대안 비교를 기록했다. 추가 성능 검증에서는 [정량 개선 기록](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#정량-개선-기록)을 따른다.
 
-## HTML 시안 검토
+## 편집기 정비
 
-화면 통합 검증을 재개하기 전에 [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)를 진행한다. 데스크톱과 모바일 시안을 각각 정리하고 최신 요구사항에 맞는 도구 배치와 편집 흐름을 확인한다.
+미리보기와 설정 본문의 스크롤 분리, 합성 핀치의 브라우저 확대 결과는 [미리보기 방향키와 트랙패드 확대의 대안 검증](docs/designs/image-annotation-canvas-2cb1ec/plan.md#미리보기-방향키와-트랙패드-확대의-대안-검증)에서 확인한다.
 
-[목록 헤더와 불러오기](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#로컬-프로젝트-관리), [내보내기 패널](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#이미지-파일로-저장)의 최신 기준을 시안에 적용한다. 새 프로젝트와 불러오기 아이콘은 도움말을 열기 전에 각 동작을 구별할 수 있는지 확인한다. 전체 내보내기 시안에서는 여백 0px와 24px의 미리보기를 비교한다.
+일반 휠의 변경 범위와 트랙패드 핀치에서 남은 기본 동작 취소는 [데스크톱 일반 휠의 기본 동작](docs/designs/image-annotation-canvas-2cb1ec/plan.md#데스크톱-일반-휠의-기본-동작)에 기록했다.
 
-데스크톱 화면은 [캔버스 요구사항의 UI 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)을 따른다. 이전 시안의 메모 방향 표시 띠와 배경이 채워진 내보내기 버튼은 이 기준과 다르다. 시안을 검토할 때는 선택한 이미지를 보여 주는 썸네일, 위치와 품질을 조절하는 요소, 헤더의 아이콘과 글자가 각자의 역할을 시각적으로 전달하는지 확인한다.
+터치와 키보드로 저장 버튼에서 미리보기로 돌아오는 검증은 [모바일 내보내기 저장 후 미리보기 복귀 시나리오](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-내보내기-저장-후-미리보기-복귀-시나리오)에 기록했다.
+
+다른 탭에서 이미지 너비를 바꿨다가 되돌릴 때에도 이전 시점은 복원되지 않는다. [내보내기 미리보기의 배율과 시점 초기화](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-미리보기의-배율과-시점-초기화)
+
+미리보기 핀치에서 좌표를 다시 읽어야 하는 조건과 스크롤 및 전환 검증은 [모바일 미리보기 핀치의 중심 좌표](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일-미리보기-핀치의-중심-좌표)에 기록했다.
+
+작업면과 미리보기의 공용 좌표 처리 및 조회 횟수는 [편집 캔버스의 터치 좌표 재사용](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-캔버스의-터치-좌표-재사용)에 기록했다.
+
+저장된 이미지 치수가 극단적으로 작을 때 발생한 [이미지 선택 보조선의 React 키](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-선택-보조선의-react-키) 재현 조건을 기록했다.
+
+속성 패널의 치수 입력 복원과 불투명도 저장 오류를 확인한 결과는 [이미지 치수와 불투명도 오류 안내](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-치수와-불투명도-오류-안내)에 있다.
+
+편집기 및 출력 범위 팝업의 휠과 Safari 형식 핀치 검증은 [출력 범위 미리보기의 휠과 핀치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#출력-범위-미리보기의-휠과-핀치)에 있다. 자동 입력과 실제 터치패드 확인을 구분한다.
+
+모바일 슬라이더 양 끝의 잘림과 내보내기 배율에 따른 트랙 이동을 확인한 기록은 [슬라이더 양 끝의 손잡이와 배율 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#슬라이더-양-끝의-손잡이와-배율-표시)에 있다.
+
+프레임 바깥의 반투명 원본과 비활성 배치 비율의 검증은 [자르기 모드에서 프레임 바깥의 원본 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#자르기-모드에서-프레임-바깥의-원본-표시)에 있다.
+
+메모 본문에 적용하는 시스템 산세리프, 기본 줄 높이 16px와 파일 검증 결과는 [메모 본문의 글꼴과 줄 높이](docs/designs/image-annotation-canvas-2cb1ec/plan.md#메모-본문의-글꼴과-줄-높이)에 있다.
+
+ZIP 확인 창의 재선택 포커스와 목록의 생성 진행 표시는 [ZIP 파일 재선택의 포커스와 목록 진행 상태](docs/designs/image-annotation-canvas-2cb1ec/plan.md#zip-파일-재선택의-포커스와-목록-진행-상태)에서 확인한다.
+
+프로젝트 목록의 합성 미리보기와 검증 결과는 [프로젝트 카드 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#프로젝트-카드의-동일-높이와-캔버스-미리보기)에 있다. 다음 편집기 작업은 [최신 UI 명세에 따른 화면과 조작 갱신](docs/designs/image-annotation-canvas-2cb1ec/plan.md#12-최신-ui-명세에-따른-화면과-조작-갱신)의 편집기 절차에서 이어간다. 남은 제품 결정은 [백로그](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#백로그)에서 관리한다.
+
+내보내기는 [데스크톱 Offcanvas](docs/designs/image-annotation-canvas-2cb1ec/plan.md#8-데스크톱-내보내기-offcanvas와-전체-화면)와 [모바일 바텀 시트](docs/designs/image-annotation-canvas-2cb1ec/plan.md#9-모바일-내보내기-바텀-시트) 절차를 적용한다. 두 기기 모두 PNG와 SVG에서 품질 100을 표시하고 입력을 비활성화한다. 공통 저장 절과 기기별 UI의 차이는 8단계에 기록한다.
+
+독립 HTML 시안은 `temps/canvas-ui/html/`에 있다. 데스크톱 목록은 여러 열, 모바일 목록은 한 열로 배열한다. 두 목록은 캔버스 미리보기 아래에 프로젝트 이름과 마지막 편집 시각을 표시하며 항목 사이를 여백으로 구분한다. 상단 왼쪽에는 데스크톱에서 프로젝트 아이콘과 제목을, 모바일에서 프로젝트 아이콘을 표시한다. 오른쪽에는 필터, ZIP 불러오기와 새 프로젝트를 배치한다. 목록 시안에서 필터는 데스크톱 팝오버와 모바일 바텀 시트로 연다. 두 기기 모두 이름 검색과 정렬 변경은 `확인`을 누를 때 적용한다. 모바일은 필터 시트가 열려 있는 동안 목록 스크롤을 잠근다. 배치 기준은 [프로젝트 목록 UI](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#프로젝트-목록-ui)에 있다.
+
+1,200×760 CSS px에서 데스크톱 출력 범위 조절 팝업은 600×380px이고 `범위 재설정` 표시 전후 머리글 높이는 42px다. 모바일 내보내기는 머리글 아래 본문만 세로로 스크롤하며 기본 스크롤바를 숨긴다. 390×780, 320×568과 667×320에서 설정 사이 12px, 설정 그룹 사이 24px을 적용한 채 스크롤로 JPG 저장 버튼에 도달했다. 이 세 크기에서 시트를 펼치고 접을 때 미리보기 높이는 각각 254px, 140px과 177px였다. 측정값은 Codex 내장 브라우저에서 확인한 시안의 렌더링 결과다.
+
+서비스의 출력 범위 팝업에서 확인한 미리보기 크기, 좁은 창의 조절점 및 재설정 뒤 포커스는 [출력 범위 조절 미리보기와 좁은 창](docs/designs/image-annotation-canvas-2cb1ec/plan.md#출력-범위-조절-미리보기와-좁은-창)에 기록한다. 물리 터치패드 입력과 최신 프로젝트 목록 시안의 렌더링은 추가 확인이 필요하다.
+
+내보내기 패널의 닫기 전환, 동작 줄이기와 포커스 복귀는 [내보내기 패널 닫기와 동작 줄이기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-패널-닫기와-동작-줄이기)에서 확인한다.
+
+내보내기 동안 숨긴 속성 패널의 탭, 본문 스크롤 및 썸네일 URL 정리는 [내보내기 후 이미지 속성 패널 복귀](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-후-이미지-속성-패널-복귀)에 기록한다.
+
+편집기의 콘솔 경고 재현과 수정은 [형제 컴포넌트의 중복 키](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집기-형제-컴포넌트의-중복-키)에 있다. 말단 요소의 비교는 [속성 패널](docs/designs/image-annotation-canvas-2cb1ec/plan.md#이미지-속성의-머리글-슬라이더와-값-표기-대조)과 [내보내기](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기의-배율-파일-형식과-품질-상태-대조)에 기록한다.
+
+내보내기 버튼 대비, 파일 치수 및 용량, ZIP 복원 결과는 [파일 저장 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-버튼의-글자색과-파일-저장-확인)에 있다. 최신 목록 시안과 터치패드 확인은 [진행 조건](docs/designs/image-annotation-canvas-2cb1ec/plan.md#진행-조건)에 기록한다.
+
+속성 패널을 연 채 좁은 창과 200% 글자 크기에서 하단 도구를 사용하는 조건은 [편집 도구의 선택 표시와 좁은 데스크톱 배치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-도구의-선택-표시와-좁은-데스크톱-배치)에서 확인한다.
+
+어두운 메모의 캔버스, 입력과 저장 파일의 글자색은 [어두운 메모의 본문과 입력 글자색](docs/designs/image-annotation-canvas-2cb1ec/plan.md#어두운-메모의-본문과-입력-글자색)에 기록한다.
+
+모바일 메모의 한 번 탭, 드래그와 핀치의 구분 및 새로고침 뒤 본문 검증은 [모바일에서 한 번 탭해 메모 입력](docs/designs/image-annotation-canvas-2cb1ec/plan.md#모바일에서-한-번-탭해-메모-입력)에 있다.
+
+짧은 데스크톱 창의 미리보기와 저장 접근은 [내보내기 본문 스크롤과 파일 정보 배치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#내보내기-본문-스크롤과-파일-정보-배치)에서 확인한다.
+
+내보내기 패널 왼쪽 아래의 한도 상세와 포커스 복귀는 [데스크톱 파일 한도 상세 위치](docs/designs/image-annotation-canvas-2cb1ec/plan.md#데스크톱-파일-한도-상세-위치)에 기록한다.
+
+[프로젝트 카드 미리보기 상태와 요청 취소](docs/designs/image-annotation-canvas-2cb1ec/plan.md#프로젝트-카드-미리보기-상태와-요청-취소)에 카드 표시가 유지되는 조건과 Worker 및 이미지 URL 정리 검증이 있다. 긴 제목의 카드 배치와 짧은 창에서 필터를 스크롤해 조작하는 조건은 [긴 프로젝트 제목과 짧은 창의 필터](docs/designs/image-annotation-canvas-2cb1ec/plan.md#긴-프로젝트-제목과-짧은-창의-필터)에서 확인한다.
+
+[캔버스 포커스 표시](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-포커스-표시)는 작업 영역 둘레에 적용한다. 객체 테두리와 이미지 및 메모 사이의 구분선을 복원한 뒤 데스크톱과 모바일 크기에서 확인한 결과는 같은 플랜 절차에 있다.
+
+독립 HTML 편집기의 데스크톱 도구 모음은 1,051px 이상에서 화면 하단 중앙에, 1,050px 이하에서 오른쪽 하단에 배치한다. 오른쪽 하단에는 이미지 추가와 캔버스 도구 더보기를 표시한다. 이미지와 메모가 닿는 선은 메모 쪽에서만 그린다. 모바일 시안의 선택 도구에서 메모를 한 번 누르면 입력 상태로 바뀐다.
+
+독립 HTML 시안은 값과 단위를 묶은 입력의 바깥쪽에 포커스 선 한 겹을 그린다. 모바일 편집기는 메모 입력 중 캔버스 배율을 유지하고, 키보드 영역에 가려지는 커서에 한해 캔버스의 표시 위치를 잠시 보정한다. 메모 편집과 뷰포트 축소 및 복구는 Codex 브라우저로 확인했다. 실제 기기 키보드에서의 확인은 남아 있다.
+
+모바일 실기기 화면에서 `너비` 입력에 숫자 키보드가 열린 상태로 값 영역 안쪽에 포커스 선이 보였고, 이미지 속성 시트와 키보드 사이에 캔버스가 드러났다. 두 현상은 [공통 UI 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#기본-기준)에 따라 실제 화면 키보드가 열리고 닫힐 때 확인한다.
+
+독립 HTML 편집기에서 이미지 추가 아이콘, 활성 도구, 슬라이더와 크기 조절 손잡이에 테마색을 적용한다. 모바일 시안은 이미지 속성 시트를 전체 화면으로 펼쳐도 파일 메뉴 버튼을 시트 위에 두고, 팝오버를 브라우저의 최상위 표시 레이어에 연다. 동작 기준은 [편집기 UI 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#기본-기준)에 있다.
+
+독립 HTML 시안의 [객체 삭제](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#편집-조작)는 데스크톱 키보드와 두 기기의 속성 삭제 아이콘으로 실행한다. Chromium에서 입력란의 Delete 키로는 객체가 유지되고, 삭제한 객체는 새로고침 뒤에도 표시되지 않는 것을 확인했다. 390 × 844 터치 에뮬레이션에서는 속성, 내보내기, 필터와 ZIP 불러오기 시트에서 상단 드래그로 높이를 조절하고 기본 높이에서 아래로 밀어 닫히는 것을 확인했다. 화면 키보드가 표시되는 실제 기기에서의 검증은 남아 있다.
+
+[모바일 바텀 시트](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#모바일-바텀-시트)의 높이별 조작을 모바일 HTML 시안에 반영했다. 390 × 720 Chromium 터치 에뮬레이션에서 네 시트의 기본 높이 본문 드래그와 높이 전환을 확인했다. 속성 시트와 필터 시트는 전체 높이에서 아래로 한 번 길게 드래그하면 닫혔다. 속성 시트의 전체 높이 스크롤과 드래그 취소 후 스크롤 위치 유지, 내보내기 미리보기의 한 손가락 이동과 두 손가락 핀치도 확인했다.
+
+390 × 300에서는 전체 높이의 필터, ZIP 확인, 내보내기 본문이 넘칠 때 본문을 스크롤해도 페이지는 고정됐다. WebKit에서는 모션 감소 설정에서 손잡이 탭으로 높이를 전환할 수 있었다. 화면 키보드가 표시되는 실제 기기의 터치는 미검증이다.
+
+데스크톱 HTML 시안의 [출력 범위 조절](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#데스크톱-출력-범위-조절-ui)은 미리보기 오른쪽 위의 재설정 아이콘과 머리글의 적용 및 취소 아이콘을 표시한다. Chromium에서 재설정 직후 범위와 미리보기 시점, 적용 및 취소 후 다시 표시한 범위를 확인했다.
+
+Chromium과 WebKit의 모바일 시안에서 네 시트의 높이를 전환하며 입력란, 버튼, 머리글과 미리보기의 크기를 대조했다. 속성과 필터에서 입력란에 포커스한 뒤 키보드로 인한 표시 영역 축소와 이동을 모의해 시트 하단을 확인했다. 가로 화면에서는 속성 시트의 너비가 펼침 전후에 같았다. 실제 휴대전화의 화면 키보드는 확인하지 않았다.
+
+[앱과 페이지에 남은 기능 코드 분리](docs/designs/image-annotation-canvas-2cb1ec/plan.md#앱과-페이지에-남은-기능-코드-분리)에 이전 저장과 내보내기 검증 결과가 있다.
+
+캔버스 테스트 실행과 타입 검사 기준은 [테스트의 TypeScript 전환](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-테스트의-typescript-전환)에 있다.
+
+[기능 모델과 의존성 조립 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#기능-모델과-의존성-조립-리팩토링), [편집 페이지 조립과 기능 모델 리팩토링](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집-페이지-조립과-기능-모델-리팩토링), [디자인 규칙 적용과 React Aria UI 정비](docs/designs/image-annotation-canvas-2cb1ec/plan.md#디자인-규칙-적용과-react-aria-ui-정비)에 UI 갱신 전의 편집기 구조와 회귀 검증 결과가 있다.
+
 
 AI 이미지 생성에 쓸 합성본의 식별자 표시는 검증 후 정한다. 같은 이미지, 메모, 배치와 생성 프롬프트로 식별자 없이 밀착한 안과 식별자를 추가한 안을 대상 모델별로 반복 비교한다. 비전 모델이 이미지별 메모를 올바르게 읽는지, 이미지 생성 결과가 각 참조의 지침을 따르는지, 메모 글자나 식별자가 결과에 나타나는지를 각각 기록한다. 유사한 이미지가 나란히 있거나 메모가 옆 이미지에 가까운 경우도 포함한다. [Set-of-Mark 연구](https://arxiv.org/abs/2310.11441)는 대상 식별의 근거다. [OpenAI 비전 가이드](https://developers.openai.com/api/docs/guides/images-vision#limitations)와 [이미지 프롬프트 가이드](https://developers.openai.com/api/docs/guides/image-prompting)는 글자 판독과 참조 반영의 한계를 판단할 때 참고한다.
 
-[캔버스 요구사항](docs/designs/image-annotation-canvas-2cb1ec/requirements.md)에서 이미지와 메모가 맞닿는 조건과 드래그로 조절할 대상을 확인한다. [속성별 조작 방식 조사](docs/designs/image-annotation-canvas-2cb1ec/references/property-controls.md)를 참고해 하나의 HTML에서 데스크톱과 모바일 조작을 비교한다. 피드백은 이미지 선택과 이동, 크기 조절, 메모 부착과 크기 조절, 내보내기 순서로 확인한다. 시안의 품질 표시와 예상 용량은 예시다. 다음 시안에서는 AI 이미지 생성용 참고 이미지와 지침이 한 장으로 읽히는지 확인한다. 실제 표시 크기에서 제목과 아이콘의 시각적 정렬, 아이콘만으로 이해할 수 있는 조작은 [UI 디자인과 시안 검토 기준](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#ui-디자인과-시안-검토)을 적용한다.
+브라우저별 내보내기 조작과 1080p PNG 열 장의 JPG 전환 중 캔버스 응답 측정은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
+
+Safari 일반 창과 Chromium 오프라인 세션의 PNG 다운로드 및 편집용 ZIP 복원 결과는 [배포 전 필수 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#배포-전-필수-확인)에 있다.
+
+실제 마우스와 터치패드 교차 검증의 입력 순서와 자동 분류의 제약은 [캔버스 화면 이동과 확대](docs/designs/image-annotation-canvas-2cb1ec/plan.md#캔버스-화면-이동과-확대)에 있다.
+
+내보내기 조절점과 테두리에서 시작한 드래그의 시점 유지 기준은 [범위 선택 UI 제거와 조절점 정렬](docs/designs/image-annotation-canvas-2cb1ec/plan.md#범위-선택-ui-제거와-조절점-정렬)에 있다.
+
+이미지 속성에서 썸네일과 이름 수정 항목이 누적되고 페이지가 밀리는 증상은 [객체 선택 시 이미지 속성 중복과 스크롤 방지](docs/designs/image-annotation-canvas-2cb1ec/plan.md#객체-선택-시-이미지-속성-중복과-스크롤-방지)에 원인과 브라우저 회귀 검증을 기록했다.
+
+메모 편집 시 모양과 스크롤 유지, 조절점 밖에서 놓았을 때의 저장, 패널 값 변경 중 화면 표시는 [메모 편집, 크기 조절 종료와 패널 표시 확인](docs/designs/image-annotation-canvas-2cb1ec/plan.md#메모-편집-크기-조절-종료와-패널-표시-확인)에서 검증할 항목이다. 이전 실행 기록은 새 재현 조건의 통과 근거로 사용하지 않는다.
+
+앱에서 메모를 열면 [메모 입력란](apps/canvas/src/features/edit-project/ui/memo-field.tsx)이 터치 기기의 포커스 스크롤을 허용한다. [캔버스 장면과 HTML 입력란](apps/canvas/src/widgets/editor-canvas/ui/canvas-stage.tsx)은 편집 중 같은 표시 위치 보정값을 사용한다. 실제 기기에서 [캔버스 이동](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#캔버스-화면-이동과-확대)과 [메모 편집](docs/designs/image-annotation-canvas-2cb1ec/requirements.md#편집-조작)을 검증할 때는 문서의 스크롤 범위와 좌표, 브라우저 표시 영역, 캔버스 표시 위치를 각각 확인한다. 키보드만 닫고 메모 입력을 계속하는 상태에서도 이전 시점으로 돌아가는지 확인한다.
+
+속성 패널과 내보내기 패널의 표시 유지 및 문서 변경 시 초기화 검증은 [속성 패널 표시 유지와 내보내기 초기화](docs/designs/image-annotation-canvas-2cb1ec/plan.md#속성-패널-표시-유지와-내보내기-초기화)에 있다.
+
+편집기 도구와 패널 재배치 결과 및 브라우저 검증은 [편집기 도구와 패널의 시각적 위계 개선](docs/designs/image-annotation-canvas-2cb1ec/plan.md#편집기-도구와-패널의-시각적-위계-개선)을 따른다.

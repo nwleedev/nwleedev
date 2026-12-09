@@ -1,0 +1,144 @@
+.project-download .project-download-button,
+.project-download .project-download-menu-trigger,
+.project-download-retry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: auto;
+  min-block-size: var(--control-desktop);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-control);
+  white-space: nowrap;
+}
+
+.project-download .project-download-button {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-desktop);
+  padding-inline: 0;
+}
+
+.project-download .project-download-menu-trigger {
+  justify-content: center;
+  min-inline-size: var(--control-touch);
+  min-block-size: var(--control-touch);
+  padding-inline: 0;
+}
+
+.project-download-menu {
+  --file-menu-surface: #fffcf8;
+  --file-menu-ink: #2e2229;
+  --file-menu-focus: #aa3150;
+  --file-menu-padding: 0.3125rem;
+  z-index: 7;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 2 * var(--space-2));
+  padding: var(--file-menu-padding);
+  border-radius: 0.375rem;
+  background: var(--file-menu-surface);
+  color: var(--file-menu-ink);
+  box-shadow: 0 0.625rem 2.5rem rgb(39 25 38 / 20%);
+}
+
+.project-download-menu [role="menuitem"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-primary-gap);
+  min-block-size: var(--control-touch);
+  padding-inline: clamp(var(--space-1),
+    calc((var(--file-menu-available-width, 100vw) - 2 * var(--file-menu-padding) - 2.5rem) / 2),
+    var(--space-3));
+  border-radius: var(--control-primary-radius);
+  font-size: var(--text-control);
+  font-weight: var(--control-primary-weight);
+}
+
+.project-download-menu [role="menuitem"] > span {
+  flex: 1 1 min-content;
+  min-inline-size: 0;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.project-download-menu [role="menuitem"][data-hovered] {
+  background: var(--control-hover-tint);
+}
+
+.project-download-menu [role="menuitem"][data-focus-visible] {
+  outline: 2px solid var(--file-menu-focus);
+  outline-offset: 3px;
+}
+
+.project-download button[data-hovered],
+.project-download-retry[data-hovered] {
+  background: var(--work-surface);
+}
+
+.project-download-status svg {
+  flex: none;
+  inline-size: var(--editor-notice-icon-size);
+  block-size: var(--editor-notice-icon-size);
+}
+
+.project-download-menu svg {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  stroke-width: var(--control-primary-stroke);
+  color: var(--accent);
+}
+
+.project-download-status {
+  inline-size: min(16rem, 100%);
+  margin-inline-start: auto;
+}
+
+.project-download-status[data-active="false"] {
+  position: absolute;
+  inline-size: 0;
+}
+
+.project-download-pending:not(:empty),
+.project-download-status p,
+.project-download-error {
+  display: flex;
+  align-items: center;
+  gap: var(--control-primary-gap);
+  margin: 0;
+  padding: var(--editor-notice-padding);
+  border-radius: var(--control-primary-radius);
+  background: var(--editor-notice-surface);
+  color: var(--text);
+}
+
+.project-download-error {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.project-download-status .project-download-error [role="alert"] {
+  position: static;
+  inline-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--error);
+}
+
+.project-download-retry {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .project-download-retry {
+    min-block-size: var(--control-touch);
+  }
+
+}

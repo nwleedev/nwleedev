@@ -1,9 +1,8 @@
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
 
 import type { ProjectDocument } from "@/entities/project"
+import { checkExtractedSize, checkOriginals, checkZipSize, buildManifest, manifestName, originalEntry } from "@/features/project-archive/composition"
 
-import { checkExtractedSize, checkOriginals, checkZipSize } from "./limits"
-import { buildManifest, manifestName, originalEntry } from "./manifest"
 
 const storeWithoutCompression = 0
 

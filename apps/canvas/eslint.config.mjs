@@ -43,6 +43,7 @@ export default defineConfig([
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
+      "react-hooks/set-state-in-effect": "error",
       "react-hooks/static-components": "error",
       "@typescript-eslint/no-restricted-types": ["error", { types: { object: "Define the required fields or validate unknown input." } }],
       "boundaries/dependencies": ["error", {
@@ -52,6 +53,10 @@ export default defineConfig([
           {
             dependency: { relationship: { to: "internal" } },
             allow: { to: { element: { type: "*" } } },
+          },
+          {
+            from: { element: { type: "app", fileInternalPath: "composition/**" } },
+            allow: { to: { element: { type: ["features", "widgets"], fileInternalPath: "composition.{ts,tsx}" } } },
           },
           ...lowerLayerPolicies,
         ],

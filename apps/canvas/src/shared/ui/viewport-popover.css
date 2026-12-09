@@ -1,0 +1,9 @@
+[data-viewport-popover][data-page-zoomed] {
+  --popover-available-width: calc(var(--sheet-viewport-width) - 2 * var(--space-2));
+  /* 확대할 때 React Aria의 인라인 위치와 높이를 실제 표시 영역에 맞춘다. */
+  position: fixed !important;
+  inset: auto auto calc(var(--sheet-offset) + var(--space-2))
+    calc(var(--sheet-viewport-left) + var(--space-2)) !important;
+  max-inline-size: var(--popover-available-width);
+  max-height: calc(var(--sheet-viewport) - 2 * var(--space-2)) !important;
+}
