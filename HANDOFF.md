@@ -561,6 +561,8 @@ WebKit의 나머지 실패 세 건은 `temps/notes-webkit-u27`을 사용한 재�
 
 캔버스 테스트는 저장소 최상위에서 `pnpm canvas:test`로 전체를 실행한다. [테스트 환경 전환 계획](docs/designs/image-annotation-canvas-2cb1ec/plan.md#테스트-환경-전환)에 종류별 명령, 5173번 포트 조건과 검증 범위가 있으며, [기존 테스트 목록](docs/designs/image-annotation-canvas-2cb1ec/references/test-scenarios.md)에 이전한 검증과 파일 위치가 있다.
 
+개발 서버, 운영 빌드, 로컬 미리보기와 정적 검사는 저장소 최상위의 `canvas:` 명령으로 실행한다. 명령별 실행 조건과 검증 상태는 [저장소 최상위 실행 명령](docs/designs/image-annotation-canvas-2cb1ec/plan.md#저장소-최상위-실행-명령)에 있다.
+
 구현 계획에는 [캔버스 편집과 ZIP 처리 라이브러리 결정](docs/designs/image-annotation-canvas-2cb1ec/decisions/canvas-and-zip-libraries.md)을 적용한다.
 
 로컬 저장 구현에서 필드나 인덱스를 추가할 때는 [저장 스키마](docs/designs/image-annotation-canvas-2cb1ec/references/local-storage-schema.md)에 정의된 관계와 변경 기준을 확인한다.
