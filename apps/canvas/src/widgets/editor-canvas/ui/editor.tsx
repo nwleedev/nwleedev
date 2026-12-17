@@ -504,7 +504,7 @@ export function Editor({ document }: EditorProps) {
                     </div>
                   )}
                 </CanvasStage>
-              <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
+              <div className="editor-dock" ref={dock} role="toolbar" aria-label="캔버스 도구 모음" data-compact={compact} data-export-open={mobileExportOpen}>
                 {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
                 <div className="editor-tools">
                   <UploadTool noticeHost={uploadNoticeHost} />

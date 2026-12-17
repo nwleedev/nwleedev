@@ -10,7 +10,7 @@ export type UnitFieldProps = PropsWithChildren<{
 
 export function UnitField({ unit, framed, variant, children }: UnitFieldProps) {
   return (
-    <div className="unit-field" data-framed={framed || undefined} data-variant={variant}>
+    <div className="unit-field" role="group" data-framed={framed || undefined} data-variant={variant}>
       {children}
       {unit && <span aria-hidden="true">{unit}</span>}
     </div>

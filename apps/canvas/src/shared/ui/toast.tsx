@@ -364,6 +364,8 @@ function ToastCard({ notification, anchor, mobile, placement, closing, onClose }
     <div
       ref={card}
       className="shared-toast-card"
+      role="region"
+      aria-label="알림"
       data-kind={notification.kind}
       data-closing={closing || undefined}
       onPointerDown={beginPointer}

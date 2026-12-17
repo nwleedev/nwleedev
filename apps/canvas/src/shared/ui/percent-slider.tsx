@@ -30,7 +30,8 @@ export function PercentSlider({ label, isDisabled, hideLabel, hideValue, value, 
       {!hideLabel && <Label>{label}</Label>}
       {!hideValue && <span aria-hidden="true">{formatValue(value)}</span>}
       {children}
-      <SliderTrack className="percent-track">
+      <SliderTrack className="percent-track"
+        render={(domProps) => <div {...domProps} role="group" aria-label={`${label} 트랙`} />}>
         <SliderFill className="percent-track-fill" aria-hidden="true" />
         <SliderThumb className="percent-thumb" aria-describedby={describedBy} />
       </SliderTrack>

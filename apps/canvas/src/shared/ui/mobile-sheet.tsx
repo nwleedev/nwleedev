@@ -408,7 +408,8 @@ export function MobileSheet({
         preventDismissal={locked} shouldCloseOnInteractOutside={() => false}>
         <SheetBackdrop ref={backdrop} className="aria-mobile-sheet-backdrop" data-react-aria-top-layer="" aria-hidden="true" />
         <Sheet ref={bindSheet} className="aria-mobile-sheet" overscrollPadding
-          onTouchStart={startTouch} onTouchEnd={finishTouch} onTouchCancel={cancelTouch}>
+          onTouchStart={startTouch} onTouchEnd={finishTouch} onTouchCancel={cancelTouch}
+          render={(domProps) => <div {...domProps} role="region" aria-label="하단 시트" />}>
           {({ isExpanded }) => (
             <ExpansionContext value={isExpanded}>
               <span ref={anchor} className="aria-mobile-sheet-anchor" aria-hidden="true" />
