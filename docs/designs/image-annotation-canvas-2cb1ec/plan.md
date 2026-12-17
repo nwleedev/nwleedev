@@ -1,8 +1,118 @@
 # 이미지와 메모를 배치하는 캔버스 구현 계획
 
-전 영역 UI/UX 결함의 순차적 근본 개선, 무깜빡임 렌더링과 즉각적 피드백 확보는 [UI/UX 결함 근본 개선과 즉각적 피드백 확보](#uiux-결함-근본-개선과-즉각적-피드백-확보)를 따른다. 테스트 환경의 다중 설정 분리, 단일 책임 엔드포인트 구축과 테스트 코드의 구현 내부 비의존 전환은 [테스트 환경 체계화와 구현 비의존 전환](#테스트-환경-체계화와-구현-비의존-전환)을 따른다. 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
+그룹 리사이즈 커서 일치, 8개 조절점 균일 비율 보존, 공용 호버 툴팁과 동적 오버레이 톤앤매너 정합, 모바일 시안 기반 컨텍스트 도크 반영은 [그룹 리사이즈 정합, 동적 오버레이 톤앤매너와 모바일 컨텍스트 도크 개선](#그룹-리사이즈-정합-동적-오버레이-톤앤매너와-모바일-컨텍스트-도크-개선)을 따른다. 전 영역 UI/UX 결함의 순차적 근본 개선, 무깜빡임 렌더링과 즉각적 피드백 확보는 [UI/UX 결함 근본 개선과 즉각적 피드백 확보](#uiux-결함-근본-개선과-즉각적-피드백-확보)를 따른다. 테스트 환경의 다중 설정 분리, 단일 책임 엔드포인트 구축과 테스트 코드의 구현 내부 비의존 전환은 [테스트 환경 체계화와 구현 비의존 전환](#테스트-환경-체계화와-구현-비의존-전환)을 따른다. 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
 
-기준은 [캔버스 요구사항](requirements.md), [아키텍처 결정](decisions/group-and-detached-memo-architecture.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)과 [프런트엔드 개발 가이드](../developer-portfolio-f4b7/codes/frontend.md)에서 새 모듈과 테스트에 적용할 규칙을 확인한다. 앱 소스, 테스트와 설정은 새 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+기준은 [캔버스 요구사항](requirements.md), [아키텍처 결정](decisions/group-and-detached-memo-architecture.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)과 [프런트엔드 개발 가이드](../developer-portfolio-f4b7/codes/frontend.md)에서 모듈과 테스트에 적용할 규칙을 확인한다. 앱 소스, 테스트와 설정은 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+
+## 그룹 리사이즈 정합, 동적 오버레이 톤앤매너와 모바일 컨텍스트 도크 개선
+
+데스크톱과 모바일 모두에서 그룹 크기 조절 중 포인터와 조절점 위치가 어긋나는 문제, 변 조절점 드래그 시 소속 이미지 비율이 왜곡되는 문제, 버튼 호버 툴팁과 포털(Portal) 오버레이의 톤앤매너 이탈 문제, 모바일 시안 대비 컨텍스트 도크 및 터치 복사 미반영 문제를 네 절차로 순차 해결한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [UI 기본 기준](requirements.md#기본-기준), [모바일 바텀 시트](requirements.md#모바일-바텀-시트)와 [UI 조작의 응답성과 렌더링](requirements.md#ui-조작의-응답성과-렌더링)이다.
+
+**진행 상태.** 절차 1~4 착수 대기 중. 각 절차를 마칠 때마다 진행 상태와 검증 통과 건수를 이 항목에 갱신한다.
+
+### 원하는 결과와 유지할 제약
+
+- **원하는 결과.**
+  - 그룹 선택 시 조절점 배치 기준과 리사이즈 배율 계산 기준을 소속 이미지 프레임 합집합(`imageBounds`)으로 일치시켜, 고정 크기 이미지 뱃지(상단 `34px`, 우측 최대 `300px`)와 그룹 바깥 테두리 때문에 포인터와 조절점이 어긋나지 않게 한다.
+  - 이미지 뱃지와 그룹 뱃지를 월드 좌표 픽셀 기준 높이 `26px`, 글꼴 `14px`(굵기 `600`), 좌우 여백 `10px`, 최소 너비 `28px`, 최대 너비 `300px`, 대상 상단 간격 `8px`로 통일하고 `badgeFontSize`를 `entities/project` 단일 상수로 관리해 캔버스, 히트 테스트와 통합 이미지 내보내기에 동일 적용한다.
+  - 그룹의 8개 조절점(모서리 4개와 변 4개) 모두 소속 이미지의 개별 `비율 유지하지 않음` 설정과 무관하게 각 이미지의 현재 가로세로 비율과 이미지 간 상대 위치 및 간격을 동일 배율로 보존한다. 모서리 조절점은 대각선 연속 투영으로 반대편 꼭짓점을 고정하고, 변 조절점은 드래그한 축(Axis)이 포인터를 추종하면서 반대편 변 중심을 기준으로 직교 축(Axis)도 동일 배율로 조절한다.
+  - 공용 `Tooltip` 컴포넌트를 `shared/ui`에 도입해 데스크톱 아이콘 전용 버튼(에디터 헤더, 하단 도구, 객체 트레이, 상세 패널, 내보내기 패널)에 일관된 시각 스펙(`12px`, `5px 8px` 여백, `6px` 반경, `offset: 6px`, 불투명 다크 표면 `#1f1d24`, `1px` 외곽선, 그림자, 화살표 생략)과 타이밍(`delay: 350ms`, `closeDelay: 150ms`, 워밍업 즉시 전환, `100~150ms` 중단 가능 CSS 전환, 터치 억제)을 적용한다. 브라우저 기본 `title` 혼용과 텍스트 라벨이 보이는 버튼의 중복 툴팁을 제거한다.
+  - 문서 최상위 포털로 렌더링되는 툴팁, `Choice` 팝오버, 파일 메뉴 팝오버(`.project-download-menu`)와 모바일 서브뷰도 서비스 디자인 토큰으로 통일한다.
+  - 모바일 하단 도크를 `mobile-editor.html` 시안에 맞춰 선택 상태별 전용 도크(기본, 이미지, 그룹, 메모, 다중 선택, 자르기)와 상단 붙여넣기 도구로 전환해, 모바일 터치로 복사, 삭제, 자르기, 그룹 배치와 다중 선택 집계를 원탭 실행할 수 있게 한다.
+- **유지할 제약.**
+  - 그룹 테두리와 그룹 뱃지는 기존과 동일하게 소속 이미지와 소속 이미지 뱃지를 모두 감싸는 `groupContentBounds` 기준으로 렌더링하고, 캔버스, 히트 테스트와 통합 이미지 내보내기(PNG, JPG, SVG) 일치를 유지한다.
+  - 단일 이미지와 메모의 크기 조절, 자르기, 낙관적 편집 스토어, 일괄 트랜잭션, 마크다운 메모 편집과 6개 독립 테스트 엔드포인트 규칙을 유지한다.
+  - FSD 단방향 의존과 `index.ts` 단일 참조, `getBoundingClientRect` 및 이벤트 전파 차단 메서드(`preventDefault`, `stopPropagation`) 금지, 작동에 필수적인 JSDoc 외 코드 주석 금지, 임의 식별자 금지, 상위 디렉터리 컨텍스트 반복 및 `Feature`/`Entities`/`View`/`Controller` 네이밍 금지를 준수한다.
+
+### 확정된 설계 결정
+
+1. **그룹 조절점 기준 분리(결정 2-A)와 뱃지 규격 단일화.** 그룹 테두리와 그룹 뱃지는 `groupContentBounds`를 유지하되, 그룹 크기 조절 선택선과 8개 조절점은 순수 이미지 프레임 합집합(`imageBounds`)에 배치한다. `resizeGroupMembers`도 동일한 `snapshot.imageBounds`와 반대편 고정 기준점을 사용해 포인터와 조절점 위치를 일치시키고, 드래그 중 그룹 테두리와 그룹 뱃지는 갱신된 멤버에 맞춰 매 프레임 재산출한다. 이미지 뱃지와 그룹 뱃지의 월드 크기 상수(`badgeHeight = 26`, `badgeFontSize = 14`, `badgePaddingX = 10`, `badgeMinimumWidth = 28`, `badgeMaxWidth = 300`, `badgeGap = 8`, `badgeCharacterWidth = 9`)는 `entities/project` 단일 원천으로 통합한다.
+2. **그룹 8개 조절점 전수 균일 비율 보존(결정 1-A).** 모서리 조절점은 단일 이미지(`resizeImageCorner`)와 동일한 대각선 직교 투영으로 `uniformScale`을 연속 계산해 축(Axis) 전환 시 역방향 점프를 제거한다. 변 조절점은 드래그한 축(Axis)의 변위에서 `uniformScale`을 계산해 맞은편 변 중심 기준으로 양 축(Axis)을 동일 배율로 스케일링한다. 모바일 터치에서도 동일한 규칙과 `44×44px` 터치 영역을 적용한다.
+3. **공용 `Tooltip` 컴포넌트와 포털 토큰 통일.** `apps/canvas/src/shared/ui/tooltip.tsx`와 `tooltip.css`를 신설하고 `shared/ui/index.ts`에서 export한다. `.control-tooltip` 단순 선언 규칙과 `.project-download-menu` 하드코딩 색상을 제거하고 공용 토큰(`--tooltip-*`, `--panel-*`, `--editor-chrome-*`)으로 통일한다.
+4. **모바일 선택 상태별 전용 도크 전환.** `mobile-editor.html` 시안 구조를 따라 모바일 하단 도크를 `320px` 이내 폭으로 상태별 분리하고, 터치 복사 트리거, 다중 선택 개수 표시와 원탭 편집 조작을 제공한다. 시트가 활성화되면 기존과 동일하게 상단 헤더와 하단 도크를 숨긴다.
+
+### 신규 및 보강 검증 시나리오 목록
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 배치 대상 | 실행 계층 | TDD 적용 여부 |
+| :--- | :--- | :--- | :--- | :--- |
+| 그룹 리사이즈 커서 일치와 8개 조절점 균일 비율 | 모서리 대각선 드래그 시 역방향 점프 부재와 `imageBounds` 기준 포인터 추종, 긴 라벨 뱃지 돌출 상태에서도 우측 및 좌측 조절점 커서 일치, 4개 변 조절점(`n`, `s`, `w`, `e`) 드래그 시 드래그 축(Axis) 커서 일치 및 맞은편 변 중심 기준 균일 비율 유지, 개별 `keepRatio: false` 멤버 포함 시에도 그룹 리사이즈 비율 보존, 최소 크기 하한 도달 시 반대편 기준점 고정 | `tests/unit/entities-project/group-resize-geometry.test.ts`, `tests/unit/widgets-editor-canvas/interaction-machine.test.ts`, `tests/integration/browser/resize.test.ts` | `unit`, `browser` | `group-resize-geometry.test.ts` 전 시나리오와 브라우저 커서 추종 및 비율 검증 TDD 적용 |
+| 공용 호버 툴팁과 포털 오버레이 톤앤매너 | 데스크톱 호버 `350ms` 지연 표시와 인접 버튼 워밍업 즉시 전환, 툴팁 있는 버튼에서 없는 버튼 이동 시 잔류 부재, 클릭 즉시 해제와 키보드 포커스 즉시 표시 및 `Escape` 해제, 터치 입력 시 툴팁 미표시, 다크 캔버스 HUD 및 라이트 패널 위 `12px` 컴팩트 높이(`<= 28px`), `offset >= 4px`, `1px` 외곽선과 WCAG AA 대비 유지, 텍스트 라벨 표시 버튼의 중복 툴팁 부재와 네이티브 `title` 제거 | `tests/integration/components/shared-controls.test.tsx`, `tests/integration/browser/inspector.test.ts` | `components`, `browser` | 공용 `Tooltip` 타이밍, 대비, 크기, 키보드, 터치 억제 TDD 적용 |
+| 모바일 컨텍스트 도크, 터치 복사와 모바일 터치 리사이즈 | 모바일 기본, 이미지, 그룹, 메모, 다중 선택, 자르기 도크 전환과 `320px` 뷰포트 비넘침, 모바일 원탭 객체 복사 후 상단 붙여넣기 도구로 붙여넣기 완결, 모바일 그룹 터치 조절점 드래그 시 커서 추종과 이미지 비율 보존, 모바일 파일 메뉴 팝오버 디자인 토큰 일치와 호버 툴팁 미표시 | `tests/integration/browser/inspector.test.ts`, `tests/integration/browser/mobile-export.test.ts`, `tests/integration/browser/project-list.test.ts` | `browser` | 모바일 복사 붙여넣기, 컨텍스트 도크 전환과 모바일 터치 그룹 리사이즈 검증 적용 |
+
+### 1. 그룹 리사이즈 기준 단일화, 8개 조절점 균일 비율 보존과 뱃지 규격 상향
+
+**선행 조건.** 없음.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.**
+  - `apps/canvas/src/entities/project/model/border-geometry.ts` 및 `apps/canvas/src/entities/project/index.ts`: 뱃지 크기 상수를 높이 `26px`, 글꼴 `14px`(`badgeFontSize` export 추가), 좌우 여백 `10px`, 최소 너비 `28px`, 최대 너비 `300px`, 간격 `8px`, 문자 추정 폭 `9px`로 상향해 이미지 뱃지와 그룹 뱃지에 단일 적용.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{canvas-asset.tsx,canvas-group.tsx}` 및 `apps/canvas/src/features/export-image/model/render.ts`: 중복 선언된 로컬 `badgeFontSize`를 제거하고 `@/entities/project`의 `badgeFontSize`를 참조.
+  - `apps/canvas/src/entities/project/model/group-resize.ts`: 모서리 조절점에 대각선 직교 투영 `uniformScale` 적용, 변 조절점에 드래그 축(Axis) 기반 `uniformScale`과 반대편 변 중심 고정 대칭 스케일링 적용, 개별 `keepRatio`와 무관한 비율 및 간격 보존과 최소 크기 하한 고정 기준점 유지.
+  - `apps/canvas/src/widgets/editor-canvas/ui/interaction-layer.tsx`: 그룹 선택선과 8개 조절점 배치 기준을 `groupContentBounds`에서 소속 이미지 프레임 합집합(`imageBounds`)으로 전환.
+  - `apps/canvas/src/widgets/editor-canvas/model/interaction-machine.ts`: 그룹 조절점 포인터 다운 및 터치 `touchDragSlop` 진입 시 기준점 일관성 점검.
+  - `apps/canvas/tests/unit/entities-project/{group-resize-geometry.test.ts,z-order-and-border.test.ts}` 및 `apps/canvas/tests/integration/browser/resize.test.ts`: 상향된 뱃지 규격(`26px`/`14px`/`300px`/`8px`), 모서리 대각선 투영, 긴 라벨 뱃지 돌출 상태 커서 일치, 4개 변 조절점 균일 비율 보존, 데스크톱 및 모바일 터치 그룹 리사이즈 시나리오 추가.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `group-resize-geometry.test.ts`에 변 조절점 균일 비율, 모서리 역방향 점프 방지, 긴 뱃지 돌출 커서 일치 시나리오를 먼저 실패 확인(Red)한 뒤 구현(Green)한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:unit`, `canvas:test:browser` 통과를 확인한다.
+
+### 2. 공용 `Tooltip` 컴포넌트 도입과 동적 오버레이 UI 톤앤매너 정합
+
+**선행 조건.** 절차 1 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/shared/ui/tooltip.tsx`: React Aria `TooltipTrigger`와 `Tooltip`을 감싸 기본 `delay={350}`, `closeDelay={150}`, `offset={6}`, `containerPadding={12}`, `shouldCloseOnPress={true}`, `isDisabled` 연동을 제공하는 공용 `Tooltip` 컴포넌트.
+  - `apps/canvas/src/shared/ui/tooltip.css`: 불투명 다크 표면(`#1f1d24`), 웜 아이보리 텍스트(`#f5f2eb`), `1px` 외곽선, 소프트 그림자, `12px`/`16px` 타이포그래피, `5px 8px` 패딩, `6px` 반경, `max-width: 240px`, 중단 가능 CSS `transition`과 `prefers-reduced-motion` 스타일.
+- **수정.**
+  - `apps/canvas/src/shared/ui/index.ts`: 공용 `Tooltip`과 타입 export 추가.
+  - `apps/canvas/src/shared/styles/index.css`: 툴팁 토큰 추가 및 기존 `.control-tooltip` 단순 선언 규칙 제거.
+  - `apps/canvas/src/features/project-archive/project-download.css`: `.project-download-menu`의 하드코딩 색상과 그림자를 공용 디자인 토큰으로 통일.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{editor.tsx,editor-toolbar.tsx,canvas-tools.tsx,compact-tools.tsx,inspector.tsx}`, `apps/canvas/src/features/edit-project/ui/{project-title.tsx,image-upload.tsx,image-tray.tsx,group-tray.tsx,memo-tray.tsx,image-size.tsx,group-detail.tsx}`, `apps/canvas/src/features/project-archive/project-download.tsx`, `apps/canvas/src/features/export-image/ui/{export-preview.tsx,export-file.tsx,export-range-dialog.tsx}`, `apps/canvas/src/shared/ui/panel-heading.tsx`: 네이티브 `title` 제거(`editor-toolbar.tsx`), 데스크톱 아이콘 전용 버튼 전체에 공용 `Tooltip` 일관 적용, 텍스트 라벨이 표시되는 버튼에서는 중복 툴팁 억제.
+  - `apps/canvas/tests/integration/components/shared-controls.test.tsx` 및 `apps/canvas/tests/integration/browser/inspector.test.ts`: 공용 `Tooltip` 지연, 인접 버튼 즉시 전환, 클릭 해제, 키보드 `Escape`, 터치 억제, 크기 및 대비 검증 추가.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `shared-controls.test.tsx`에 공용 `Tooltip` 타이밍, 크기(`height <= 28px`), `offset >= 4px`, 대비, 키보드와 터치 억제 시나리오를 먼저 작성(Red)한 뒤 구현(Green)한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:components`, `canvas:test:browser` 통과를 확인한다.
+
+### 3. 모바일 시안 기반 컨텍스트 도크, 터치 복사와 모바일 오버레이 정합
+
+**선행 조건.** 절차 2 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.**
+  - `apps/canvas/src/widgets/editor-canvas/ui/{editor.tsx,canvas-tools.tsx,editor.css}`: `mobile-editor.html` 시안 기준 모바일 하단 컨텍스트 도크 6종(기본, 이미지, 그룹, 메모, 다중 선택, 자르기)과 상단 붙여넣기 도구 분리, 모바일 원탭 복사 및 삭제와 그룹 배치 연동, `320px` 폭 비넘침과 `44×44px` 터치 영역, 헤더 뒤로가기 광학 정렬과 모바일 시트 우측 아이콘 광학 정렬 정합.
+  - `apps/canvas/tests/integration/browser/{inspector.test.ts,mobile-export.test.ts,project-list.test.ts}`: 모바일 선택 상태별 컨텍스트 도크 전환, 모바일 터치 복사 및 붙여넣기, 모바일 파일 메뉴 토큰과 호버 툴팁 미표시 시나리오 추가.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: 모바일 원탭 복사 후 붙여넣기, 선택 상태별 도크 전환과 `320px` 비넘침 시나리오를 브라우저 통합 테스트에 추가해 확인한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:browser` 통과를 확인한다.
+
+### 4. 데스크톱 및 모바일 전체 6개 엔드포인트 최종 교차 검증
+
+**선행 조건.** 절차 1~3 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.**
+  - `docs/designs/image-annotation-canvas-2cb1ec/plan.md`: 진행 상태와 최종 통과 건수 갱신.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- `canvas:lint`(경고 0건), `canvas:typecheck`, `canvas:build`와 6개 독립 테스트 엔드포인트(`canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser`, `canvas:test:e2e`) 단독 실행 전수 통과를 확인한다.
 
 ## UI/UX 결함 근본 개선과 즉각적 피드백 확보
 
