@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
+import { createDetachedMemo, createMemoText, type ImageGroup, type ProjectDocument } from "@/entities/project/index"
 import { resizeSelection, selectionInBounds } from "@/features/export-image/model/resize-selection"
-import type { ProjectDocument } from "@/entities/project/index"
 import { exportBounds, fitsOutput } from "@/shared/export/index"
 
 import { exportContentKey, selectionForContent, updateExportSelection } from "@/features/export-image/model/export-selection-state"
@@ -50,55 +50,152 @@ test("resizing an oversized export allows output until the range is reset", () =
 
 const project = { id: "project", title: "참고 이미지", updatedAt: 0, revision: 1 }
 const asset = { id: "asset", projectId: project.id, mimeType: "image/png", originalWidth: 100, originalHeight: 80, original: new Blob([new Uint8Array([1])]) }
-const placement = { id: "placement", projectId: project.id, assetId: asset.id, x: 40, y: 60, width: 100, height: 80, zIndex: 0, quality: 100 }
-const memo = { id: "memo", placementId: placement.id, side: "bottom" as const, width: 100, height: 40 }
-const document: ProjectDocument = { project, assets: [asset], placements: [placement], memos: [memo], memoUpdates: [] }
+const placement = {
+  id: "placement",
+  projectId: project.id,
+  assetId: asset.id,
+  registrationOrder: 1,
+  x: 40,
+  y: 60,
+  width: 100,
+  height: 80,
+  zIndex: 0,
+  quality: 100,
+  border: { enabled: true, width: 1, color: "#000000" },
+}
+const group: ImageGroup = {
+  id: "group-1",
+  projectId: project.id,
+  order: 1,
+  zIndex: 1,
+  border: { enabled: true, width: 1, color: "#000000" },
+}
+const document: ProjectDocument = {
+  project,
+  assets: [asset],
+  placements: [placement],
+  groups: [],
+  memos: [],
+  memoUpdates: [],
+}
 const defaultBounds = { x: 8, y: 28, width: 164, height: 184 }
 const chosenBounds = { x: 28, y: 48, width: 120, height: 120 }
 
 test("제목과 저장 리비전만 바뀌면 내보내기 범위를 유지한다", () => {
-  const bodies = new Map([[memo.id, "붉은 암벽"]])
-  const key = exportContentKey(document, bodies)
+  const key = exportContentKey(document)
   const renamed = { ...document, project: { ...project, title: "새 제목", revision: 2, updatedAt: 10 } }
   const state = { contentKey: key, applied: chosenBounds }
 
-  assert.equal(exportContentKey(renamed, bodies), key)
-  assert.deepEqual(selectionForContent(state, exportContentKey(renamed, bodies)), state)
+  assert.equal(exportContentKey(renamed), key)
+  assert.deepEqual(selectionForContent(state, exportContentKey(renamed)), state)
 })
 
-test("이미지 배치나 메모 본문이 바뀌면 이전 내보내기 범위를 버린다", () => {
-  const bodies = new Map([[memo.id, "붉은 암벽"]])
-  const key = exportContentKey(document, bodies)
+function memoPayload(body: string): Uint8Array {
+  const text = createMemoText()
+  try {
+    text.replace(0, 0, body)
+    return text.takeUpdate() ?? new Uint8Array()
+  } finally {
+    text.destroy()
+  }
+}
+
+test("독립 메모를 생성, 편집, 이동, 배경색 변경해도 내보내기 범위를 유지한다", () => {
+  const baseKey = exportContentKey(document)
+  const state = { contentKey: baseKey, applied: chosenBounds }
+  const memo = createDetachedMemo("memo-1", project.id, { x: 200, y: 120 }, 1)
+  const created: ProjectDocument = {
+    ...document,
+    memos: [memo],
+    memoUpdates: [{ memoId: memo.id, updateId: "u1", payload: memoPayload("붉은 암벽") }],
+  }
+  const editedBody: ProjectDocument = {
+    ...created,
+    memoUpdates: [{ memoId: memo.id, updateId: "u2", payload: memoPayload("푸른 그림자") }],
+  }
+  const movedMemo: ProjectDocument = {
+    ...editedBody,
+    memos: [{ ...memo, x: 360, y: 240, width: 280, height: 190 }],
+  }
+  const recoloredMemo: ProjectDocument = {
+    ...movedMemo,
+    memos: [{ ...movedMemo.memos[0], backgroundColor: "#2A6BCD" }],
+  }
+
+  for (const variant of [created, editedBody, movedMemo, recoloredMemo]) {
+    const nextKey = exportContentKey(variant)
+    assert.equal(nextKey, baseKey)
+    assert.deepEqual(selectionForContent(state, nextKey), state)
+  }
+})
+
+test("이미지 배치나 불투명도가 바뀌면 이전 내보내기 범위를 버린다", () => {
+  const key = exportContentKey(document)
   const state = { contentKey: key, applied: chosenBounds, draft: chosenBounds }
   const moved = { ...document, placements: [{ ...placement, x: placement.x + 20 }] }
-  const changedBody = new Map([[memo.id, "푸른 그림자"]])
+  const dimmed = { ...document, placements: [{ ...placement, opacity: 40 }] }
 
-  for (const changedKey of [exportContentKey(moved, bodies), exportContentKey(document, changedBody)]) {
+  for (const changedKey of [exportContentKey(moved), exportContentKey(dimmed)]) {
     assert.notEqual(changedKey, key)
     assert.deepEqual(selectionForContent(state, changedKey), { contentKey: changedKey })
   }
 })
 
-test("이미지 불투명도를 바꾸면 이전 내보내기 범위를 버린다", () => {
-  const bodies = new Map([[memo.id, "붉은 암벽"]])
-  const state = { contentKey: exportContentKey(document, bodies), applied: chosenBounds }
-  const edited = { ...document, placements: [{ ...placement, opacity: 40 }] }
-  const editedKey = exportContentKey(edited, bodies)
+test("이미지 배지 라벨이나 테두리가 바뀌면 이전 내보내기 범위를 버린다", () => {
+  const key = exportContentKey(document)
+  const state = { contentKey: key, applied: chosenBounds }
+  const relabeled = { ...document, placements: [{ ...placement, label: "메인 컷" }] }
+  const reordered = { ...document, placements: [{ ...placement, registrationOrder: 2 }] }
+  const disabledBorder = {
+    ...document,
+    placements: [{ ...placement, border: { enabled: false, width: 1, color: "#000000" } }],
+  }
+  const thickerBorder = {
+    ...document,
+    placements: [{ ...placement, border: { enabled: true, width: 4, color: "#000000" } }],
+  }
+  const recoloredBorder = {
+    ...document,
+    placements: [{ ...placement, border: { enabled: true, width: 1, color: "#FF3366" } }],
+  }
 
-  assert.deepEqual(selectionForContent(state, editedKey), { contentKey: editedKey })
+  for (const candidate of [relabeled, reordered, disabledBorder, thickerBorder, recoloredBorder]) {
+    const nextKey = exportContentKey(candidate)
+    assert.notEqual(nextKey, key)
+    assert.deepEqual(selectionForContent(state, nextKey), { contentKey: nextKey })
+  }
 })
 
-test("메모 배경색을 바꾸면 이전 범위를 버리고 같은 색상의 대소문자 표기는 유지한다", () => {
-  const bodies = new Map([[memo.id, "붉은 암벽"]])
-  const before = { ...document, memos: [{ ...memo, backgroundColor: "#225588" }] }
-  const state = { contentKey: exportContentKey(before, bodies), applied: chosenBounds }
-  const edited = { ...document, memos: [{ ...memo, backgroundColor: "#2A6BCD" }] }
-  const editedKey = exportContentKey(edited, bodies)
+test("그룹 테두리나 라벨이 바뀌면 이전 내보내기 범위를 버린다", () => {
+  const grouped: ProjectDocument = {
+    ...document,
+    placements: [{ ...placement, groupId: group.id }],
+    groups: [group],
+  }
+  const key = exportContentKey(grouped)
+  const state = { contentKey: key, applied: chosenBounds }
+  const relabeledGroup: ProjectDocument = {
+    ...grouped,
+    groups: [{ ...group, label: "배경 세트" }],
+  }
+  const borderWidthChanged: ProjectDocument = {
+    ...grouped,
+    groups: [{ ...group, border: { enabled: true, width: 5, color: "#000000" } }],
+  }
+  const borderColorChanged: ProjectDocument = {
+    ...grouped,
+    groups: [{ ...group, border: { enabled: true, width: 1, color: "#22AA66" } }],
+  }
+  const borderDisabled: ProjectDocument = {
+    ...grouped,
+    groups: [{ ...group, border: { enabled: false, width: 1, color: "#000000" } }],
+  }
 
-  assert.deepEqual(selectionForContent(state, editedKey), { contentKey: editedKey })
-  const saved = { contentKey: editedKey, applied: chosenBounds }
-  const sameColor = { ...document, memos: [{ ...memo, backgroundColor: "#2a6bcd" }] }
-  assert.deepEqual(selectionForContent(saved, exportContentKey(sameColor, bodies)), saved)
+  for (const candidate of [relabeledGroup, borderWidthChanged, borderColorChanged, borderDisabled]) {
+    const nextKey = exportContentKey(candidate)
+    assert.notEqual(nextKey, key)
+    assert.deepEqual(selectionForContent(state, nextKey), { contentKey: nextKey })
+  }
 })
 
 test("전체 화면에서 초안을 바꿔도 적용한 사각형은 유지된다", () => {

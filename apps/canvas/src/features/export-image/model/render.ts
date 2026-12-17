@@ -1,20 +1,107 @@
-import { defaultMemoBackgroundColor, memoInk, type Rect } from "@/entities/project"
-import type { ExportImage, ExportRequest, ExportResult } from "./request"
+import {
+  badgePaddingX,
+  borderInsetRect,
+  borderOuterBounds,
+  borderOutsetRect,
+  defaultMemoBackgroundColor,
+  memoInk,
+  type BorderStyle,
+  type Rect,
+} from "@/entities/project"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
 import { layoutMemo } from "./memo-layout"
+import {
+  defaultBadgePaint,
+  type BadgePaint,
+  type ExportBadge,
+  type ExportGroupFrame,
+  type ExportImage,
+  type ExportRequest,
+  type ExportResult,
+  type ExportStandaloneMemo,
+} from "./request"
 import { clipShape } from "./selection-mask"
+
 const jpegBackground = "#ffffff"
 const alphaOffset = 3
 const bytesPerPixel = 4
 const opaque = 255
 const scanRows = 64
 const previewDimension = 768
+const badgeFontFamily = "system-ui, sans-serif"
+const badgeFontSize = 11.5
+const badgeFont = `600 ${badgeFontSize}px ${badgeFontFamily}`
+const xmlInvalidCharacters = /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu
+const xmlAllowedWhitespace = new Set(["\t", "\n", "\r"])
 const escapeCharacters = /[&<>"']/gu
 const xmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }
 
+type SceneItem =
+  | { kind: "image"; id: string; zIndex: number; image: ExportImage }
+  | { kind: "group"; id: string; zIndex: number; group: ExportGroupFrame; members: readonly ExportImage[] }
+  | { kind: "memo"; id: string; zIndex: number; memo: ExportStandaloneMemo }
+
+const sceneKindRank: Record<SceneItem["kind"], number> = {
+  group: 0,
+  image: 1,
+  memo: 2,
+}
+
+function compareIds(left: string, right: string) {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+
+function buildRenderScene(request: ExportRequest): SceneItem[] {
+  const groups = request.groups ?? []
+  const groupIds = new Set(groups.map(({ id }) => id))
+  const membersByGroup = new Map<string, ExportImage[]>()
+  const items: SceneItem[] = []
+
+  for (const image of request.images) {
+    if (image.groupId !== undefined && groupIds.has(image.groupId)) {
+      const list = membersByGroup.get(image.groupId)
+      if (list) list.push(image)
+      else membersByGroup.set(image.groupId, [image])
+      continue
+    }
+    items.push({ kind: "image", id: image.id, zIndex: image.zIndex ?? 0, image })
+  }
+
+  for (const group of groups) {
+    const members = [...(membersByGroup.get(group.id) ?? [])].sort((left, right) => {
+      const zDifference = (left.zIndex ?? 0) - (right.zIndex ?? 0)
+      return zDifference !== 0 ? zDifference : compareIds(left.id, right.id)
+    })
+    items.push({ kind: "group", id: group.id, zIndex: group.zIndex, group, members })
+  }
+
+  for (const memo of request.memos ?? []) {
+    items.push({ kind: "memo", id: memo.id, zIndex: memo.zIndex, memo })
+  }
+
+  return items.sort((left, right) => {
+    const zDifference = left.zIndex - right.zIndex
+    if (zDifference !== 0) return zDifference
+    const kindDifference = sceneKindRank[left.kind] - sceneKindRank[right.kind]
+    if (kindDifference !== 0) return kindDifference
+    return compareIds(left.id, right.id)
+  })
+}
+
+function sanitizeXml(text: string) {
+  return text.replace(xmlInvalidCharacters, (character) => {
+    const code = character.charCodeAt(0)
+    const isValidControl = (code >= 0x7f) && (code <= 0x9f)
+    if (isValidControl || xmlAllowedWhitespace.has(character)) return character
+    return ""
+  })
+}
+
 function xml(text: string) {
-  return text.replace(escapeCharacters, (char) => xmlEntities[char] ?? char)
+  return sanitizeXml(text).replace(escapeCharacters, (char) => xmlEntities[char] ?? char)
 }
 
 function dataUrl(blob: Blob) {
@@ -27,6 +114,10 @@ function dataUrl(blob: Blob) {
     reader.addEventListener("error", () => reject(reader.error), { once: true })
     reader.readAsDataURL(blob)
   })
+}
+
+function hasPositiveSize({ width, height }: Rect) {
+  return (width > 0) && (height > 0)
 }
 
 function svgRect({ x, y, width, height }: Rect) {
@@ -65,6 +156,7 @@ async function rasterLayer(
   const right = Math.min(Math.ceil(bounds.width), Math.ceil(x + rect.width))
   const bottom = Math.min(Math.ceil(bounds.height), Math.ceil(y + rect.height))
   const layer = { x: bounds.x + left, y: bounds.y + top, width: right - left, height: bottom - top }
+  if (!hasPositiveSize(layer)) return ""
   const canvas = new OffscreenCanvas(layer.width, layer.height)
   let png: Blob
   try {
@@ -150,6 +242,63 @@ async function drawImage(context: OffscreenCanvasRenderingContext2D, image: Expo
   }
 }
 
+function drawInsideBorder(context: OffscreenCanvasRenderingContext2D, rect: Rect, border: BorderStyle) {
+  if (!border.enabled || border.width <= 0) return
+  const inset = borderInsetRect(rect, border.width)
+  if (!hasPositiveSize(inset.rect)) return
+  context.save()
+  context.globalAlpha = 1
+  if (inset.filled) {
+    context.fillStyle = border.color
+    context.fillRect(inset.rect.x, inset.rect.y, inset.rect.width, inset.rect.height)
+  } else if (inset.strokeWidth > 0) {
+    context.strokeStyle = border.color
+    context.lineWidth = inset.strokeWidth
+    context.strokeRect(inset.rect.x, inset.rect.y, inset.rect.width, inset.rect.height)
+  }
+  context.restore()
+}
+
+function drawOutsideBorder(context: OffscreenCanvasRenderingContext2D, frame: Rect, border: BorderStyle) {
+  if (!border.enabled || border.width <= 0) return
+  const outset = borderOutsetRect(frame, border.width)
+  if (!hasPositiveSize(outset)) return
+  context.save()
+  context.globalAlpha = 1
+  context.strokeStyle = border.color
+  context.lineWidth = border.width
+  context.strokeRect(outset.x, outset.y, outset.width, outset.height)
+  context.restore()
+}
+
+function drawBadge(context: OffscreenCanvasRenderingContext2D, badge: ExportBadge, paint: BadgePaint) {
+  const { rect, label, kind } = badge
+  if (!hasPositiveSize(rect)) return
+  const surface = kind === "group" ? paint.groupSurface : paint.surface
+  const stroke = kind === "group" ? paint.groupBorder : paint.border
+  const textWidth = Math.max(0, rect.width - (badgePaddingX * 2))
+
+  context.save()
+  context.globalAlpha = 1
+  context.fillStyle = surface
+  context.fillRect(rect.x, rect.y, rect.width, rect.height)
+  if ((rect.width > 1) && (rect.height > 1)) {
+    context.strokeStyle = stroke
+    context.lineWidth = 1
+    context.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.width - 1, rect.height - 1)
+  }
+  if (textWidth > 0) {
+    context.beginPath()
+    context.rect(rect.x + badgePaddingX, rect.y, textWidth, rect.height)
+    context.clip()
+    context.fillStyle = paint.ink
+    context.font = badgeFont
+    context.textBaseline = "middle"
+    context.fillText(label, rect.x + badgePaddingX, rect.y + (rect.height / 2))
+  }
+  context.restore()
+}
+
 function drawMemo(
   context: OffscreenCanvasRenderingContext2D,
   box: Rect,
@@ -158,6 +307,7 @@ function drawMemo(
 ) {
   const { textBox, lines, lineHeight, font } = layout
   context.save()
+  context.globalAlpha = 1
   context.fillStyle = backgroundColor
   context.fillRect(box.x, box.y, box.width, box.height)
   context.beginPath()
@@ -169,6 +319,146 @@ function drawMemo(
   context.restore()
 }
 
+type RenderPipeline = {
+  bounds: Rect
+  clip: Path2D | undefined
+  context: OffscreenCanvasRenderingContext2D
+  format: ExportRequest["format"]
+  svg: boolean
+  ink: string
+  badgePaint: BadgePaint
+  memoTypography: ExportRequest["memoTypography"]
+  markup: string[]
+  markRootClip: () => void
+}
+
+async function renderInsideBorder(pipeline: RenderPipeline, rect: Rect, border: BorderStyle | undefined) {
+  if (!border || !border.enabled || border.width <= 0) return
+  if (!overlapsOutput(pipeline.bounds, rect)) return
+  const inset = borderInsetRect(rect, border.width)
+  if (!hasPositiveSize(inset.rect)) return
+
+  if (!pipeline.svg) {
+    drawInsideBorder(pipeline.context, rect, border)
+    return
+  }
+  if (pipeline.clip) {
+    const layer = await rasterLayer(rect, pipeline.bounds, pipeline.clip, (target) => drawInsideBorder(target, rect, border))
+    if (layer) pipeline.markup.push(layer)
+    return
+  }
+  if (extendsOutside(rect, pipeline.bounds)) pipeline.markRootClip()
+  if (inset.filled) {
+    pipeline.markup.push(`<rect ${svgRect(inset.rect)} fill="${xml(border.color)}"/>`)
+    return
+  }
+  if (inset.strokeWidth > 0) {
+    pipeline.markup.push(
+      `<rect ${svgRect(inset.rect)} fill="none" stroke="${xml(border.color)}" stroke-width="${inset.strokeWidth}"/>`,
+    )
+  }
+}
+
+async function renderOutsideBorder(pipeline: RenderPipeline, frame: Rect, border: BorderStyle) {
+  if (!border.enabled || border.width <= 0) return
+  const outer = borderOuterBounds(frame, border.width)
+  if (!overlapsOutput(pipeline.bounds, outer)) return
+  const outset = borderOutsetRect(frame, border.width)
+  if (!hasPositiveSize(outset)) return
+
+  if (!pipeline.svg) {
+    drawOutsideBorder(pipeline.context, frame, border)
+    return
+  }
+  if (pipeline.clip) {
+    const layer = await rasterLayer(outer, pipeline.bounds, pipeline.clip, (target) => drawOutsideBorder(target, frame, border))
+    if (layer) pipeline.markup.push(layer)
+    return
+  }
+  if (extendsOutside(outer, pipeline.bounds)) pipeline.markRootClip()
+  pipeline.markup.push(
+    `<rect ${svgRect(outset)} fill="none" stroke="${xml(border.color)}" stroke-width="${border.width}"/>`,
+  )
+}
+
+async function renderBadge(pipeline: RenderPipeline, badge: ExportBadge | undefined) {
+  if (!badge || !hasPositiveSize(badge.rect)) return
+  if (!overlapsOutput(pipeline.bounds, badge.rect)) return
+
+  if (!pipeline.svg) {
+    drawBadge(pipeline.context, badge, pipeline.badgePaint)
+    return
+  }
+  if (pipeline.clip) {
+    const layer = await rasterLayer(badge.rect, pipeline.bounds, pipeline.clip, (target) => drawBadge(target, badge, pipeline.badgePaint))
+    if (layer) pipeline.markup.push(layer)
+    return
+  }
+  if (extendsOutside(badge.rect, pipeline.bounds)) pipeline.markRootClip()
+  const { rect, label, kind } = badge
+  const surface = kind === "group" ? pipeline.badgePaint.groupSurface : pipeline.badgePaint.surface
+  const stroke = kind === "group" ? pipeline.badgePaint.groupBorder : pipeline.badgePaint.border
+  const textWidth = Math.max(0, rect.width - (badgePaddingX * 2))
+
+  pipeline.markup.push(`<rect ${svgRect(rect)} fill="${xml(surface)}"/>`)
+  if ((rect.width > 1) && (rect.height > 1)) {
+    const strokeRect = { x: rect.x + 0.5, y: rect.y + 0.5, width: rect.width - 1, height: rect.height - 1 }
+    pipeline.markup.push(`<rect ${svgRect(strokeRect)} fill="none" stroke="${xml(stroke)}" stroke-width="1"/>`)
+  }
+  if (textWidth > 0) {
+    const clipId = `badge-${pipeline.markup.length}`
+    const textRect = { x: rect.x + badgePaddingX, y: rect.y, width: textWidth, height: rect.height }
+    const textY = rect.y + (rect.height / 2)
+    pipeline.markup.push(`<clipPath id="${clipId}"><rect ${svgRect(textRect)}/></clipPath>`)
+    pipeline.markup.push(
+      `<text x="${textRect.x}" y="${textY}" clip-path="url(#${clipId})" fill="${xml(pipeline.badgePaint.ink)}" font-family="${xml(badgeFontFamily)}" font-size="${badgeFontSize}" font-weight="600" dominant-baseline="central" xml:space="preserve">${xml(label)}</text>`,
+    )
+  }
+}
+
+async function renderImageItem(pipeline: RenderPipeline, image: ExportImage) {
+  const { rect, original, crop } = image
+  if (hasPositiveSize(rect) && overlapsOutput(pipeline.bounds, rect)) {
+    if (pipeline.svg) {
+      const rasterize = Boolean(crop || pipeline.clip) || extendsOutside(rect, pipeline.bounds)
+      const layer = rasterize
+        ? await rasterLayer(rect, pipeline.bounds, pipeline.clip, (target) => drawImage(target, image, pipeline.format))
+        : await svgImage(rect, original, image.opacity ?? 1)
+      if (layer) pipeline.markup.push(layer)
+    } else {
+      await drawImage(pipeline.context, image, pipeline.format)
+    }
+    await renderInsideBorder(pipeline, rect, image.border)
+  }
+  await renderBadge(pipeline, image.badge)
+}
+
+async function renderMemoItem(pipeline: RenderPipeline, memo: ExportStandaloneMemo) {
+  const box = memo.rect
+  if (!hasPositiveSize(box) || !overlapsOutput(pipeline.bounds, box)) return
+  const layout = layoutMemo(pipeline.context, memo, pipeline.format, pipeline.memoTypography)
+  const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
+  const textInk = memoInk(backgroundColor, pipeline.ink)
+  const { textBox, lines, fontFamily, fontSize, lineHeight } = layout
+
+  if (!pipeline.svg) {
+    drawMemo(pipeline.context, box, layout, { backgroundColor, ink: textInk })
+    return
+  }
+  if (pipeline.clip || extendsOutside(box, pipeline.bounds)) {
+    const layer = await rasterLayer(box, pipeline.bounds, pipeline.clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk }))
+    if (layer) pipeline.markup.push(layer)
+    return
+  }
+  pipeline.markup.push(`<rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
+  if (!hasPositiveSize(textBox)) return
+  const id = `memo-${pipeline.markup.length}`
+  pipeline.markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath>`)
+  pipeline.markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
+  lines.forEach((line, index) => pipeline.markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
+  pipeline.markup.push("</g>")
+}
+
 export async function render(request: ExportRequest, previewScale = 1): Promise<ExportResult> {
   if (request.previewOnly) {
     const { width, height } = request.bounds
@@ -176,13 +466,18 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const format = request.format === "svg" ? "png" : request.format
     return render({ ...request, format, previewOnly: false }, scale)
   }
-  const { bounds, region, format, quality, images, ink } = request
-  if (!fitsOutput({ ...bounds, width: Math.ceil(bounds.width * previewScale), height: Math.ceil(bounds.height * previewScale) })) throw new Error("Export dimensions exceed limits")
+  const { bounds, region, format, quality, ink } = request
+  const outputBounds = {
+    ...bounds,
+    width: Math.ceil(bounds.width * previewScale),
+    height: Math.ceil(bounds.height * previewScale),
+  }
+  if (!fitsOutput(outputBounds)) throw new Error("Export dimensions exceed limits")
   const svg = format === "svg"
   const { width, height } = bounds
   const canvas = svg
     ? new OffscreenCanvas(1, 1)
-    : new OffscreenCanvas(Math.ceil(width * previewScale), Math.ceil(height * previewScale))
+    : new OffscreenCanvas(outputBounds.width, outputBounds.height)
   try {
     const context = outputContext(canvas)
     if (format === "jpg") {
@@ -194,51 +489,50 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const clip = clipShape(region, bounds)
     if (clip) context.clip(clip)
     const markup: string[] = []
-    let clippedMemo = false
-
-    for (const image of images) {
-      const { rect, original, crop, memo } = image
-      if (overlapsOutput(bounds, rect)) {
-        if (svg) {
-          const rasterize = Boolean(crop || clip) || extendsOutside(rect, bounds)
-          const layer = rasterize
-            ? await rasterLayer(rect, bounds, clip, (target) => drawImage(target, image, format))
-            : await svgImage(rect, original, image.opacity ?? 1)
-          markup.push(layer)
-        } else {
-          await drawImage(context, image, format)
-        }
-      }
-      if (!memo || !overlapsOutput(bounds, memo.rect)) continue
-      const box = memo.rect
-      const layout = layoutMemo(context, memo, format, request.memoTypography)
-      const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
-      const textInk = memoInk(backgroundColor, ink)
-      const { textBox, lines, clipped, fontFamily, fontSize, lineHeight } = layout
-      clippedMemo ||= clipped
-      if (svg) {
-        if (clip || extendsOutside(box, bounds)) {
-          markup.push(await rasterLayer(box, bounds, clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk })))
-          continue
-        }
-        const id = `memo-${markup.length}`
-        markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath><rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
-        markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
-        lines.forEach((line, index) => markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
-        markup.push("</g>")
-      } else {
-        drawMemo(context, box, layout, { backgroundColor, ink: textInk })
-      }
+    let needsRootClip = false
+    const pipeline: RenderPipeline = {
+      bounds,
+      clip,
+      context,
+      format,
+      svg,
+      ink,
+      badgePaint: request.badgePaint ?? defaultBadgePaint,
+      memoTypography: request.memoTypography,
+      markup,
+      markRootClip: () => {
+        needsRootClip = true
+      },
     }
+
+    for (const item of buildRenderScene(request)) {
+      if (item.kind === "image") {
+        await renderImageItem(pipeline, item.image)
+        continue
+      }
+      if (item.kind === "group") {
+        await renderOutsideBorder(pipeline, item.group.bounds, item.group.border)
+        for (const member of item.members) {
+          await renderImageItem(pipeline, member)
+        }
+        await renderBadge(pipeline, item.group.badge)
+        continue
+      }
+      await renderMemoItem(pipeline, item.memo)
+    }
+
     if (svg) {
       const start = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${width} ${height}">`
-      const blob = new Blob([start, ...markup, "</svg>"], { type: "image/svg+xml" })
-      return { blob, clippedMemo }
+      const body = needsRootClip
+        ? [`<clipPath id="export-bounds"><rect ${svgRect(bounds)}/></clipPath><g clip-path="url(#export-bounds)">`, ...markup, "</g>"]
+        : markup
+      const blob = new Blob([start, ...body, "</svg>"], { type: "image/svg+xml" })
+      return { blob, clippedMemo: false }
     }
     const type = format === "jpg" ? "image/jpeg" : "image/png"
     const blob = format === "jpg" ? await canvas.convertToBlob({ type, quality }) : await canvas.convertToBlob({ type })
     if (blob.type !== type) throw new Error("Output image format unavailable")
-    return { blob, clippedMemo }
+    return { blob, clippedMemo: false }
   } finally {
     canvas.width = 0
   }

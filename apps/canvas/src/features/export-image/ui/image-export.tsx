@@ -1,17 +1,23 @@
-import { ChevronLeft, CircleAlert, Download, Info, TriangleAlert } from "lucide-react"
+import { ChevronLeft, CircleAlert, Download, Info } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 
-import { readMemoBodies, type ProjectDocument } from "@/entities/project"
+import type { ProjectDocument } from "@/entities/project"
 
 import { IconButton, PanelHeading, PercentSlider, RadioChoices, useToast } from "@/shared/ui"
 import { fitsOutput, maximumExportBytes } from "@/shared/export"
-import { readMemoTypography } from "@/shared/styles"
-import { exportImages, requestBounds, type ExportFormat, type ExportRequest } from "../model/request"
+import {
+  defaultBadgePaint,
+  exportGroups,
+  exportImages,
+  requestBounds,
+  type BadgePaint,
+  type ExportFormat,
+  type ExportRequest,
+} from "../model/request"
 import { downloadBlob, downloadName } from "@/shared/download"
 
-import { hasClippedMemo } from "../model/memo-layout"
 import { selectionInBounds } from "../model/resize-selection"
 import {
   defaultPreviewZoom, exportContentKey, sameRect, selectionForContent, updateExportSelection,
@@ -39,7 +45,6 @@ type ImageExportProps = {
 type ExportView = ExportSelectionState & { previewZoom: number }
 type ExportViewAction = ExportSelectionAction | { type: "zoom"; value: number }
 type ImageExportDialogProps = Omit<ImageExportProps, "active"> & Pick<ExportSelectionState, "applied" | "draft"> & {
-  memoBodies: ReadonlyMap<string, string>
   saving: boolean
   saveMobileExport: (request: ExportRequest, filename: string) => boolean
   updateView: (action: ExportViewAction) => void
@@ -52,6 +57,16 @@ const defaultPreviewAspect = 16 / 10
 const exportTooLargeMessage = "파일 크기가 64 MiB를 초과했습니다. 형식이나 배치를 바꿔 주세요."
 const exportEncodingFailure = "이미지 파일을 생성하지 못했습니다."
 const exportDownloadFailure = "다운로드를 요청하지 못했습니다. 이미지 저장을 다시 눌러 주세요."
+
+function readBadgePaint(theme: CSSStyleDeclaration): BadgePaint {
+  return {
+    surface: theme.getPropertyValue("--badge-surface").trim() || defaultBadgePaint.surface,
+    ink: theme.getPropertyValue("--badge-ink").trim() || defaultBadgePaint.ink,
+    border: theme.getPropertyValue("--badge-border").trim() || defaultBadgePaint.border,
+    groupSurface: theme.getPropertyValue("--group-badge-surface").trim() || defaultBadgePaint.groupSurface,
+    groupBorder: theme.getPropertyValue("--group-badge-border").trim() || defaultBadgePaint.groupBorder,
+  }
+}
 
 function useExportDownload() {
   const renderExport = useRenderExport()
@@ -106,14 +121,9 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
   const exportDownload = useExportDownload()
   const [view, setView] = useState<ExportView>()
   const tracksContent = active || view !== undefined
-  const memoBodies = useMemo(() => (
-    tracksContent ? readMemoBodies(document.memoUpdates) : undefined
-  ), [document.memoUpdates, tracksContent])
-  const content = useMemo(() => {
-    if (!memoBodies) return undefined
-    return { key: exportContentKey(document, memoBodies), memoBodies }
-  }, [document, memoBodies])
-  const contentKey = content?.key
+  const contentKey = useMemo(() => (
+    tracksContent ? exportContentKey(document) : undefined
+  ), [document, tracksContent])
   const updateView = useCallback((action: ExportViewAction) => {
     if (contentKey === undefined) return
     setView((previous) => {
@@ -130,16 +140,16 @@ export function ImageExport({ document, close, desktop, active }: ImageExportPro
 
   const current = view?.contentKey === contentKey ? view : undefined
   if (view && !current) setView(undefined)
-  if (!active || !content) return null
+  if (!active || contentKey === undefined) return null
 
-  return <PreviewSessionProvider contentKey={content.key} zoom={current?.previewZoom ?? defaultPreviewZoom} setZoom={setPreviewZoom}>
+  return <PreviewSessionProvider contentKey={contentKey} zoom={current?.previewZoom ?? defaultPreviewZoom} setZoom={setPreviewZoom}>
     <ImageExportDialog document={document} desktop={desktop} close={close}
-      memoBodies={content.memoBodies} applied={current?.applied} draft={current?.draft} updateView={updateView}
+      applied={current?.applied} draft={current?.draft} updateView={updateView}
       saving={exportDownload.pending} saveMobileExport={exportDownload.start} />
   </PreviewSessionProvider>
 }
 
-const ImageExportDialog = memo(function ImageExportDialog({ document, close, desktop, memoBodies, applied, draft,
+const ImageExportDialog = memo(function ImageExportDialog({ document, close, desktop, applied, draft,
   saving, saveMobileExport, updateView }: ImageExportDialogProps) {
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
@@ -159,8 +169,9 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
       limitsTrigger.current?.focus()
     }
   }, [limitsOpen])
-  const images = useMemo(() => exportImages(document, { memoBodies }), [document, memoBodies])
-  const sourceBounds = useMemo(() => requestBounds(images, exportMargin), [images])
+  const images = useMemo(() => exportImages(document), [document])
+  const groups = useMemo(() => exportGroups(document), [document])
+  const sourceBounds = useMemo(() => requestBounds(images, exportMargin, undefined, groups), [groups, images])
   const selectedBounds = useMemo(() => sourceBounds && selectionInBounds(applied, sourceBounds), [applied, sourceBounds])
   const bounds = desktop ? selectedBounds : sourceBounds
   const selectionRegion = (desktop && sourceBounds) && selectionInBounds(draft ?? applied, sourceBounds)
@@ -187,11 +198,13 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
   const settings = useMemo(() => {
     const theme = getComputedStyle(window.document.documentElement)
     return {
-      ...exportRequestFormat(format, quality), images,
+      ...exportRequestFormat(format, quality),
+      images,
+      groups,
       ink: theme.getPropertyValue("--text").trim(),
-      memoTypography: readMemoTypography(theme),
+      badgePaint: readBadgePaint(theme),
     }
-  }, [format, images, quality])
+  }, [format, groups, images, quality])
   const request = useMemo<ExportRequest | undefined>(() => {
     if (bounds && fitsOutput(bounds)) return { ...settings, bounds }
   }, [bounds, settings])
@@ -199,10 +212,6 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
     if (request && !desktop) return { ...request, previewOnly: true }
     return request
   }, [desktop, request])
-  const { fontFamily, lineHeightRatio } = settings.memoTypography
-  const clippedMemo = useMemo(() => {
-    if (bounds && fitsOutput(bounds)) return hasClippedMemo(images, bounds, format, { fontFamily, lineHeightRatio })
-  }, [images, bounds, format, fontFamily, lineHeightRatio])
   const outputPreview = usePreview(previewRequest)
   const current = outputPreview.current
   const output = current && "result" in current ? current.result.blob : undefined
@@ -289,7 +298,6 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
                 </IconButton>}
             </ExportFile>
             <div className="image-export-notices">
-              <p role="alert">{clippedMemo && <><TriangleAlert aria-hidden="true" />메모가 일부 잘립니다.</>}</p>
               <p role={bounds ? "alert" : undefined}>{notice && <><CircleAlert aria-hidden="true" />{notice}</>}</p>
             </div>
             <Button className="image-export-save" type="button" isDisabled={saveDisabled} onPress={saveImage}>

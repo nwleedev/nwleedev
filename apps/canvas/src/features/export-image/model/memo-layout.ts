@@ -1,10 +1,7 @@
 import { defaultMemoFontSize, layoutMemoLines, memoLineCapacity, memoTextRect, type Rect } from "@/entities/project"
-import { overlapsOutput } from "@/shared/export"
 
-import { selectionOverlap } from "./selection-mask"
-import type { ExportRequest, MemoTypography, Region } from "./request"
+import type { ExportRequest, MemoTypography } from "./request"
 
-const measurementSize = 1
 const xmlControlAndNoncharacters = /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu
 const xmlWhitespace = new Set(["\t", "\n", "\r"])
 
@@ -31,18 +28,4 @@ export function layoutMemo(
   const maxLines = memoLineCapacity(textBox.height, fontSize, lineHeightRatio)
   const layout = layoutMemoLines(context, body, { width: textBox.width, maxLines }, { fontFamily, fontSize, lineHeightRatio })
   return { textBox, fontFamily, fontSize, ...layout }
-}
-
-export function hasClippedMemo(
-  images: ExportRequest["images"], bounds: Rect, format: ExportRequest["format"], typography: MemoTypography, region?: Region,
-) {
-  const memos = images.flatMap(({ memo }) =>
-    memo?.body && overlapsOutput(bounds, memo.rect) ? [memo] : [],
-  )
-  if (!memos.length) return false
-  const canvas = new OffscreenCanvas(measurementSize, measurementSize)
-  const context = canvas.getContext("2d")
-  if (!context) return false
-  const withinSelection = selectionOverlap(bounds, region)
-  return memos.some((memo) => layoutMemo(context, memo, format, typography).clipped && withinSelection(memo.rect))
 }

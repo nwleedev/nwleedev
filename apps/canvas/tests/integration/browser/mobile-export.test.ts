@@ -8,7 +8,6 @@ import { test, type OpenContext } from "./context.ts"
 const origin = "http://127.0.0.1:5173"
 
 async function openEditor(openContext: OpenContext, viewport: { width: number; height: number }, title?: string, transparent = false) {
-
   const context = await openContext({
     viewport, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce",
   })
@@ -112,15 +111,18 @@ async function swipe(page: Page, start: { x: number; y: number }, end: { x: numb
 async function touchPoint(target: Locator) {
   const element = await target.elementHandle()
   await element.waitForElementState("stable")
-  const point = await target.page().waitForFunction((node) => {
-    const { x: left, y: top, width, height } = node.getBoundingClientRect()
-    const x = left + width / 2
-    const y = top + height / 2
-    return node.contains(document.elementFromPoint(x, y)) && { x, y }
-  }, element)
-  const result = await point.jsonValue()
-  assert.ok(result)
-  return result
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline) {
+    const box = await target.boundingBox()
+    if (box) {
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      const hit = await target.evaluate((node, point) => node.contains(document.elementFromPoint(point.x, point.y)), { x, y })
+      if (hit) return { x, y }
+    }
+    await nextFrame(target.page())
+  }
+  throw new Error("Target is not reachable at its center")
 }
 
 async function tapVisible(target: Locator) {
@@ -132,19 +134,20 @@ function sheetHeading(sheet: Locator) {
   return sheet.getByRole("heading", { name: "이미지 내보내기", exact: true })
 }
 
-async function waitForHeadingY(heading: Locator, y: number) {
-  await heading.page().waitForFunction(({ node, expectedY }) => {
-    const bounds = node.getBoundingClientRect()
-    return node.isConnected && Math.abs(bounds.y + bounds.height / 2 - expectedY) <= 1
-  }, { node: await heading.elementHandle(), expectedY: y })
+async function waitForHeadingY(heading: Locator, expectedY: number) {
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline) {
+    const box = await heading.boundingBox()
+    if (box && Math.abs(box.y + box.height / 2 - expectedY) <= 1) return
+    await nextFrame(heading.page())
+  }
+  throw new Error(`Heading did not settle near y=${expectedY}`)
 }
 
 async function previewImagePosition(image: Locator, preview: Locator) {
-  return image.evaluate((element, region) => {
-    const { x, y, width, height } = element.getBoundingClientRect()
-    const area = region.getBoundingClientRect()
-    return { x: x - area.x, y: y - area.y, width, height }
-  }, await preview.elementHandle())
+  const [imageBox, previewBox] = await Promise.all([image.boundingBox(), preview.boundingBox()])
+  assert.ok(imageBox && previewBox)
+  return { x: imageBox.x - previewBox.x, y: imageBox.y - previewBox.y, width: imageBox.width, height: imageBox.height }
 }
 
 async function swipeToExpand(heading: Locator, from = heading) {
@@ -152,11 +155,13 @@ async function swipeToExpand(heading: Locator, from = heading) {
   const start = await touchPoint(from)
   const before = await touchPoint(heading)
   await swipe(page, start, { x: start.x, y: Math.max(2, start.y * 0.08) })
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline) {
+    const box = await heading.boundingBox()
+    if (box && box.y + box.height / 2 < before.y - 16) break
+    await nextFrame(page)
+  }
   const title = await heading.elementHandle()
-  await page.waitForFunction(({ element, restingY }) => {
-    const bounds = element.getBoundingClientRect()
-    return bounds.y + bounds.height / 2 < restingY - 16
-  }, { element: title, restingY: before.y })
   await title.waitForElementState("stable")
 }
 
@@ -213,7 +218,7 @@ function canvasToast(page: Page, message: string | RegExp) {
 async function holdFinalExport(page: Page) {
   return page.evaluateHandle(() => {
     type Message = { request?: { previewOnly?: boolean; format: string; quality: number }; scale?: number }
-    type Result = { blob: Blob; clippedMemo: boolean }
+    type Result = { blob: Blob; clippedMemo?: boolean }
     const postMessage = Worker.prototype.postMessage
     const addEventListener = Worker.prototype.addEventListener
     const requests: { format: string; quality: number }[] = []
@@ -264,8 +269,12 @@ async function holdFinalExport(page: Page) {
   })
 }
 
-async function imageBounds(page: Page, minLeft?: number) {
-  const result = await page.waitForFunction((minimum) => {
+async function colorBounds(page: Page, target: readonly [number, number, number], minLeft?: number) {
+  const canvasLocator = page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first()
+  await canvasLocator.waitFor({ state: "visible" })
+  const box = await canvasLocator.boundingBox()
+  assert.ok(box)
+  const result = await page.waitForFunction(({ color, minimum, offsetX }) => {
     const canvas = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
     if (!(canvas instanceof HTMLCanvasElement)) return false
     const context = canvas.getContext("2d")
@@ -279,7 +288,7 @@ async function imageBounds(page: Page, minLeft?: number) {
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const index = (y * width + x) * 4
-        if (data[index] !== 220 || data[index + 1] !== 30 || data[index + 2] !== 40) continue
+        if (data[index] !== color[0] || data[index + 1] !== color[1] || data[index + 2] !== color[2]) continue
         left = Math.min(left, x)
         right = Math.max(right, x)
         top = Math.min(top, y)
@@ -287,31 +296,46 @@ async function imageBounds(page: Page, minLeft?: number) {
       }
     }
     if (right < left || bottom < top) return false
-    const box = canvas.getBoundingClientRect()
-    if (minimum !== undefined && left + box.left <= minimum) return false
-    return { left: left + box.left, right: right + box.left, top: top + box.top, bottom: bottom + box.top }
-  }, minLeft)
-  return result.jsonValue() as Promise<{ left: number; right: number; top: number; bottom: number }>
+    if (minimum !== undefined && left + offsetX <= minimum) return false
+    return { left, right, top, bottom }
+  }, { color: target, minimum: minLeft, offsetX: box.x })
+  const local = await result.jsonValue() as { left: number; right: number; top: number; bottom: number }
+  return {
+    left: local.left + box.x,
+    right: local.right + box.x,
+    top: local.top + box.y,
+    bottom: local.bottom + box.y,
+  }
+}
+
+async function imageBounds(page: Page, minLeft?: number) {
+  return colorBounds(page, [220, 30, 40], minLeft)
 }
 
 async function fitImage(page: Page) {
   await imageBounds(page)
   await page.getByRole("button", { name: "전체 보기", exact: true }).tap()
-  await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().evaluate(() =>
-    new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-  )
+  await nextFrame(page)
+  await nextFrame(page)
   return imageBounds(page)
 }
 
-async function openMemo(page: Page) {
-  const bounds = await fitImage(page)
-  const x = (bounds.left + bounds.right) / 2
-  await page.touchscreen.tap(x, (bounds.top + bounds.bottom) / 2)
+async function addAndOpenMemo(page: Page) {
+  await page.getByRole("button", { name: "메모 추가", exact: true }).tap()
   const target = await page.getByRole("button", { name: "메모 편집", exact: true }).boundingBox()
   assert.ok(target)
-  const memoX = target.x + target.width / 2
-  const memoY = target.y + target.height / 2
-  await page.touchscreen.tap(memoX, memoY)
+  await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2)
+  const memo = page.getByRole("textbox", { name: "메모", exact: true })
+  await memo.and(page.locator(":focus")).waitFor()
+  return memo
+}
+
+async function reopenMemo(page: Page) {
+  await page.getByRole("button", { name: "전체 보기", exact: true }).tap()
+  await nextFrame(page)
+  await nextFrame(page)
+  const bounds = await colorBounds(page, [255, 255, 255])
+  await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
   await memo.and(page.locator(":focus")).waitFor()
   return memo
@@ -324,17 +348,16 @@ const viewports = [
   { width: 853, height: 308 },
 ]
 
-test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 요청 실패 뒤 다시 JPG를 저장할 수 있다", async ({ openContext }) => {
+test("짧은 모바일 화면에서 메모 경고를 표시하지 않고 다운로드 요청 실패 뒤 다시 JPG를 저장할 수 있다", async ({ openContext }) => {
   const page = await openEditor(openContext, { width: 320, height: 480 })
-  const memo = await openMemo(page)
+  const memo = await addAndOpenMemo(page)
   await memo.fill("작업 참고 메모\n".repeat(8))
   const { sheet } = await openSheet(page)
   await expandSheet(sheet)
   await sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("JPG", { exact: true }).tap()
-  const warning = sheet.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." })
   const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
-  await warning.waitFor()
   await preview.waitFor()
+  assert.equal(await sheet.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." }).count(), 0)
   const save = await saveControl(sheet)
   await page.evaluate(() => {
     const click = HTMLAnchorElement.prototype.click
@@ -356,8 +379,8 @@ test("짧은 모바일 화면에서 메모 경고를 표시하고 다운로드 �
   await openSheet(page)
   await expandSheet(sheet)
   await sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("JPG", { exact: true }).tap()
-  await warning.waitFor()
   await preview.waitFor()
+  assert.equal(await sheet.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." }).count(), 0)
   const result = await downloadImage(page)
   assert.match(result.name, /\.nwlee\.jpg$/)
   assert.equal(result.bytes.readUInt16BE(0), 0xffd8)
@@ -521,14 +544,16 @@ test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스�
   const image = preview.getByRole("img", { name: "내보내기 미리보기", exact: true })
   await image.waitFor()
   const resting = await touchPoint(heading)
-  const previewHeight = await preview.evaluate((element) => element.getBoundingClientRect().height)
+  const previewBox = await preview.boundingBox()
+  assert.ok(previewBox)
+  const previewHeight = previewBox.height
   assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "기본 높이에서 홈, 제목과 파일 조작을 숨긴다")
 
   await expandSheet(sheet)
   const expanded = await touchPoint(heading)
   assert.ok(expanded.y < resting.y)
   assert.deepEqual(await visibleHeader(), headerControls.map(() => false), "펼친 높이에서 홈, 제목과 파일 조작을 숨긴다")
-  assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
+  assert.equal((await preview.boundingBox())?.height, previewHeight)
   assert.equal(await sheet.getByRole("button", { name: /내보내기 시트 .*펼치기|내보내기 시트 접기/ }).count(), 0)
 
   const screenBottom = await page.evaluate(() => innerHeight - 2)
@@ -540,7 +565,7 @@ test("모바일 내보내기의 두 높이에서 상단 조작을 숨기고 스�
 
   await openSheet(page)
   assert.ok(Math.abs((await touchPoint(heading)).y - resting.y) <= 1)
-  assert.equal(await preview.evaluate((element) => element.getBoundingClientRect().height), previewHeight)
+  assert.equal((await preview.boundingBox())?.height, previewHeight)
 })
 
 test("긴 하향 스와이프가 취소되면 시트가 열려 있고 같은 거리를 놓으면 닫힌다", async ({ openContext }) => {
@@ -582,7 +607,6 @@ test("키보드로 내보내기 본문 상단에 이동한 뒤 아래로 스와�
 
   const travel = resting.y - expanded.y
   await swipe(page, start, { x: start.x, y: start.y + travel }, "touchEnd", async () => {
-    // 기본 높이 부근에서 잠시 멈춘 뒤 손을 떼는 조작을 재현한다.
     await setTimeout(180)
   })
   await waitForHeadingY(heading, resting.y)
@@ -681,10 +705,9 @@ test("모바일 내보내기는 미리보기를 스와이프하는 동안 드러
     assert.equal(currentZoom.y - currentPreview.y, initialZoom.y - initialPreview.y)
     assert.ok(currentQuality.y > currentHeading.y && currentQuality.y + currentQuality.height < viewport.height)
 
-    const exposed = await quality.evaluate((element) => {
-      const bounds = element.getBoundingClientRect()
-      return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
-    })
+    const exposed = await quality.evaluate((element, point) => (
+      element.contains(document.elementFromPoint(point.x, point.y))
+    ), { x: currentQuality.x + currentQuality.width / 2, y: currentQuality.y + currentQuality.height / 2 })
     assert.equal(exposed, true, "드러난 영역에 전체 JPG 품질 설정이 표시되어야 한다")
   })
 })
@@ -1093,14 +1116,15 @@ test("출력 너비가 한도보다 1px 크면 시트에 배치 조정 안내를
   const page = await openEditor(openContext, { width: 390, height: 844 })
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
-  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
-  const properties = page.getByRole("dialog", { name: "이미지 속성", exact: true })
-  await swipeToExpand(properties.getByRole("heading", { name: "reference.png", exact: true }))
-  await properties.getByRole("radio", { name: "비율 유지하지 않음", exact: true }).press("Space")
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+  const properties = page.getByRole("dialog", { name: "이미지 상세", exact: true })
+  await swipeToExpand(properties.getByRole("heading", { name: "라벨", exact: true }))
+  const keepRatio = properties.getByRole("checkbox", { name: "비율 유지", exact: true })
+  if (await keepRatio.isChecked()) await keepRatio.tap()
   const width = properties.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
   await width.fill(String(12_288 - 2 * 32 + 1))
   await width.press("Enter")
-  await properties.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
+  await properties.getByRole("button", { name: "상세 닫기", exact: true }).tap()
 
   const worker = await holdFinalExport(page)
   const { sheet } = await openSheet(page)
@@ -1272,10 +1296,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
     const scrollBeforeCancel = await body.evaluate((element) => element.scrollTop)
     const previewBeforeCancel = await previewImagePosition(image, surface)
     await swipe(page, fullHeading, { x: fullHeading.x, y: fullHeading.y + 36 }, "touchCancel")
-    await page.waitForFunction(({ element, y }) => {
-      const bounds = element.getBoundingClientRect()
-      return Math.abs(bounds.y + bounds.height / 2 - y) <= 1
-    }, { element: headingElement, y: fullHeading.y })
+    await waitForHeadingY(heading, fullHeading.y)
     assert.equal(await body.evaluate((element) => element.scrollTop), scrollBeforeCancel)
     assert.deepEqual(await previewImagePosition(image, surface), previewBeforeCancel)
     await scrollSettings(body, "Home")
@@ -1379,6 +1400,10 @@ test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을
   await body.and(page.locator(":focus")).waitFor()
   await page.keyboard.press("Tab")
   await preview.and(page.locator(":focus")).waitFor()
+  await page.waitForFunction(({ element, limit }) => element.scrollTop < limit, {
+    element: await body.elementHandle(),
+    limit: bottomOffset,
+  })
   const previewOffset = await scrollOffset()
   assert.ok(previewOffset < bottomOffset, JSON.stringify({ previewOffset, bottomOffset }))
   const viewportBefore = await preview.boundingBox()
@@ -1399,7 +1424,7 @@ test("모바일에서 키보드로 미리보기 시점과 내보내기 본문을
   assert.equal(await zoom.textContent(), "400%")
 })
 
-test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용으로 PNG를 내려받는다", async ({ openContext }) => {
+test("모바일에서 독립 메모를 입력한 직후 내보내기를 열면 메모를 저장하되 PNG 출력에서는 제외한다", async ({ openContext }) => {
   const page = await openEditor(openContext, { width: 390, height: 844 })
   const first = await openSheet(page)
   await expandSheet(first.sheet)
@@ -1407,7 +1432,7 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   const baseline = await downloadImage(page)
   await first.sheet.waitFor({ state: "detached" })
 
-  const memo = await openMemo(page)
+  const memo = await addAndOpenMemo(page)
   await memo.fill("새로 입력한 메모")
   assert.equal(await memo.inputValue(), "새로 입력한 메모")
 
@@ -1415,19 +1440,24 @@ test("모바일에서 메모를 입력한 직후 열면 저장된 최신 내용�
   await expandSheet(second.sheet)
   await second.sheet.getByRole("button", { name: "이미지 저장" }).waitFor({ state: "visible" })
   const latest = await downloadImage(page)
-  assert.notDeepEqual(latest.bytes, baseline.bytes)
+  assert.deepEqual(latest.bytes, baseline.bytes)
   assert.equal(latest.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
   await page.reload()
-  assert.equal(await (await openMemo(page)).inputValue(), "새로 입력한 메모")
+  assert.equal(await (await reopenMemo(page)).inputValue(), "새로 입력한 메모")
 })
 
-test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장하고 원본 메모를 다시 열 수 있다", async ({ openContext }) => {
+test("이미지 라벨에 XML 특수문자가 있어도 유효한 SVG를 저장하고 원본 라벨을 유지한다", async ({ openContext }) => {
   const page = await openEditor(openContext, { width: 390, height: 844 })
-  const memo = await openMemo(page)
-  const control = String.fromCodePoint(0x0c)
-  const body = `A${control}<&😀`
-  await memo.fill(body)
-  assert.equal(await memo.inputValue(), body)
+  const bounds = await fitImage(page)
+  await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+  const detail = page.getByRole("dialog", { name: "이미지 상세", exact: true })
+  const labelInput = detail.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  const labelText = "A<&>\"'😀"
+  await labelInput.fill(labelText)
+  await labelInput.press("Enter")
+  await detail.getByRole("button", { name: "상세 닫기", exact: true }).tap()
+  await detail.waitFor({ state: "hidden" })
 
   const { sheet } = await openSheet(page)
   await expandSheet(sheet)
@@ -1436,19 +1466,25 @@ test("메모에 XML에서 금지하는 제어 문자가 있어도 SVG를 저장�
   const svg = await downloadImage(page)
   assert.match(svg.name, /\.nwlee\.svg$/)
   const content = await page.evaluate((source) => {
-    const document = new DOMParser().parseFromString(source, "image/svg+xml")
-    return { error: document.querySelector("parsererror")?.textContent, body: document.querySelector("text")?.textContent }
+    const parsed = new DOMParser().parseFromString(source, "image/svg+xml")
+    return {
+      error: parsed.querySelector("parsererror")?.textContent,
+      texts: Array.from(parsed.querySelectorAll("text"), (node) => node.textContent ?? ""),
+    }
   }, svg.bytes.toString())
   assert.equal(content.error, undefined)
-  assert.equal(content.body, "A\uFFFD<&😀")
+  assert.ok(content.texts.includes(labelText))
 
   await page.reload()
-  assert.equal(await (await openMemo(page)).inputValue(), body)
+  const reloaded = await fitImage(page)
+  await page.touchscreen.tap((reloaded.left + reloaded.right) / 2, (reloaded.top + reloaded.bottom) / 2)
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+  assert.equal(await detail.getByRole("textbox", { name: "이미지 라벨", exact: true }).inputValue(), labelText)
 })
 
 test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시트를 열지 않으며 재시도할 수 있다", async ({ openContext }) => {
   const page = await openEditor(openContext, { width: 390, height: 844 })
-  const memo = await openMemo(page)
+  const memo = await addAndOpenMemo(page)
 
   const restore = await page.evaluateHandle(() => {
     const transaction = IDBDatabase.prototype.transaction
@@ -1477,7 +1513,7 @@ test("모바일에서 메모 저장이 실패하면 입력을 보존하고 시�
   assert.equal(saved.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
   await sheet.waitFor({ state: "detached" })
   await page.reload()
-  assert.equal(await (await openMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
+  assert.equal(await (await reopenMemo(page)).inputValue(), "저장 실패 후 남아야 하는 메모")
 })
 
 test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 다른 탭에서 편집하면 배율과 시점만 초기화한다", async ({ openContext }) => {
@@ -1492,15 +1528,13 @@ test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 �
   const zoom = sheet.getByRole("status", { name: "현재 미리보기 배율" })
   await image.waitFor()
   await nextFrame(page)
-  const imageTop = () => image.evaluate((element) =>
-    element.getBoundingClientRect().y - (element.closest('[role="region"]')?.getBoundingClientRect().y ?? 0))
+  const imageTop = async () => (await previewImagePosition(image, preview)).y
   const initialTop = await imageTop()
   const initialWidth = await image.evaluate((element) => (element as HTMLImageElement).naturalWidth)
   await preview.press("ArrowDown")
-  await page.waitForFunction(({ element, region, initial }) => {
-    const top = element.getBoundingClientRect().y - region.getBoundingClientRect().y
-    return top < initial
-  }, { element: await image.elementHandle(), region: await preview.elementHandle(), initial: initialTop })
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline && (await imageTop()) >= initialTop) await nextFrame(page)
+  assert.ok((await imageTop()) < initialTop)
   await preview.press("+")
 
   const other = await page.context().newPage()
@@ -1508,10 +1542,10 @@ test("모바일 미리보기는 시트를 다시 열면 배율을 유지하고 �
   await other.goto(address)
   const bounds = await fitImage(other)
   await other.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
-  const trigger = other.getByRole("button", { name: "이미지 속성", exact: true })
+  const trigger = other.getByRole("button", { name: "상세", exact: true })
   await trigger.waitFor({ state: "visible" })
   await trigger.tap()
-  const panel = other.getByRole("dialog", { name: "이미지 속성", exact: true })
+  const panel = other.getByRole("dialog", { name: "이미지 상세", exact: true })
   await panel.waitFor({ state: "visible" })
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)" })
   const originalWidth = await width.inputValue()
@@ -1554,8 +1588,8 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   const page = await openEditor(openContext, { width: 390, height: 844 })
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
-  const properties = page.getByRole("button", { name: "이미지 속성", exact: true })
-  await properties.waitFor({ state: "visible" })
+  const detailTrigger = page.getByRole("button", { name: "상세", exact: true })
+  await detailTrigger.waitFor({ state: "visible" })
   const hand = page.getByLabel("화면 이동", { exact: true })
   await hand.tap()
   const surface = await page.getByRole("region", { name: "캔버스", exact: true }).boundingBox()
@@ -1577,12 +1611,11 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   const { sheet } = await openSheet(page)
   await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
   await sheet.waitFor({ state: "hidden" })
-  await properties.waitFor()
-  await page.getByRole("region", { name: "캔버스", exact: true }).evaluate(() =>
-    new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-  )
+  await detailTrigger.waitFor()
+  await nextFrame(page)
+  await nextFrame(page)
   assert.deepEqual(await imageBounds(page), before)
-  assert.equal(await properties.isVisible(), true)
+  assert.equal(await detailTrigger.isVisible(), true)
 })
 
 async function sampleAppearance(page: Page, source: { url: string } | { bytes: number[]; mimeType: string }) {
@@ -1599,33 +1632,44 @@ async function sampleAppearance(page: Page, source: { url: string } | { bytes: n
       if (!context) throw new Error("Canvas 2D is unavailable")
       context.drawImage(image, 0, 0)
       const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data)
-      return { width: canvas.width, height: canvas.height,
-        image: pixel(72, 82), transparent: pixel(152, 82), memo: pixel(72, 150), margin: pixel(8, 8) }
+      const imageTop = canvas.height - 32 - 100
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        image: pixel(72, imageTop + 50),
+        transparent: pixel(152, imageTop + 50),
+        border: pixel(35, imageTop + 50),
+        margin: pixel(8, 8),
+      }
     } finally {
       if (!("url" in input)) URL.revokeObjectURL(url)
     }
   }, source)
 }
 
-test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 불투명도와 메모 색상을 반영한다", async ({ openContext }) => {
+test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 불투명도와 내부 테두리를 반영하고 메모는 제외한다", async ({ openContext }) => {
   const page = await openEditor(openContext, { width: 390, height: 844 }, undefined, true)
   const bounds = await fitImage(page)
   await page.touchscreen.tap((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
-  await page.getByRole("button", { name: "이미지 속성", exact: true }).tap()
-  const panel = page.getByRole("dialog", { name: "이미지 속성", exact: true })
-  await swipeToExpand(panel.getByRole("heading", { name: "reference.png", exact: true }))
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+  const panel = page.getByRole("dialog", { name: "이미지 상세", exact: true })
+  await swipeToExpand(panel.getByRole("heading", { name: "라벨", exact: true }))
   const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
   await opacity.fill("40")
   await opacity.press("Enter")
-  await panel.getByRole("tab", { name: "메모", exact: true }).tap()
-  await panel.getByRole("button", { name: "메모 배경색", exact: true }).tap()
-  const picker = panel.getByRole("dialog", { name: "메모 배경색", exact: true })
-  const code = picker.getByRole("textbox", { name: "색 코드", exact: true })
+  const borderWidth = panel.getByRole("spinbutton", { name: "테두리 굵기", exact: true })
+  await borderWidth.fill("8")
+  await borderWidth.press("Enter")
+  await panel.getByRole("button", { name: "테두리 색상", exact: true }).tap()
+  const picker = panel.getByRole("dialog", { name: "테두리 색상", exact: true })
+  const code = picker.getByRole("textbox", { name: "HEX", exact: true })
   await code.fill("#2A6BCD")
   await code.press("Enter")
-  await picker.getByRole("button", { name: "메모 배경색 닫기", exact: true }).tap()
-  await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).tap()
+  await picker.getByRole("button", { name: "뒤로", exact: true }).tap()
+  await panel.getByRole("button", { name: "상세 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
+
+  await page.getByRole("button", { name: "메모 추가", exact: true }).tap()
 
   for (const format of ["PNG", "SVG", "JPG"] as const) {
     const { sheet } = await openSheet(page)
@@ -1656,7 +1700,7 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
       const expectedEmpty = format === "JPG" ? [255, 255, 255, 255] : [0, 0, 0, 0]
       for (const [actual, expected] of [
         [sample.image, expectedImage], [sample.transparent, expectedEmpty],
-        [sample.memo, [42, 107, 205, 255]], [sample.margin, expectedEmpty],
+        [sample.border, [42, 107, 205, 255]], [sample.margin, expectedEmpty],
       ]) {
         for (let channel = 0; channel < 4; channel++) {
           assert.ok(Math.abs(actual[channel] - expected[channel]) <= tolerance,

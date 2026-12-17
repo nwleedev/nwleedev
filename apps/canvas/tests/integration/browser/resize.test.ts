@@ -1,11 +1,40 @@
 import assert from "node:assert/strict"
 import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 import { test, type OpenContext } from "./context.ts"
+
+import { prepareEditorScene } from "./editor-scene.ts"
 
 const original = { width: 320, height: 240 }
 const color = [18, 131, 41] as const
+const memoColor = [255, 255, 255] as const
 const origin = "http://127.0.0.1:5173"
+
+type Rgb = readonly [number, number, number]
+
+type SavedPlacement = {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+type SavedMemo = {
+  id: string
+  x?: number
+  y?: number
+  width: number
+  height: number
+  fontSize?: number
+}
+
+type SavedManifest = {
+  version: number
+  placements: SavedPlacement[]
+  groups?: unknown[]
+  memos: SavedMemo[]
+}
 
 async function upload(page: Page) {
   const png = await page.evaluate(({ original, color }) => {
@@ -26,15 +55,24 @@ async function upload(page: Page) {
   })
 }
 
-async function renderedObject(page: Page) {
-  return page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas:visible").evaluate(async (node, color) => {
+async function canvasBox(page: Page) {
+  const canvas = page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first()
+  await canvas.waitFor({ state: "visible" })
+  const box = await canvas.boundingBox()
+  assert.ok(box)
+  return box
+}
+
+async function renderedBounds(page: Page, targetColor: Rgb = color) {
+  await prepareEditorScene(page)
+  const box = await canvasBox(page)
+  const local = await page.evaluate(async (target) => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    if (!(node instanceof HTMLCanvasElement)) throw new Error("Canvas is unavailable")
-    const context = node.getContext("2d")
-    if (!context) throw new Error("Canvas 2D is unavailable")
-    const { width, height } = node
+    const scene = window.readEditorScene?.()
+    if (!scene) throw new Error("Canvas is unavailable")
+    const { context, reference } = scene
+    const { width, height } = reference
     const { data } = context.getImageData(0, 0, width, height)
-    const rect = node.getBoundingClientRect()
     let left = width
     let right = 0
     let top = height
@@ -42,50 +80,47 @@ async function renderedObject(page: Page) {
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const index = (y * width + x) * 4
-        if (!color.every((value, channel) => data[index + channel] === value)) continue
+        if (!target.every((value, channel) => data[index + channel] === value)) continue
         left = Math.min(left, x)
         right = Math.max(right, x)
         top = Math.min(top, y)
         bottom = Math.max(bottom, y)
       }
     }
-    if (left >= right || top >= bottom) throw new Error("Uploaded image has not been drawn")
-    const middle = Math.round((left + right) / 2)
-    let memoBottom = bottom
-    while (memoBottom + 1 < height && data[((memoBottom + 1) * width + middle) * 4 + 3] > 0) memoBottom++
-    return {
-      left: left + rect.left,
-      right: right + rect.left,
-      top: top + rect.top,
-      bottom: bottom + rect.top,
-      memoBottom: memoBottom + rect.top,
-    }
-  }, color)
+    if (left >= right || top >= bottom) throw new Error("Target object has not been drawn")
+    return { left, right, top, bottom }
+  }, targetColor)
+  return {
+    left: local.left + box.x,
+    right: local.right + box.x,
+    top: local.top + box.y,
+    bottom: local.bottom + box.y,
+  }
 }
 
-async function fittedObject(page: Page) {
+async function fittedObject(page: Page, targetColor: Rgb = color) {
+  await prepareEditorScene(page)
   const fit = page.getByRole("button", { name: "전체 보기", exact: true })
   await page.waitForFunction((target) => {
-    const node = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
-    if (!(node instanceof HTMLCanvasElement)) return false
-    const context = node.getContext("2d")
-    if (!context) return false
-    const { data } = context.getImageData(0, 0, node.width, node.height)
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const { context, reference } = scene
+    const { data } = context.getImageData(0, 0, reference.width, reference.height)
     for (let index = 0; index < data.length; index += 4) {
       if (target.every((value, channel) => data[index + channel] === value)) return true
     }
     return false
-  }, color)
+  }, targetColor)
   await fit.click()
-  return renderedObject(page)
+  return renderedBounds(page, targetColor)
 }
 
 async function waitForSelection(page: Page, selected: boolean) {
+  await prepareEditorScene(page)
   await page.waitForFunction((expected) => {
-    const node = document.querySelector('[role="region"][aria-label="캔버스"] canvas')
-    if (!(node instanceof HTMLCanvasElement)) return false
-    const context = node.getContext("2d")
-    if (!context) return false
+    const scene = window.readEditorScene?.()
+    if (!scene) return false
+    const { context, reference } = scene
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
     const sample = document.createElement("canvas")
     sample.width = 1
@@ -95,7 +130,7 @@ async function waitForSelection(page: Page, selected: boolean) {
     sampleContext.fillStyle = accent
     sampleContext.fillRect(0, 0, 1, 1)
     const target = sampleContext.getImageData(0, 0, 1, 1).data
-    const { data } = context.getImageData(0, 0, node.width, node.height)
+    const { data } = context.getImageData(0, 0, reference.width, reference.height)
     for (let index = 0; index < data.length; index += 4) {
       if (data[index] === target[0] && data[index + 1] === target[1] && data[index + 2] === target[2]) return expected
     }
@@ -103,13 +138,21 @@ async function waitForSelection(page: Page, selected: boolean) {
   }, selected)
 }
 
-async function drag(page: Page, x: number, y: number, dx: number, dy: number, cancel = false) {
+async function drag(
+  page: Page,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  cancel = false,
+  targetColor: Rgb = color,
+) {
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + dx, y + dy, { steps: 10 })
-  const during = await renderedObject(page)
+  const during = await renderedBounds(page, targetColor)
   if (cancel) {
-    await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas:visible").evaluate((node) => {
+    await page.getByLabel("캔버스 작업 영역", { exact: true }).evaluate((node) => {
       node.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1, pointerType: "mouse" }))
     })
   }
@@ -117,8 +160,14 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number, ca
   return during
 }
 
-async function launchResizeContext(openContext: OpenContext, touch = false) {
+async function waitForInputValue(input: Locator, expected: string) {
+  const handle = await input.elementHandle()
+  await input.page().waitForFunction(({ element, value }) => (
+    element instanceof HTMLInputElement && element.value === value
+  ), { element: handle, value: expected })
+}
 
+async function launchResizeContext(openContext: OpenContext, touch = false) {
   return openContext({
     viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     hasTouch: touch,
@@ -145,7 +194,7 @@ async function downloadProject(page: Page) {
   return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
 }
 
-async function savedGeometry(page: Page) {
+async function savedGeometry(page: Page): Promise<SavedManifest> {
   const { bytes } = await downloadProject(page)
   const archive = new ZipReader(new BlobReader(new Blob([new Uint8Array(bytes)])))
   try {
@@ -153,8 +202,13 @@ async function savedGeometry(page: Page) {
     const manifest = entries.find((entry) => entry.filename === "manifest.json")
     assert.ok(manifest && !manifest.directory)
     const parsed: unknown = JSON.parse(await manifest.getData(new TextWriter()))
-    assert.ok(parsed && typeof parsed === "object" && "placements" in parsed && "memos" in parsed)
-    return { placements: parsed.placements, memos: parsed.memos }
+    assert.ok(
+      parsed && typeof parsed === "object"
+      && "version" in parsed && typeof parsed.version === "number"
+      && "placements" in parsed && Array.isArray(parsed.placements)
+      && "memos" in parsed && Array.isArray(parsed.memos),
+    )
+    return parsed as SavedManifest
   } finally {
     await archive.close()
   }
@@ -171,37 +225,31 @@ test("resize handles keep the last preview outside the square and discard cancel
     for (let attempt = 0; attempt < 4; attempt++) {
       await page.mouse.click(start.left - 20, (start.top + start.bottom) / 2)
       await waitForSelection(page, false)
-      start = await renderedObject(page)
+      start = await renderedBounds(page)
       await page.mouse.click((start.left + start.right) / 2, (start.top + start.bottom) / 2)
       await waitForSelection(page, true)
-      start = await renderedObject(page)
+      start = await renderedBounds(page)
     }
 
-    const edge = await drag(page, start.right + 1, (start.top + start.bottom) / 2, 64, 25)
+    const edge = await drag(page, start.right + 2, (start.top + start.bottom) / 2, 64, 25)
     assert.ok(edge.right - edge.left > start.right - start.left)
-    assert.deepEqual(await renderedObject(page), edge)
+    assert.deepEqual(await renderedBounds(page), edge)
 
-    const corner = await drag(page, edge.right + 1, edge.top - 1, 44, -35)
+    const corner = await drag(page, edge.right + 2, edge.top - 1, 44, -35)
     assert.ok(corner.right - corner.left > edge.right - edge.left)
     assert.ok(corner.top < edge.top)
-    assert.deepEqual(await renderedObject(page), corner)
+    assert.deepEqual(await renderedBounds(page), corner)
 
-    const memo = await drag(page, (corner.left + corner.right) / 2, corner.memoBottom - 4, 30, 48)
-    assert.ok(memo.memoBottom > corner.memoBottom)
-    assert.equal(memo.bottom, corner.bottom)
-    assert.deepEqual(await renderedObject(page), memo)
-
-    const cancelled = await drag(page, memo.right + 1, (memo.top + memo.bottom) / 2, 60, 25, true)
-    assert.ok(cancelled.right - cancelled.left > memo.right - memo.left)
-    assert.deepEqual(await renderedObject(page), memo)
+    const cancelled = await drag(page, corner.right + 2, (corner.top + corner.bottom) / 2, 60, 25, true)
+    assert.ok(cancelled.right - cancelled.left > corner.right - corner.left)
+    assert.deepEqual(await renderedBounds(page), corner)
 
     await page.reload()
     const saved = await fittedObject(page)
     await page.mouse.click((saved.left + saved.right) / 2, (saved.top + saved.bottom) / 2)
-    const restored = await renderedObject(page)
-    assert.ok(Math.abs((restored.right - restored.left) - (memo.right - memo.left)) <= 2)
-    assert.ok(Math.abs((restored.bottom - restored.top) - (memo.bottom - memo.top)) <= 2)
-    assert.ok(Math.abs((restored.memoBottom - restored.bottom) - (memo.memoBottom - memo.bottom)) <= 2)
+    const restored = await renderedBounds(page)
+    assert.ok(Math.abs((restored.right - restored.left) - (corner.right - corner.left)) <= 2)
+    assert.ok(Math.abs((restored.bottom - restored.top) - (corner.bottom - corner.top)) <= 2)
 
     const originalProject = page.url()
     const { name, bytes } = await downloadProject(page)
@@ -217,10 +265,9 @@ test("resize handles keep the last preview outside the square and discard cancel
 
     const fittedImport = await fittedObject(page)
     await page.mouse.click((fittedImport.left + fittedImport.right) / 2, (fittedImport.top + fittedImport.bottom) / 2)
-    const imported = await renderedObject(page)
+    const imported = await renderedBounds(page)
     assert.ok(Math.abs((imported.right - imported.left) - (restored.right - restored.left)) <= 2)
     assert.ok(Math.abs((imported.bottom - imported.top) - (restored.bottom - restored.top)) <= 2)
-    assert.ok(Math.abs((imported.memoBottom - imported.bottom) - (restored.memoBottom - restored.bottom)) <= 2, JSON.stringify({ imported, restored }))
   } finally {
     await context.close()
   }
@@ -244,11 +291,11 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
       touchPoints: [{ ...left, x: left.x + 20 }, { ...right, x: right.x - 20 }],
     })
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-    const image = await renderedObject(page)
+    const image = await renderedBounds(page)
     const saved = await savedGeometry(page)
     const beforeWidth = image.right - image.left
     assert.ok(beforeWidth < originalFrame.right - originalFrame.left)
-    const x = image.right + 1
+    const x = image.right + 10
     const y = Math.round((image.top + image.bottom) / 2)
     const first = { x, y, id: 1 }
     const dragged = { ...first, x: x + 24 }
@@ -257,7 +304,7 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [first] })
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...first, x: x + 10 }] })
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [dragged] })
-      const preview = await renderedObject(page)
+      const preview = await renderedBounds(page)
       assert.ok(preview.right > image.right + 15)
 
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [dragged, second] })
@@ -267,7 +314,7 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
     } finally {
       await session.detach()
     }
-    const enlarged = await renderedObject(page)
+    const enlarged = await renderedBounds(page)
     assert.ok(enlarged.right - enlarged.left > beforeWidth)
     await waitForSelection(page, true)
     assert.deepEqual(await savedGeometry(page), saved)
@@ -281,7 +328,7 @@ test("모바일에서 이미지 조절 도중 핀치로 전환하면 캔버스�
   }
 })
 
-test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에서 알리고 다시 조절한 값을 내보낸다", async ({ openContext }) => {
+test("캔버스에서 크기 저장이 실패하면 닫힌 상세 패널 밖에서 알리고 다시 조절한 값을 내보낸다", async ({ openContext }) => {
   const context = await launchResizeContext(openContext)
   try {
     const page = await context.newPage()
@@ -303,13 +350,13 @@ test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에�
 
     const label = "이미지 배치를 저장하지 못했습니다."
     const failure = page.getByRole("alert").filter({ hasText: label })
-    const resize = () => drag(page, start.right + 1, (start.top + start.bottom) / 2, 32, 0)
+    const resize = () => drag(page, start.right + 2, (start.top + start.bottom) / 2, 32, 0)
     try {
       const preview = await resize()
       assert.ok(preview.right > start.right)
-      assert.equal(await page.getByRole("complementary", { name: "이미지 속성" }).isVisible(), false)
+      assert.equal(await page.getByRole("complementary", { name: "이미지 상세", exact: true }).isVisible(), false)
       await failure.waitFor()
-      assert.deepEqual(await renderedObject(page), start)
+      assert.deepEqual(await renderedBounds(page), start)
       assert.deepEqual(await savedGeometry(page), baseline)
     } finally {
       await restore.evaluate((restorePut) => restorePut())
@@ -333,108 +380,104 @@ test("캔버스에서 크기 저장이 실패하면 닫힌 속성 패널 밖에�
     await failure.waitFor({ state: "hidden" })
     const { placements, memos } = await savedGeometry(page)
     assert.deepEqual(memos, baseline.memos)
-    assert.ok(Array.isArray(placements))
     assert.equal(placements[0].width, width)
   } finally {
     await context.close()
   }
 })
 
-test("메모의 조절점은 네 부착 방향에서 끌어 바꾼 두께만 저장한다", async ({ openContext }) => {
+test("독립 메모는 오른쪽, 아래쪽, 오른쪽 아래 조절점으로 크기를 바꾸고 새로고침과 ZIP v3에 유지한다", async ({ openContext }) => {
   const context = await launchResizeContext(openContext)
   try {
     const page = await context.newPage()
     await createResizeProject(page)
-    await fittedObject(page)
+    await page.getByRole("button", { name: "메모 추가", exact: true }).click()
+    await fittedObject(page, memoColor)
+    assert.equal(await page.getByLabel("확대율", { exact: true }).textContent(), "100%")
+
     const baseline = await savedGeometry(page)
-    assert.ok(Array.isArray(baseline.memos) && baseline.memos.length === 1)
-    const initialMemo: unknown = baseline.memos[0]
-    assert.ok(initialMemo && typeof initialMemo === "object")
-    assert.ok("width" in initialMemo && typeof initialMemo.width === "number")
-    assert.ok("height" in initialMemo && typeof initialMemo.height === "number")
-    const memoSize = { width: initialMemo.width, height: initialMemo.height }
-    const imageGeometry = (placements: unknown) => {
-      assert.ok(Array.isArray(placements) && placements.length === 1)
-      const { x, y, width, height } = placements[0]
-      return { x, y, width, height }
+    assert.equal(baseline.version, 3)
+    assert.equal(baseline.memos.length, 1)
+    const initialMemo = baseline.memos[0]
+    const initialImage = {
+      x: baseline.placements[0].x,
+      y: baseline.placements[0].y,
+      width: baseline.placements[0].width,
+      height: baseline.placements[0].height,
     }
-    const initialImage = imageGeometry(baseline.placements)
-    const inspector = page.getByRole("complementary", { name: "이미지 속성" })
-    const distance = 32
 
-    for (const side of ["right", "bottom", "left", "top"] as const) {
-      const photo = await fittedObject(page)
-      const middleX = (photo.left + photo.right) / 2
-      const middleY = (photo.top + photo.bottom) / 2
-      await page.mouse.dblclick(middleX, middleY)
-      const label = { right: "오른쪽", bottom: "아래", left: "왼쪽", top: "위" }[side]
-      const direction = inspector.getByRole("radio", { name: label, exact: true })
-      await direction.press("Space")
-      await inspector.getByRole("radio", { name: label, exact: true, checked: true }).waitFor()
-      await inspector.getByRole("button", { name: "이미지 속성 닫기" }).click()
+    let box = await renderedBounds(page, memoColor)
+    await page.mouse.click((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+    await waitForSelection(page, true)
 
-      const image = await fittedObject(page)
-      assert.equal(await page.getByLabel("확대율", { exact: true }).textContent(), "100%")
-      const x = (image.left + image.right) / 2
-      const y = (image.top + image.bottom) / 2
-      const handles = {
-        right: [image.right + 1 + memoSize.width, y, distance, 18],
-        bottom: [x, image.bottom + 1 + memoSize.height, 18, distance],
-        left: [image.left - memoSize.width, y, -distance, 18],
-        top: [x, image.top - memoSize.height, 18, -distance],
-      } as const
-      const [handleX, handleY, dx, dy] = handles[side]
-      const preview = await drag(page, handleX, handleY, dx, dy)
-      assert.equal(preview.left, image.left)
-      assert.equal(preview.right, image.right)
-      assert.equal(preview.top, image.top)
-      assert.equal(preview.bottom, image.bottom)
+    await drag(page, box.right + 1, (box.top + box.bottom) / 2, 40, 0, false, memoColor)
+    const afterEast = await savedGeometry(page)
+    assert.equal(afterEast.memos[0].width, initialMemo.width + 40)
+    assert.equal(afterEast.memos[0].height, initialMemo.height)
 
-      const dimension = side === "left" || side === "right" ? "width" : "height"
-      memoSize[dimension] += distance
-      const saved = await savedGeometry(page)
-      assert.deepEqual(imageGeometry(saved.placements), initialImage)
-      assert.deepEqual(saved.memos, [{ ...initialMemo, ...memoSize, side }])
-    }
+    box = await renderedBounds(page, memoColor)
+    await drag(page, (box.left + box.right) / 2, box.bottom + 1, 0, 36, false, memoColor)
+    const afterSouth = await savedGeometry(page)
+    assert.equal(afterSouth.memos[0].width, initialMemo.width + 40)
+    assert.equal(afterSouth.memos[0].height, initialMemo.height + 36)
+
+    box = await renderedBounds(page, memoColor)
+    await drag(page, box.right + 1, box.bottom + 1, 24, 20, false, memoColor)
+    const afterCorner = await savedGeometry(page)
+    assert.equal(afterCorner.memos[0].width, initialMemo.width + 64)
+    assert.equal(afterCorner.memos[0].height, initialMemo.height + 56)
+    assert.deepEqual({
+      x: afterCorner.placements[0].x,
+      y: afterCorner.placements[0].y,
+      width: afterCorner.placements[0].width,
+      height: afterCorner.placements[0].height,
+    }, initialImage)
 
     await page.reload()
     const restored = await savedGeometry(page)
-    assert.deepEqual(imageGeometry(restored.placements), initialImage)
-    assert.deepEqual(restored.memos, [{ ...initialMemo, ...memoSize, side: "top" }])
+    assert.equal(restored.version, 3)
+    assert.equal(restored.memos[0].width, initialMemo.width + 64)
+    assert.equal(restored.memos[0].height, initialMemo.height + 56)
   } finally {
     await context.close()
   }
 })
 
-test("메모 글자 크기는 Enter와 Tab으로 확정한 범위 내 값을 편집과 ZIP에 반영한다", async ({ openContext }) => {
+test("메모 글자 크기는 유효한 정수를 편집과 ZIP v3에 반영하고 범위를 벗어난 입력을 안내한다", async ({ openContext }) => {
   const context = await launchResizeContext(openContext)
   try {
     const page = await context.newPage()
     await createResizeProject(page)
-    const photo = await fittedObject(page)
-    const center = (photo.left + photo.right) / 2
-    await page.mouse.dblclick(center, (photo.top + photo.bottom) / 2)
-    const panel = page.getByRole("complementary", { name: "이미지 속성", exact: true })
-    const input = panel.getByRole("textbox", { name: "글자 크기 (px)", exact: true })
+    await page.getByRole("button", { name: "메모 추가", exact: true }).click()
+    const memoTray = page.getByRole("toolbar", { name: "메모 도구", exact: true })
+    await memoTray.getByRole("button", { name: "상세", exact: true }).click()
+    const panel = page.getByRole("complementary", { name: "메모 상세", exact: true })
+    await panel.waitFor({ state: "visible" })
+    const input = panel.getByRole("spinbutton", { name: "메모 글자 크기 (px)", exact: true })
+    assert.equal(await input.inputValue(), "16")
+
+    await input.fill("8")
+    await input.press("Enter")
+    await panel.getByRole("alert").filter({ hasText: "12px 이상 48px 이하의 정수를 입력해 주세요." }).waitFor()
     assert.equal(await input.inputValue(), "16")
 
     for (const { value, key, expected } of [
-      { value: "8", key: "Enter", expected: 12 },
-      { value: "12", key: "ArrowUp", expected: 13 },
-      { value: "57", key: "Tab", expected: 48 },
+      { value: "24", key: "Enter", expected: 24 },
+      { value: "48", key: "Tab", expected: 48 },
     ]) {
       await input.fill(value)
       await input.press(key)
+      await waitForInputValue(input, String(expected))
       const stored = await savedGeometry(page)
-      assert.ok(Array.isArray(stored.memos) && stored.memos.length === 1)
+      assert.equal(stored.version, 3)
+      assert.equal(stored.memos.length, 1)
       assert.equal(stored.memos[0].fontSize, expected)
-      assert.equal(await input.inputValue(), String(expected))
     }
 
-    await panel.getByRole("button", { name: "이미지 속성 닫기", exact: true }).click()
-    const fitted = await fittedObject(page)
-    await page.mouse.dblclick((fitted.left + fitted.right) / 2, fitted.bottom + 24)
+    await panel.getByRole("button", { name: "상세 닫기", exact: true }).click()
+    await memoTray.getByRole("button", { name: "메모 편집", exact: true }).click()
     const memo = page.getByRole("textbox", { name: "메모", exact: true })
+    await memo.waitFor({ state: "visible" })
     assert.equal(await memo.evaluate((field) => getComputedStyle(field).fontSize), "48px")
   } finally {
     await context.close()
@@ -446,48 +489,95 @@ test("free resizing the right edge preserves a height edit saved from another ta
   try {
     const page = await context.newPage()
     await createResizeProject(page)
-    const inspector = page.getByRole("complementary", { name: "이미지 속성" })
+    const inspector = page.getByRole("complementary", { name: "이미지 상세", exact: true })
     const first = await fittedObject(page)
     await page.mouse.dblclick((first.left + first.right) / 2, (first.top + first.bottom) / 2)
-    await inspector.getByRole("radio", { name: "비율 유지", exact: true }).press("ArrowRight")
-    await inspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true, checked: true }).waitFor()
+    await inspector.waitFor({ state: "visible" })
+    const keepRatio = inspector.getByRole("checkbox", { name: "비율 유지", exact: true })
+    assert.equal(await keepRatio.isChecked(), true)
+    await keepRatio.click()
+    assert.equal(await keepRatio.isChecked(), false)
 
     const secondTab = await context.newPage()
     secondTab.setDefaultTimeout(5000)
     await secondTab.goto(page.url())
     const second = await fittedObject(secondTab)
     await secondTab.mouse.dblclick((second.left + second.right) / 2, (second.top + second.bottom) / 2)
-    const remoteInspector = secondTab.getByRole("complementary", { name: "이미지 속성" })
-    await remoteInspector.getByRole("radio", { name: "비율 유지하지 않음", exact: true, checked: true }).waitFor()
+    const remoteInspector = secondTab.getByRole("complementary", { name: "이미지 상세", exact: true })
+    await remoteInspector.waitFor({ state: "visible" })
+    const remoteKeepRatio = remoteInspector.getByRole("checkbox", { name: "비율 유지", exact: true })
+    assert.equal(await remoteKeepRatio.isChecked(), false)
 
     const dragDistance = 64
     const updatedHeight = original.height + 70
     const endWidth = original.width + dragDistance
-    const edgeX = first.right + 1
+    const edgeX = first.right + 2
     const edgeY = (first.top + first.bottom) / 2
     await page.mouse.move(edgeX, edgeY)
     await page.mouse.down()
     await page.mouse.move(edgeX + dragDistance, edgeY, { steps: 6 })
-    const resized = await renderedObject(page)
+    const resized = await renderedBounds(page)
     assert.ok(resized.right - resized.left > first.right - first.left)
 
-    const height = remoteInspector.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
-    await height.fill(String(updatedHeight))
-    await height.press("Enter")
-    await inspector.getByText(`현재 ${original.width} × ${updatedHeight} px`, { exact: true }).waitFor()
+    const localWidth = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+    const localHeight = inspector.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
+    const remoteWidth = remoteInspector.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+    const remoteHeight = remoteInspector.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
+
+    await remoteHeight.fill(String(updatedHeight))
+    await remoteHeight.press("Enter")
+    await waitForInputValue(localHeight, String(updatedHeight))
     await page.mouse.up()
 
-    const expectedDimensions = `현재 ${endWidth} × ${updatedHeight} px`
-    const width = remoteInspector.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
-    await inspector.getByText(expectedDimensions, { exact: true }).waitFor()
-    await remoteInspector.getByText(expectedDimensions, { exact: true }).waitFor()
-    assert.equal(await width.inputValue(), String(endWidth))
-    assert.equal(await height.inputValue(), String(updatedHeight))
+    await waitForInputValue(localWidth, String(endWidth))
+    await waitForInputValue(remoteWidth, String(endWidth))
+    assert.equal(await remoteHeight.inputValue(), String(updatedHeight))
 
     await page.reload()
     const saved = await fittedObject(page)
     await page.mouse.dblclick((saved.left + saved.right) / 2, (saved.top + saved.bottom) / 2)
-    await inspector.getByText(expectedDimensions, { exact: true }).waitFor()
+    await waitForInputValue(localWidth, String(endWidth))
+    await waitForInputValue(localHeight, String(updatedHeight))
+  } finally {
+    await context.close()
+  }
+})
+
+test("데스크톱 확대 축소와 화면 이동에서 확대율 출력이 갱신된다", async ({ openContext }) => {
+  const context = await launchResizeContext(openContext)
+  try {
+    const page = await context.newPage()
+    await createResizeProject(page)
+    const before = await fittedObject(page)
+    const zoomOutput = page.getByLabel("확대율", { exact: true })
+    assert.equal(await zoomOutput.textContent(), "100%")
+
+    await page.getByRole("button", { name: "확대", exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('output[aria-label="확대율"]')?.textContent === "125%")
+    const zoomedIn = await renderedBounds(page)
+    assert.ok((zoomedIn.right - zoomedIn.left) > (before.right - before.left))
+
+    await page.getByRole("button", { name: "축소", exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('output[aria-label="확대율"]')?.textContent === "100%")
+
+    await page.getByRole("radio", { name: "화면 이동", exact: true }).click()
+    const beforePan = await renderedBounds(page)
+    const stageBox = await canvasBox(page)
+    const startX = stageBox.x + stageBox.width / 2
+    const startY = stageBox.y + stageBox.height / 2
+    await page.mouse.move(startX, startY)
+    await page.mouse.down()
+    await page.mouse.move(startX + 80, startY + 40, { steps: 6 })
+    await page.mouse.up()
+    const afterPan = await renderedBounds(page)
+    assert.ok(afterPan.left > beforePan.left + 40)
+    assert.ok(afterPan.top > beforePan.top + 20)
+    assert.equal(await zoomOutput.textContent(), "100%")
+
+    await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+    const refitted = await renderedBounds(page)
+    assert.ok(Math.abs(refitted.left - before.left) <= 2)
+    assert.equal(await zoomOutput.textContent(), "100%")
   } finally {
     await context.close()
   }

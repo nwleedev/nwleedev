@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 절차 1~5를 완료하고 절차 6에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1~6을 모두 완료했다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신했다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행했다.
 
 ### 공통 통합 설계 패턴
 
@@ -132,6 +132,8 @@
   - 데스크톱(`1440×900`, `1050×760`)과 모바일(`320×568`, `390×844`, `667×375`)에서 `temps/canvas-ui/html/desktop-editor.html`, `mobile-editor.html`과 대조해 이미지 하단 트레이 중앙 정렬 및 클램핑, 다크 프로스티드 상세 패널, 구분선 부재, 파일명 및 슬라이더 제거, 체크박스, 병렬 굵기/색상, 트리거 항목 기본 배경색 유지 및 모바일 색상 서브뷰 뒤로가기 포커스 복귀를 확인한다.
 
 ### 6. 메모 제외 합성 내보내기, ZIP v3 호환과 영향 테스트 전체 전환
+
+**완료 및 검증 결과.** `features/export-image`에서 통합 이미지 내보내기 대상에서 메모를 제외하고 이미지 바깥 뱃지, 안쪽 테두리, 그룹 바깥 테두리, 그룹 뱃지, 통합 z-order와 32px 여백을 PNG, JPG, SVG 렌더러에 반영했으며, 프로젝트 카드 및 ZIP 미리보기 썸네일은 단독 메모를 유지하도록 분리했다. `features/project-archive`에 ZIP v3(그룹, 뱃지, 테두리, 독립 메모) 직렬화와 v1/v2 하위 호환 복원(빈 숨김 레거시 메모 제외, 본문 있는 레거시 부착 메모의 단독 메모 변환)을 구현했다. 편집기 통합 검증 중 확인한 `MemoSession` 컨텍스트 범위, 체크박스 포인터 히트 영역, 스테이지 더블클릭 히트 판정, 단일 축 크기 조절 커밋, 가상 키보드 뷰포트 오프셋 동기화와 모바일 시트 좁은 뷰포트 스크롤 및 `.unit-field` 포커스 노출을 함께 보정했다. 영향 테스트 10개(`export-selection`, `export-request`, `hidden-memo`, `appearance`, `upload-images`, `export`, `mobile-export`, `inspector`, `resize`, `project-list`, `project-files`)를 모두 전환했다. 규격화된 실행 명령어로 `canvas:lint`(경고 0건), `canvas:typecheck`, `canvas:test:unit`(16개 파일 108건), `canvas:test:integration`(Vitest 6개 파일 25건, Playwright `browser` 121건), `canvas:test:e2e`(Chromium, Firefox, WebKit 3건)과 `canvas:build`가 모두 통과했다.
 
 **선행 조건.** 절차 2, 4, 5 완료.
 

@@ -3,7 +3,6 @@ import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js"
 import type { ProjectDocument } from "@/entities/project"
 import { checkExtractedSize, checkOriginals, checkZipSize, buildManifest, manifestName, originalEntry } from "@/features/project-archive/composition"
 
-
 const storeWithoutCompression = 0
 
 export async function writeProject(document: ProjectDocument) {

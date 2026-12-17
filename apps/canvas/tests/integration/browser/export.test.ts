@@ -7,7 +7,6 @@ import { prepareEditorScene } from "./editor-scene.ts"
 const origin = "http://127.0.0.1:5173"
 
 async function openEditor(openContext: OpenContext, transparent = false) {
-
   const context = await openContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
@@ -22,45 +21,51 @@ async function openEditor(openContext: OpenContext, transparent = false) {
   return page
 }
 
-async function upload(page: Page, red = 220, transparent = false) {
-  const data = await page.evaluate(({ redChannel, transparent }) => {
+async function upload(page: Page, red = 220, transparent = false, green = 30, blue = 40) {
+  const data = await page.evaluate(({ redChannel, greenChannel, blueChannel, transparent }) => {
     const canvas = document.createElement("canvas")
     canvas.width = 160
     canvas.height = 100
     const context = canvas.getContext("2d")
     if (!context) throw new Error("Canvas 2D is unavailable")
-    context.fillStyle = `rgb(${redChannel}, 30, 40)`
+    context.fillStyle = `rgb(${redChannel}, ${greenChannel}, ${blueChannel})`
     context.fillRect(0, 0, 80, 100)
     if (!transparent) {
       context.fillStyle = "rgb(35, 70, 220)"
       context.fillRect(80, 0, 80, 100)
     }
     return canvas.toDataURL("image/png").split(",")[1]
-  }, { redChannel: red, transparent })
+  }, { redChannel: red, greenChannel: green, blueChannel: blue, transparent })
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })
   await prepareEditorScene(page)
-  await page.waitForFunction((redChannel) => {
+  await page.waitForFunction(({ redChannel, greenChannel, blueChannel }) => {
     const scene = window.readEditorScene?.()
     if (!scene) return false
     const { context, reference } = scene
     const { data } = context.getImageData(0, 0, reference.width, reference.height)
     for (let index = 0; index < data.length; index += 4) {
-      if (data[index] === redChannel && data[index + 1] === 30 && data[index + 2] === 40) return true
+      if (data[index] === redChannel && data[index + 1] === greenChannel && data[index + 2] === blueChannel) return true
     }
     return false
-  }, red)
+  }, { redChannel: red, greenChannel: green, blueChannel: blue })
 }
 
 function center(box: { x: number; y: number; width: number; height: number }) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-async function fitPhoto(page: Page) {
-  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+async function canvasBox(page: Page) {
+  const box = await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().boundingBox()
+  assert.ok(box)
+  return box
+}
+
+async function findColorBounds(page: Page, target: readonly [number, number, number]) {
   await prepareEditorScene(page)
-  return page.evaluate(async () => {
+  const box = await canvasBox(page)
+  const local = await page.evaluate(async (color) => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const scene = window.readEditorScene?.()
     if (!scene) throw new Error("Canvas is unavailable")
@@ -72,7 +77,7 @@ async function fitPhoto(page: Page) {
     let right = -1
     let bottom = -1
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i] !== 220 || data[i + 1] !== 30 || data[i + 2] !== 40) continue
+      if (data[i] !== color[0] || data[i + 1] !== color[1] || data[i + 2] !== color[2]) continue
       const x = (i / 4) % width
       const y = Math.floor(i / (4 * width))
       left = Math.min(left, x)
@@ -81,9 +86,40 @@ async function fitPhoto(page: Page) {
       bottom = Math.max(bottom, y)
     }
     if (right < left || bottom < top) throw new Error("Photo is unavailable")
-    const box = reference.getBoundingClientRect()
-    return { x: box.left + (left + right) / 2, y: box.top + (top + bottom) / 2, bottom: box.top + bottom }
-  })
+    return { left, top, right, bottom }
+  }, target)
+  return {
+    left: box.x + local.left,
+    right: box.x + local.right,
+    top: box.y + local.top,
+    bottom: box.y + local.bottom,
+    x: box.x + (local.left + local.right) / 2,
+    y: box.y + (local.top + local.bottom) / 2,
+  }
+}
+
+async function fitPhoto(page: Page, target: readonly [number, number, number] = [220, 30, 40]) {
+  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+  return findColorBounds(page, target)
+}
+
+async function openPhotoDetail(page: Page) {
+  const photo = await fitPhoto(page)
+  await page.mouse.dblclick(photo.x, photo.y)
+  const panel = page.getByRole("complementary", { name: "이미지 상세", exact: true })
+  await panel.waitFor({ state: "visible" })
+  return panel
+}
+
+async function setColorHex(page: Page, trigger: Locator, dialogName: string, hex: string) {
+  await trigger.click()
+  const dialog = page.getByRole("dialog", { name: dialogName, exact: true })
+  await dialog.waitFor({ state: "visible" })
+  const code = dialog.getByRole("textbox", { name: "HEX", exact: true })
+  await code.fill(hex)
+  await code.press("Enter")
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "hidden" })
 }
 
 async function readSvgExport(page: Page, panel: Locator) {
@@ -91,11 +127,13 @@ async function readSvgExport(page: Page, panel: Locator) {
   await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
   const download = await started
   assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
-  const buffers = []
+  const buffers: Buffer[] = []
   for await (const chunk of await download.createReadStream()) buffers.push(Buffer.from(chunk))
+  const source = Buffer.concat(buffers).toString()
 
-  return page.evaluate(async (source) => {
-    const svg = new DOMParser().parseFromString(source, "image/svg+xml")
+  return page.evaluate(async (markup) => {
+    const svg = new DOMParser().parseFromString(markup, "image/svg+xml")
+    const parseError = svg.querySelector("parsererror")?.textContent ?? undefined
     const images = await Promise.all(Array.from(svg.querySelectorAll("image"), async (element) => {
       const href = element.getAttribute("href")
       if (!href) throw new Error("SVG image is unavailable")
@@ -112,13 +150,15 @@ async function readSvgExport(page: Page, panel: Locator) {
       const containsBlue = data.some((value, i) => (
         (i % 4 === 0) && value === 35 && data[i + 1] === 70 && data[i + 2] === 220 && data[i + 3] > 0
       ))
-      const containsInk = data.some((value, i) => (
-        (i % 4 === 0) && value < 150 && data[i + 1] < 150 && data[i + 2] < 150 && data[i + 3] > 0
+      const containsYellow = data.some((value, i) => (
+        (i % 4 === 0) && value === 235 && data[i + 1] === 200 && data[i + 2] === 30 && data[i + 3] > 0
       ))
-      return { width: canvas.width, height: canvas.height, containsBlue, containsInk }
+      return { width: canvas.width, height: canvas.height, containsBlue, containsYellow }
     }))
-    return { images, text: Array.from(svg.querySelectorAll("text"), (node) => node.textContent).join(" ") }
-  }, Buffer.concat(buffers).toString())
+    const texts = Array.from(svg.querySelectorAll("text"), (node) => node.textContent ?? "")
+    const strokes = Array.from(svg.querySelectorAll("rect[stroke]"), (node) => node.getAttribute("stroke") ?? "")
+    return { parseError, images, texts, text: texts.join(" "), strokes, markup }
+  }, source)
 }
 
 test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 초점 복귀를 제공한다", async ({ openContext }) => {
@@ -388,8 +428,12 @@ test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제�
     const corner = range.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절", exact: true })
     const reset = range.getByRole("button", { name: "범위 재설정", exact: true })
     const apply = range.getByRole("button", { name: "적용", exact: true })
-    const applyPosition = () => apply.evaluate((element) =>
-      element.getBoundingClientRect().top + (element.closest('[role="dialog"]')?.scrollTop ?? 0))
+    const applyPosition = async () => {
+      const box = await apply.boundingBox()
+      const scrollTop = await range.evaluate((element) => element.scrollTop)
+      assert.ok(box)
+      return box.y + scrollTop
+    }
     await range.waitFor()
     assert.equal(await reset.count(), 1)
     assert.equal(await reset.isVisible(), true)
@@ -433,7 +477,7 @@ test("짧은 창에서 페이지와 글자를 확대해도 범위 팝업의 제�
   }
 })
 
-test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와 배율이 유지되고 이미지를 추가하면 초기화된다", async ({ openContext }) => {
+test("캔버스 확대, 선택 해제와 독립 메모 추가 및 편집은 내보내기 범위와 배율을 유지하고 이미지를 추가하면 초기화한다", async ({ openContext }) => {
   const page = await openEditor(openContext)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -467,6 +511,22 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   await close.click()
   await panel.waitFor({ state: "hidden" })
 
+  await page.getByRole("button", { name: "메모 추가", exact: true }).click()
+  const memoTray = page.getByRole("toolbar", { name: "메모 도구", exact: true })
+  await memoTray.getByRole("button", { name: "상세", exact: true }).click()
+  const memoDetail = page.getByRole("complementary", { name: "메모 상세", exact: true })
+  await memoDetail.waitFor({ state: "visible" })
+  await memoDetail.getByRole("textbox", { name: "메모", exact: true }).fill("내보내기에서 제외될 메모")
+  await memoDetail.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await memoDetail.waitFor({ state: "hidden" })
+
+  await trigger.click()
+  assert.equal(await outputSize.textContent(), appliedSize)
+  assert.equal(await previewZoom.textContent(), "105%")
+  await resetRange.waitFor()
+  await close.click()
+  await panel.waitFor({ state: "hidden" })
+
   await page.getByRole("button", { name: "전체 보기", exact: true }).click()
   await upload(page, 120)
   await trigger.click()
@@ -476,13 +536,7 @@ test("캔버스를 확대하거나 선택을 해제하면 내보내기 범위와
   assert.equal(await resetRange.count(), 0)
 })
 
-async function openPhotoProperties(page: Page) {
-  const photo = await fitPhoto(page)
-  await page.mouse.dblclick(photo.x, photo.y)
-  return page.getByRole("complementary", { name: "이미지 속성" })
-}
-
-test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위와 미리보기 배율이 초기화된다", async ({ openContext }) => {
+test("불투명도와 테두리 색상을 각각 바꾸면 내보내기 범위와 미리보기 배율이 초기화된다", async ({ openContext }) => {
   const page = await openEditor(openContext)
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -496,13 +550,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
       await opacity.press("Enter")
     },
     async (inspector: Locator) => {
-      await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
-      const color = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-      const code = color.getByRole("textbox", { name: "색 코드", exact: true })
-      await code.fill("#2A6BCD")
-      await code.press("Tab")
-      await page.keyboard.press("Escape")
-      await color.waitFor({ state: "hidden" })
+      await setColorHex(page, inspector.getByRole("button", { name: "테두리 색상", exact: true }), "테두리 색상", "#2A6BCD")
     },
   ]
 
@@ -518,7 +566,7 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
     await close.click()
     await panel.waitFor({ state: "hidden" })
 
-    await edit(await openPhotoProperties(page))
+    await edit(await openPhotoDetail(page))
     await trigger.click()
     await panel.getByRole("img", { name: "내보내기 미리보기", exact: true }).waitFor()
     assert.equal(await outputSize.textContent(), defaultSize)
@@ -526,31 +574,36 @@ test("불투명도와 메모 배경색을 각각 바꾸면 내보내기 범위�
   }
 })
 
-async function cropRightHalf(inspector: Locator) {
-  await inspector.getByRole("radio", { name: "자르기", exact: true }).press("Space")
-  const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)" })
-  const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)" }).inputValue())
+async function cropRightHalf(page: Page, inspector: Locator) {
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+  await tray.getByRole("button", { name: "자르기", exact: true }).click()
+  const width = inspector.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
+  const height = Number(await inspector.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true }).inputValue())
   const croppedWidth = Number(await width.inputValue()) / 2
   await width.fill(String(croppedWidth))
   await width.press("Enter")
-  await inspector.getByText(`현재 ${croppedWidth} × ${height} px`, { exact: true }).waitFor()
+  await inspector.getByRole("button", { name: "원본 크기로 되돌리기", exact: true }).and(page.locator(":enabled")).waitFor()
   return { width: croppedWidth, height }
 }
 
-test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거된다", async ({ openContext }) => {
+test("SVG에 내장된 이미지에서도 캔버스에서 잘라낸 픽셀이 제거되고 테두리와 라벨 배지를 유지한다", async ({ openContext }) => {
   const page = await openEditor(openContext)
-  const frame = await cropRightHalf(await openPhotoProperties(page))
+  const inspector = await openPhotoDetail(page)
+  const frame = await cropRightHalf(page, inspector)
 
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   await panel.getByText("SVG", { exact: true }).click()
-  const { images } = await readSvgExport(page, panel)
-  assert.deepEqual(images, [{ ...frame, containsBlue: false, containsInk: false }])
+  const exported = await readSvgExport(page, panel)
+  assert.equal(exported.parseError, undefined)
+  assert.deepEqual(exported.images, [{ ...frame, containsBlue: false, containsYellow: false }])
+  assert.ok(exported.texts.includes("1"))
+  assert.ok(exported.strokes.some((stroke) => stroke.toLowerCase() === "#000000"))
 })
 
 test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영역을 제외한다", async ({ openContext }) => {
   const page = await openEditor(openContext)
-  const inspector = await openPhotoProperties(page)
+  const inspector = await openPhotoDetail(page)
   const label = "선택한 이미지의 JPG 품질 미리보기"
   const preview = inspector.getByRole("img", { name: label, exact: true })
   const sampleRight = () => preview.evaluate(async (image) => {
@@ -568,7 +621,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   const original = await sampleRight()
   assert.ok(original.color[2] > original.color[0])
 
-  const frame = await cropRightHalf(inspector)
+  const frame = await cropRightHalf(page, inspector)
   await page.waitForFunction(({ label, source, width }) => {
     const image = Array.from(document.images).find(({ alt }) => alt === label)
     return image?.complete && image.src !== source && image.naturalWidth === width
@@ -606,7 +659,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
       if (!context) throw new Error("Canvas context is unavailable")
       context.drawImage(image, 0, 0)
       const x = 32 + Math.floor(frame.width * 0.75)
-      const y = 32 + Math.floor(frame.height / 2)
+      const y = image.height - 32 - Math.floor(frame.height / 2)
       return { width: image.width, color: Array.from(context.getImageData(x, y, 1, 1).data) }
     } finally {
       image.close()
@@ -618,7 +671,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
 
 test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async ({ openContext }) => {
   const page = await openEditor(openContext)
-  const inspector = await openPhotoProperties(page)
+  const inspector = await openPhotoDetail(page)
   const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
   const originalQuality = await quality.inputValue()
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
@@ -665,34 +718,50 @@ test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 �
   assert.equal(await quality.inputValue(), "0")
 })
 
-test("SVG의 출력 범위 밖 사진과 메모 내용이 파일에 남지 않는다", async ({ openContext }) => {
+test("SVG는 XML 특수문자 라벨을 유효하게 내보내고 독립 메모를 제외하며 사용자 지정 범위 밖 배지와 영역을 자른다", async ({ openContext }) => {
   const page = await openEditor(openContext)
-  const photo = await fitPhoto(page)
-  await page.mouse.dblclick(photo.x, photo.bottom + 24)
-  const memo = page.getByRole("textbox", { name: "메모", exact: true })
-  await memo.fill("KEEP\nOUTSIDE")
+  const inspector = await openPhotoDetail(page)
+  const specialLabel = "A<&>\"'라벨"
+  const labelInput = inspector.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  await labelInput.fill(specialLabel)
+  await labelInput.press("Enter")
+  await inspector.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await inspector.waitFor({ state: "hidden" })
+
+  await page.getByRole("button", { name: "메모 추가", exact: true }).click()
+  const memoTray = page.getByRole("toolbar", { name: "메모 도구", exact: true })
+  await memoTray.getByRole("button", { name: "상세", exact: true }).click()
+  const memoDetail = page.getByRole("complementary", { name: "메모 상세", exact: true })
+  await memoDetail.waitFor({ state: "visible" })
+  await memoDetail.getByRole("textbox", { name: "메모", exact: true }).fill("EXCLUDED_MEMO_LINE\n".repeat(12))
+  await memoDetail.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await memoDetail.waitFor({ state: "hidden" })
 
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   await panel.getByText("SVG", { exact: true }).click()
+  assert.equal(await panel.getByRole("alert").filter({ hasText: "메모가 일부 잘립니다." }).count(), 0)
   const full = await readSvgExport(page, panel)
-  assert.deepEqual(full.images, [{ width: 160, height: 100, containsBlue: true, containsInk: false }])
-  assert.equal(full.text, "KEEP OUTSIDE")
+  assert.equal(full.parseError, undefined)
+  assert.deepEqual(full.images, [{ width: 160, height: 100, containsBlue: true, containsYellow: false }])
+  assert.ok(full.texts.includes(specialLabel))
+  assert.equal(full.text.includes("EXCLUDED_MEMO_LINE"), false)
 
   await panel.getByRole("button", { name: "출력 범위 조절" }).click()
   const range = page.getByRole("dialog", { name: "출력 범위 조절" })
-  const corner = range.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절" })
-  for (let i = 0; i < 12; i++) await corner.press("Shift+ArrowLeft")
-  for (let i = 0; i < 8; i++) await corner.press("Shift+ArrowUp")
+  const topLeft = range.getByRole("button", { name: "내보내기 범위 왼쪽 위 조절" })
+  for (let i = 0; i < 6; i++) await topLeft.press("Shift+ArrowDown")
+  const rightEdge = range.getByRole("button", { name: "내보내기 범위 오른쪽 조절" })
+  for (let i = 0; i < 12; i++) await rightEdge.press("Shift+ArrowLeft")
   await range.getByRole("button", { name: "적용", exact: true }).click()
   await range.waitFor({ state: "hidden" })
 
   const clipped = await readSvgExport(page, panel)
-  assert.equal(clipped.text, "")
-  assert.deepEqual(clipped.images, [
-    { width: 72, height: 100, containsBlue: false, containsInk: false },
-    { width: 72, height: 24, containsBlue: false, containsInk: true },
-  ])
+  assert.equal(clipped.parseError, undefined)
+  assert.equal(clipped.text.includes(specialLabel), false)
+  assert.equal(clipped.images.length, 1)
+  assert.equal(clipped.images[0].containsBlue, false)
+  assert.ok(clipped.images[0].width < 160)
 })
 
 test("JPG 품질을 바꾼 뒤 PNG와 SVG에서는 100으로 고정하고 JPG 값은 복원한다", async ({ openContext }) => {
@@ -728,7 +797,7 @@ type CompositeSample = {
   height: number
   image: number[]
   transparent: number[]
-  memo: number[]
+  border: number[]
   margin: number[]
 }
 
@@ -746,10 +815,14 @@ async function sampleComposite(page: Page, source: { url: string } | { bytes: nu
       if (!context) throw new Error("Canvas 2D is unavailable")
       context.drawImage(image, 0, 0)
       const pixel = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data)
+      const imageTop = canvas.height - 32 - 100
       return {
-        width: canvas.width, height: canvas.height,
-        image: pixel(72, 82), transparent: pixel(152, 82),
-        memo: pixel(72, 150), margin: pixel(8, 8),
+        width: canvas.width,
+        height: canvas.height,
+        image: pixel(72, imageTop + 50),
+        transparent: pixel(152, imageTop + 50),
+        border: pixel(35, imageTop + 50),
+        margin: pixel(8, 8),
       }
     } finally {
       if (!("url" in input)) URL.revokeObjectURL(url)
@@ -830,19 +903,19 @@ test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 �
   assert.equal(await size.textContent(), initialSize)
 })
 
-test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 메모 색상을 반영한다", async ({ openContext }) => {
+test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 불투명 내부 테두리를 반영하고 메모는 제외한다", async ({ openContext }) => {
   const page = await openEditor(openContext, true)
-  const inspector = await openPhotoProperties(page)
+  const inspector = await openPhotoDetail(page)
   const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
   await opacity.fill("40")
   await opacity.press("Enter")
-  await inspector.getByRole("button", { name: "메모 배경색", exact: true }).click()
-  const code = page.getByRole("dialog", { name: "메모 배경색", exact: true })
-    .getByRole("textbox", { name: "색 코드", exact: true })
-  await code.fill("#2A6BCD")
-  await code.press("Tab")
-  await page.keyboard.press("Escape")
+  const borderWidth = inspector.getByRole("spinbutton", { name: "테두리 굵기", exact: true })
+  await borderWidth.fill("8")
+  await borderWidth.press("Enter")
+  await setColorHex(page, inspector.getByRole("button", { name: "테두리 색상", exact: true }), "테두리 색상", "#2A6BCD")
+  await inspector.getByRole("button", { name: "상세 닫기", exact: true }).click()
 
+  await page.getByRole("button", { name: "메모 추가", exact: true }).click()
   await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
   const preview = panel.getByRole("img", { name: "내보내기 미리보기", exact: true })
@@ -889,7 +962,7 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
         assert.equal(saved.bytes.readUInt32BE(20), file.height)
       }
       for (const sample of [shown, file]) {
-        assertColor(sample.memo, [42, 107, 205, 255], format === "JPG" ? 8 : 2)
+        assertColor(sample.border, [42, 107, 205, 255], format === "JPG" ? 8 : 2)
         if (format === "JPG") {
           assertColor(sample.image, [241, 165, 169, 255], 8)
           assertColor(sample.transparent, [255, 255, 255, 255], 4)
@@ -915,4 +988,74 @@ test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG
       }
     }
   }
+})
+
+test("그룹 바깥 테두리, 배지와 통합 z-순서를 PNG와 SVG 내보내기에 반영한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
+  await upload(page, 30, false, 180, 60)
+  const first = await fitPhoto(page, [220, 30, 40])
+  const second = await findColorBounds(page, [30, 180, 60])
+
+  const startX = Math.min(first.left, second.left) - 24
+  const startY = Math.min(first.top, second.top) - 36
+  const endX = Math.max(first.right, second.right) + 24
+  const endY = Math.max(first.bottom, second.bottom) + 24
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(endX, endY, { steps: 6 })
+  await page.mouse.up()
+
+  await page.getByRole("button", { name: "그룹 만들기", exact: true }).click()
+  const groupTray = page.getByRole("toolbar", { name: "그룹 도구", exact: true })
+  await groupTray.waitFor({ state: "visible" })
+  await groupTray.getByRole("button", { name: "수평 배치", exact: true }).click()
+  await groupTray.getByRole("button", { name: "상세", exact: true }).click()
+
+  const groupDetail = page.getByRole("complementary", { name: "그룹 상세", exact: true })
+  await groupDetail.waitFor({ state: "visible" })
+  const groupLabel = "비교<그룹>"
+  const groupLabelInput = groupDetail.getByRole("textbox", { name: "그룹 라벨", exact: true })
+  await groupLabelInput.fill(groupLabel)
+  await groupLabelInput.press("Enter")
+  const groupBorderWidth = groupDetail.getByRole("spinbutton", { name: "테두리 굵기", exact: true })
+  await groupBorderWidth.fill("6")
+  await groupBorderWidth.press("Enter")
+  await setColorHex(page, groupDetail.getByRole("button", { name: "테두리 색상", exact: true }), "테두리 색상", "#2563EB")
+  await groupDetail.getByRole("button", { name: "상세 닫기", exact: true }).click()
+
+  await upload(page, 235, false, 200, 30)
+
+  await page.getByRole("button", { name: "이미지 내보내기", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  const formats = panel.getByRole("radiogroup", { name: "파일 형식" })
+  await formats.getByText("SVG", { exact: true }).click()
+  const svg = await readSvgExport(page, panel)
+  assert.equal(svg.parseError, undefined)
+  assert.ok(svg.texts.includes(groupLabel))
+  assert.ok(svg.strokes.some((stroke) => stroke.toLowerCase() === "#2563eb"))
+  assert.equal(svg.images.length, 3)
+  assert.equal(svg.images.at(-1)?.containsYellow, true)
+
+  await formats.getByText("PNG", { exact: true }).click()
+  const png = await downloadComposite(page, panel)
+  assert.equal(png.bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+  const hasGroupBorderColor = await page.evaluate(async (bytes) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }))
+    try {
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext("2d")
+      if (!context) throw new Error("Canvas 2D is unavailable")
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.abs(data[i] - 37) <= 2 && Math.abs(data[i + 1] - 99) <= 2 && Math.abs(data[i + 2] - 235) <= 2 && data[i + 3] === 255) {
+          return true
+        }
+      }
+      return false
+    } finally {
+      image.close()
+    }
+  }, Array.from(png.bytes))
+  assert.equal(hasGroupBorderColor, true)
 })

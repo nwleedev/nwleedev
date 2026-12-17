@@ -1,4 +1,10 @@
-import { defaultMemoFontSize, type ProjectDocument, type Rect } from "@/entities/project"
+import {
+  defaultOpacity,
+  normalizeLabel,
+  resolveBorderStyle,
+  type ProjectDocument,
+  type Rect,
+} from "@/entities/project"
 
 import { mapPlacedAssets } from "./placed-assets"
 
@@ -17,27 +23,22 @@ export type ExportSelectionAction =
   | { type: "change"; region: Rect }
   | { type: "apply"; bounds: Rect }
 
-export function exportContentKey(document: ProjectDocument, memoBodies: ReadonlyMap<string, string>): string {
-  const memos = new Map(document.memos.map((memo) => [memo.placementId, memo]))
-  const content = mapPlacedAssets(document, (placement, asset) => {
-    const memo = memos.get(placement.id)
-    const memoContent = memo && [
-      memo.side,
-      memo.width,
-      memo.height,
-      memo.fontSize ?? defaultMemoFontSize,
-      memo.backgroundColor?.toUpperCase(),
-      Boolean(memo.hidden),
-      memoBodies.get(memo.id) ?? "",
-    ]
-
+export function exportContentKey(document: ProjectDocument): string {
+  const placements = mapPlacedAssets(document, (placement, asset) => {
+    const border = resolveBorderStyle(placement.border)
     return [
+      placement.id,
       asset.id,
       asset.mimeType,
       asset.originalWidth,
       asset.originalHeight,
       asset.original.size,
       asset.original.type,
+      placement.registrationOrder ?? null,
+      normalizeLabel(placement.label ?? "") ?? null,
+      [border.enabled, border.width, border.color.toUpperCase()],
+      placement.groupId ?? null,
+      placement.zIndex,
       placement.x,
       placement.y,
       placement.width,
@@ -45,12 +46,22 @@ export function exportContentKey(document: ProjectDocument, memoBodies: Readonly
       Boolean(placement.keepRatio),
       placement.crop ? [placement.crop.x, placement.crop.y, placement.crop.width, placement.crop.height] : null,
       placement.quality / 100,
-      placement.opacity,
-      memoContent ?? null,
+      placement.opacity ?? defaultOpacity,
+    ]
+  })
+  const groups = (document.groups ?? []).map((group, index) => {
+    const border = resolveBorderStyle(group.border)
+    return [
+      group.id,
+      index + 1,
+      group.zIndex,
+      group.order,
+      normalizeLabel(group.label ?? "") ?? null,
+      [border.enabled, border.width, border.color.toUpperCase()],
     ]
   })
 
-  return JSON.stringify(content)
+  return JSON.stringify([placements, groups])
 }
 
 export function selectionForContent(state: ExportSelectionState | undefined, contentKey: string): ExportSelectionState {

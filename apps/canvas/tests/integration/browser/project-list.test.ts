@@ -125,16 +125,16 @@ async function imagePoint(page: Page, color: Color) {
 }
 
 async function openInspector(page: Page, color: Color) {
-  const panel = page.getByRole("complementary", { name: "이미지 속성" })
+  const panel = page.getByRole("complementary", { name: "이미지 상세" })
   if (await panel.isVisible()) return
-  const trigger = page.getByRole("button", { name: "이미지 속성", exact: true })
+  const trigger = page.getByRole("button", { name: "상세", exact: true }).first()
   if (await trigger.isVisible()) {
     await trigger.click()
     await panel.waitFor({ state: "visible" })
     return
   }
   const point = await imagePoint(page, color)
-  await page.mouse.click(point.x, point.y)
+  await page.mouse.dblclick(point.x, point.y)
   await panel.waitFor({ state: "visible" })
 }
 
