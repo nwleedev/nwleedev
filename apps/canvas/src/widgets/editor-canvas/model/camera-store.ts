@@ -1,0 +1,163 @@
+import { useSyncExternalStore } from "react"
+import type Konva from "konva"
+
+import type { Rect, Size } from "@/entities/project"
+import type { Subscription } from "@/shared/observe"
+
+import { initialViewport, type Point, type Viewport } from "./viewport"
+
+export type CameraStore = {
+  get: () => Viewport
+  set: (next: Viewport) => void
+  update: (updater: (current: Viewport) => Viewport) => void
+  subscribe: (listener: (view: Viewport) => void) => Subscription
+  bindLayerRoot: (node: Konva.Group | null) => Subscription
+  bindOverlaySync: (callback: (view: Viewport) => void) => Subscription
+  getZoomLabel: () => string
+  subscribeZoomLabel: (listener: () => void) => () => void
+  screenToWorld: (point: Point) => Point
+  worldToScreen: (point: Point) => Point
+  visibleWorldRect: (stageSize: Size) => Rect
+}
+
+export function formatZoomLabel(scale: number): string {
+  const percentage = scale * 100
+  if (percentage < 0.1) return "<0.1%"
+  if (percentage < 10) return `${percentage.toFixed(1)}%`
+  return `${Math.round(percentage)}%`
+}
+
+function applyLayerRoot(node: Konva.Group, view: Viewport): void {
+  node.position({ x: view.x, y: view.y })
+  node.scale({ x: view.scale, y: view.scale })
+}
+
+export function createCameraStore(initial: Viewport = initialViewport): CameraStore {
+  let current: Viewport = { x: initial.x, y: initial.y, scale: initial.scale }
+  let zoomLabel = formatZoomLabel(current.scale)
+  let frameId: number | undefined
+
+  const listeners = new Set<(view: Viewport) => void>()
+  const layerRoots = new Set<Konva.Group>()
+  const overlayCallbacks = new Set<(view: Viewport) => void>()
+  const zoomLabelListeners = new Set<() => void>()
+
+  function flush(): void {
+    frameId = undefined
+    const view = current
+    const layers = new Set<Konva.Layer>()
+    for (const node of layerRoots) {
+      applyLayerRoot(node, view)
+      const layer = node.getLayer()
+      if (layer) layers.add(layer)
+    }
+    for (const layer of layers) {
+      layer.batchDraw()
+    }
+    for (const callback of overlayCallbacks) {
+      callback(view)
+    }
+    for (const listener of listeners) {
+      listener(view)
+    }
+  }
+
+  function scheduleFlush(): void {
+    if (frameId !== undefined) return
+    if (typeof requestAnimationFrame === "function") {
+      frameId = requestAnimationFrame(flush)
+      return
+    }
+    flush()
+  }
+
+  function set(next: Viewport): void {
+    if (next.x === current.x && next.y === current.y && next.scale === current.scale) {
+      return
+    }
+    current = { x: next.x, y: next.y, scale: next.scale }
+    const nextZoomLabel = formatZoomLabel(current.scale)
+    if (nextZoomLabel !== zoomLabel) {
+      zoomLabel = nextZoomLabel
+      for (const listener of zoomLabelListeners) {
+        listener()
+      }
+    }
+    scheduleFlush()
+  }
+
+  return {
+    get() {
+      return current
+    },
+    set,
+    update(updater) {
+      set(updater(current))
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return {
+        unsubscribe() {
+          listeners.delete(listener)
+        },
+      }
+    },
+    bindLayerRoot(node) {
+      if (!node) {
+        return {
+          unsubscribe() {},
+        }
+      }
+      layerRoots.add(node)
+      applyLayerRoot(node, current)
+      node.getLayer()?.batchDraw()
+      return {
+        unsubscribe() {
+          layerRoots.delete(node)
+        },
+      }
+    },
+    bindOverlaySync(callback) {
+      overlayCallbacks.add(callback)
+      callback(current)
+      return {
+        unsubscribe() {
+          overlayCallbacks.delete(callback)
+        },
+      }
+    },
+    getZoomLabel() {
+      return zoomLabel
+    },
+    subscribeZoomLabel(listener) {
+      zoomLabelListeners.add(listener)
+      return () => {
+        zoomLabelListeners.delete(listener)
+      }
+    },
+    screenToWorld(point) {
+      return {
+        x: (point.x - current.x) / current.scale,
+        y: (point.y - current.y) / current.scale,
+      }
+    },
+    worldToScreen(point) {
+      return {
+        x: current.x + (point.x * current.scale),
+        y: current.y + (point.y * current.scale),
+      }
+    },
+    visibleWorldRect(stageSize) {
+      return {
+        x: -current.x / current.scale,
+        y: -current.y / current.scale,
+        width: stageSize.width / current.scale,
+        height: stageSize.height / current.scale,
+      }
+    },
+  }
+}
+
+export function useZoomLabel(store: CameraStore): string {
+  return useSyncExternalStore(store.subscribeZoomLabel, store.getZoomLabel, store.getZoomLabel)
+}

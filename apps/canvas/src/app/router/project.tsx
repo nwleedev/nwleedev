@@ -5,7 +5,6 @@ import { EditorPage } from "@/pages/editor"
 import { Editor } from "@/widgets/editor-canvas"
 
 import { ArchiveDownloadProvider } from "../composition/archive/archive-download-provider"
-import { SelectionSampleProvider } from "../composition/editor/selection-sample-provider"
 import { ImageExportProvider } from "../composition/export/image-export-provider"
 import { projects } from "../composition/storage/browser-projects"
 import { ProjectEditorProvider } from "../composition/storage/project-editor-provider"
@@ -23,9 +22,7 @@ export function Component() {
       <ArchiveDownloadProvider projectId={id}>
         <ProjectEditorProvider key={id} projectId={id}>
           <EditorPage>
-            <SelectionSampleProvider>
-              <Editor document={document} />
-            </SelectionSampleProvider>
+            <Editor document={document} />
           </EditorPage>
         </ProjectEditorProvider>
       </ArchiveDownloadProvider>

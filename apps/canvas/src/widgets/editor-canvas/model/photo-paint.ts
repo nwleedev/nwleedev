@@ -1,6 +1,7 @@
 import type Konva from "konva"
 
 import type { Rect } from "@/entities/project"
+import type { Subscription } from "@/shared/observe"
 
 import { isOpaqueOriginal } from "./original-opacity"
 
@@ -19,10 +20,11 @@ export function registerPhotoPaint(photo: Konva.Image | null) {
   registered.add(photo)
 }
 
-function coversRectangle(photo: Konva.Image) {
+function coversRectangle(photo: Konva.Image): boolean {
   const source = photo.image()
   if (!source || !isOpaqueOriginal(source) || photo.getAbsoluteOpacity() !== 1) return false
-  if (photo.cornerRadius() || photo.cropWidth() || photo.cropHeight() || photo.isCached()) return false
+  if (photo.cornerRadius() || photo.isCached()) return false
+  if (photo.globalCompositeOperation() !== "source-over") return false
   const [scaleX, skewY, skewX, scaleY] = photo.getAbsoluteTransform().getMatrix()
   if (scaleX <= 0 || scaleY <= 0 || skewX !== 0 || skewY !== 0) return false
   for (let parent = photo.getParent(); parent; parent = parent.getParent()) {
@@ -31,13 +33,16 @@ function coversRectangle(photo: Konva.Image) {
   return true
 }
 
-function contains(outer: Rect, inner: Rect) {
-  return inner.x >= outer.x + coverInset && inner.y >= outer.y + coverInset &&
+function contains(outer: Rect, inner: Rect): boolean {
+  return (
+    inner.x >= outer.x + coverInset &&
+    inner.y >= outer.y + coverInset &&
     (inner.x + inner.width) <= (outer.x + outer.width - coverInset) &&
     (inner.y + inner.height) <= (outer.y + outer.height - coverInset)
+  )
 }
 
-export function observePhotoPaint(layer: Konva.Layer) {
+export function observePhotoPaint(layer: Konva.Layer): Subscription {
   const covered: Konva.Image[] = []
 
   function clear() {
@@ -48,22 +53,30 @@ export function observePhotoPaint(layer: Konva.Layer) {
   layer.on("beforeDraw.photoPaint", () => {
     clear()
     const photos = layer.find<Konva.Image>("Image")
-    const front = photos.at(-1)
-    if (photos.length < 2 || !front || !front.isVisible() || !coversRectangle(front)) return
-    // 자르기 가이드는 뒤에서 합성되므로 가이드가 있는 레이어는 사진을 모두 그린다.
+    if (photos.length < 2) return
     if (photos.some((photo) => photo.globalCompositeOperation() !== "source-over")) return
-    const cover = front.getClientRect({ skipShadow: true, skipStroke: true })
-    for (let index = photos.length - 2; index >= 0; index--) {
+    const opaqueCovers: Rect[] = []
+    for (let index = photos.length - 1; index >= 0; index -= 1) {
       const photo = photos[index]
-      if (!registered.has(photo) || !photo.isVisible()) continue
-      if (!contains(cover, photo.getClientRect())) continue
-      coveredBy.set(photo, layer)
-      covered.push(photo)
+      if (!photo.isVisible()) continue
+      if (registered.has(photo) && opaqueCovers.length > 0) {
+        const bounds = photo.getClientRect()
+        if (opaqueCovers.some((cover) => contains(cover, bounds))) {
+          coveredBy.set(photo, layer)
+          covered.push(photo)
+          continue
+        }
+      }
+      if (coversRectangle(photo)) {
+        opaqueCovers.push(photo.getClientRect({ skipShadow: true, skipStroke: true }))
+      }
     }
   })
   layer.on("draw.photoPaint", clear)
-  return () => {
-    layer.off(".photoPaint")
-    clear()
+  return {
+    unsubscribe() {
+      layer.off(".photoPaint")
+      clear()
+    },
   }
 }

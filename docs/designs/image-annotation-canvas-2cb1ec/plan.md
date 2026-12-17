@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 절차 1~3을 완료하고 절차 4에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1~4를 완료하고 절차 5에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
 
 ### 공통 통합 설계 패턴
 
@@ -87,6 +87,8 @@
 - **컴포넌트 통합 검증 (`tests/integration/components/shared-controls.test.tsx`, Vitest Browser Mode).** `Checkbox` Space 토글, `ToggleButtonGroup` 단일 선택과 방향키 이동, `ColorPicker`의 HSB `ColorArea`/`ColorSlider`/`ColorField`/`ColorSwatchPicker` 상호 동기화와 잘못된 HEX 입력 시 `aria-invalid`, `Popover` `Escape` 해제 및 트리거 포커스 복귀, `OverlayScrollArea` 오버플로우 표시 시 가로 폭(`clientWidth`) 불변과 썸 `setPointerCapture` 드래그를 실제 Chromium에서 검증한다.
 
 ### 4. 명령형 카메라, 3계층 Konva 캔버스, 다중 선택, 그룹과 복사 붙여넣기
+
+**완료 및 검증 결과.** `camera-store.ts`, `interaction-machine.ts`, `scene-snapshot.ts`, `hit-test.ts`, 개선된 역순 누적 불투명 JPEG 컬링 `photo-paint.ts`와 3계층 Konva 스테이지(`contentLayer`, `InteractionLayer`, `OverlayLayer`)를 구현했다. `CanvasAsset`(안쪽 테두리와 바깥 뱃지), `CanvasGroup`(바깥 테두리, 소속 이미지와 그룹 뱃지 통합 겹침 순서), `CanvasMemo`, `CanvasKeys`, `CanvasTools`를 통합하고, 구형 명암비 샘플 워커 및 보정선 파일 6개와 구형 엔진 파일 2개를 삭제했다. 규격화된 실행 명령어로 `lint`, `typecheck`, `build`와 단위 테스트 14개 파일 91건(`marquee-hit-test.test.ts` 6건, `interaction-machine.test.ts` 8건 포함) 통과를 확인했다.
 
 **선행 조건.** 절차 2와 절차 3 완료.
 

@@ -1,4 +1,15 @@
-import { Hand, Maximize, Minus, MousePointer2, Plus } from "lucide-react"
+import {
+  ClipboardPaste,
+  Group,
+  Hand,
+  Maximize,
+  Minus,
+  MousePointer2,
+  Plus,
+  StickyNote,
+  Ungroup,
+  X,
+} from "lucide-react"
 import { memo, type ReactNode } from "react"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
@@ -6,15 +17,23 @@ import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
 import { IconButton } from "@/shared/ui"
 
-type CanvasModeProps = {
+import { useZoomLabel, type CameraStore } from "../model/camera-store"
+
+export type CanvasModeProps = {
   hand: boolean
   onChange: (hand: boolean) => void
 }
 
 export const CanvasMode = memo(function CanvasMode({ hand, onChange }: CanvasModeProps) {
   return (
-    <ToggleButtonGroup className="editor-mode" aria-label="캔버스 조작 도구" selectionMode="single" disallowEmptySelection
-      selectedKeys={hand ? ["hand"] : ["select"]} onSelectionChange={(keys) => onChange(keys.has("hand"))}>
+    <ToggleButtonGroup
+      className="editor-mode"
+      aria-label="캔버스 조작 도구"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={hand ? ["hand"] : ["select"]}
+      onSelectionChange={(keys) => onChange(keys.has("hand"))}
+    >
       <ToggleButton id="select" aria-label="선택">
         <MousePointer2 aria-hidden="true" />
         <span className="editor-tool-label">선택</span>
@@ -27,31 +46,32 @@ export const CanvasMode = memo(function CanvasMode({ hand, onChange }: CanvasMod
   )
 })
 
-type CanvasZoomProps = {
-  scale: number
+export type CanvasZoomProps = {
+  cameraStore: CameraStore
   onZoom: (inward: boolean) => void
   children: ReactNode
 }
 
-function zoomLabel(scale: number) {
-  const percentage = scale * 100
-  if (percentage < 0.1) return "<0.1%"
-  if (percentage < 10) return `${percentage.toFixed(1)}%`
-  return `${Math.round(percentage)}%`
-}
+export const CanvasZoom = memo(function CanvasZoom({ cameraStore, onZoom, children }: CanvasZoomProps) {
+  const label = useZoomLabel(cameraStore)
 
-export function CanvasZoom({ scale, onZoom, children }: CanvasZoomProps) {
   return (
     <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
-      <IconButton type="button" aria-label="축소" onPress={() => onZoom(false)}><Minus aria-hidden="true" /></IconButton>
-      <output aria-label="확대율">{zoomLabel(scale)}</output>
-      <IconButton type="button" aria-label="확대" onPress={() => onZoom(true)}><Plus aria-hidden="true" /></IconButton>
+      <IconButton type="button" aria-label="축소" onPress={() => onZoom(false)}>
+        <Minus aria-hidden="true" />
+      </IconButton>
+      <output aria-label="확대율">{label}</output>
+      <IconButton type="button" aria-label="확대" onPress={() => onZoom(true)}>
+        <Plus aria-hidden="true" />
+      </IconButton>
       {children}
     </div>
   )
-}
+})
 
-type CanvasFitProps = { onPress: () => void }
+export type CanvasFitProps = {
+  onPress: () => void
+}
 
 export const CanvasFit = memo(function CanvasFit({ onPress }: CanvasFitProps) {
   return (
@@ -60,6 +80,97 @@ export const CanvasFit = memo(function CanvasFit({ onPress }: CanvasFitProps) {
         <Maximize aria-hidden="true" />
       </IconButton>
       <Tooltip className="control-tooltip">전체 보기</Tooltip>
+    </TooltipTrigger>
+  )
+})
+
+export type MobileMultiSelectExitProps = {
+  onPress: () => void
+}
+
+export const MobileMultiSelectExit = memo(function MobileMultiSelectExit({ onPress }: MobileMultiSelectExitProps) {
+  return (
+    <IconButton
+      className="editor-mobile-multiselect-exit"
+      type="button"
+      aria-label="다중 선택 종료"
+      onPress={onPress}
+    >
+      <X aria-hidden="true" />
+    </IconButton>
+  )
+})
+
+export type MobilePasteToolProps = {
+  hasClipboard: boolean
+  onPress: () => void
+}
+
+export const MobilePasteTool = memo(function MobilePasteTool({ hasClipboard, onPress }: MobilePasteToolProps) {
+  if (!hasClipboard) return null
+
+  return (
+    <IconButton
+      className="editor-mobile-paste"
+      type="button"
+      aria-label="붙여넣기"
+      onPress={onPress}
+    >
+      <ClipboardPaste aria-hidden="true" />
+    </IconButton>
+  )
+})
+
+export type MemoCreateToolProps = {
+  isDisabled?: boolean
+  onPress: () => void
+}
+
+export const MemoCreateTool = memo(function MemoCreateTool({ isDisabled, onPress }: MemoCreateToolProps) {
+  return (
+    <TooltipTrigger>
+      <IconButton
+        className="editor-memo-create"
+        type="button"
+        aria-label="메모 추가"
+        isDisabled={isDisabled}
+        onPress={onPress}
+      >
+        <StickyNote aria-hidden="true" />
+        <span className="editor-tool-label">메모 추가</span>
+      </IconButton>
+      <Tooltip className="control-tooltip">메모 추가</Tooltip>
+    </TooltipTrigger>
+  )
+})
+
+export type GroupActionToolProps = {
+  mode: "group" | "ungroup"
+  isDisabled?: boolean
+  onPress: () => void
+}
+
+export const GroupActionTool = memo(function GroupActionTool({
+  mode,
+  isDisabled,
+  onPress,
+}: GroupActionToolProps) {
+  const isGroup = mode === "group"
+  const label = isGroup ? "그룹 만들기" : "그룹 해제"
+
+  return (
+    <TooltipTrigger>
+      <IconButton
+        className="editor-group-action"
+        type="button"
+        aria-label={label}
+        isDisabled={isDisabled}
+        onPress={onPress}
+      >
+        {isGroup ? <Group aria-hidden="true" /> : <Ungroup aria-hidden="true" />}
+        <span className="editor-tool-label">{label}</span>
+      </IconButton>
+      <Tooltip className="control-tooltip">{label}</Tooltip>
     </TooltipTrigger>
   )
 })

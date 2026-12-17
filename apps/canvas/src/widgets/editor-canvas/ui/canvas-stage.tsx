@@ -1,30 +1,79 @@
 import type Konva from "konva"
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from "react"
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type PropsWithChildren,
+  type RefObject,
+} from "react"
 import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
-import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
-import { GeometryRevision, MemoField, useMemoUpdates } from "@/features/edit-project"
-import { trackBounds } from "@/shared/input"
+import {
+  buildSceneOrder,
+  memoTextRect,
+  readMemoBodies,
+  type Asset,
+  type ChangedSize,
+  type ImageGroup,
+  type Memo,
+  type Placement,
+  type PlacementGeometry,
+  type PlacementResizeMode,
+  type ProjectDocument,
+  type Rect,
+  type Size,
+} from "@/entities/project"
+import {
+  GeometryRevision,
+  MemoField,
+  useEditGroup,
+  useEditMemo,
+  useEditPlacement,
+  useMemoUpdates,
+} from "@/features/edit-project"
+import { listenForBrowserZoomWheel, listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
 import { observeSize } from "@/shared/observe"
 
-import type { Selection } from "../model/selection"
-import { createSceneLayers } from "../model/scene-layers"
+import type { CameraStore } from "../model/camera-store"
+import {
+  computeSceneContentBounds,
+  hitTestWorldPoint,
+  type HitHandleKind,
+  type HitTarget,
+} from "../model/hit-test"
+import { createInteractionMachine } from "../model/interaction-machine"
+import { observePhotoPaint } from "../model/photo-paint"
+import type { SceneCommitDiff, ScenePreview } from "../model/scene-snapshot"
+import type { SelectionState, SelectionTargetKind } from "../model/selection"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
-import { useViewport } from "../model/use-viewport"
-import type { Viewport } from "../model/viewport"
-import { CanvasAsset, CanvasAssetContext } from "./canvas-asset"
-import { CanvasKeys } from "./canvas-keys"
+import { fitViewport, initialViewport, zoomTo, type Point, type Viewport } from "../model/viewport"
+import { CanvasAsset } from "./canvas-asset"
+import { CanvasGroup } from "./canvas-group"
+import { CanvasKeys, handleCanvasStageKeyDown } from "./canvas-keys"
+import { CanvasMemo } from "./canvas-memo"
 import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
+import { InteractionLayer } from "./interaction-layer"
+import { OverlayLayer, type ArrivalRingEntry } from "./overlay-layer"
 import { HandleScale } from "./resize-handle"
+
+const wheelRate = 0.002
+const zoomStep = 1.25
+const wheelPixelSteps = [40, 100, 120]
 
 type CanvasSurface = { size: Size; paint: CanvasPaint }
 type MemoEditing = { id: string; viewport: ReturnType<typeof readMemoViewport> }
 type BoundsTracker = ReturnType<typeof trackBounds>
 
-type CanvasStageProps = {
+export type CanvasStageProps = PropsWithChildren<{
   document: ProjectDocument
+  cameraStore: CameraStore
   canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
   exportOpen: boolean
@@ -34,155 +83,452 @@ type CanvasStageProps = {
   topOverlay: RefObject<HTMLElement | null>
   dock: RefObject<HTMLDivElement | null>
   inspectorPanel: RefObject<HTMLElement | null>
-  selected?: Selection
+  selection: SelectionState
   resizeMode: PlacementResizeMode
-  onSelect: (target: Selection | undefined) => void
-  onDeletePlacement: () => Promise<boolean>
-}
-
-type CanvasObjectsProps = {
-  placements: ProjectDocument["placements"]
-  assets: ReadonlyMap<string, Asset>
-  memos: ReadonlyMap<string, Memo>
-  bodies: ReadonlyMap<string, string>
-  paint: CanvasPaint
-  editingMemoId?: string
-  selected?: Selection
-  resizeMode: PlacementResizeMode
-  mobile: boolean
-  movable: boolean
-  dragCancelled: () => boolean
-  onEditMemo?: (id: string) => void
-}
-
-type CanvasLayersProps = PropsWithChildren<{
-  view: Viewport
-  selected?: Selection
-  singleLayer: boolean
-  placements: ProjectDocument["placements"]
-  assets: ReadonlyMap<string, Asset>
+  arrivalRects: readonly ArrivalRingEntry[]
+  arrivalToken: number
+  onArrivalComplete: () => void
+  onSelectionChange: (next: SelectionState) => void
+  onOpenInspector: () => void
+  onDeleteSelection: () => Promise<boolean>
+  onCopy: () => void
+  onPaste: () => Promise<void>
+  onStageSizeChange?: (size: Size) => void
 }>
 
-function CanvasLayers({ view, selected, singleLayer, placements, assets, children }: CanvasLayersProps) {
-  const scene = useRef<Konva.Group>(null)
-  const layers = useRef<ReturnType<typeof createSceneLayers>>(null)
-
-  useLayoutEffect(() => {
-    if (!scene.current) return
-    const current = createSceneLayers(scene.current)
-    layers.current = current
-    return () => current.dispose()
-  }, [])
-
-  useLayoutEffect(() => {
-    layers.current?.arrange(selected, singleLayer)
-  }, [selected, singleLayer, placements, assets])
-
-  const { x, y, scale } = view
-  useLayoutEffect(() => {
-    layers.current?.updateView({ x, y, scale })
-  }, [x, y, scale])
-
-  return <Layer>
-    <Group ref={scene} x={x} y={y} scaleX={scale} scaleY={scale}>{children}</Group>
-  </Layer>
+type SceneContentProps = {
+  document: ProjectDocument
+  preview?: ScenePreview
+  assets: ReadonlyMap<string, Asset>
+  bodies: ReadonlyMap<string, string>
+  paint: CanvasPaint
+  cameraScale: number
+  pixelRatio: number
+  editingMemoId?: string
+  selectedIds: ReadonlySet<string>
+  onDblClickPlacement: (placementId: string) => void
+  onEditMemo?: (memoId: string) => void
 }
 
-const CanvasObjects = memo(function CanvasObjects({
-  placements, assets, memos, bodies, paint, editingMemoId, selected,
-  resizeMode, mobile, movable, dragCancelled, onEditMemo,
-}: CanvasObjectsProps) {
-  const options = useMemo(() => ({
-    paint, mobile, movable, dragCancelled, onEditMemo,
-  }), [paint, mobile, movable, dragCancelled, onEditMemo])
+function isWheelZoom(event: WheelEvent, deltaMode: number): boolean {
+  if (event.deltaY === 0) return false
+  if (event.ctrlKey || event.metaKey) return true
+  if (event.deltaX !== 0) return false
+  if (deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  return wheelPixelSteps.some((step) => event.deltaY % step === 0)
+}
+
+function scaled(current: Viewport, point: Point, factor: number): Viewport {
+  return zoomTo(current, point, current.scale * factor)
+}
+
+function applyPreviewPlacement(placement: Placement, preview?: ScenePreview): Placement {
+  const override = preview?.placements.get(placement.id)
+  if (!override) return placement
+  return {
+    ...placement,
+    x: override.x,
+    y: override.y,
+    width: override.width,
+    height: override.height,
+    crop: override.crop,
+  }
+}
+
+function applyPreviewMemo(memoItem: Memo, preview?: ScenePreview): Memo {
+  const override = preview?.memos.get(memoItem.id)
+  if (!override) return memoItem
+  return {
+    ...memoItem,
+    x: override.x,
+    y: override.y,
+    width: override.width,
+    height: override.height,
+  }
+}
+
+function readHandleHit(stage: Konva.Stage | null, screenPoint: Point): HitTarget | undefined {
+  const shape = stage?.getIntersection(screenPoint)
+  if (!shape || !shape.hasName("resize-handle")) return undefined
+  const handleId = shape.getAttr("handleId") as HitHandleKind | undefined
+  const targetKind = shape.getAttr("targetKind") as SelectionTargetKind | undefined
+  const targetId = shape.getAttr("targetId") as string | undefined
+  if (!handleId || !targetKind || !targetId) return undefined
+  return { kind: "handle", handle: handleId, targetKind, id: targetId }
+}
+
+const SceneContent = memo(function SceneContent({
+  document,
+  preview,
+  assets,
+  bodies,
+  paint,
+  cameraScale,
+  pixelRatio,
+  editingMemoId,
+  selectedIds,
+  onDblClickPlacement,
+  onEditMemo,
+}: SceneContentProps) {
+  const effectivePlacements = useMemo(
+    () => document.placements.map((placement) => applyPreviewPlacement(placement, preview)),
+    [document.placements, preview],
+  )
+  const effectiveMemos = useMemo(
+    () => document.memos.map((item) => applyPreviewMemo(item, preview)),
+    [document.memos, preview],
+  )
+  const groups = useMemo<readonly ImageGroup[]>(() => document.groups ?? [], [document.groups])
+  const placementById = useMemo(
+    () => new Map(effectivePlacements.map((placement) => [placement.id, placement])),
+    [effectivePlacements],
+  )
+  const groupById = useMemo(
+    () => new Map(groups.map((group, index) => [group.id, { group, order: index + 1 }])),
+    [groups],
+  )
+  const memoById = useMemo(
+    () => new Map(effectiveMemos.map((item) => [item.id, item])),
+    [effectiveMemos],
+  )
+  const sceneOrder = useMemo(
+    () => buildSceneOrder(effectivePlacements, groups, effectiveMemos),
+    [effectivePlacements, groups, effectiveMemos],
+  )
+
   return (
-    <CanvasAssetContext value={options}>
-      {placements.map((placement) => {
-        const asset = assets.get(placement.assetId)
-        if (!asset) return null
-        const note = memos.get(placement.id)
-        const isSelected = selected === placement.id
-        return <Group key={`${placement.id}:${asset.id}`} placementId={placement.id}>
-          <CanvasAsset
-            asset={asset}
-            placement={placement}
-            memo={note}
-            memoBody={note && note.id !== editingMemoId ? bodies.get(note.id) ?? "" : undefined}
-            selected={isSelected}
-            resizeMode={isSelected ? resizeMode : undefined}
+    <>
+      {sceneOrder.map((entry) => {
+        if (entry.kind === "placement") {
+          const placement = placementById.get(entry.id)
+          if (!placement) return null
+          const asset = assets.get(placement.assetId)
+          if (!asset) return null
+          return (
+            <CanvasAsset
+              key={`${placement.id}:${asset.id}`}
+              asset={asset}
+              placement={placement}
+              paint={paint}
+              cameraScale={cameraScale}
+              pixelRatio={pixelRatio}
+              onDblClick={() => onDblClickPlacement(placement.id)}
+            />
+          )
+        }
+
+        if (entry.kind === "group") {
+          const info = groupById.get(entry.id)
+          if (!info) return null
+          const members = effectivePlacements
+            .filter((placement) => placement.groupId === info.group.id)
+            .sort((left, right) => left.zIndex - right.zIndex)
+          return (
+            <CanvasGroup
+              key={info.group.id}
+              group={info.group}
+              groupOrder={info.order}
+              members={members}
+              assets={assets}
+              paint={paint}
+              cameraScale={cameraScale}
+              pixelRatio={pixelRatio}
+              onDblClickPlacement={onDblClickPlacement}
+            />
+          )
+        }
+
+        const item = memoById.get(entry.id)
+        if (!item) return null
+        return (
+          <CanvasMemo
+            key={item.id}
+            memo={item}
+            body={bodies.get(item.id) ?? ""}
+            editing={editingMemoId === item.id}
+            selected={selectedIds.has(item.id)}
+            paint={paint}
+            onEdit={onEditMemo}
           />
-        </Group>
+        )
       })}
-    </CanvasAssetContext>
+    </>
   )
 })
 
-export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewportGesturesEnabled, zoomHost, modeHost, topOverlay, dock, inspectorPanel, selected, resizeMode, onSelect, onDeletePlacement, children }: PropsWithChildren<CanvasStageProps>) {
+export function CanvasStage({
+  document,
+  cameraStore,
+  canvasArea,
+  mobile,
+  exportOpen,
+  viewportGesturesEnabled,
+  zoomHost,
+  modeHost,
+  topOverlay,
+  dock,
+  inspectorPanel,
+  selection,
+  resizeMode,
+  arrivalRects,
+  arrivalToken,
+  onArrivalComplete,
+  onSelectionChange,
+  onOpenInspector,
+  onDeleteSelection,
+  onCopy,
+  onPaste,
+  onStageSizeChange,
+  children,
+}: CanvasStageProps) {
   const showSelection = !mobile || !exportOpen
   const cropping = resizeMode === "crop"
+  const editPlacementOps = useEditPlacement()
+  const editGroupOps = useEditGroup()
+  const editMemoOps = useEditMemo()
+  const stageRef = useRef<Konva.Stage>(null)
   const container = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
+  const memoEditorHost = useRef<HTMLDivElement>(null)
   const containerBounds = useRef<BoundsTracker>(null)
+  const stageBounds = useRef<BoundsTracker>(null)
   const topOverlayBounds = useRef<BoundsTracker>(null)
   const inspectorBounds = useRef<BoundsTracker>(null)
   const dockBounds = useRef<BoundsTracker>(null)
+  const pinchRef = useRef<ReturnType<typeof listenForPinch>>(null)
+  const spaceRef = useRef(false)
+  const [hand, setHand] = useState(false)
   const [memoEditing, setMemoEditing] = useState<MemoEditing>()
   const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
-  const editMemo = useCallback((id: string) => {
-    setMemoEditing({ id, viewport: mobile ? readMemoViewport() : undefined })
-  }, [mobile])
-  const tapMemo = mobile && !cropping && !exportOpen ? editMemo : undefined
-  const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo, viewportGesturesEnabled)
+  const [preview, setPreview] = useState<ScenePreview>()
+  const [marqueeRect, setMarqueeRect] = useState<Rect>()
+  const [handleScale, setHandleScale] = useState(() => cameraStore.get().scale)
+
+  const documentRef = useRef(document)
+  const selectionRef = useRef(selection)
+  const handRef = useRef(hand)
+  const croppingRef = useRef(cropping)
+  const gesturesRef = useRef(viewportGesturesEnabled)
+
+  useEffect(() => {
+    documentRef.current = document
+    selectionRef.current = selection
+    handRef.current = hand
+    croppingRef.current = cropping
+    gesturesRef.current = viewportGesturesEnabled
+  })
+
+  const pixelRatio = typeof window === "undefined" ? 1 : (window.devicePixelRatio || 1)
   const assets = useMemo(() => new Map(document.assets.map((asset) => [asset.id, asset])), [document.assets])
-  const memos = useMemo(
-    () => new Map(
-      document.memos
-        .filter((memo): memo is Memo & { placementId: string } => !memo.hidden && memo.placementId !== undefined)
-        .map((memo) => [memo.placementId, memo]),
-    ),
-    [document.memos],
+  const memosById = useMemo(() => new Map(document.memos.map((item) => [item.id, item])), [document.memos])
+
+  const editingMemo = memoEditing ? memosById.get(memoEditing.id) : undefined
+  const editingMemoRect = useMemo(() => {
+    if (!editingMemo) return undefined
+    return memoTextRect({
+      x: editingMemo.x ?? 0,
+      y: editingMemo.y ?? 0,
+      width: editingMemo.width,
+      height: editingMemo.height,
+    })
+  }, [editingMemo])
+
+  const initialEditView = cameraStore.get()
+  const memoOrigin = editingMemoRect ? initialEditView.y + (editingMemoRect.y * initialEditView.scale) : undefined
+  const memoOffset = useMemoViewportOffset(
+    container,
+    memoInput,
+    inspectorPanel,
+    memoEditing?.viewport,
+    memoOrigin,
+    initialEditView.scale,
   )
-  const currentPlacement = document.placements.find(({ id }) => id === selected)
-  const currentAsset = currentPlacement && assets.get(currentPlacement.assetId)
-  const currentMemo = selected ? memos.get(selected) : undefined
-  const editingMemo = currentMemo?.id === memoEditing?.id ? currentMemo : undefined
-  const memoRect = currentPlacement && editingMemo ? memoTextRect(attachedMemoRect(currentPlacement, editingMemo)) : undefined
-  const { y, scale } = viewport.view
-  const memoOrigin = memoRect ? y + (memoRect.y * scale) : undefined
-  const memoOffset = useMemoViewportOffset(container, memoInput, inspectorPanel, memoEditing?.viewport, memoOrigin, scale)
-  const view = { ...viewport.view, y: y + memoOffset }
+  const memoOffsetRef = useRef(memoOffset)
+  useEffect(() => {
+    memoOffsetRef.current = memoOffset
+    const host = memoEditorHost.current
+    if (!host || !editingMemoRect) return
+    const currentView = cameraStore.get()
+    host.style.left = `${currentView.x + (editingMemoRect.x * currentView.scale)}px`
+    host.style.top = `${currentView.y + memoOffset + (editingMemoRect.y * currentView.scale)}px`
+    host.style.scale = `${currentView.scale}`
+  }, [cameraStore, editingMemoRect, memoOffset])
+
+  useEffect(() => {
+    if (!editingMemoRect) return
+    return cameraStore.bindOverlaySync((currentView) => {
+      const host = memoEditorHost.current
+      if (!host) return
+      host.style.left = `${currentView.x + (editingMemoRect.x * currentView.scale)}px`
+      host.style.top = `${currentView.y + memoOffsetRef.current + (editingMemoRect.y * currentView.scale)}px`
+      host.style.scale = `${currentView.scale}`
+    }).unsubscribe
+  }, [cameraStore, editingMemoRect])
+
   const updates = useMemoUpdates(document.memoUpdates, { except: editingMemo?.id })
   const bodies = useMemo(() => readMemoBodies(updates), [updates])
 
-  const { fit } = viewport
-  const fitVisibleCanvas = useCallback(() => {
-    fit(() => {
-      const canvas = containerBounds.current?.read()
-      const overlay = topOverlayBounds.current?.read()
-      if (!canvas || !overlay) return undefined
-      let left = canvas.left
-      let right = canvas.right
-      let top = Math.max(canvas.top, overlay.bottom)
-      let bottom = canvas.bottom
-      const visible = window.visualViewport
-      if (visible && visible.scale > 1) {
-        left = Math.max(left, visible.offsetLeft)
-        right = Math.min(right, visible.offsetLeft + visible.width)
-        top = Math.max(top, visible.offsetTop)
-        bottom = Math.min(bottom, visible.offsetTop + visible.height)
+  const editMemo = useCallback((id: string) => {
+    setMemoEditing({ id, viewport: mobile ? readMemoViewport() : undefined })
+  }, [mobile])
+
+  const commitDiff = useCallback((diff: SceneCommitDiff) => {
+    if (diff.groupResizes.length > 0) {
+      for (const resize of diff.groupResizes) {
+        void editGroupOps.resizeGroup(resize.groupId, resize.members)
       }
-      const inspector = inspectorPanel.current
-      const panel = inspector?.dataset.open === "true" ? inspectorBounds.current?.read() : undefined
-      const dockRect = mobile && panel ? undefined : dockBounds.current?.read()
-      if (dockRect?.height && dockRect.bottom > top) bottom = Math.min(bottom, dockRect.top)
-      if (right <= left || bottom <= top) return undefined
-      return {
-        area: { x: left - canvas.left, y: top - canvas.top, width: right - left, height: bottom - top },
-        panel: panel && { x: panel.left - canvas.left, y: panel.top - canvas.top, width: panel.width, height: panel.height },
+    } else if (diff.placementUpdates.length === 1) {
+      const only = diff.placementUpdates[0]
+      void editPlacementOps.updatePlacement(only.id, only.change)
+    } else if (diff.placementUpdates.length > 1) {
+      void editPlacementOps.updatePlacementsBatch(diff.placementUpdates)
+    }
+
+    for (const move of diff.memoMoves) {
+      void editMemoOps.moveMemo(move.id, move.x, move.y)
+    }
+    for (const resize of diff.memoResizes) {
+      void editMemoOps.updateMemoSize(resize.id, {
+        width: resize.width,
+        height: resize.height,
+        dx: resize.dx,
+        dy: resize.dy,
+      })
+    }
+  }, [editGroupOps, editMemoOps, editPlacementOps])
+
+  const commitCrop = useCallback((placementId: string, change: PlacementGeometry) => {
+    void editPlacementOps.updatePlacement(placementId, change)
+  }, [editPlacementOps])
+
+  const emitTapMemo = useCallback((memoId: string) => {
+    if (!croppingRef.current && !exportOpen) editMemo(memoId)
+  }, [editMemo, exportOpen])
+
+  const callbacksRef = useRef({
+    onSelectionChange,
+    commitDiff,
+    commitCrop,
+    emitTapMemo,
+  })
+  useEffect(() => {
+    callbacksRef.current = {
+      onSelectionChange,
+      commitDiff,
+      commitCrop,
+      emitTapMemo,
+    }
+  })
+
+  const machine = useMemo(() => createInteractionMachine({
+    getDocument: () => documentRef.current,
+    getSelection: () => selectionRef.current,
+    isHandMode: () => handRef.current || spaceRef.current,
+    isCropMode: () => croppingRef.current,
+    isGesturesEnabled: () => gesturesRef.current,
+    onSelectionChange: (next) => callbacksRef.current.onSelectionChange(next),
+    onMarqueeChange: (rect) => setMarqueeRect(rect),
+    onPreviewChange: (next) => setPreview(next),
+    onCommitMove: (diff) => callbacksRef.current.commitDiff(diff),
+    onCommitResize: (diff) => callbacksRef.current.commitDiff(diff),
+    onCommitCrop: (placementId, change) => callbacksRef.current.commitCrop(placementId, change),
+    onCameraPan: (dx, dy) => {
+      cameraStore.update((current) => ({ ...current, x: current.x + dx, y: current.y + dy }))
+    },
+    onCameraPinch: (centerPoint, factor, panDx, panDy) => {
+      cameraStore.update((current) => {
+        const zoomed = scaled(current, centerPoint, factor)
+        return { ...zoomed, x: zoomed.x + panDx, y: zoomed.y + panDy }
+      })
+    },
+    onCancelRestore: () => {
+      setPreview(undefined)
+      setMarqueeRect(undefined)
+    },
+    onTapMemo: (memoId) => callbacksRef.current.emitTapMemo(memoId),
+  }), [cameraStore])
+
+  useEffect(() => () => machine.dispose(), [machine])
+
+  const onWheelEvent = useEffectEvent((event: WheelEvent) => {
+    if (!viewportGesturesEnabled) return
+    const browserZoom = event.ctrlKey || event.metaKey
+    if (browserZoom && pinchRef.current?.active) return
+    const { deltaMode } = event
+    const unit = wheelUnitInPixels(deltaMode, () => stageRef.current?.height() ?? 1)
+    if (!isWheelZoom(event, deltaMode)) {
+      cameraStore.update((current) => ({
+        ...current,
+        x: current.x - (event.deltaX * unit),
+        y: current.y - (event.deltaY * unit),
+      }))
+      return
+    }
+    const rect = stageBounds.current?.read()
+    const point: Point = rect
+      ? { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      : (stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 })
+    const factor = Math.exp(-event.deltaY * unit * wheelRate)
+    cameraStore.update((current) => scaled(current, point, factor))
+  })
+
+  useEffect(() => {
+    if (exportOpen) return
+    const handleBlur = () => {
+      spaceRef.current = false
+      machine.cancelAll()
+    }
+    const handleVisibility = () => {
+      if (window.document.visibilityState === "hidden") {
+        spaceRef.current = false
+        machine.cancelAll()
       }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || event.defaultPrevented) return
+      if (event.target !== window.document.body) return
+      spaceRef.current = true
+    }
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.code === "Space") spaceRef.current = false
+    }
+    window.addEventListener("blur", handleBlur)
+    window.document.addEventListener("visibilitychange", handleVisibility)
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("keyup", handleKeyUp)
+    return () => {
+      spaceRef.current = false
+      window.removeEventListener("blur", handleBlur)
+      window.document.removeEventListener("visibilitychange", handleVisibility)
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("keyup", handleKeyUp)
+    }
+  }, [exportOpen, machine])
+
+  useEffect(() => {
+    const stageNode = stageRef.current
+    if (!surface || !stageNode) return
+    const stageElement = stageNode.container()
+    const bounds = trackBounds(stageElement)
+    stageBounds.current = bounds
+    const pinch = listenForPinch(stageElement, (factor, event, readBounds) => {
+      if (!gesturesRef.current) return
+      const rect = readBounds()
+      const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
+      const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
+      cameraStore.update((current) => scaled(current, { x, y }, factor))
     })
-  }, [fit, inspectorPanel, mobile])
+    const wheel = listenForBrowserZoomWheel(stageElement, (event) => onWheelEvent(event))
+    pinchRef.current = pinch
+    return () => {
+      pinchRef.current = null
+      pinch.unsubscribe()
+      wheel.unsubscribe()
+      bounds.unsubscribe()
+      stageBounds.current = null
+    }
+  }, [cameraStore, surface])
 
   useEffect(() => {
     const trackers: [RefObject<BoundsTracker | null>, HTMLElement | null][] = [
@@ -207,21 +553,191 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
     if (!canvas) return
     const paint = readCanvasPaint(canvas)
     const { unsubscribe } = observeSize(canvas, (entry) => {
-      const { width, height } = entry.contentRect
-      setSurface({ size: { width, height }, paint })
+      const nextSize = { width: entry.contentRect.width, height: entry.contentRect.height }
+      setSurface({ size: nextSize, paint })
+      onStageSizeChange?.(nextSize)
     })
     return unsubscribe
+  }, [onStageSizeChange])
+
+  const bindContentLayer = useCallback((layer: Konva.Layer | null) => {
+    if (!layer) return
+    return observePhotoPaint(layer).unsubscribe
   }, [])
+
+  const bindLayerRoot = useCallback((node: Konva.Group | null) => {
+    return cameraStore.bindLayerRoot(node).unsubscribe
+  }, [cameraStore])
+
+  const readLocalPoint = useCallback((event: { clientX: number; clientY: number }): Point => {
+    const rect = stageBounds.current?.read() ?? containerBounds.current?.read()
+    return {
+      x: event.clientX - (rect?.left ?? 0),
+      y: event.clientY - (rect?.top ?? 0),
+    }
+  }, [])
+
+  const zoom = useCallback((inward: boolean) => {
+    if (!gesturesRef.current) return
+    const stageNode = stageRef.current
+    if (!stageNode) return
+    const centerPoint = { x: stageNode.width() / 2, y: stageNode.height() / 2 }
+    cameraStore.update((current) => zoomTo(current, centerPoint, current.scale * (inward ? zoomStep : 1 / zoomStep)))
+    setHandleScale(cameraStore.get().scale)
+  }, [cameraStore])
+
+  const fitVisibleCanvas = useCallback(() => {
+    if (!gesturesRef.current) return
+    const content = computeSceneContentBounds(documentRef.current)
+    if (!content || !content.width || !content.height) {
+      cameraStore.set(initialViewport)
+      setHandleScale(initialViewport.scale)
+      return
+    }
+    const canvasRect = containerBounds.current?.read()
+    const overlayRect = topOverlayBounds.current?.read()
+    if (!canvasRect || !overlayRect) return
+    let left = canvasRect.left
+    let right = canvasRect.right
+    let top = Math.max(canvasRect.top, overlayRect.bottom)
+    let bottom = canvasRect.bottom
+    const visible = window.visualViewport
+    if (visible && visible.scale > 1) {
+      left = Math.max(left, visible.offsetLeft)
+      right = Math.min(right, visible.offsetLeft + visible.width)
+      top = Math.max(top, visible.offsetTop)
+      bottom = Math.min(bottom, visible.offsetTop + visible.height)
+    }
+    const inspector = inspectorPanel.current
+    const panel = inspector?.dataset.open === "true" ? inspectorBounds.current?.read() : undefined
+    const dockRect = mobile && panel ? undefined : dockBounds.current?.read()
+    if (dockRect?.height && dockRect.bottom > top) bottom = Math.min(bottom, dockRect.top)
+    if (right <= left || bottom <= top) return
+    const nextView = fitViewport(
+      content,
+      { x: left - canvasRect.left, y: top - canvasRect.top, width: right - left, height: bottom - top },
+      panel && { x: panel.left - canvasRect.left, y: panel.top - canvasRect.top, width: panel.width, height: panel.height },
+    )
+    cameraStore.set(nextView)
+    setHandleScale(nextView.scale)
+  }, [cameraStore, inspectorPanel, mobile])
+
+  const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    setPointerFocused(true)
+    setMemoEditing(undefined)
+    event.currentTarget.focus({ preventScroll: true })
+    if (event.currentTarget.setPointerCapture) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+    const screen = readLocalPoint(event)
+    const world = cameraStore.screenToWorld(screen)
+    const handleHit = readHandleHit(stageRef.current, screen)
+    const hit = handleHit ?? hitTestWorldPoint(documentRef.current, world, selectionRef.current.ids)
+    machine.pointerDown({
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      button: event.button,
+      screen,
+      world,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+      hit,
+    })
+  }, [cameraStore, machine, readLocalPoint])
+
+  const handlePointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const screen = readLocalPoint(event)
+    const world = cameraStore.screenToWorld(screen)
+    machine.pointerMove({
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      button: event.button,
+      screen,
+      world,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+    })
+  }, [cameraStore, machine, readLocalPoint])
+
+  const handlePointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const screen = readLocalPoint(event)
+    const world = cameraStore.screenToWorld(screen)
+    machine.pointerUp({
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      button: event.button,
+      screen,
+      world,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+    })
+    setHandleScale(cameraStore.get().scale)
+  }, [cameraStore, machine, readLocalPoint])
+
+  const handlePointerCancel = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    machine.pointerCancel(event.pointerId)
+  }, [machine])
+
+  const handleLostPointerCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    machine.lostPointerCapture(event.pointerId)
+  }, [machine])
+
+  const handleNudge = useCallback((dx: number, dy: number) => {
+    const selectedIds = selectionRef.current.ids
+    if (selectedIds.size === 0) return
+    const currentDoc = documentRef.current
+    const groups = currentDoc.groups ?? []
+    const placementUpdates: { id: string; change: PlacementGeometry }[] = []
+    const movedPlacementIds = new Set<string>()
+    for (const group of groups) {
+      if (!selectedIds.has(group.id)) continue
+      for (const placement of currentDoc.placements) {
+        if (placement.groupId !== group.id || movedPlacementIds.has(placement.id)) continue
+        movedPlacementIds.add(placement.id)
+        placementUpdates.push({ id: placement.id, change: { kind: "position", x: placement.x + dx, y: placement.y + dy } })
+      }
+    }
+    for (const placement of currentDoc.placements) {
+      if (!selectedIds.has(placement.id) || movedPlacementIds.has(placement.id)) continue
+      movedPlacementIds.add(placement.id)
+      placementUpdates.push({ id: placement.id, change: { kind: "position", x: placement.x + dx, y: placement.y + dy } })
+    }
+    if (placementUpdates.length === 1) {
+      void editPlacementOps.updatePlacement(placementUpdates[0].id, placementUpdates[0].change)
+    } else if (placementUpdates.length > 1) {
+      void editPlacementOps.updatePlacementsBatch(placementUpdates)
+    }
+    for (const item of currentDoc.memos) {
+      if (!selectedIds.has(item.id)) continue
+      void editMemoOps.moveMemo(item.id, (item.x ?? 0) + dx, (item.y ?? 0) + dy)
+    }
+  }, [editMemoOps, editPlacementOps])
+
+  const handleResizePlacement = useCallback((placementId: string, change: PlacementGeometry) => {
+    void editPlacementOps.updatePlacement(placementId, change)
+  }, [editPlacementOps])
+
+  const handleResizeMemo = useCallback((memoId: string, size: ChangedSize & { dx?: number; dy?: number }) => {
+    void editMemoOps.updateMemoSize(memoId, size)
+  }, [editMemoOps])
+
+  const handleDblClickPlacement = useCallback(() => {
+    if (handRef.current || croppingRef.current) return
+    onOpenInspector()
+  }, [onOpenInspector])
+
+  const activeSelection = showSelection ? selection : { ids: new Set<string>(), primaryId: undefined, touchMultiSelect: false }
+  const currentView = cameraStore.get()
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
       {modeHost && createPortal(
-        <CanvasMode hand={viewport.hand} onChange={viewport.setHand} />,
+        <CanvasMode hand={hand} onChange={setHand} />,
         modeHost,
       )}
       {zoomHost && createPortal(
         mobile ? <CanvasFit onPress={fitVisibleCanvas} /> : (
-          <CanvasZoom scale={viewport.view.scale} onZoom={viewport.zoom}>
+          <CanvasZoom cameraStore={cameraStore} onZoom={zoom}>
             <CanvasFit onPress={fitVisibleCanvas} />
           </CanvasZoom>
         ),
@@ -234,72 +750,117 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
           tabIndex={0}
           aria-label="캔버스 작업 영역"
           data-pointer-focused={pointerFocused || undefined}
-          onPointerDownCapture={(event) => {
-            setPointerFocused(true)
-            setMemoEditing(undefined)
-            event.currentTarget.focus({ preventScroll: true })
-            viewport.down(event)
-          }}
-          onPointerMoveCapture={viewport.move}
-          onPointerUpCapture={viewport.end}
-          onPointerCancelCapture={viewport.end}
-          onLostPointerCapture={viewport.end}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handleLostPointerCapture}
           onBlur={() => {
             setPointerFocused(false)
-            viewport.setSpace(false)
+            spaceRef.current = false
           }}
           onKeyDown={(event) => {
-            if (event.target === event.currentTarget && event.code === "Space") viewport.setSpace(true)
+            if (event.target === event.currentTarget && event.code === "Space") {
+              spaceRef.current = true
+              return
+            }
             if (event.target !== event.currentTarget) return
-            if (mobile) return
-            if (exportOpen) return
-            if (event.key !== "Delete") return
-            if (event.repeat) return
-            if (event.nativeEvent.isComposing) return
-            if (event.altKey) return
-            if (event.ctrlKey) return
-            if (event.metaKey) return
-            if (event.shiftKey) return
-            if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) return
-            void onDeletePlacement()
+            handleCanvasStageKeyDown(event, {
+              disabled: exportOpen,
+              onDeleteSelection: () => { void onDeleteSelection() },
+              onCopy,
+              onPaste: () => { void onPaste() },
+              onNudge: handleNudge,
+              onCancel: () => machine.cancelAll(),
+            })
           }}
           onKeyUp={(event) => {
-            if (event.code === "Space") viewport.setSpace(false)
+            if (event.code === "Space") spaceRef.current = false
           }}
         >
-          <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height}>
-            <CanvasLayers view={view} selected={selected} singleLayer={cropping}
-              placements={document.placements} assets={assets}>
-                <HandleScale scale={view.scale}>
-                  <GeometryRevision revision={document.project.revision}>
-                    <CanvasObjects placements={document.placements} assets={assets} memos={memos} bodies={bodies}
-                      paint={surface.paint} editingMemoId={editingMemo?.id}
-                      selected={showSelection ? selected : undefined} resizeMode={resizeMode} mobile={mobile}
-                      movable={!viewport.hand} dragCancelled={viewport.dragCancelled}
-                      onEditMemo={!viewport.hand && !cropping ? editMemo : undefined} />
-                  </GeometryRevision>
-                </HandleScale>
-            </CanvasLayers>
+          <Stage ref={stageRef} width={surface.size.width} height={surface.size.height}>
+            <Layer ref={bindContentLayer}>
+              <Group ref={bindLayerRoot}>
+                <GeometryRevision revision={document.project.revision}>
+                  <SceneContent
+                    document={document}
+                    preview={preview}
+                    assets={assets}
+                    bodies={bodies}
+                    paint={surface.paint}
+                    cameraScale={handleScale}
+                    pixelRatio={pixelRatio}
+                    editingMemoId={editingMemo?.id}
+                    selectedIds={activeSelection.ids}
+                    onDblClickPlacement={handleDblClickPlacement}
+                    onEditMemo={!hand && !cropping ? editMemo : undefined}
+                  />
+                </GeometryRevision>
+              </Group>
+            </Layer>
+            <HandleScale scale={handleScale}>
+              <InteractionLayer
+                bindRoot={bindLayerRoot}
+                document={document}
+                selection={activeSelection}
+                preview={preview}
+                paint={surface.paint}
+                mobile={mobile}
+                cropMode={cropping}
+                marqueeRect={marqueeRect}
+                showHandles={!hand && showSelection}
+              />
+            </HandleScale>
+            <OverlayLayer
+              bindRoot={bindLayerRoot}
+              view={currentView}
+              arrivalRects={arrivalRects}
+              arrivalToken={arrivalToken}
+              ringColor={surface.paint.arrivalRing}
+              onComplete={onArrivalComplete}
+            />
           </Stage>
         </div>
       )}
-      {!exportOpen && currentPlacement && currentAsset && !viewport.hand && <CanvasKeys
-        placement={currentPlacement} asset={currentAsset} memo={currentMemo} mode={resizeMode} view={view}
-        onEditMemo={!cropping && !editingMemo ? editMemo : undefined} />}
-      {editingMemo && memoRect && (
-        <div className="canvas-memo-editor" style={{
-          left: view.x + memoRect.x * view.scale,
-          top: view.y + memoRect.y * view.scale,
-          width: memoRect.width,
-          height: memoRect.height,
-          scale: view.scale,
-        }}>
-          <MemoField ref={memoInput} key={editingMemo.id} memoId={editingMemo.id} fontSize={editingMemo.fontSize} backgroundColor={editingMemo.backgroundColor}
+      {!exportOpen && !hand && (
+        <CanvasKeys
+          document={document}
+          selection={activeSelection}
+          mode={resizeMode}
+          view={currentView}
+          onNudge={handleNudge}
+          onCopy={onCopy}
+          onPaste={() => { void onPaste() }}
+          onDeleteSelection={() => { void onDeleteSelection() }}
+          onEditMemo={!cropping && !editingMemo ? editMemo : undefined}
+          onResizePlacement={handleResizePlacement}
+          onResizeMemo={handleResizeMemo}
+        />
+      )}
+      {editingMemo && editingMemoRect && (
+        <div
+          ref={memoEditorHost}
+          className="canvas-memo-editor"
+          style={{
+            left: currentView.x + (editingMemoRect.x * currentView.scale),
+            top: currentView.y + memoOffset + (editingMemoRect.y * currentView.scale),
+            width: editingMemoRect.width,
+            height: editingMemoRect.height,
+            scale: currentView.scale,
+          }}
+        >
+          <MemoField
+            ref={memoInput}
+            key={editingMemo.id}
+            memoId={editingMemo.id}
+            fontSize={editingMemo.fontSize}
+            backgroundColor={editingMemo.backgroundColor}
             savedUpdates={document.memoUpdates}
             onClose={() => {
               setMemoEditing(undefined)
               canvasArea.current?.focus({ preventScroll: true })
-            }} />
+            }}
+          />
         </div>
       )}
       {children}

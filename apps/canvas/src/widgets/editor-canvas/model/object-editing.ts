@@ -1,17 +1,31 @@
 import { createContext, useContext } from "react"
 
+import type { ImageGroup, Memo } from "@/entities/project"
 import type { usePlacementEditing } from "@/features/edit-project"
+
+import type { SelectionState } from "./selection"
 
 type PlacementEditing = ReturnType<typeof usePlacementEditing>
 
-type ObjectActions = Pick<PlacementEditing, "deleteSelectedPlacement" | "editPlacement" | "resizeMemo"> & {
+export type ObjectActions = Pick<PlacementEditing, "deleteSelectedPlacement" | "editPlacement" | "resizeMemo"> & {
   openInspector: () => void
+  copySelection: () => void
+  pasteClipboard: () => Promise<void>
+  deleteSelection: () => Promise<boolean>
+  createGroup: () => Promise<void>
+  ungroupSelection: () => Promise<void>
+  createMemo: () => Promise<void>
 }
 
-type SelectedObject = Pick<PlacementEditing,
+export type SelectedObject = Pick<PlacementEditing,
   "placement" | "original" | "memo" | "resizeMode" | "selectResizeMode" |
   "placementDeletionPending"
->
+> & {
+  selection: SelectionState
+  selectedGroup?: ImageGroup
+  selectedMemo?: Memo
+  hasClipboard: boolean
+}
 
 export const ObjectActionsContext = createContext<ObjectActions | undefined>(undefined)
 export const SelectedObjectContext = createContext<SelectedObject | undefined>(undefined)
