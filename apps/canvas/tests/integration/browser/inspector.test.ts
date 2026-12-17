@@ -547,10 +547,32 @@ test("데스크톱에서 독립 메모를 마크다운과 커스텀 스크롤바
   await memo.fill(markdownBody)
   await waitForMemoSave(page)
 
-  assert.equal(await panel.locator('[data-kind="heading"]').count(), 1)
-  assert.ok(await panel.locator('[data-kind="strong"]').count() >= 1)
-  assert.ok(await panel.locator('[data-kind="code"]').count() >= 1)
-  assert.ok(await panel.locator('[data-kind="marker"]').count() >= 3)
+  const headingText = panel.getByText("제목", { exact: true })
+  const strongText = panel.getByText("**강조**", { exact: true })
+  const codeText = panel.getByText("`code`", { exact: true })
+  await headingText.waitFor({ state: "visible" })
+  await strongText.waitFor({ state: "visible" })
+  await codeText.waitFor({ state: "visible" })
+  const headingStyle = await headingText.evaluate((element) => {
+    const computed = getComputedStyle(element)
+    return { fontWeight: Number(computed.fontWeight), color: computed.color }
+  })
+  const strongStyle = await strongText.evaluate((element) => {
+    const computed = getComputedStyle(element)
+    return { fontWeight: Number(computed.fontWeight), fontStyle: computed.fontStyle }
+  })
+  const codeBackground = await codeText.evaluate((element) => getComputedStyle(element).backgroundColor)
+  assert.ok(headingStyle.fontWeight >= 700)
+  assert.ok(strongStyle.fontWeight >= 700)
+  assert.equal(strongStyle.fontStyle, "normal")
+  assert.notEqual(codeBackground, "rgba(0, 0, 0, 0)")
+  assert.notEqual(codeBackground, "transparent")
+  for (const marker of ["# ", "> ", "- "]) {
+    const markerElement = panel.getByText(marker, { exact: true })
+    await markerElement.waitFor({ state: "visible" })
+    const markerColor = await markerElement.evaluate((element) => getComputedStyle(element).color)
+    assert.notEqual(markerColor, headingStyle.color)
+  }
   await panel.getByRole("scrollbar", { name: "스크롤바", exact: true }).waitFor({ state: "visible" })
 
   await panel.getByRole("button", { name: "상세 닫기", exact: true }).click()

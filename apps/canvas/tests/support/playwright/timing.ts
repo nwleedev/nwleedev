@@ -1,11 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
-
-export type Box = {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import type { CanvasBox } from "./canvas-probe.ts"
 
 export async function paintedFrame(page: Page, frames = 2): Promise<void> {
   await page.evaluate((count) => new Promise<void>((resolve) => {
@@ -22,7 +16,7 @@ export async function paintedFrame(page: Page, frames = 2): Promise<void> {
   }), frames)
 }
 
-export async function waitForStableBox(locator: Locator): Promise<Box> {
+export async function waitForStableBox(locator: Locator): Promise<CanvasBox> {
   await locator.waitFor({ state: "visible" })
   const handle = await locator.elementHandle()
   if (!handle) {

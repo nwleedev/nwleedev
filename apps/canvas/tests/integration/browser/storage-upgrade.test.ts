@@ -121,3 +121,30 @@ test("시각 변환 실패 시 기존 버전과 저장값을 보존하고 수정
   const snapshot = await inspectCanvasDatabase(page)
   assert.equal(snapshot.version, 5)
 })
+
+test("버전 4의 비정수 zIndex 단독 메모를 v5 업그레이드 시 유효한 정수 zIndex로 정규화한다", async ({ openContext }) => {
+  const { page } = await openSeedPage(openContext)
+  const connection = await seedLegacyDatabase(page, {
+    version: 4,
+    project,
+    timestamp,
+    standaloneNonIntegerZMemo: {
+      id: "legacy-detached-memo",
+      x: 120,
+      y: 140,
+      width: 180,
+      height: 90,
+      zIndex: 2.5,
+    },
+  })
+  await connection.evaluate((db) => db.close())
+  await connection.dispose()
+  await page.goto("/")
+  await checkProject(page)
+  const snapshot = await inspectCanvasDatabase(page)
+  assert.equal(snapshot.version, 5)
+  const detachedMemo = snapshot.memos.find((entry) => entry.id === "legacy-detached-memo")
+  assert.ok(detachedMemo)
+  assert.equal(typeof detachedMemo.zIndex, "number")
+  assert.equal(Number.isInteger(detachedMemo.zIndex), true)
+})

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import type { Locator, Page } from "@playwright/test"
-import { test, type OpenContext } from "../../support/playwright/fixtures.ts"
+import { expect, test, type OpenContext } from "../../support/playwright/fixtures.ts"
 import { findCanvasColorBounds, rectCenter } from "../../support/playwright/canvas-probe.ts"
 import { fillHexColor, fitCanvasView, openNewEditor } from "../../support/playwright/controls.ts"
 import { readDownloadBytes } from "../../support/playwright/downloads.ts"
@@ -569,20 +569,29 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   assert.ok(original.color[2] > original.color[0])
 
   const frame = await cropRightHalf(page, inspector)
-  await page.waitForFunction(({ label, source, width }) => {
-    const image = Array.from(document.images).find(({ alt }) => alt === label)
-    return image?.complete && image.src !== source && image.naturalWidth === width
-  }, { label, source: original.source, width: frame.width })
+  await expect
+    .poll(() =>
+      preview.evaluate((img, target) => {
+        if (!(img instanceof HTMLImageElement)) return false
+        if (!img.complete) return false
+        return (img.src !== target.source) && (img.naturalWidth === target.width)
+      }, { source: original.source, width: frame.width }),
+    )
+    .toBe(true)
   const cropped = await sampleRight()
   assert.ok(cropped.color[0] > cropped.color[2], JSON.stringify(cropped.color))
 
   const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
   await quality.press("Home")
   assert.equal(await quality.inputValue(), "0")
-  await page.waitForFunction(({ label, source }) => {
-    const image = Array.from(document.images).find(({ alt }) => alt === label)
-    return image?.complete && image.src !== source
-  }, { label, source: cropped.source })
+  await expect
+    .poll(() =>
+      preview.evaluate((img, source) => {
+        if (!(img instanceof HTMLImageElement)) return false
+        return img.complete && (img.src !== source)
+      }, cropped.source),
+    )
+    .toBe(true)
   const compressed = await sampleRight()
   assert.ok(compressed.color[0] > compressed.color[2], JSON.stringify(compressed.color))
   assert.notDeepEqual(compressed.color, cropped.color)

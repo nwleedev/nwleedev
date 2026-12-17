@@ -11,18 +11,15 @@ export type OpenContext = (options?: BrowserContextOptions) => Promise<BrowserCo
 
 export type RuntimeErrorTracker = {
   errors: string[]
-  allowConsoleError: (pattern: RegExp) => void
   allowPageError: (pattern: RegExp) => void
 }
 
-const trackerConsolePatterns = new WeakMap<RuntimeErrorTracker, RegExp[]>()
 const trackerPagePatterns = new WeakMap<RuntimeErrorTracker, RegExp[]>()
 const trackedPages = new WeakSet<Page>()
 
 function attachRuntimeErrorListeners(
   page: Page,
   errors: string[],
-  allowedConsolePatterns: RegExp[],
   allowedPagePatterns: RegExp[],
 ) {
   if (trackedPages.has(page)) return
@@ -33,16 +30,13 @@ function attachRuntimeErrorListeners(
   })
   page.on("console", (message) => {
     if (message.type() !== "error") return
-    const text = message.text()
-    if (allowedConsolePatterns.some((pattern) => pattern.test(text))) return
-    errors.push(`console.error: ${text}`)
+    errors.push(`console.error: ${message.text()}`)
   })
 }
 
 function attachTracker(page: Page, tracker: RuntimeErrorTracker) {
-  const allowedConsolePatterns = trackerConsolePatterns.get(tracker) ?? []
   const allowedPagePatterns = trackerPagePatterns.get(tracker) ?? []
-  attachRuntimeErrorListeners(page, tracker.errors, allowedConsolePatterns, allowedPagePatterns)
+  attachRuntimeErrorListeners(page, tracker.errors, allowedPagePatterns)
 }
 
 export const test = base.extend<{
@@ -52,18 +46,13 @@ export const test = base.extend<{
   runtimeErrors: [
     async ({}, use) => {
       const errors: string[] = []
-      const allowedConsolePatterns: RegExp[] = []
       const allowedPagePatterns: RegExp[] = []
       const tracker: RuntimeErrorTracker = {
         errors,
-        allowConsoleError: (pattern) => {
-          allowedConsolePatterns.push(pattern)
-        },
         allowPageError: (pattern) => {
           allowedPagePatterns.push(pattern)
         },
       }
-      trackerConsolePatterns.set(tracker, allowedConsolePatterns)
       trackerPagePatterns.set(tracker, allowedPagePatterns)
       try {
         await use(tracker)

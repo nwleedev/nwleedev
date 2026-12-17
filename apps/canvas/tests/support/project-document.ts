@@ -9,20 +9,15 @@ import type {
   ImageGroup,
   Memo,
   Placement,
-  Project,
-  ProjectDocument,
 } from "@/entities/project"
 
 const defaultProjectId = "project-1"
-const defaultProjectTitle = "Project 1"
 const defaultAssetId = "asset-1"
 const defaultPlacementId = "placement-1"
 const defaultGroupId = "group-1"
 const defaultMemoId = "memo-1"
 const defaultWidth = 200
 const defaultHeight = 100
-const defaultUpdatedAt = 1
-const defaultRevision = 1
 
 export function buildAsset(overrides: Partial<Asset> = {}): Asset {
   return {
@@ -68,24 +63,6 @@ export function buildGroup(overrides: Partial<ImageGroup> = {}): ImageGroup {
 export function buildDetachedMemo(overrides: Partial<Memo> = {}): Memo {
   return {
     ...createDetachedMemo(defaultMemoId, defaultProjectId, { x: 0, y: 0 }, 0),
-    ...overrides,
-  }
-}
-
-export function buildProjectDocument(overrides: Partial<ProjectDocument> = {}): ProjectDocument {
-  const project: Project = {
-    id: defaultProjectId,
-    title: defaultProjectTitle,
-    updatedAt: defaultUpdatedAt,
-    revision: defaultRevision,
-  }
-  return {
-    project,
-    assets: [],
-    placements: [],
-    groups: [],
-    memos: [],
-    memoUpdates: [],
     ...overrides,
   }
 }

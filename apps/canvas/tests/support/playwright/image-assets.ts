@@ -11,7 +11,7 @@ export type ImageFixtureSpec = {
 
 const defaultImageSize = { width: 120, height: 80 } as const
 
-export async function createSolidPngBase64(
+async function createSolidPngBase64(
   page: Page,
   size: { width: number; height: number },
   color: RgbColor,

@@ -44,7 +44,7 @@ const document: ProjectDocument = {
   memoUpdates: [],
 }
 
-test("new and omitted appearance records default to opaque images, default borders, numeric badges, and white memos", () => {
+test("new and omitted appearance records default to opaque images, default borders, numeric badges, and white memos", async () => {
   validateDocument(document)
   const [image] = exportImages(document)
   const [exportedGroup] = exportGroups(document)
@@ -55,7 +55,11 @@ test("new and omitted appearance records default to opaque images, default borde
   assert.deepEqual(exportedGroup.border, defaultBorderStyle)
   assert.equal(exportedGroup.badge.label, "그룹 1")
   assert.equal(exportedMemo.backgroundColor, "#FFFFFF")
-  assert.strictEqual(image.original, original)
+  assert.equal(image.original.type, original.type)
+  assert.deepEqual(
+    new Uint8Array(await image.original.arrayBuffer()),
+    new Uint8Array(await original.arrayBuffer()),
+  )
 
   const minimalPlacement = { ...placement }
   const minimalGroup = { ...group }

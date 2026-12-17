@@ -197,7 +197,7 @@ test("ColorPicker는 추천 색상, HEX 검증, 키보드 슬라이더 조작을
     onChange.mockClear()
     onChangeEnd.mockClear()
 
-    const hueSlider = screen.getByRole("slider", { name: "색상" })
+    const hueSlider = screen.getByRole("slider", { name: "색상", exact: true })
     await userEvent.tab({ shift: true })
     await expect.element(hueSlider).toHaveFocus()
     await userEvent.keyboard("{ArrowRight}")

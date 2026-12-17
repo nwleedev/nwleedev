@@ -455,3 +455,40 @@ test("데스크톱 확대 축소와 화면 이동에서 확대율 출력이 갱�
   assert.ok(Math.abs(refitted.left - before.left) <= 2)
   assert.equal(await zoomOutput.textContent(), "100%")
 })
+
+test("HiDPI 배율 2 환경에서 캔버스 색상 좌표 탐색으로 이미지를 선택하고 이동해도 페이지 스크롤이 생기지 않는다", async ({ openContext }) => {
+  const targetColor: RgbColor = [42, 158, 96]
+  const { page } = await openNewEditor(openContext, {
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+  })
+  await uploadImagesViaChooser(page, [
+    { name: "hidpi.png", color: targetColor, width: 160, height: 100 },
+  ])
+  await findCanvasColorBounds(page, targetColor)
+  await fitCanvasView(page)
+  await paintedFrame(page)
+
+  const before = await findCanvasColorBounds(page, targetColor)
+  const center = rectCenter(before)
+  await page.mouse.move(center.x, center.y)
+  await page.mouse.down()
+  await page.mouse.move(center.x + 180, center.y + 120, { steps: 10 })
+  await page.mouse.up()
+  await paintedFrame(page)
+
+  const after = await findCanvasColorBounds(page, targetColor)
+  const movedX = after.x - before.x
+  const movedY = after.y - before.y
+  assert.ok(Math.abs(movedX - 180) <= 8)
+  assert.ok(Math.abs(movedY - 120) <= 8)
+
+  const scrollMetrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }))
+  assert.equal(scrollMetrics.scrollWidth, scrollMetrics.clientWidth)
+  assert.equal(scrollMetrics.scrollHeight, scrollMetrics.clientHeight)
+})

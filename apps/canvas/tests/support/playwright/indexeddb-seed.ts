@@ -1,6 +1,6 @@
 import type { BrowserContext, JSHandle, Page } from "@playwright/test"
 
-import type { OpenContextFn } from "./controls.ts"
+import type { OpenContext } from "./fixtures.ts"
 
 export type LegacySeedOptions = {
   version: 1 | 2 | 3 | 4
@@ -24,14 +24,6 @@ export type CanvasDatabaseSnapshot = {
   placements: Record<string, unknown>[]
   memos: Record<string, unknown>[]
   groups: Record<string, unknown>[]
-}
-
-export type SeededProjectRow = {
-  id: string
-  title: string
-  updatedAt: number
-  createdAt?: number
-  revision?: number
 }
 
 const databaseName = "canvas"
@@ -94,7 +86,7 @@ const defaultInvalidProject = {
 }
 
 export async function openSeedPage(
-  openContext: OpenContextFn,
+  openContext: OpenContext,
   options?: { path?: string; viewport?: { width: number; height: number } },
 ): Promise<{ context: BrowserContext; page: Page }> {
   const path = options?.path ?? defaultSeedPath
@@ -283,50 +275,5 @@ export async function inspectCanvasDatabase(
         }
       }),
     databaseName,
-  )
-}
-
-export async function seedDatedProjects(
-  page: Page,
-  rows: readonly SeededProjectRow[],
-): Promise<void> {
-  await page.evaluate(
-    async ({ dbName, entries }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(dbName)
-        request.onerror = () => reject(request.error)
-        request.onsuccess = () => resolve(request.result)
-      })
-      try {
-        const tx = db.transaction("projects", "readwrite")
-        const store = tx.objectStore("projects")
-        for (const row of entries) {
-          const record: {
-            id: string
-            title: string
-            updatedAt: number
-            revision: number
-            createdAt?: number
-          } = {
-            id: row.id,
-            title: row.title,
-            updatedAt: row.updatedAt,
-            revision: row.revision ?? 0,
-          }
-          if (row.createdAt !== undefined) {
-            record.createdAt = row.createdAt
-          }
-          store.put(record)
-        }
-        await new Promise<void>((resolve, reject) => {
-          tx.oncomplete = () => resolve()
-          tx.onabort = () => reject(tx.error)
-          tx.onerror = () => reject(tx.error)
-        })
-      } finally {
-        db.close()
-      }
-    },
-    { dbName: databaseName, entries: [...rows] },
   )
 }

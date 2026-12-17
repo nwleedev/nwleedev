@@ -142,4 +142,21 @@ describe("tokenizeMarkdown", () => {
     expect(reconstruct(lines)).toBe(source)
     expect(lines[0].tokens.some((token) => token.kind === "strong")).toBe(false)
   })
+
+  it("tokenizes unclosed 5,000-character asterisk and backtick inputs within 50ms without character loss", () => {
+    const inputs = [
+      "**".repeat(2500),
+      "`".repeat(5000),
+    ]
+
+    for (const source of inputs) {
+      const startedAt = performance.now()
+      const lines = tokenizeMarkdown(source)
+      const elapsedMs = performance.now() - startedAt
+
+      expect(elapsedMs).toBeLessThan(50)
+      expect(reconstruct(lines)).toBe(source)
+      expect(lines[0].tokens.some((token) => (token.kind === "strong") || (token.kind === "code"))).toBe(false)
+    }
+  })
 })

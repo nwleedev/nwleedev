@@ -5,10 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test"
-
-export type OpenContextFn = (
-  options?: BrowserContextOptions,
-) => Promise<BrowserContext>
+import type { OpenContext } from "./fixtures.ts"
 
 export type OpenEditorOptions = {
   viewport?: { width: number; height: number }
@@ -22,7 +19,7 @@ const desktopViewport = { width: 1440, height: 900 }
 const mobileViewport = { width: 390, height: 844 }
 
 export async function openNewEditor(
-  openContext: OpenContextFn,
+  openContext: OpenContext,
   options?: OpenEditorOptions,
 ): Promise<{ context: BrowserContext; page: Page }> {
   const mobile = Boolean(options?.mobile)
@@ -70,30 +67,6 @@ export async function waitForInputValue(
   timeout = 5000,
 ): Promise<void> {
   await expect(input).toHaveValue(expected, { timeout })
-}
-
-export async function expectInViewport(locator: Locator): Promise<void> {
-  await expect(locator).toBeVisible()
-  const viewport =
-    locator.page().viewportSize() ??
-    (await locator.evaluate((element) => {
-      const view = element.ownerDocument.defaultView
-      const visual = view?.visualViewport
-      const width = visual ? visual.width : (view?.innerWidth ?? 0)
-      const height = visual ? visual.height : (view?.innerHeight ?? 0)
-      return { width, height }
-    }))
-
-  const box = await locator.boundingBox()
-  expect(box).not.toBeNull()
-  if (!box) return
-
-  const right = box.x + box.width
-  const bottom = box.y + box.height
-  expect(box.x).toBeGreaterThanOrEqual(0)
-  expect(box.y).toBeGreaterThanOrEqual(0)
-  expect(right).toBeLessThanOrEqual(viewport.width)
-  expect(bottom).toBeLessThanOrEqual(viewport.height)
 }
 
 export async function fitCanvasView(

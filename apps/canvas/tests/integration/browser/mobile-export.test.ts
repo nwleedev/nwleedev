@@ -10,7 +10,7 @@ import {
   type CanvasBox,
 } from "../../support/playwright/canvas-probe.ts"
 import { readDownloadBytes } from "../../support/playwright/downloads.ts"
-import { test, type OpenContext } from "../../support/playwright/fixtures.ts"
+import { expect, test, type OpenContext } from "../../support/playwright/fixtures.ts"
 import { createSolidPngBuffer } from "../../support/playwright/image-assets.ts"
 import { paintedFrame } from "../../support/playwright/timing.ts"
 
@@ -992,9 +992,7 @@ test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버�
   await page.waitForFunction((probe) => probe.pending(), worker)
   const toast = canvasToast(page, saveStarted)
   await toast.waitFor()
-  const icon = toast.locator('svg[aria-hidden="true"]')
-  await icon.waitFor()
-  assert.equal(await icon.evaluate((element) => element.getAnimations().length), 0)
+  assert.equal(await toast.evaluate((element) => element.getAnimations({ subtree: true }).length), 0)
   const downloads: Download[] = []
   page.on("download", (download) => downloads.push(download))
   await tapVisible(page.getByRole("button", { name: "알림 닫기", exact: true }))
@@ -1019,14 +1017,17 @@ test("미리보기 디코딩 중 저장하면 첫 프레임에 시트와 오버�
   await openSheet(page)
   await expandSheet(sheet)
   const preview = sheet.getByRole("img", { name: "내보내기 미리보기", exact: true })
-  const previewRegion = sheet.getByRole("region", { name: "내보내기 미리보기 이동", exact: true })
   const priorSource = await preview.getAttribute("src")
   const svg = sheet.getByRole("radiogroup", { name: "파일 형식" }).getByText("SVG", { exact: true })
   await svg.tap()
-  await page.waitForFunction(({ region, priorSource }) => {
-    const image = region.querySelector("img")
-    return image?.complete && image.getAttribute("src") !== priorSource
-  }, { region: await previewRegion.elementHandle(), priorSource })
+  await expect
+    .poll(() =>
+      preview.evaluate((img, prior) => {
+        if (!(img instanceof HTMLImageElement)) return false
+        return img.complete && (img.getAttribute("src") !== prior)
+      }, priorSource),
+    )
+    .toBe(true)
   const source = await preview.getAttribute("src")
   await decoding.evaluate((probe) => probe.release())
   const decoded = await page.waitForFunction((probe) => probe.outcome(), decoding)
@@ -1180,10 +1181,7 @@ test("모바일에서 본문 스크롤과 미리보기 이동 및 확대가 분�
   const page = await openEditor(openContext, { width: 390, height: 540 })
   const { sheet } = await openSheet(page)
   const save = sheet.getByRole("button", { name: "이미지 저장" })
-  await page.waitForFunction(() => {
-    const button = [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === "이미지 저장")
-    return button instanceof HTMLButtonElement && !button.disabled
-  })
+  await expect(save).toBeEnabled()
   const size = await sheet.getByText(/^\d+ × \d+ px$/).textContent()
   assert.ok(size)
 
@@ -1647,10 +1645,14 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
     const previous = await preview.getAttribute("src")
     await formats.getByText(format, { exact: true }).tap()
     if (format !== "PNG") {
-      await page.waitForFunction((oldSource) => {
-        const image = document.querySelector<HTMLImageElement>('img[alt="내보내기 미리보기"]')
-        return image?.complete && image.src !== oldSource
-      }, previous)
+      await expect
+        .poll(() =>
+          preview.evaluate((img, oldSource) => {
+            if (!(img instanceof HTMLImageElement)) return false
+            return img.complete && (img.src !== oldSource)
+          }, previous),
+        )
+        .toBe(true)
     }
     const url = await preview.getAttribute("src")
     assert.ok(url)

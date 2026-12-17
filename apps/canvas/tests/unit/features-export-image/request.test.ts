@@ -18,8 +18,9 @@ import {
   exportStandaloneMemos,
   requestBounds,
   thumbnailRequest,
+  type Region,
 } from "@/features/export-image"
-import { exportBounds } from "@/shared/export"
+import { exportBounds, overlapsOutput } from "@/shared/export"
 
 const project = { id: "project", title: "합성 내보내기", updatedAt: 0, revision: 1 }
 const asset = {
@@ -223,4 +224,175 @@ test("thumbnailRequest는 독립 메모를 포함하고 합성 내보내기는 �
     width: memo.width,
     height: memo.height,
   })
+})
+
+test("exportGroups는 매칭 배치가 없거나 자산이 누락된 빈 그룹을 제외한다", () => {
+  const validPlacement: Placement = {
+    id: "p-valid",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 1,
+    groupId: "g-valid",
+    x: 10,
+    y: 20,
+    width: 100,
+    height: 80,
+    zIndex: 0,
+    quality: 100,
+  }
+  const missingAssetPlacement: Placement = {
+    id: "p-missing",
+    projectId: project.id,
+    assetId: "missing-asset",
+    registrationOrder: 2,
+    groupId: "g-missing-asset",
+    x: 200,
+    y: 20,
+    width: 100,
+    height: 80,
+    zIndex: 1,
+    quality: 100,
+  }
+  const groups: ImageGroup[] = [
+    { id: "g-empty", projectId: project.id, order: 1, zIndex: 0 },
+    { id: "g-missing-asset", projectId: project.id, order: 2, zIndex: 1 },
+    { id: "g-valid", projectId: project.id, order: 3, zIndex: 2 },
+  ]
+  const document: ProjectDocument = {
+    project,
+    assets: [asset],
+    placements: [validPlacement, missingAssetPlacement],
+    groups,
+    memos: [],
+    memoUpdates: [],
+  }
+
+  assert.deepEqual(exportImages(document).map((image) => image.id), ["p-valid"])
+  assert.deepEqual(exportGroups(document).map((group) => group.id), ["g-valid"])
+})
+
+test("thumbnailRequest는 숨겨진 독립 메모를 제외하고 보이는 독립 메모를 0px 여백으로 포함한다", () => {
+  const visibleMemo = createDetachedMemo("memo-visible", project.id, { x: 320, y: 180 }, 3)
+  const hiddenMemo = {
+    ...createDetachedMemo("memo-hidden", project.id, { x: 900, y: 700 }, 4),
+    hidden: true,
+  }
+  const placement: Placement = {
+    id: "p-mixed",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 1,
+    x: 20,
+    y: 40,
+    width: 100,
+    height: 80,
+    zIndex: 0,
+    quality: 100,
+  }
+  const mixedDocument: ProjectDocument = {
+    project,
+    assets: [asset],
+    placements: [placement],
+    groups: [],
+    memos: [hiddenMemo, visibleMemo],
+    memoUpdates: [
+      { memoId: visibleMemo.id, updateId: "u-visible", payload: memoPayload("보이는 메모") },
+      { memoId: hiddenMemo.id, updateId: "u-hidden", payload: memoPayload("숨긴 메모") },
+    ],
+  }
+
+  const standaloneMemos = exportStandaloneMemos(mixedDocument)
+  assert.deepEqual(standaloneMemos.map((memo) => memo.id), ["memo-visible"])
+
+  const images = exportImages(mixedDocument)
+  const thumbnail = thumbnailRequest(mixedDocument, style)
+  assert.ok(thumbnail)
+  assert.deepEqual(thumbnail.request.bounds, exportBounds([
+    images[0].rect,
+    images[0].badge.rect,
+    { x: 320, y: 180, width: visibleMemo.width, height: visibleMemo.height },
+  ], 0))
+
+  const hiddenOnlyDocument: ProjectDocument = {
+    project,
+    assets: [],
+    placements: [],
+    groups: [],
+    memos: [hiddenMemo],
+    memoUpdates: [{ memoId: hiddenMemo.id, updateId: "u-hidden-only", payload: memoPayload("숨긴 메모") }],
+  }
+  assert.equal(thumbnailRequest(hiddenOnlyDocument, style), undefined)
+})
+
+test("사용자 지정 region 경계 밖의 배치는 overlapsOutput 판정에서 제외된다", () => {
+  const insidePlacement: Placement = {
+    id: "p-inside",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 1,
+    x: 50,
+    y: 60,
+    width: 80,
+    height: 60,
+    zIndex: 0,
+    quality: 100,
+  }
+  const edgeTouchingPlacement: Placement = {
+    id: "p-edge",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 2,
+    x: 200,
+    y: 60,
+    width: 80,
+    height: 60,
+    zIndex: 1,
+    quality: 100,
+  }
+  const outsidePlacement: Placement = {
+    id: "p-outside",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 3,
+    x: 400,
+    y: 350,
+    width: 100,
+    height: 80,
+    zIndex: 2,
+    quality: 100,
+  }
+  const document: ProjectDocument = {
+    project,
+    assets: [asset],
+    placements: [insidePlacement, edgeTouchingPlacement, outsidePlacement],
+    groups: [],
+    memos: [],
+    memoUpdates: [],
+  }
+  const region: Region = {
+    kind: "rectangle",
+    points: [
+      { x: 20, y: 30 },
+      { x: 200, y: 180 },
+    ],
+  }
+
+  const images = exportImages(document)
+  const regionBounds = requestBounds(images, 32, region)
+  assert.ok(regionBounds)
+  assert.deepEqual(regionBounds, { x: 20, y: 30, width: 180, height: 150 })
+
+  const visibleIds = images
+    .filter((image) => overlapsOutput(regionBounds, image.rect))
+    .map((image) => image.id)
+  assert.deepEqual(visibleIds, ["p-inside"])
+
+  const degenerateRegions: readonly Region[] = [
+    { kind: "rectangle", points: [] },
+    { kind: "rectangle", points: [{ x: 10, y: 10 }, { x: 10, y: 80 }] },
+    { kind: "rectangle", points: [{ x: 10, y: 10 }, { x: 90, y: 10 }] },
+  ]
+  for (const degenerate of degenerateRegions) {
+    assert.equal(requestBounds(images, 32, degenerate), undefined)
+  }
 })

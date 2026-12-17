@@ -133,7 +133,7 @@ test("borderOutsetRect and borderOuterBounds expand outside anchor and effective
 
   assert.deepEqual(resolveBorderStyle(undefined), defaultBorderStyle)
   const custom = { enabled: false, width: 5, color: "#123456" }
-  assert.equal(resolveBorderStyle(custom), custom)
+  assert.deepEqual(resolveBorderStyle(custom), custom)
 })
 
 test("outsideBadgeRect places badge strictly above anchor with expected gap and width invariants", () => {

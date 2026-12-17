@@ -149,3 +149,18 @@ test("모바일에서 ZIP 알림의 터치를 취소하면 복귀하고 위아�
     await session.detach()
   }
 })
+
+test("모션 감소 환경과 연속 알림 요청에서도 단일 알림을 유지하고 즉시 닫힌다", async ({ openContext }) => {
+  const { page } = await openNewEditor(openContext, { reducedMotion: "reduce", acceptDownloads: true })
+  const toast = page.getByRole("status").filter({ hasText: downloadNotice })
+  const close = page.getByRole("button", { name: "알림 닫기", exact: true })
+
+  await saveArchiveZip(page)
+  await toast.waitFor({ state: "visible" })
+  await saveArchiveZip(page)
+  await toast.waitFor({ state: "visible" })
+  assert.equal(await toast.count(), 1)
+
+  await close.click()
+  await toast.waitFor({ state: "hidden", timeout: 500 })
+})

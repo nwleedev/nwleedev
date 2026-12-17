@@ -123,3 +123,27 @@ test("편집 주소를 다시 열 수 있고 ZIP v3에서 복원한 프로젝트
   await expect(memoDetail).toBeVisible()
   await expect(memoDetail.getByRole("textbox", { name: "메모", exact: true })).toHaveValue("독립 메모 내용")
 })
+
+test("프로젝트 생성, 편집과 파일 저장 전 과정에서 외부 호스트로 네트워크 요청을 보내지 않는다", async ({ page }) => {
+  const recordedUrls: string[] = []
+  page.on("request", (request) => {
+    const url = request.url()
+    if (url.startsWith("http:") || url.startsWith("https:")) {
+      recordedUrls.push(url)
+    }
+  })
+
+  await page.goto("/")
+  const allowedOrigin = new URL(page.url()).origin
+
+  await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
+  await expect(page).toHaveURL(/\/projects\/.+/)
+  await uploadImage(page)
+  await expect(page.getByRole("button", { name: "이미지 내보내기", exact: true })).toBeEnabled()
+  await exportPng(page)
+  await saveArchiveZip(page)
+
+  expect(recordedUrls.length).toBeGreaterThan(0)
+  const externalUrls = recordedUrls.filter((url) => new URL(url).origin !== allowedOrigin)
+  expect(externalUrls).toEqual([])
+})

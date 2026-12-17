@@ -37,7 +37,7 @@ export function rectCenter(box: CanvasBox): CanvasPoint {
   }
 }
 
-async function readCanvasBoundingBox(page: Page, timeout?: number): Promise<CanvasBox> {
+export async function readCanvasBoundingBox(page: Page, timeout?: number): Promise<CanvasBox> {
   const canvas = page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first()
   await canvas.waitFor(timeout === undefined ? { state: "visible" } : { state: "visible", timeout })
   const box = await canvas.boundingBox()
