@@ -70,8 +70,16 @@ async function imageBytes(page: Page, transparent = false) {
   return Buffer.from(data, "base64")
 }
 
+async function clearMobileSelectionIfVisible(page: Page) {
+  const clearButton = page.getByRole("button", { name: "선택 해제", exact: true })
+  if (await clearButton.isVisible()) {
+    await clearButton.tap()
+  }
+}
+
 async function upload(page: Page, transparent = false) {
   const image = await imageBytes(page, transparent)
+  await clearMobileSelectionIfVisible(page)
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).tap()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: image })
@@ -288,22 +296,25 @@ async function imageBounds(page: Page, minLeft?: number): Promise<CanvasBox> {
 
 async function fitImage(page: Page) {
   await imageBounds(page)
+  await clearMobileSelectionIfVisible(page)
   await page.getByRole("button", { name: "전체 보기", exact: true }).tap()
   await paintedFrame(page)
   return imageBounds(page)
 }
 
 async function addAndOpenMemo(page: Page) {
+  await clearMobileSelectionIfVisible(page)
   await page.getByRole("button", { name: "메모 추가", exact: true }).tap()
   const target = await page.getByRole("button", { name: "메모 편집", exact: true }).boundingBox()
   assert.ok(target)
-  await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2)
+  await page.touchscreen.tap(target.x + (target.width / 2), target.y + (target.height / 2))
   const memo = page.getByRole("textbox", { name: "메모", exact: true })
   await memo.and(page.locator(":focus")).waitFor()
   return memo
 }
 
 async function reopenMemo(page: Page) {
+  await clearMobileSelectionIfVisible(page)
   await page.getByRole("button", { name: "전체 보기", exact: true }).tap()
   await paintedFrame(page)
   const center = await findCanvasColorCenter(page, [255, 255, 255], { tolerance: 0 })
@@ -1556,12 +1567,12 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   await page.touchscreen.tap(center.x, center.y)
   const detailTrigger = page.getByRole("button", { name: "상세", exact: true })
   await detailTrigger.waitFor({ state: "visible" })
-  const hand = page.getByLabel("화면 이동", { exact: true })
-  await hand.tap()
   const surface = await page.getByRole("region", { name: "캔버스", exact: true }).boundingBox()
   assert.ok(surface)
-  const x = surface.x + surface.width / 2
-  const y = surface.y + surface.height / 2
+  const aboveImageY = bounds.y - 80
+  const belowImageY = (bounds.y + bounds.height) + 60
+  const x = surface.x + 24
+  const y = aboveImageY >= (surface.y + 100) ? aboveImageY : belowImageY
   const session = await page.context().newCDPSession(page)
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
@@ -1573,6 +1584,7 @@ test("모바일 시트를 닫아도 캔버스 선택과 터치로 옮긴 시점�
   }
   const moved = await imageBounds(page, bounds.x + 20)
   assert.ok(moved.x > bounds.x + 20)
+  await paintedFrame(page)
   const before = await imageBounds(page)
   const { sheet } = await openSheet(page)
   await tapVisible(sheet.getByRole("button", { name: "이미지 내보내기 닫기" }))
@@ -1634,6 +1646,7 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
   await panel.getByRole("button", { name: "상세 닫기", exact: true }).tap()
   await panel.waitFor({ state: "hidden" })
 
+  await clearMobileSelectionIfVisible(page)
   await page.getByRole("button", { name: "메모 추가", exact: true }).tap()
 
   for (const format of ["PNG", "SVG", "JPG"] as const) {

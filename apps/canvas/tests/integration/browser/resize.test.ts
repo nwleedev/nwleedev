@@ -65,8 +65,20 @@ async function renderedBounds(page: Page, targetColor: RgbColor = color) {
 
 async function fittedObject(page: Page, targetColor: RgbColor = color) {
   await findCanvasColorBounds(page, targetColor, { tolerance: 0 })
-  await fitCanvasView(page)
-  return renderedBounds(page, targetColor)
+  const clearButton = page.getByRole("button", { name: "선택 해제", exact: true })
+  const wasSelected = await clearButton.isVisible()
+  if (wasSelected) {
+    await clearButton.tap()
+  }
+  await fitCanvasView(page, wasSelected)
+  const bounds = await renderedBounds(page, targetColor)
+  if (wasSelected) {
+    const centerX = (bounds.left + bounds.right) / 2
+    const centerY = (bounds.top + bounds.bottom) / 2
+    await page.touchscreen.tap(centerX, centerY)
+    return renderedBounds(page, targetColor)
+  }
+  return bounds
 }
 
 async function readAccentColor(page: Page): Promise<RgbColor> {
@@ -1134,14 +1146,15 @@ test("모바일에서 터치 다중 선택으로 그룹을 만들고 조절점�
 
   await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
   await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  const clearSelection = page.getByRole("button", { name: "선택 해제", exact: true })
+  if (await clearSelection.isVisible()) {
+    await clearSelection.tap()
+  }
   await fitCanvasView(page, true)
   await paintedFrame(page)
 
   const firstBox = await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
   const secondBox = await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
-  const emptyX = Math.max(24, Math.min(firstBox.x, secondBox.x) - 24)
-  const emptyY = Math.max(100, Math.min(firstBox.y, secondBox.y) - 80)
-  await page.touchscreen.tap(emptyX, emptyY)
   await waitForSelection(page, false)
 
   const firstTouchPoint = { x: firstBox.x + 12, y: firstBox.y + 12 }
@@ -1170,13 +1183,18 @@ test("모바일에서 터치 다중 선택으로 그룹을 만들고 조절점�
 
   const ungroupButton = page.getByRole("button", { name: "그룹 해제", exact: true })
   await ungroupButton.waitFor({ state: "visible" })
-  await page.getByRole("button", { name: "상세", exact: true }).tap()
-  const groupSheet = page.getByRole("dialog", { name: "그룹 상세", exact: true })
-  await groupSheet.waitFor({ state: "visible" })
-  await groupSheet.getByRole("button", { name: "수평 배치", exact: true }).tap()
-  await groupSheet.getByRole("button", { name: "상세 닫기", exact: true }).tap()
-  await groupSheet.waitFor({ state: "hidden" })
+  const horizontalArrange = page.getByRole("button", { name: "수평 배치", exact: true })
+  await horizontalArrange.waitFor({ state: "visible" })
+  await horizontalArrange.tap()
+  await paintedFrame(page)
+
+  await clearSelection.tap()
   await fitCanvasView(page, true)
+  await paintedFrame(page)
+  const arrangedFirst = await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  const arrangedCenter = rectCenter(arrangedFirst)
+  await page.touchscreen.tap(arrangedCenter.x, arrangedCenter.y)
+  await ungroupButton.waitFor({ state: "visible" })
   await paintedFrame(page)
 
   const firstBefore = await renderedBounds(page, firstColor)

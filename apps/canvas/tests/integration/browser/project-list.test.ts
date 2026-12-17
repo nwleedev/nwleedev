@@ -1874,6 +1874,9 @@ async function observeFirstFrameFileMenu(page: Page) {
     type MenuSample = {
       popoverOpacity: string
       popoverPointerEvents: string
+      popoverBackgroundColor: string
+      popoverColor: string
+      popoverBorderTopWidth: string
       menuVisible: boolean
     }
     const state: { immediate: MenuSample | null; firstFrame: MenuSample | null } = {
@@ -1888,6 +1891,9 @@ async function observeFirstFrameFileMenu(page: Page) {
       return {
         popoverOpacity: popoverStyle.opacity,
         popoverPointerEvents: popoverStyle.pointerEvents,
+        popoverBackgroundColor: popoverStyle.backgroundColor,
+        popoverColor: popoverStyle.color,
+        popoverBorderTopWidth: popoverStyle.borderTopWidth,
         menuVisible: menu.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
       }
     }
@@ -1935,6 +1941,9 @@ test("모바일에서 파일 메뉴를 열면 첫 프레임부터 숨겨지지 �
         assert.notEqual(result.immediate.popoverPointerEvents, "none")
         assert.equal(result.firstFrame.popoverOpacity, "1")
         assert.notEqual(result.firstFrame.popoverPointerEvents, "none")
+        assert.equal(result.firstFrame.popoverBackgroundColor, "rgb(255, 252, 248)")
+        assert.equal(result.firstFrame.popoverColor, "rgb(22, 20, 22)")
+        assert.equal(result.firstFrame.popoverBorderTopWidth, "1px")
         assert.equal(result.firstFrame.menuVisible, true)
       } finally {
         await observation.evaluate((handle) => handle.disconnect())
@@ -1943,6 +1952,8 @@ test("모바일에서 파일 메뉴를 열면 첫 프레임부터 숨겨지지 �
 
       const menuItem = page.getByRole("menuitem", { name: "편집용 ZIP 저장", exact: true })
       assert.equal(await menuItem.isVisible(), true)
+      assert.equal(await page.getByRole("tooltip").count(), 0)
+
       await page.keyboard.press("Escape")
       await menuItem.waitFor({ state: "detached" })
       await paintedFrame(page, 1)

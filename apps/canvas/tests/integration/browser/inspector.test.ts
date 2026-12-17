@@ -18,7 +18,7 @@ import {
   type CanvasBox,
 } from "../../support/playwright/canvas-probe.ts"
 import { fillHexColor, fitCanvasView, waitForInputValue } from "../../support/playwright/controls.ts"
-import { isZipHeader, saveArchiveZip } from "../../support/playwright/downloads.ts"
+import { isZipHeader, readZipManifest, saveArchiveZip } from "../../support/playwright/downloads.ts"
 import { expect, test, type OpenContext } from "../../support/playwright/fixtures.ts"
 import { createSolidPngBuffer, uploadImagesViaChooser, type RgbColor } from "../../support/playwright/image-assets.ts"
 import { paintedFrame, waitForStableBox } from "../../support/playwright/timing.ts"
@@ -115,8 +115,16 @@ async function findFirstColorPoint(page: Page, color: Color, tolerance = 0) {
   }
 }
 
+async function clearMobileSelectionIfVisible(page: Page) {
+  const clearButton = page.getByRole("button", { name: "선택 해제", exact: true })
+  if (await clearButton.isVisible()) {
+    await clearButton.tap()
+  }
+}
+
 async function fitImage(page: Page, color: Color, tolerance = 0) {
   await imageBounds(page, color, tolerance)
+  await clearMobileSelectionIfVisible(page)
   await fitCanvasView(page)
   await paintedFrame(page)
   return imageBounds(page, color, tolerance)
@@ -239,6 +247,9 @@ async function waitForMemoSave(page: Page) {
 }
 
 async function addAndOpenCanvasMemo(tab: Page, mobile = false) {
+  if (mobile) {
+    await clearMobileSelectionIfVisible(tab)
+  }
   const addMemo = tab.getByRole("button", { name: "메모 추가", exact: true })
   if (mobile) {
     await addMemo.tap()
@@ -259,6 +270,9 @@ async function addAndOpenCanvasMemo(tab: Page, mobile = false) {
 }
 
 async function openExistingCanvasMemo(tab: Page, mobile = false, memoColor: Color = [255, 255, 255]) {
+  if (mobile) {
+    await clearMobileSelectionIfVisible(tab)
+  }
   await fitCanvasView(tab)
   await paintedFrame(tab)
   const bounds = await imageBounds(tab, memoColor)
@@ -340,6 +354,9 @@ for (const layout of [
     await imageBounds(page, color)
     await empty.waitFor({ state: "hidden" })
     await add.waitFor({ state: "hidden" })
+    if (layout.hasTouch) {
+      await clearMobileSelectionIfVisible(page)
+    }
     assert.equal(await toolbarAdd.isVisible(), true)
     assert.equal(await exportImage.isEnabled(), true)
     if (layout.hasTouch) await exportImage.tap()
@@ -950,10 +967,10 @@ test("모바일 상세 시트의 두 높이에서 상단 조작을 숨기고 닫
   const { context, page } = await openEditor(openContext, { width: 390, height: 844 }, true)
   const color: Color = [145, 65, 185]
   await upload(page, [{ name: "mobile.png", color }])
-  const bounds = await fitImage(page, color)
-  const boundsCenter = rectCenter(bounds)
+  const fittedBounds = await fitImage(page, color)
+  const boundsCenter = rectCenter(fittedBounds)
   await page.touchscreen.tap(boundsCenter.x, boundsCenter.y)
-  await page.getByLabel("화면 이동", { exact: true }).click()
+  const bounds = await imageBounds(page, color)
 
   const trigger = page.getByRole("button", { name: "상세", exact: true })
   const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
@@ -1057,9 +1074,10 @@ test("모바일 상세 시트의 두 높이에서 상단 조작을 숨기고 닫
   for (let gesture = 0; gesture < 10; gesture++) await panWithTouch(context, page, canvasX, canvasY)
   await paintedFrame(page)
   assert.equal(await hasCanvasColor(page, color, { tolerance: 0, minAlpha: 1 }), false)
+  await clearMobileSelectionIfVisible(page)
   await fit.tap()
   const refitBounds = await imageBounds(page, color)
-  assert.deepEqual(refitBounds, bounds)
+  assert.deepEqual(refitBounds, fittedBounds)
 
   await page.getByLabel("선택", { exact: true }).click()
   const memo = await addAndOpenCanvasMemo(page, true)
@@ -1080,12 +1098,13 @@ for (const { input, outside } of [
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const color: Color = [145, 65, 185]
     await upload(page, [{ name: "mobile.png", color }])
-    const bounds = await fitImage(page, color)
-    const image = rectCenter(bounds)
+    const fittedBounds = await fitImage(page, color)
+    const image = rectCenter(fittedBounds)
     await page.touchscreen.tap(image.x, image.y)
+    const bounds = await imageBounds(page, color)
 
     const trigger = page.getByRole("button", { name: "상세", exact: true })
-    const fit = page.getByRole("button", { name: "전체 보기", exact: true })
+    const clearSelection = page.getByRole("button", { name: "선택 해제", exact: true })
     const files = page.getByRole("button", { name: "파일 메뉴", exact: true })
     const filesPoint = await stableTouchPoint(files)
     const filesButton = await files.elementHandle()
@@ -1098,7 +1117,7 @@ for (const { input, outside } of [
     const sheet = await panel.elementHandle()
     assert.ok(sheet)
     await sheet.waitForElementState("stable")
-    assert.equal(await fit.isVisible(), false)
+    assert.equal(await clearSelection.isVisible(), false)
 
     const observation = await page.evaluateHandle(({ sheet, files, point }) => {
       const blocker = document.elementFromPoint(point.x, point.y)
@@ -1129,7 +1148,7 @@ for (const { input, outside } of [
     await observation.dispose()
 
     await trigger.and(page.locator(":focus")).waitFor()
-    await fit.waitFor()
+    await clearSelection.waitFor()
     assert.equal(await page.getByRole("menu", { name: "파일 메뉴", exact: true }).count(), 0)
     assert.deepEqual(await imageBounds(page, color), bounds)
   })
@@ -1392,8 +1411,10 @@ test("모바일 이미지 상세에서 화면 키보드가 치수를 가리지 �
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
   const height = panel.getByRole("spinbutton", { name: "이미지 높이 (px)", exact: true })
   const keepRatio = panel.getByRole("checkbox", { name: "비율 유지", exact: true })
+  const close = panel.getByRole("button", { name: "상세 닫기", exact: true })
   const focus = page.locator(":focus")
   await heading.waitFor({ timeout: 2000 })
+  await stableTouchPoint(close)
   if (await keepRatio.isChecked()) await keepRatio.tap()
   await width.tap()
   await width.and(focus).waitFor()
@@ -1687,6 +1708,9 @@ async function twoImagesWithDetachedMemo(page: Page, mobile = false) {
   await memo.fill("독립 메모 내용")
   await memo.press("Escape")
   await waitForMemoSave(page)
+  if (mobile) {
+    await clearMobileSelectionIfVisible(page)
+  }
   await upload(page, [second])
   await imageBounds(page, second.color)
   const saved = await savedObjects(page)
@@ -2332,4 +2356,192 @@ test("모바일 에디터에서 아이콘 버튼을 탭해도 호버 툴팁이 �
   await addMemoButton.tap()
   await page.waitForTimeout(tooltipNoShowWaitMs)
   assert.equal(await tooltips.count(), 0)
+})
+
+const narrowMobileDockViewport = { width: 320, height: 568 }
+const minMobileTouchTarget = 44
+
+async function expectMobileDockFit(
+  page: Page,
+  viewportWidth: number,
+  controls: readonly Locator[],
+) {
+  const dock = page.getByRole("toolbar", { name: "캔버스 도구 모음", exact: true })
+  await dock.waitFor({ state: "visible" })
+  const dockBox = await waitForStableBox(dock)
+  const dockRight = dockBox.x + dockBox.width
+  assert.ok(dockBox.x >= 0)
+  assert.ok(dockRight <= viewportWidth)
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  assert.ok(overflow.scrollWidth <= overflow.clientWidth)
+
+  for (const control of controls) {
+    await control.waitFor({ state: "visible" })
+    const box = await control.boundingBox()
+    assert.ok(box)
+    const controlRight = box.x + box.width
+    assert.ok(box.width >= minMobileTouchTarget)
+    assert.ok(box.height >= minMobileTouchTarget)
+    assert.ok(box.x >= (dockBox.x - 1))
+    assert.ok(controlRight <= (dockRight + 1))
+  }
+}
+
+test("모바일 320px 화면에서 6개 맥락별 하단 도크가 전환되며 44px 터치 규격과 가로 폭을 준수한다", async ({ openContext }) => {
+  const { context, page } = await openEditor(openContext, narrowMobileDockViewport, true)
+  const dock = page.getByRole("toolbar", { name: "캔버스 도구 모음", exact: true })
+  const dockWidth = narrowMobileDockViewport.width
+
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "이미지 추가", exact: true }),
+    dock.getByRole("button", { name: "메모 추가", exact: true }),
+    dock.getByLabel("선택", { exact: true }),
+    dock.getByLabel("화면 이동", { exact: true }),
+    dock.getByRole("button", { name: "전체 보기", exact: true }),
+  ])
+
+  const firstColor: Color = [220, 30, 40]
+  const secondColor: Color = [35, 110, 215]
+  await upload(
+    page,
+    [
+      { name: "dock-first.png", color: firstColor },
+      { name: "dock-second.png", color: secondColor },
+    ],
+    { width: 96, height: 72 },
+  )
+  await imageBounds(page, firstColor)
+  await imageBounds(page, secondColor)
+
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "자르기", exact: true }),
+    dock.getByRole("button", { name: "상세", exact: true }),
+    dock.getByRole("button", { name: "복사", exact: true }),
+    dock.getByRole("button", { name: "삭제", exact: true }),
+    dock.getByRole("button", { name: "선택 해제", exact: true }),
+  ])
+
+  await dock.getByRole("button", { name: "자르기", exact: true }).tap()
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "원본 크기로 되돌리기", exact: true }),
+    dock.getByRole("button", { name: "자르기 취소", exact: true }),
+    dock.getByRole("button", { name: "자르기 완료", exact: true }),
+  ])
+
+  await dock.getByRole("button", { name: "자르기 완료", exact: true }).tap()
+  await dock.getByRole("button", { name: "자르기", exact: true }).waitFor({ state: "visible" })
+
+  await dock.getByRole("button", { name: "선택 해제", exact: true }).tap()
+  const addMemoButton = dock.getByRole("button", { name: "메모 추가", exact: true })
+  await addMemoButton.waitFor({ state: "visible" })
+  await addMemoButton.tap()
+
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "메모 배경색", exact: true }),
+    dock.getByRole("button", { name: "상세", exact: true }),
+    dock.getByRole("button", { name: "복사", exact: true }),
+    dock.getByRole("button", { name: "삭제", exact: true }),
+    dock.getByRole("button", { name: "선택 해제", exact: true }),
+  ])
+
+  await dock.getByRole("button", { name: "삭제", exact: true }).tap()
+  await expect.poll(async () => (await savedObjects(page)).memos.length, { timeout: 5000 }).toBe(0)
+  await dock.getByRole("button", { name: "전체 보기", exact: true }).waitFor({ state: "visible" })
+
+  await fitCanvasView(page, true)
+  await paintedFrame(page)
+  const firstBounds = await imageBounds(page, firstColor)
+  const secondBounds = await imageBounds(page, secondColor)
+  const exitMultiSelect = dock.getByRole("button", { name: "다중 선택 종료", exact: true })
+
+  const longPressSession = await context.newCDPSession(page)
+  try {
+    await longPressSession.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ id: 1, x: Math.round(firstBounds.x + 12), y: Math.round(firstBounds.y + 12) }],
+    })
+    await exitMultiSelect.waitFor({ state: "visible" })
+    await longPressSession.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+  } finally {
+    await longPressSession.detach()
+  }
+
+  const secondCenter = rectCenter(secondBounds)
+  await page.touchscreen.tap(secondCenter.x, secondCenter.y)
+  const selectionCount = dock.getByLabel("선택 개수", { exact: true })
+  await expect(selectionCount).toHaveText("2")
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "그룹 만들기", exact: true }),
+    dock.getByRole("button", { name: "복사", exact: true }),
+    dock.getByRole("button", { name: "삭제", exact: true }),
+    exitMultiSelect,
+  ])
+
+  await dock.getByRole("button", { name: "그룹 만들기", exact: true }).tap()
+  await expectMobileDockFit(page, dockWidth, [
+    dock.getByRole("button", { name: "수평 배치", exact: true }),
+    dock.getByRole("button", { name: "수직 배치", exact: true }),
+    dock.getByRole("button", { name: "상세", exact: true }),
+    dock.getByRole("button", { name: "그룹 해제", exact: true }),
+    dock.getByRole("button", { name: "복사", exact: true }),
+    dock.getByRole("button", { name: "선택 해제", exact: true }),
+  ])
+})
+
+test("모바일 이미지 도크에서 원탭 복사 후 플로팅 붙여넣기 도구로 라벨을 보존해 붙여넣고 비울 수 있다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, mobileTooltipViewport, true)
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "mobile-copy.png", color }])
+  await imageBounds(page, color)
+
+  const dock = page.getByRole("toolbar", { name: "캔버스 도구 모음", exact: true })
+  await dock.getByRole("button", { name: "상세", exact: true }).tap()
+  const panel = detailPanel(page, true)
+  await panel.waitFor({ state: "visible" })
+  const closeButton = panel.getByRole("button", { name: "상세 닫기", exact: true })
+  await stableTouchPoint(closeButton)
+  const labelInput = panel.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  const savedLabel = "모바일 복사 라벨"
+  await labelInput.fill(savedLabel)
+  await labelInput.press("Enter")
+  await waitForInputValue(labelInput, savedLabel)
+  await closeButton.tap()
+  await panel.waitFor({ state: "hidden" })
+
+  await dock.getByRole("button", { name: "복사", exact: true }).tap()
+  const pasteBar = page.getByRole("group", { name: "붙여넣기 도구", exact: true })
+  await pasteBar.waitFor({ state: "visible" })
+  const pasteButton = pasteBar.getByRole("button", { name: /붙여넣기/ })
+  const clearClipboardButton = pasteBar.getByRole("button", { name: "복사 항목 비우기", exact: true })
+  await pasteButton.waitFor({ state: "visible" })
+  await clearClipboardButton.waitFor({ state: "visible" })
+  await expect(pasteButton).toContainText("1")
+
+  const copyButton = dock.getByRole("button", { name: "복사", exact: true })
+  const [pasteBarBox, copyButtonBox] = await Promise.all([
+    waitForStableBox(pasteBar),
+    waitForStableBox(copyButton),
+  ])
+  assert.ok((pasteBarBox.y + pasteBarBox.height) <= copyButtonBox.y)
+
+  await page.waitForTimeout(tooltipNoShowWaitMs)
+  assert.equal(await page.getByRole("tooltip").count(), 0)
+
+  await pasteButton.tap()
+  await expect.poll(async () => (await savedObjects(page)).placements.length, { timeout: 5000 }).toBe(2)
+
+  const archive = await saveArchiveZip(page, { compact: true })
+  const manifest = await readZipManifest<{ placements: { label?: string }[] }>(archive.bytes)
+  assert.equal(manifest.placements.length, 2)
+  assert.deepEqual(manifest.placements.map((item) => item.label), [savedLabel, savedLabel])
+
+  await clearClipboardButton.tap()
+  await pasteBar.waitFor({ state: "hidden" })
 })

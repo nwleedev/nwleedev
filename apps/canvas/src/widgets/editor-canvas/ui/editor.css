@@ -17,6 +17,7 @@
   --editor-inspector-edge: 1.125rem;
   --editor-inspector-width: min(20.75rem, 45vw);
   --editor-inspector-clearance: calc(var(--editor-inspector-width) + 2 * var(--editor-inspector-edge));
+  --editor-toast-extra-offset: 0px;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 100dvh;
@@ -781,6 +782,226 @@
 
 :is(.editor-header, .editor-dock)[data-export-open="true"] {
   opacity: 0;
+  pointer-events: none;
+}
+
+.editor-dock[data-mobile-dock] {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+}
+
+.editor-dock > .editor-mobile-dock-stack {
+  pointer-events: none;
+}
+
+.editor-mobile-dock-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: min(100%, calc(100vw - 2 * var(--editor-edge)));
+}
+
+.editor-mobile-dock-stack > * {
+  pointer-events: auto;
+}
+
+.editor-mobile-dock-stack > .editor-tools {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  gap: var(--space-1);
+  border-radius: var(--radius-surface, 10px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.editor-mobile-dock-stack > .editor-tools .editor-mode {
+  gap: var(--space-1);
+}
+
+.editor-mobile-dock-stack > .editor-tools > div:not(.editor-mode):not(.editor-upload-status) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.editor-mobile-dock-stack > .editor-tools svg {
+  inline-size: 1.1875rem;
+  block-size: 1.1875rem;
+}
+
+.editor-mobile-paste-bar,
+.editor-mobile-context-bar {
+  --focus: var(--editor-chrome-focus);
+  --work-surface: var(--editor-chrome-hover);
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  max-inline-size: 100%;
+  border: 1px solid var(--editor-chrome-border);
+  border-radius: var(--radius-surface, 10px);
+  background: var(--editor-chrome);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--editor-chrome-ink);
+  box-shadow: var(--editor-floating-shadow);
+}
+
+.editor-mobile-context-bar .editor-mode {
+  gap: var(--space-1);
+}
+
+.editor-mobile-context-bar > div:not(.editor-mode):not(.editor-upload-status) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.editor-mobile-context-bar .editor-image-upload span {
+  display: none;
+}
+
+.editor-mobile-context-bar button:where(:not(.editor-upload-retry)),
+.editor-mobile-paste-clear {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-touch, 44px);
+  block-size: var(--control-touch, 44px);
+  min-inline-size: var(--control-touch, 44px);
+  min-block-size: var(--control-touch, 44px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: inherit;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.editor-mobile-paste-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  min-inline-size: 56px;
+  block-size: var(--control-touch, 44px);
+  padding-inline: 12px;
+  border: 0;
+  border-radius: var(--radius-control, 6px);
+  background: var(--accent);
+  color: var(--on-accent-ink, #161416);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease;
+}
+
+.editor-mobile-paste-count {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.editor-mobile-context-bar button:where(:not(.editor-upload-retry)) svg,
+.editor-mobile-paste-bar svg {
+  inline-size: 1.1875rem;
+  block-size: 1.1875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editor-mobile-context-bar button:where(:not(.editor-upload-retry):not([data-selected]):not([aria-pressed="true"])):is(:hover, :active, [data-hovered], [data-pressed]):not(:disabled):not([data-disabled]),
+.editor-mobile-paste-clear:is(:hover, :active, [data-hovered], [data-pressed]):not(:disabled):not([data-disabled]) {
+  background: var(--work-surface);
+}
+
+.editor-mobile-context-bar button:where(:not(.editor-upload-retry))[data-focus-visible],
+.editor-mobile-paste-trigger[data-focus-visible],
+.editor-mobile-paste-clear[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.editor-mobile-context-bar button:where(:not(.editor-upload-retry)):is(:disabled, [data-disabled]),
+.editor-mobile-paste-bar button:is(:disabled, [data-disabled]) {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.editor-mobile-context-bar .editor-mobile-primary,
+.editor-mobile-context-bar button:is([data-selected], [aria-pressed="true"]) {
+  background: var(--accent);
+  color: var(--on-accent-ink, #161416);
+}
+
+.editor-mobile-context-bar :is(.editor-mobile-primary, button[data-selected], button[aria-pressed="true"]):is(:hover, :active, [data-hovered], [data-pressed]):not(:disabled):not([data-disabled]),
+.editor-mobile-paste-trigger:is(:hover, :active, [data-hovered], [data-pressed]):not(:disabled):not([data-disabled]) {
+  background: var(--accent-hover);
+}
+
+.editor-mobile-context-bar .editor-mobile-danger {
+  color: var(--detail-error, #f48c9a);
+}
+
+.editor-mobile-context-bar .editor-mobile-danger:is(:hover, :active, [data-hovered], [data-pressed]):not(:disabled):not([data-disabled]) {
+  background: rgb(238 81 101 / 18%);
+}
+
+.editor-mobile-multi-count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 36px;
+  block-size: 36px;
+  padding-inline: 8px;
+  margin-inline: 4px 2px;
+  border-radius: var(--radius-control, 6px);
+  background: rgb(244 242 238 / 12%);
+  color: var(--editor-chrome-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-mobile-swatch-dot {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(244 242 238 / 72%);
+}
+
+.editor-page:is([data-paste-ready="true"], :has(.editor-mobile-paste-bar)):not(:has(.editor-dock:is([data-sheet-open="true"], [data-export-open="true"], [data-mobile-dock="crop"]))) {
+  --editor-toast-extra-offset: 60px;
+}
+
+.editor-page .shared-toast-viewport[data-placement="canvas"][data-mobile="true"] .shared-toast-card {
+  inset-block-end: calc(
+    var(--editor-dock-inset, max(13px, env(safe-area-inset-bottom)))
+    + var(--editor-dock-block-size, var(--control-touch))
+    + 18px
+    + var(--editor-toast-extra-offset, 0px)
+  );
+}
+
+@media (max-height: 32rem) and (min-width: 480px) {
+  .editor-mobile-dock-stack {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .editor-page:is([data-paste-ready="true"], :has(.editor-mobile-paste-bar)):not(:has(.editor-dock:is([data-sheet-open="true"], [data-export-open="true"], [data-mobile-dock="crop"]))) {
+    --editor-toast-extra-offset: 0px;
+  }
 }
 
 @media (max-width: 1050px) {
@@ -815,7 +1036,7 @@
     --editor-title-size: 0.875rem;
     --inspector-grip-width: min(4.75rem, 30vw);
     --editor-file-actions-gap: 2px;
-    --editor-file-actions-width: calc(2 * var(--control-touch) + var(--editor-file-actions-gap));
+    --editor-file-actions-width: calc(2 * var(--control-touch) + var(--editor-file-actions-gap) + 4px);
     container: mobile-editor / inline-size;
     block-size: 100dvh;
   }
@@ -831,13 +1052,13 @@
 
   .editor-header > .editor-header-tools {
     max-inline-size: 100%;
-    padding: 0;
+    padding: 2px;
   }
 
   .editor-header .editor-file-actions {
     position: relative;
     gap: var(--editor-file-actions-gap);
-    padding: 0;
+    padding: 2px;
   }
 
   .editor-header:is([data-inspector-open="true"], [data-export-open="true"]) > :is(.editor-header-tools, .editor-file-actions) {
@@ -872,10 +1093,16 @@
   .editor-header-tools > a,
   .editor-file-actions button {
     inline-size: var(--control-touch);
+    block-size: var(--control-touch);
+  }
+
+  .editor-header-tools > a {
+    position: relative;
+    z-index: 1;
   }
 
   .editor-header-tools > a .editor-back-icon {
-    transform: none;
+    transform: translateX(3px);
   }
 
   .editor-back-icon,
@@ -918,16 +1145,36 @@
   }
 
   .editor-dock {
+    inset-inline-start: max(var(--editor-edge), env(safe-area-inset-left));
+    inset-inline-end: max(var(--editor-edge), env(safe-area-inset-right));
+    inset-block-end: var(--editor-dock-inset);
     display: flex;
     justify-content: center;
+    padding: 0;
+    gap: 0;
   }
 
   .editor-tools {
-    gap: 0.3125rem;
+    gap: var(--space-1);
+    border-radius: var(--radius-surface, 10px);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
 
+  .editor-dock[data-mobile-dock] .editor-mode {
+    gap: var(--space-1);
+  }
+
+  .editor-dock:is([data-sheet-open="true"], [data-export-open="true"]),
   .editor-header[data-inspector-open="true"] + .editor-workspace .editor-dock {
-    display: none;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .editor-dock:is([data-sheet-open="true"], [data-export-open="true"]) *,
+  .editor-header[data-inspector-open="true"] + .editor-workspace .editor-dock * {
+    pointer-events: none;
   }
 
   .editor-tools .editor-image-upload {
@@ -1150,14 +1397,20 @@
 
 @media (prefers-reduced-motion: reduce) {
   .editor-inspector-action,
-  .editor-inspector-close {
+  .editor-inspector-close,
+  .editor-mobile-context-bar button,
+  .editor-mobile-paste-clear,
+  .editor-mobile-paste-trigger {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
   .editor-inspector-action[data-focus-visible],
-  .editor-inspector-close[data-focus-visible] {
+  .editor-inspector-close[data-focus-visible],
+  .editor-mobile-context-bar button[data-focus-visible],
+  .editor-mobile-paste-clear[data-focus-visible],
+  .editor-mobile-paste-trigger[data-focus-visible] {
     outline-color: Highlight;
   }
 }
@@ -1245,6 +1498,10 @@
     min-block-size: var(--control-touch);
     padding: 0 var(--inspector-padding);
     border: 0;
+  }
+
+  .editor-inspector-heading .editor-inspector-actions {
+    margin-inline-end: calc(-1 * min(var(--inspector-padding), 0.75rem));
   }
 
   .editor-inspector-action,

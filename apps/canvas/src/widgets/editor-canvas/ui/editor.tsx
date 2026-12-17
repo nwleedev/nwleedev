@@ -16,6 +16,7 @@ import {
   createDetachedMemo,
   createMemoText,
   defaultBorderStyle,
+  defaultMemoBackgroundColor,
   groupContentBounds,
   instantiateClipboardPaste,
   nextGroupOrder,
@@ -69,7 +70,11 @@ import {
   GroupActionTool,
   HideModeTooltipsContext,
   MemoCreateTool,
-  MobileMultiSelectExit,
+  MobileCropDock,
+  MobileGroupDock,
+  MobileImageDock,
+  MobileMemoDock,
+  MobileMultiDock,
   MobilePasteTool,
 } from "./canvas-tools"
 import { CompactTools } from "./compact-tools"
@@ -88,6 +93,25 @@ type SessionClipboard = {
   snapshot: ClipboardSnapshot
   memoBodies: ReadonlyMap<string, string>
   pasteCount: number
+}
+
+type MobileDockMode = "default" | "image" | "group" | "memo" | "multi" | "crop"
+
+function resolveMobileDockMode(
+  hasPlacement: boolean,
+  hasGroup: boolean,
+  hasMemo: boolean,
+  resizeMode: PlacementResizeMode,
+  selection: SelectionState,
+): MobileDockMode {
+  const isCropFocus = (hasPlacement && (resizeMode === "crop")) && (!selection.touchMultiSelect)
+  if (isCropFocus) return "crop"
+  const isMultiSelect = selection.touchMultiSelect || (selection.ids.size >= 2)
+  if (isMultiSelect) return "multi"
+  if (hasPlacement) return "image"
+  if (hasGroup) return "group"
+  if (hasMemo) return "memo"
+  return "default"
 }
 
 type ImageExportTriggerProps = {
@@ -160,6 +184,7 @@ export function Editor({ document }: EditorProps) {
   const deletionInProgressRef = useRef<string | undefined>(undefined)
   const pendingDeletionFocusRef = useRef(false)
   const [hasClipboard, setHasClipboard] = useState(false)
+  const [clipboardCount, setClipboardCount] = useState(0)
   const [headerNotices, setHeaderNotices] = useState<HTMLDivElement | null>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
@@ -228,6 +253,25 @@ export function Editor({ document }: EditorProps) {
   const inspectorVisible = inspectorOpen && (!output.active)
   const mobileInspectorOpen = mobile && (inspectorVisible || mobileInspectorPresent)
   const uploadNoticeHost = (mobile && (mobileInspectorOpen || short)) ? headerNotices : null
+  const hasOriginalTarget = Boolean(placement) && Boolean(original)
+  const matchesOriginalWidth = placement?.width === original?.originalWidth
+  const matchesOriginalHeight = placement?.height === original?.originalHeight
+  const matchesOriginalDimensions = matchesOriginalWidth && matchesOriginalHeight
+  const hasNoCrop = placement?.crop === undefined
+  const isSelectedOriginalSize = hasOriginalTarget && (hasNoCrop && matchesOriginalDimensions)
+  const mobileDockMode = resolveMobileDockMode(
+    placement !== undefined,
+    selectedGroup !== undefined,
+    selectedMemo !== undefined,
+    resizeMode,
+    selection,
+  )
+  const mobileHasClipboard = mobile && hasClipboard
+  const mobilePasteAllowed = (!mobileInspectorOpen) && (mobileDockMode !== "crop")
+  const mobilePasteReady = mobileHasClipboard && mobilePasteAllowed
+  const mobileGroupTarget = mobileDockMode === "group" ? selectedGroup : undefined
+  const mobileMemoTarget = mobileDockMode === "memo" ? selectedMemo : undefined
+  const showDesktopDetailTrigger = hasDetailTarget && (!output.active)
 
   const applySelection = useCallback((next: SelectionState) => {
     selectionRef.current = next
@@ -298,6 +342,14 @@ export function Editor({ document }: EditorProps) {
     setCropTarget(undefined)
     await editPlacement(selectedId, { kind: "ratio", keepRatio: mode === "ratio" })
   }, [editPlacement, selectedId])
+
+  const resetSelectedPlacement = useCallback(async () => {
+    if ((!placement) || (!original)) return
+    await editPlacement(placement.id, {
+      kind: "restore",
+      size: { width: original.originalWidth, height: original.originalHeight },
+    })
+  }, [editPlacement, original, placement])
 
   const commitScene = useCallback(async (changes: SceneCommitInput): Promise<number | undefined> => {
     const hasPlacements = (changes.placements?.length ?? 0) > 0
@@ -600,9 +652,21 @@ export function Editor({ document }: EditorProps) {
     for (const item of selectedMemos) {
       memoBodies.set(item.id, allBodies.get(item.id) ?? "")
     }
+    const snapshotGroupIds = new Set(snapshot.groups.map((group) => group.id))
+    const ungroupedPlacementsCount = snapshot.placements.filter(
+      (item) => (item.groupId === undefined) || (!snapshotGroupIds.has(item.groupId)),
+    ).length
+    const copiedObjectsCount = (snapshot.groups.length + ungroupedPlacementsCount) + snapshot.memos.length
     clipboardRef.current = { snapshot, memoBodies, pasteCount: 0 }
     setHasClipboard(true)
+    setClipboardCount(copiedObjectsCount)
   }, [optimisticStore, readLiveMemoBodies])
+
+  const clearClipboard = useCallback(() => {
+    clipboardRef.current = undefined
+    setHasClipboard(false)
+    setClipboardCount(0)
+  }, [])
 
   const pasteClipboard = useCallback(async () => {
     const entry = clipboardRef.current
@@ -987,38 +1051,109 @@ export function Editor({ document }: EditorProps) {
                   aria-label="캔버스 도구 모음"
                   data-compact={compact}
                   data-export-open={mobileExportOpen}
+                  data-mobile-dock={mobile ? mobileDockMode : undefined}
+                  data-sheet-open={mobileInspectorOpen ? "true" : undefined}
+                  data-paste-ready={mobilePasteReady ? "true" : undefined}
                 >
                   {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
-                  <div className="editor-tools">
-                    <UploadTool noticeHost={uploadNoticeHost} iconOnly={compact} />
-                    <MemoCreateTool onPress={() => { void createMemo() }} />
-                    {canCreateGroup && <GroupActionTool mode="group" onPress={() => { void createGroup() }} />}
-                    {canUngroup && <GroupActionTool mode="ungroup" onPress={() => { void ungroupSelection() }} />}
-                    {mobile && selection.touchMultiSelect && (
-                      <MobileMultiSelectExit onPress={() => applySelection({ ...selection, touchMultiSelect: false })} />
-                    )}
-                    {mobile && <MobilePasteTool hasClipboard={hasClipboard} onPress={() => { void pasteClipboard() }} />}
-                    <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
-                      <div className="editor-mode-slot" ref={setModeHost} />
-                      {hasDetailTarget && (!output.active) && (
-                        <Tooltip label="상세" isDisabled={compact}>
-                          <IconButton
-                            className="editor-properties-trigger"
-                            type="button"
-                            ref={inspector.trigger}
-                            aria-label="상세"
-                            aria-expanded={inspector.open}
-                            aria-controls="editor-inspector"
-                            onPress={inspector.open ? inspector.close : inspector.openPanel}
-                          >
-                            <SlidersHorizontal aria-hidden="true" />
-                            <span className="editor-tool-label">상세</span>
-                          </IconButton>
-                        </Tooltip>
+                  {!mobile && (
+                    <div className="editor-tools">
+                      <UploadTool noticeHost={uploadNoticeHost} iconOnly={compact} />
+                      <MemoCreateTool onPress={() => { void createMemo() }} />
+                      {canCreateGroup && <GroupActionTool mode="group" onPress={() => { void createGroup() }} />}
+                      {canUngroup && <GroupActionTool mode="ungroup" onPress={() => { void ungroupSelection() }} />}
+                      <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
+                        <div className="editor-mode-slot" ref={setModeHost} />
+                        {showDesktopDetailTrigger && (
+                          <Tooltip label="상세" isDisabled={compact}>
+                            <IconButton
+                              className="editor-properties-trigger"
+                              type="button"
+                              ref={inspector.trigger}
+                              aria-label="상세"
+                              aria-expanded={inspector.open}
+                              aria-controls="editor-inspector"
+                              onPress={inspector.open ? inspector.close : inspector.openPanel}
+                            >
+                              <SlidersHorizontal aria-hidden="true" />
+                              <span className="editor-tool-label">상세</span>
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </CompactTools>
+                    </div>
+                  )}
+                  {mobile && (
+                    <div className="editor-mobile-dock-stack">
+                      {mobilePasteReady && (
+                        <MobilePasteTool
+                          count={clipboardCount}
+                          onPress={() => { void pasteClipboard() }}
+                          onClear={clearClipboard}
+                        />
                       )}
-                    </CompactTools>
-                    {mobile && (!mobileInspectorOpen) && <div ref={setZoomHost} />}
-                  </div>
+                      {(mobileDockMode === "default") && (
+                        <div className="editor-tools">
+                          <UploadTool noticeHost={uploadNoticeHost} iconOnly={compact} />
+                          <MemoCreateTool onPress={() => { void createMemo() }} />
+                          <div className="editor-mode-slot" ref={setModeHost} />
+                          {(!mobileInspectorOpen) && <div ref={setZoomHost} />}
+                        </div>
+                      )}
+                      {(mobileDockMode === "image") && (
+                        <MobileImageDock
+                          detailTriggerRef={inspector.trigger}
+                          detailOpen={inspector.open}
+                          onCrop={() => { void selectResizeMode("crop") }}
+                          onToggleDetail={inspector.open ? inspector.close : inspector.openPanel}
+                          onCopy={copySelection}
+                          onDelete={() => { void deleteSelection() }}
+                          onDeselect={() => applySelection(emptySelection)}
+                        />
+                      )}
+                      {mobileGroupTarget && (
+                        <MobileGroupDock
+                          detailTriggerRef={inspector.trigger}
+                          detailOpen={inspector.open}
+                          onArrange={(direction) => { void arrangeSelectedGroup(mobileGroupTarget.id, direction) }}
+                          onToggleDetail={inspector.open ? inspector.close : inspector.openPanel}
+                          onUngroup={() => { void ungroupSelection() }}
+                          onCopy={copySelection}
+                          onDeselect={() => applySelection(emptySelection)}
+                        />
+                      )}
+                      {mobileMemoTarget && (
+                        <MobileMemoDock
+                          backgroundColor={mobileMemoTarget.backgroundColor ?? defaultMemoBackgroundColor}
+                          detailTriggerRef={inspector.trigger}
+                          detailOpen={inspector.open}
+                          onOpenColor={inspector.openPanel}
+                          onToggleDetail={inspector.open ? inspector.close : inspector.openPanel}
+                          onCopy={copySelection}
+                          onDelete={() => { void deleteSelection() }}
+                          onDeselect={() => applySelection(emptySelection)}
+                        />
+                      )}
+                      {(mobileDockMode === "multi") && (
+                        <MobileMultiDock
+                          count={selection.ids.size}
+                          canCreateGroup={canCreateGroup}
+                          onGroup={() => { void createGroup() }}
+                          onCopy={copySelection}
+                          onDelete={() => { void deleteSelection() }}
+                          onExit={() => applySelection(emptySelection)}
+                        />
+                      )}
+                      {(mobileDockMode === "crop") && (
+                        <MobileCropDock
+                          isOriginalSize={isSelectedOriginalSize}
+                          onReset={() => { void resetSelectedPlacement() }}
+                          onCancel={() => { void selectResizeMode("ratio") }}
+                          onApply={() => { void selectResizeMode("ratio") }}
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </ImageUpload>
