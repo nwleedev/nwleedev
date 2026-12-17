@@ -12,19 +12,23 @@ export type OpenContext = (options?: BrowserContextOptions) => Promise<BrowserCo
 export type RuntimeErrorTracker = {
   errors: string[]
   allowConsoleError: (pattern: RegExp) => void
+  allowPageError: (pattern: RegExp) => void
 }
 
-const trackerPatterns = new WeakMap<RuntimeErrorTracker, RegExp[]>()
+const trackerConsolePatterns = new WeakMap<RuntimeErrorTracker, RegExp[]>()
+const trackerPagePatterns = new WeakMap<RuntimeErrorTracker, RegExp[]>()
 const trackedPages = new WeakSet<Page>()
 
 function attachRuntimeErrorListeners(
   page: Page,
   errors: string[],
   allowedConsolePatterns: RegExp[],
+  allowedPagePatterns: RegExp[],
 ) {
   if (trackedPages.has(page)) return
   trackedPages.add(page)
   page.on("pageerror", (error) => {
+    if (allowedPagePatterns.some((pattern) => pattern.test(error.message))) return
     errors.push(`pageerror: ${error.message}`)
   })
   page.on("console", (message) => {
@@ -36,8 +40,9 @@ function attachRuntimeErrorListeners(
 }
 
 function attachTracker(page: Page, tracker: RuntimeErrorTracker) {
-  const allowedConsolePatterns = trackerPatterns.get(tracker) ?? []
-  attachRuntimeErrorListeners(page, tracker.errors, allowedConsolePatterns)
+  const allowedConsolePatterns = trackerConsolePatterns.get(tracker) ?? []
+  const allowedPagePatterns = trackerPagePatterns.get(tracker) ?? []
+  attachRuntimeErrorListeners(page, tracker.errors, allowedConsolePatterns, allowedPagePatterns)
 }
 
 export const test = base.extend<{
@@ -48,13 +53,18 @@ export const test = base.extend<{
     async ({}, use) => {
       const errors: string[] = []
       const allowedConsolePatterns: RegExp[] = []
+      const allowedPagePatterns: RegExp[] = []
       const tracker: RuntimeErrorTracker = {
         errors,
         allowConsoleError: (pattern) => {
           allowedConsolePatterns.push(pattern)
         },
+        allowPageError: (pattern) => {
+          allowedPagePatterns.push(pattern)
+        },
       }
-      trackerPatterns.set(tracker, allowedConsolePatterns)
+      trackerConsolePatterns.set(tracker, allowedConsolePatterns)
+      trackerPagePatterns.set(tracker, allowedPagePatterns)
       try {
         await use(tracker)
       } finally {

@@ -1,22 +1,14 @@
 import assert from "node:assert/strict"
-import type { Locator, Page } from "playwright"
-import { test, type OpenContext } from "./context.ts"
-
-import { prepareEditorScene } from "./editor-scene.ts"
-
-const origin = "http://127.0.0.1:5173"
+import type { Locator, Page } from "@playwright/test"
+import { test, type OpenContext } from "../../support/playwright/fixtures.ts"
+import { findCanvasColorBounds, rectCenter } from "../../support/playwright/canvas-probe.ts"
+import { fillHexColor, fitCanvasView, openNewEditor } from "../../support/playwright/controls.ts"
+import { readDownloadBytes } from "../../support/playwright/downloads.ts"
+import type { RgbColor } from "../../support/playwright/image-assets.ts"
+import { paintedFrame } from "../../support/playwright/timing.ts"
 
 async function openEditor(openContext: OpenContext, transparent = false) {
-  const context = await openContext({
-    viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
-  })
-
-  const page = await context.newPage()
-  page.setDefaultTimeout(5000)
-  await page.goto(origin)
-  await page.getByRole("button", { name: "새 프로젝트", exact: true }).click()
-  await page.waitForURL("**/projects/*")
+  const { page } = await openNewEditor(openContext)
   await upload(page, 220, transparent)
   return page
 }
@@ -39,67 +31,26 @@ async function upload(page: Page, red = 220, transparent = false, green = 30, bl
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "이미지 추가", exact: true }).click()
   await (await chooser).setFiles({ name: "reference.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") })
-  await prepareEditorScene(page)
-  await page.waitForFunction(({ redChannel, greenChannel, blueChannel }) => {
-    const scene = window.readEditorScene?.()
-    if (!scene) return false
-    const { context, reference } = scene
-    const { data } = context.getImageData(0, 0, reference.width, reference.height)
-    for (let index = 0; index < data.length; index += 4) {
-      if (data[index] === redChannel && data[index + 1] === greenChannel && data[index + 2] === blueChannel) return true
-    }
-    return false
-  }, { redChannel: red, greenChannel: green, blueChannel: blue })
+  await findCanvasColorBounds(page, [red, green, blue], { tolerance: 0 })
 }
 
-function center(box: { x: number; y: number; width: number; height: number }) {
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-async function canvasBox(page: Page) {
-  const box = await page.getByRole("region", { name: "캔버스", exact: true }).locator("canvas").first().boundingBox()
-  assert.ok(box)
-  return box
-}
-
-async function findColorBounds(page: Page, target: readonly [number, number, number]) {
-  await prepareEditorScene(page)
-  const box = await canvasBox(page)
-  const local = await page.evaluate(async (color) => {
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    const scene = window.readEditorScene?.()
-    if (!scene) throw new Error("Canvas is unavailable")
-    const { context, reference } = scene
-    const { width, height } = reference
-    const { data } = context.getImageData(0, 0, width, height)
-    let left = width
-    let top = height
-    let right = -1
-    let bottom = -1
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] !== color[0] || data[i + 1] !== color[1] || data[i + 2] !== color[2]) continue
-      const x = (i / 4) % width
-      const y = Math.floor(i / (4 * width))
-      left = Math.min(left, x)
-      top = Math.min(top, y)
-      right = Math.max(right, x)
-      bottom = Math.max(bottom, y)
-    }
-    if (right < left || bottom < top) throw new Error("Photo is unavailable")
-    return { left, top, right, bottom }
-  }, target)
+async function findColorBounds(page: Page, target: RgbColor) {
+  await paintedFrame(page)
+  const bounds = await findCanvasColorBounds(page, target, { tolerance: 0, minAlpha: 1 })
+  const right = bounds.x + bounds.width - 1
+  const bottom = bounds.y + bounds.height - 1
   return {
-    left: box.x + local.left,
-    right: box.x + local.right,
-    top: box.y + local.top,
-    bottom: box.y + local.bottom,
-    x: box.x + (local.left + local.right) / 2,
-    y: box.y + (local.top + local.bottom) / 2,
+    left: bounds.x,
+    right,
+    top: bounds.y,
+    bottom,
+    x: (bounds.x + right) / 2,
+    y: (bounds.y + bottom) / 2,
   }
 }
 
-async function fitPhoto(page: Page, target: readonly [number, number, number] = [220, 30, 40]) {
-  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+async function fitPhoto(page: Page, target: RgbColor = [220, 30, 40]) {
+  await fitCanvasView(page)
   return findColorBounds(page, target)
 }
 
@@ -115,9 +66,7 @@ async function setColorHex(page: Page, trigger: Locator, dialogName: string, hex
   await trigger.click()
   const dialog = page.getByRole("dialog", { name: dialogName, exact: true })
   await dialog.waitFor({ state: "visible" })
-  const code = dialog.getByRole("textbox", { name: "HEX", exact: true })
-  await code.fill(hex)
-  await code.press("Enter")
+  await fillHexColor(dialog.getByRole("textbox", { name: "HEX", exact: true }), hex)
   await page.keyboard.press("Escape")
   await dialog.waitFor({ state: "hidden" })
 }
@@ -127,9 +76,7 @@ async function readSvgExport(page: Page, panel: Locator) {
   await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
   const download = await started
   assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
-  const buffers: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) buffers.push(Buffer.from(chunk))
-  const source = Buffer.concat(buffers).toString()
+  const source = (await readDownloadBytes(download)).toString()
 
   return page.evaluate(async (markup) => {
     const svg = new DOMParser().parseFromString(markup, "image/svg+xml")
@@ -179,7 +126,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const archiveCovered = await panel.evaluate((dialog, point) => {
     const front = document.elementFromPoint(point.x, point.y)
     return front !== null && dialog.contains(front)
-  }, center(archiveControl))
+  }, rectCenter(archiveControl))
   assert.equal(archiveCovered, true)
   assert.equal((await canvas.boundingBox())?.width, before.width)
   const initialPanel = await panel.boundingBox()
@@ -187,13 +134,13 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   assert.ok(initialPanel && dividerBox)
   assert.equal(initialPanel.width, 400)
   assert.equal(initialPanel.y, 0)
-  const background = center(uploadControl)
+  const background = rectCenter(uploadControl)
   let backgroundUploadOpened = false
   page.once("filechooser", () => { backgroundUploadOpened = true })
   await page.mouse.click(background.x, background.y)
   assert.equal(await panel.isVisible(), true)
   assert.equal(backgroundUploadOpened, false)
-  const position = center(dividerBox)
+  const position = rectCenter(dividerBox)
   const resizeInput = await page.context().newCDPSession(page)
   try {
     await resizeInput.send("Input.dispatchMouseEvent", {
@@ -252,7 +199,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const handle = editor.getByRole("button", { name: "내보내기 범위 오른쪽 아래 조절" })
   const originalHandle = await handle.boundingBox()
   assert.ok(originalHandle)
-  const handleCenter = center(originalHandle)
+  const handleCenter = rectCenter(originalHandle)
   await page.mouse.move(handleCenter.x, handleCenter.y)
   await page.mouse.down()
   await page.mouse.move(handleCenter.x - 40, handleCenter.y - 30)
@@ -260,7 +207,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   assert.deepEqual(await resetRange.boundingBox(), resetBox)
   assert.deepEqual(await applyButton.boundingBox(), applyBox)
   const changedHandle = await handle.boundingBox()
-  await page.mouse.move(center(previewBox).x, center(previewBox).y)
+  await page.mouse.move(rectCenter(previewBox).x, rectCenter(previewBox).y)
   await page.mouse.wheel(0, -120)
   const zoom = editor.getByLabel("현재 미리보기 배율", { exact: true })
   await zoom.filter({ hasNotText: /^100%$/ }).waitFor()
@@ -279,7 +226,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await editor.waitFor({ state: "visible" })
   const reopenedHandle = await handle.boundingBox()
   assert.ok(reopenedHandle)
-  const reopenedCenter = center(reopenedHandle)
+  const reopenedCenter = rectCenter(reopenedHandle)
   await page.mouse.move(reopenedCenter.x, reopenedCenter.y)
   await page.mouse.down()
   await page.mouse.move(reopenedCenter.x - 40, reopenedCenter.y - 30)
@@ -306,7 +253,7 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   await movingPreview.hover()
   const zoomedPreview = await movingPreview.boundingBox()
   assert.ok(zoomedPreview)
-  const previewCenter = center(zoomedPreview)
+  const previewCenter = rectCenter(zoomedPreview)
   await page.mouse.move(previewCenter.x, previewCenter.y)
   await page.mouse.down()
   await page.mouse.move(previewCenter.x - 30, previewCenter.y - 20, { steps: 3 })
@@ -327,8 +274,8 @@ test("내보내기 패널은 캔버스를 유지하고 너비, 범위 적용과 
   const lowerLeft = editor.getByRole("button", { name: "내보내기 범위 왼쪽 아래 조절" })
   const [upperBox, lowerBox] = await Promise.all([upperLeft.boundingBox(), lowerLeft.boundingBox()])
   assert.ok(upperBox && lowerBox)
-  const upper = center(upperBox)
-  const lower = center(lowerBox)
+  const upper = rectCenter(upperBox)
+  const lower = rectCenter(lowerBox)
   const leftEdge = { x: upper.x, y: upper.y + (lower.y - upper.y) / 4 }
   const viewportBefore = await rangePreview.evaluate((element) => ({ x: element.scrollLeft, y: element.scrollTop }))
   await page.mouse.move(leftEdge.x, leftEdge.y)
@@ -527,7 +474,7 @@ test("캔버스 확대, 선택 해제와 독립 메모 추가 및 편집은 내�
   await close.click()
   await panel.waitFor({ state: "hidden" })
 
-  await page.getByRole("button", { name: "전체 보기", exact: true }).click()
+  await fitCanvasView(page)
   await upload(page, 120)
   await trigger.click()
   await panel.getByRole("img", { name: "내보내기 미리보기" }).waitFor()
@@ -649,8 +596,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
     panel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
   ])
   assert.match(download.suggestedFilename(), /\.nwlee\.jpg$/)
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const downloadedBytes = await readDownloadBytes(download)
   const result = await page.evaluate(async ({ bytes, frame }) => {
     const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }))
     try {
@@ -664,7 +610,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
     } finally {
       image.close()
     }
-  }, { bytes: Array.from(Buffer.concat(chunks)), frame })
+  }, { bytes: Array.from(downloadedBytes), frame })
   assert.equal(result.width, frame.width + 64)
   assert.deepEqual(result.color, compressed.color)
 })
@@ -684,12 +630,11 @@ test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 �
       page.waitForEvent("download"),
       panel.getByRole("button", { name: "이미지 저장", exact: true }).click(),
     ])
-    const chunks: Buffer[] = []
-    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    const bytes = await readDownloadBytes(download)
     await panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true }).click()
     await panel.waitFor({ state: "hidden" })
     await trigger.and(page.locator(":focus")).waitFor()
-    return Buffer.concat(chunks)
+    return bytes
   }
 
   const original = await downloadJpg()
@@ -842,9 +787,7 @@ async function downloadComposite(page: Page, panel: Locator) {
   const started = page.waitForEvent("download")
   await panel.getByRole("button", { name: "이미지 저장", exact: true }).click()
   const download = await started
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
-  return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) }
+  return { name: download.suggestedFilename(), bytes: await readDownloadBytes(download) }
 }
 
 test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 해상도를 표시한다", async ({ openContext }) => {

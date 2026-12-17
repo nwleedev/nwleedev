@@ -1,9 +1,7 @@
 import assert from "node:assert/strict"
-import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
-import type { Page } from "playwright"
-import { test, type OpenContext } from "./context.ts"
-
-const origin = "http://127.0.0.1:5173"
+import type { Page } from "@playwright/test"
+import { readDownloadBytes, readZipManifest } from "../../support/playwright/downloads.ts"
+import { test, type OpenContext } from "../../support/playwright/fixtures.ts"
 
 async function openProject(openContext: OpenContext, mobile = false) {
 
@@ -11,7 +9,7 @@ async function openProject(openContext: OpenContext, mobile = false) {
   const context = await openContext({ viewport, hasTouch: mobile })
   const page = await context.newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
   const create = page.getByRole("button", { name: "새 프로젝트", exact: true })
   if (mobile) await create.tap()
   else await create.click()
@@ -74,20 +72,11 @@ async function downloadArchive(page: Page) {
     page.waitForEvent("download"),
     page.getByRole("button", { name: "편집용 ZIP 저장", exact: true }).click(),
   ])
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
-  const bytes = Buffer.concat(chunks)
-  const reader = new ZipReader(new BlobReader(new Blob([new Uint8Array(bytes)])))
-  try {
-    const manifest = (await reader.getEntries()).find((entry) => entry.filename === "manifest.json")
-    assert.ok(manifest && !manifest.directory)
-    const parsed: unknown = JSON.parse(await manifest.getData(new TextWriter()))
-    assert.ok(parsed && typeof parsed === "object" && "title" in parsed)
-    assert.equal(typeof parsed.title, "string")
-    return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: bytes, title: parsed.title }
-  } finally {
-    await reader.close()
-  }
+  const bytes = await readDownloadBytes(download)
+  const parsed = await readZipManifest<unknown>(bytes)
+  assert.ok(parsed && typeof parsed === "object" && "title" in parsed)
+  assert.equal(typeof parsed.title, "string")
+  return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: bytes, title: parsed.title }
 }
 
 test("제목 편집은 키보드로 열리고 빈 입력은 저장할 수 없다", async ({ openContext }) => {
@@ -172,7 +161,7 @@ test("모바일에서 현재 위치의 제목을 탭으로 편집하고 저장�
     await edit.and(page.locator(":focus")).waitFor()
 
     await back.tap()
-    await page.waitForURL(origin + "/")
+    await page.waitForURL("/")
     await page.getByRole("link", { name: title, exact: true }).tap()
     await page.waitForURL(projectUrl)
     await page.getByRole("heading", { name: title, exact: true }).waitFor()
@@ -199,7 +188,7 @@ test("저장한 제목은 다른 탭과 목록, 새로고침 및 편집용 ZIP �
     await page.reload()
     await page.getByRole("heading", { name: title, exact: true }).waitFor()
     await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
-    await page.waitForURL(origin + "/")
+    await page.waitForURL("/")
     await page.getByRole("link", { name: new RegExp(title) }).waitFor()
 
     const chooser = page.waitForEvent("filechooser")

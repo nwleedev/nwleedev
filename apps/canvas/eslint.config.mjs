@@ -59,10 +59,6 @@ const testElements = [
   { type: "test", pattern: "tests", partialMatch: false },
 ]
 
-const testBrowserLegacyFiles = [
-  { category: "test-browser-legacy", pattern: "tests/integration/browser/{context,editor-scene}.ts" },
-]
-
 const publicSourceTargets = layers.map((target) => ({
   element: {
     type: target,
@@ -157,7 +153,6 @@ export default defineConfig([
       "boundaries/root-path": import.meta.dirname,
       "boundaries/legacy-templates": false,
       "boundaries/elements": testElements,
-      "boundaries/files": testBrowserLegacyFiles,
       "import/resolver": { typescript: { project: testTsconfig } },
     },
     rules: {
@@ -177,12 +172,7 @@ export default defineConfig([
           },
           {
             from: { element: { type: "test" } },
-            allow: {
-              to: [
-                { element: { type: "test-support" } },
-                { file: { categories: "test-browser-legacy" } },
-              ],
-            },
+            allow: { to: { element: { type: "test-support" } } },
           },
         ],
       }],

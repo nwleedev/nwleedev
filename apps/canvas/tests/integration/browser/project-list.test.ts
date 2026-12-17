@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js"
-import type { JSHandle, Locator, Page } from "playwright"
-import { test } from "./context.ts"
+import type { JSHandle, Locator, Page } from "@playwright/test"
+import { findCanvasColorCenter } from "../../support/playwright/canvas-probe.ts"
+import { readDownloadBytes } from "../../support/playwright/downloads.ts"
+import { test } from "../../support/playwright/fixtures.ts"
+import { createSolidPngBuffer, type RgbColor } from "../../support/playwright/image-assets.ts"
+import { paintedFrame } from "../../support/playwright/timing.ts"
 
-import { prepareEditorScene } from "./editor-scene.ts"
-
-const origin = "http://127.0.0.1:5173"
-
-type Color = readonly [number, number, number]
+type Color = RgbColor
 type Image = { name: string; color: Color }
 type Placement = { id: string; projectId: string; zIndex: number; quality: number; width: number; updatedAt?: number }
 type Project = { id: string; title: string; updatedAt: number; createdAt?: number; revision: number }
@@ -71,17 +71,12 @@ async function setProjectDates(page: Page, dates: readonly { id: string; updated
 }
 
 async function imageFiles(page: Page, images: readonly Image[]) {
-  const encoded = await page.evaluate((items) => items.map(({ name, color }) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = 80
-    canvas.height = 60
-    const context = canvas.getContext("2d")
-    if (!context) throw new Error("Canvas 2D is unavailable")
-    context.fillStyle = `rgb(${color.join(", ")})`
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    return { name, data: canvas.toDataURL("image/png").split(",")[1] }
-  }), images)
-  return encoded.map(({ name, data }) => ({ name, mimeType: "image/png", buffer: Buffer.from(data, "base64") }))
+  const files: Array<{ name: string; mimeType: string; buffer: Buffer }> = []
+  for (const { name, color } of images) {
+    const buffer = await createSolidPngBuffer(page, { width: 80, height: 60 }, color)
+    files.push({ name, mimeType: "image/png", buffer })
+  }
+  return files
 }
 
 async function upload(page: Page, images: readonly Image[]) {
@@ -95,33 +90,7 @@ async function upload(page: Page, images: readonly Image[]) {
 }
 
 async function imagePoint(page: Page, color: Color) {
-  await prepareEditorScene(page)
-  const point = await page.waitForFunction((target) => {
-    const scene = window.readEditorScene?.()
-    if (!scene) return false
-    const { context, reference } = scene
-    const { width, height } = reference
-    const { data } = context.getImageData(0, 0, width, height)
-    let left = width
-    let right = -1
-    let top = height
-    let bottom = -1
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const index = (y * width + x) * 4
-        if (target.every((value, channel) => data[index + channel] === value)) {
-          left = Math.min(left, x)
-          right = Math.max(right, x)
-          top = Math.min(top, y)
-          bottom = Math.max(bottom, y)
-        }
-      }
-    }
-    if (right < left || bottom < top) return false
-    const rect = reference.getBoundingClientRect()
-    return { x: rect.left + (left + right) / 2, y: rect.top + (top + bottom) / 2 }
-  }, color)
-  return point.jsonValue() as Promise<{ x: number; y: number }>
+  return findCanvasColorCenter(page, color, { tolerance: 0 })
 }
 
 async function openInspector(page: Page, color: Color) {
@@ -242,7 +211,7 @@ test("프로젝트 생성 저장이 연속 실패해도 기존 카드를 유지�
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const existingId = await createProject(page)
     await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
     const catalog = page.getByRole("list", { name: "프로젝트 목록", exact: true })
@@ -333,7 +302,7 @@ async function swipeVertically(
     try {
       for (let step = 1; step <= steps; step += 1) {
         await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * (step / steps) }] })
-        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+        await paintedFrame(page, 1)
         if (step === Math.floor(steps / 2)) await duringSwipe?.()
       }
     } finally {
@@ -357,7 +326,7 @@ async function swipeVerticallyFrom(target: Locator, distance: number, steps = 4)
 
 async function returnToList(page: Page) {
   await page.getByRole("link", { name: "프로젝트 목록", exact: true }).click()
-  await page.waitForURL(origin + "/")
+  await page.waitForURL("/")
   await page.getByRole("heading", { name: "프로젝트", exact: true }).waitFor()
 }
 
@@ -370,9 +339,7 @@ async function downloadArchive(page: Page) {
     page.waitForEvent("download"),
     action.click(),
   ])
-  const chunks: Buffer[] = []
-  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
-  return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: Buffer.concat(chunks) }
+  return { name: download.suggestedFilename(), mimeType: "application/zip", buffer: await readDownloadBytes(download) }
 }
 
 type Archive = Awaited<ReturnType<typeof downloadArchive>>
@@ -408,7 +375,7 @@ async function activateOutside(page: Page, dialog: Locator, point: { x: number; 
     `목록 카드 입력 지점 ${JSON.stringify(point)}이 대화상자 ${JSON.stringify(bounds)} 바깥에 있어야 한다`)
   if (touch) await page.touchscreen.tap(point.x, point.y)
   else await page.mouse.click(point.x, point.y)
-  assert.equal(page.url(), origin + "/")
+  assert.equal(page.url(), new URL("/", page.url()).href)
 }
 
 async function expectIconOnly(button: Locator) {
@@ -539,20 +506,24 @@ async function expectCardDescription(card: Locator, expectedTitle: string) {
 }
 
 async function expectMatchingCardHeights(first: Locator, second: Locator) {
-  const measurements = await Promise.all([first, second].map((card) => card.evaluate((node) => {
-    const cardBox = node.getBoundingClientRect()
-    const preview = node.querySelector(".project-card-preview")?.getBoundingClientRect()
-    const title = node.querySelector("h2")?.getBoundingClientRect()
-    const time = node.querySelector("time")?.getBoundingClientRect()
-    if (!preview || !title || !time) throw new Error("Project card content is unavailable")
+  const measurements = await Promise.all([first, second].map(async (card) => {
+    const [cardBox, preview, title, time] = await Promise.all([
+      card.boundingBox(),
+      card.getByRole("group", { name: "캔버스 미리보기 영역", exact: true }).boundingBox(),
+      card.getByRole("heading", { level: 2 }).boundingBox(),
+      card.locator("time").boundingBox(),
+    ])
+    if (!cardBox || !preview || !title || !time) {
+      throw new Error("Project card content is unavailable")
+    }
     return {
       height: cardBox.height,
       previewHeight: preview.height,
-      titleTop: title.top - cardBox.top,
-      titleBottom: title.bottom - cardBox.top,
-      timeTop: time.top - cardBox.top,
+      titleTop: title.y - cardBox.y,
+      titleBottom: (title.y + title.height) - cardBox.y,
+      timeTop: time.y - cardBox.y,
     }
-  })))
+  }))
   for (const key of ["height", "previewHeight", "titleTop"] as const) {
     assert.ok(Math.abs(measurements[0][key] - measurements[1][key]) < 1, `${key} matches across loaded cards`)
   }
@@ -567,7 +538,7 @@ test("new projects record their creation time and preserve it after editing", as
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const beforeCreate = Date.now()
     const originalId = await createProject(page)
     const afterCreate = Date.now()
@@ -589,7 +560,7 @@ test("ZIP import records a new local creation time and preserves it after editin
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const originalId = await createProject(page)
     await renameProject(page, "제목 없는 프로젝트", "원본")
     const original = await project(page, originalId)
@@ -626,7 +597,7 @@ test("project filters sort both layouts, apply name searches, and preserve missi
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const entries = [
       { title: "오후", createdAt: Date.UTC(2020, 0, 1), updatedAt: Date.UTC(2024, 5, 1) },
       { title: "가을", createdAt: Date.UTC(2021, 0, 1), updatedAt: Date.UTC(2024, 0, 1) },
@@ -706,7 +677,7 @@ for (const layout of [
 
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const first = "DUNE 아침"
     const second = "바다"
     const third = "Dune 저녁"
@@ -794,7 +765,7 @@ test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조
 
   const page = await (await openContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })).newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
 
   const title = "아침 사진"
   const otherTitles = ["가을 풍경", "주말 사진", "오후 사진", "저녁 사진"]
@@ -939,7 +910,7 @@ test("모바일 필터는 입력에 맞게 닫히고 목록 위치와 카드 조
       assert.equal(await hitCard(), true)
       await expectCardTitles(page, appliesFilter ? matched : recent)
       await page.touchscreen.tap(point.x, point.y)
-      await page.waitForURL(`${origin}/projects/${projectId}`)
+      await page.waitForURL(`/projects/${projectId}`)
     })
   }
 })
@@ -949,7 +920,8 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   const viewport = { width: 390, height: 844 }
   const page = await (await openContext({ viewport, hasTouch: true, reducedMotion: "reduce" })).newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
+  const listUrl = page.url()
   const titles = ["아침 사진", "오후 사진", "저녁 사진", "주말 사진", "휴일 사진"]
   for (const title of titles) {
     await createProject(page)
@@ -980,7 +952,7 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   await swipeVertically(page, backdrop, -backdrop.y / 2, 8)
   assert.equal(await filter.isVisible(), true)
   assert.deepEqual(await firstCard.boundingBox(), card)
-  assert.equal(page.url(), origin + "/")
+  assert.equal(page.url(), listUrl)
 
   for (const target of [heading, searchLabel]) {
     await expandSheetFrom(target, heading)
@@ -1046,7 +1018,7 @@ test("모바일 필터는 제목과 검색란 주변에서 펼쳐지고 닫히�
   const { samples } = await background.evaluate((read) => read())
   await background.dispose()
   assert.ok(samples.some(({ titleTop }) => titleTop > full.y))
-  assert.ok(samples.every(({ cardReceivesInput, url }) => !cardReceivesInput && url === origin + "/"))
+  assert.ok(samples.every(({ cardReceivesInput, url }) => !cardReceivesInput && url === listUrl))
   await trigger.and(focus).waitFor()
   assert.deepEqual(await firstCard.boundingBox(), card)
   await expectCardTitles(page, recent)
@@ -1086,7 +1058,8 @@ test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필
 
   const page = await (await openContext({ viewport: { width: 320, height: 300 }, hasTouch: true })).newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
+  const listUrl = page.url()
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
   const focus = page.locator(":focus")
 
@@ -1103,6 +1076,7 @@ test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필
   const filter = page.getByRole("dialog", { name: "프로젝트 필터", exact: true })
   await tabTo(filterTrigger)
   await page.keyboard.press("Enter")
+  await filter.getByRole("heading", { name: "프로젝트 필터", exact: true }).and(focus).waitFor()
   await tabTo(filter.getByRole("button", { name: "확인", exact: true }))
   await page.keyboard.press("Enter")
   await filter.waitFor({ state: "hidden" })
@@ -1122,7 +1096,7 @@ test("글자를 두 배로 키운 짧은 모바일 화면에서 키보드로 필
   await page.keyboard.press("Enter")
   await archive.waitFor({ state: "hidden" })
   await importTrigger.and(focus).waitFor()
-  assert.equal(page.url(), origin + "/")
+  assert.equal(page.url(), listUrl)
   assert.equal(await page.evaluate(() => window.scrollY), 0)
 })
 
@@ -1130,7 +1104,7 @@ test("모바일 필터는 기본 높이와 펼친 높이에서 화면 키보드 
 
   const page = await (await openContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })).newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
   const titles = ["오후 사진", "저녁 사진"]
   for (const title of titles) {
     await createProject(page)
@@ -1199,7 +1173,7 @@ test("upload commits a millisecond timestamp for each image placement", async ({
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const projectId = await createProject(page)
     const before = Date.now()
     await upload(page, [
@@ -1221,7 +1195,7 @@ test("image quality and geometry saves update that image timestamp", async ({ op
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const projectId = await createProject(page)
     await upload(page, [{ name: "edit.png", color: [80, 120, 160] }])
     await waitForPlacements(page, projectId, 1)
@@ -1258,7 +1232,7 @@ for (const touch of [false, true]) {
 
     const page = await (await openContext({ viewport, hasTouch: touch })).newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     await createProject(page)
     await upload(page, [{ name: "source.png", color: [50, 120, 170] }])
     const archive = await downloadArchive(page)
@@ -1300,7 +1274,7 @@ for (const touch of [false, true]) {
 
     const page = await (await openContext({ viewport, hasTouch: touch })).newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     await createProject(page)
     const color: Color = [50, 120, 170]
     const [original] = await imageFiles(page, [{ name: "source.png", color }])
@@ -1346,7 +1320,8 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
+    const listUrl = page.url()
     await createProject(page)
     const existing = page.url()
     const color: Color = [50, 120, 170]
@@ -1411,7 +1386,7 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
     assert.ok(projectId)
 
     const observer = await context.newPage()
-    await observer.goto(`${origin}/projects/${projectId}`)
+    await observer.goto(`/projects/${projectId}`)
     await observer.getByRole("heading", { name: "프로젝트를 찾을 수 없습니다." }).waitFor()
     await observer.goto(existing)
     await imagePoint(observer, color)
@@ -1434,7 +1409,7 @@ for (const touch of [false, true]) test(`${touch ? "모바일" : "데스크톱"}
       await page.keyboard.press("Escape")
       assert.equal(await saving.isVisible(), true)
       assert.equal(await dialog.getByText(archive.name, { exact: true }).isVisible(), true)
-      assert.equal(page.url(), origin + "/")
+      assert.equal(page.url(), listUrl)
     } finally {
       await writeLock.evaluate((release) => release())
       await writeLock.dispose()
@@ -1462,7 +1437,7 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
   const viewport = { width: 390, height: 844 }
   const page = await (await openContext({ viewport, hasTouch: true })).newPage()
   page.setDefaultTimeout(5000)
-  await page.goto(origin)
+  await page.goto("/")
   const original = await createProject(page)
   const images: Image[] = [
     { name: "original.png", color: [50, 120, 170] },
@@ -1515,6 +1490,8 @@ test("모바일 ZIP 불러오기는 파일명과 미리보기에서 펼쳐지고
 
   await chooseArchive()
   const title = await heading.elementHandle()
+  if (!title) throw new Error("프로젝트 불러오기 제목을 찾을 수 없습니다.")
+  await title.waitForElementState("stable")
   const resting = await title.boundingBox()
   assert.ok(resting && resting.y > viewport.height / 3)
   const writeLock = await holdProjectWrites(page)
@@ -1690,7 +1667,7 @@ test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이
         page.setDefaultTimeout(5000)
         const expires = outcome === "응답 기한 초과"
         if (expires) await page.clock.install()
-        await page.goto(origin)
+        await page.goto("/")
 
         const readyId = await createProject(page)
         await renameProject(page, "제목 없는 프로젝트", readyTitle)
@@ -1713,7 +1690,7 @@ test("프로젝트 카드 미리보기는 카드별로 완료하거나 기한이
           const delayed = page.getByRole("link", { name: delayedTitle, exact: true })
           const progress = delayed.getByRole("progressbar", { name: "미리보기를 불러오는 중입니다.", exact: true })
           const error = delayed.getByRole("img", { name: "미리보기를 불러오지 못했습니다.", exact: true })
-          const editorUrl = `${origin}/projects/${delayedId}`
+          const editorUrl = new URL(`/projects/${delayedId}`, page.url()).href
           await progress.waitFor()
           await (await page.waitForFunction((state) => state.captured(), response)).dispose()
           await expectCanvasPreview(ready, [readyColor])
@@ -1766,7 +1743,7 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
-    await page.goto(origin)
+    await page.goto("/")
     const firstTitle = "이미지 배치 연습"
     const secondTitle = "비어 있는 캔버스의 여러 줄 프로젝트 제목"
     const firstId = await createProject(page)
@@ -1865,11 +1842,10 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
       save.press("Enter"),
     ])
     assert.match(download.suggestedFilename(), /\.nwlee\.svg$/)
-    const chunks: Buffer[] = []
-    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+    const svgBytes = await readDownloadBytes(download)
     const imageCount = await page.evaluate((source) => (
       new DOMParser().parseFromString(source, "image/svg+xml").querySelectorAll("image").length
-    ), Buffer.concat(chunks).toString())
+    ), svgBytes.toString())
     assert.equal(imageCount, 8)
     await exportPanel.waitFor({ state: "detached" })
     await exportTrigger.and(page.locator(":focus")).waitFor()
