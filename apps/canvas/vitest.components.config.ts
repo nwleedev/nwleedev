@@ -12,7 +12,7 @@ export default mergeConfig(
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        provider: playwright({ contextOptions: { locale: "ko-KR", timezoneId: "Asia/Seoul" } }),
         screenshotDirectory: fileURLToPath(new URL("../../temps/canvas-vitest-components/", import.meta.url)),
         instances: [{ browser: "chromium" }],
       },

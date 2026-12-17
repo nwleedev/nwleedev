@@ -8,7 +8,7 @@
 
 `apps/canvas`의 테스트 실행 구조를 단일 러너 및 단일 책임 엔드포인트로 재구성하고, FSD 공개 진입점(`index.ts`) 기반 배치와 197개 시나리오 중심의 TDD 검증 체계로 전환한다. 기준 요구사항은 [테스트 코드](requirements.md#테스트-코드), [테스트 환경](requirements.md#테스트-환경)과 [구현 전 정적 검사](requirements.md#구현-전-정적-검사)다.
 
-**진행 상태.** 절차 1~4 완료(표준 ARIA 보완, `BlobImage` URL 해제 경합 수정, 구형 `context.ts`/`editor-scene.ts` 제거, `canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:build`, `canvas:test:browser` 121개 및 `canvas:test:e2e` 3개 브라우저 전수 통과). 절차 5(미검증 시나리오 TDD 보강)를 진행한다.
+**진행 상태.** 절차 1~6을 모두 완료했다(`canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:build`, 단위 114건, 모델 18건, DOM 3건, 컴포넌트 10건, 브라우저 통합 124건, 크로스 브라우저 E2E 6건 총 275건 전수 통과).
 
 ### 확정된 설계 결정
 

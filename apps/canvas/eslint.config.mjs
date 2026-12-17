@@ -42,8 +42,48 @@ const restrictedPreventDefaultSyntax = {
 
 const restrictedTestSyntax = [
   {
-    selector: "MemberExpression[object.name=/^(test|it|describe)$/][property.name='only'], MemberExpression[object.property.name='describe'][property.name='only']",
+    selector: "MemberExpression[property.name='only'][object.name=/^(test|it|describe|e2eTest)$/], MemberExpression[property.name='only'][object.property.name=/^(describe|concurrent|sequential|serial|parallel)$/], MemberExpression[computed=true][property.value='only'][object.name=/^(test|it|describe|e2eTest)$/]",
     message: "Do not leave .only in test files.",
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(locator|querySelector|querySelectorAll|matches)$/][arguments.0.type='Literal'][arguments.0.value=/(?:^|[\\s>+~,(])(?:[a-zA-Z][a-zA-Z0-9-]*)?\\.[A-Za-z_-]|\\]\\.[A-Za-z_-]/]",
+    message: "Do not query elements by internal CSS class selectors; use accessible roles, labels, or visible text.",
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(locator|querySelector|querySelectorAll|matches)$/] > TemplateLiteral.arguments:first-child > TemplateElement[value.raw=/(?:^|[\\s>+~,(])(?:[a-zA-Z][a-zA-Z0-9-]*)?\\.[A-Za-z_-]|\\]\\.[A-Za-z_-]/]",
+    message: "Do not query elements by internal CSS class selectors; use accessible roles, labels, or visible text.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='getElementsByClassName']",
+    message: "Do not call getElementsByClassName(); query by accessible roles, labels, or visible text.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='locator'][arguments.0.type='Literal'][arguments.0.value=/(?:^\\.\\.(?:\\/|$)|^xpath=|ancestor::|parent::)/i]",
+    message: "Do not traverse parent or XPath locators in tests; query elements directly by accessible semantics.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='locator'] > TemplateLiteral.arguments:first-child > TemplateElement[value.raw=/(?:^\\.\\.(?:\\/|$)|^xpath=|ancestor::|parent::)/i]",
+    message: "Do not traverse parent or XPath locators in tests; query elements directly by accessible semantics.",
+  },
+  {
+    selector: "MemberExpression[property.name=/^(parentElement|parentNode)$/], MemberExpression[computed=true][property.value=/^(parentElement|parentNode)$/]",
+    message: "Do not traverse parentElement or parentNode in tests.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='closest']",
+    message: "Do not call closest() in tests; query target elements directly by accessible semantics.",
+  },
+  {
+    selector: "Identifier[name='readEditorScene'], MemberExpression[computed=true][property.value='readEditorScene']",
+    message: "Do not use readEditorScene in tests; assert user-visible behavior instead.",
+  },
+  {
+    selector: "Literal[value=/(?:127\\.0\\.0\\.1|localhost):5173/], TemplateElement[value.raw=/(?:127\\.0\\.0\\.1|localhost):5173/]",
+    message: "Do not hardcode 127.0.0.1:5173 or localhost:5173 in tests; use Playwright baseURL.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='getByTestId'], Literal[value=/data-test(id)?/i], TemplateElement[value.raw=/data-test(id)?/i]",
+    message: "Do not use getByTestId, data-test, or data-testid in tests; query by accessible roles, labels, or visible text.",
   },
 ]
 
@@ -176,6 +216,9 @@ export default defineConfig([
           },
         ],
       }],
+      "boundaries/no-unknown-files": "error",
+      "boundaries/no-unknown-dependencies": "error",
+      "boundaries/no-ignored-dependencies": "error",
       "import/no-cycle": ["error", { ignoreExternal: true }],
       "import/no-self-import": "error",
       "no-restricted-syntax": ["error", ...restrictedTestSyntax],
@@ -184,6 +227,10 @@ export default defineConfig([
   {
     files: testConfigFiles,
     extends: [tseslint.configs.recommended],
+    linterOptions: {
+      noInlineConfig: true,
+      reportUnusedDisableDirectives: "error",
+    },
     settings: {
       "import/resolver": { typescript: { project: testTsconfig } },
     },
