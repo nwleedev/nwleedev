@@ -8,7 +8,7 @@
 
 `apps/canvas`의 테스트 실행 구조를 단일 러너 및 단일 책임 엔드포인트로 재구성하고, FSD 공개 진입점(`index.ts`) 기반 배치와 197개 시나리오 중심의 TDD 검증 체계로 전환한다. 기준 요구사항은 [테스트 코드](requirements.md#테스트-코드), [테스트 환경](requirements.md#테스트-환경)과 [구현 전 정적 검사](requirements.md#구현-전-정적-검사)다.
 
-**진행 상태.** 착수 준비 완료. 두 가지 선행 결정(테스트 스크립트 전면 재구성, 모든 테스트의 `index.ts` 단일 참조)과 FSD 테스트 배치 구조, 5개 영역 197개 시나리오 목록과 TDD 실행 절차를 확정했다. 절차 1부터 순차 실행한다.
+**진행 상태.** 절차 1 완료(`canvas:typecheck`, `canvas:build`, 6개 독립 테스트 엔드포인트 전체 통과). 절차 2(FSD 테스트 디렉터리 재편, `index.ts` 단일 참조와 ESLint 확장)를 진행한다.
 
 ### 확정된 설계 결정
 
@@ -32,7 +32,7 @@
 
 ### 적용할 테스트 환경 디자인 패턴
 
-1. **설정 조합 팩토리 패턴 (`mergeConfig`와 `createPlaywrightConfig`).** Vitest는 공용 베이스(`vitest.base.ts`)와 용도별 독립 설정 파일(`vitest.unit.config.ts`, `vitest.model.config.ts`, `vitest.dom.config.ts`, `vitest.components.config.ts`)로 분리하고, Playwright는 공용 팩토리(`playwright.base.ts`)와 용도별 설정 파일(`playwright.browser.config.ts`, `playwright.e2e.config.ts`)로 분리한다. 각 엔드포인트는 `-c <config>` 단일 인자만 전달한다.
+1. **설정 조합 팩토리 패턴 (`mergeConfig`와 `createPlaywrightConfig`).** Vitest는 공용 베이스(`vitest.shared.ts`)와 용도별 독립 설정 파일(`vitest.unit.config.ts`, `vitest.model.config.ts`, `vitest.dom.config.ts`, `vitest.components.config.ts`)로 분리하고, Playwright는 공용 팩토리(`playwright.shared.ts`)와 용도별 설정 파일(`playwright.browser.config.ts`, `playwright.e2e.config.ts`)로 분리한다. 각 엔드포인트는 `-c <config>` 단일 인자만 전달한다.
 2. **Playwright Custom Fixture와 App Harness 패턴 (`test.extend`).** `pageerror`와 미처리 콘솔 오류 자동 감지, `baseURL` 기반 세션 진입, WebKit 지속 컨텍스트 옵션 일관성, 접근성 역할과 이름 기반 UI 조작 및 중복 유틸리티(PNG 생성과 업로드, 캔버스 색상 좌표 탐색, ZIP 다운로드와 매니페스트 검증, 애니메이션 프레임 대기, 색상 입력과 뷰포트 표시 확인)를 `tests/support/playwright/`로 수렴한다.
 3. **Ports & Adapters 주입과 FSD 공개 진입점 패턴.** 단위, 모델, DOM, 컴포넌트 테스트는 슬라이스의 공개 진입점(`index.ts`)과 공용 인터페이스를 통해서만 호출하고, 저장소와 워커 연동은 동일 인터페이스의 테스트 공급자로 검증해 운영 코드에 테스트 분기가 유입되지 않도록 격리한다.
 4. **Test Data Builder와 시드 팩토리 패턴.** 도메인 불변식을 만족하는 최소 유효 객체 빌더(`tests/support/project-document.ts`)와 IndexedDB v1~v5 시드 팩토리(`tests/support/playwright/indexeddb-seed.ts`)를 제공해 시나리오에 필요한 속성만 지정한다.
@@ -143,7 +143,7 @@ FSD 공식 문서의 Public API 원칙에 따라 슬라이스 인접 배치(`src
 
 **파일 변경 계획.**
 
-- **생성.** `apps/canvas/vitest.base.ts`(공용 React 플러그인, `tsconfigPaths`, `optimizeDeps.include`, 결정적 `TZ`, `restoreMocks`/`clearMocks`/`unstubGlobals`, 고정 아티팩트 위치), `apps/canvas/vitest.setup.dom.ts`(절대 경로 기반 DOM 정리 자동화), `apps/canvas/vitest.unit.config.ts`, `apps/canvas/vitest.model.config.ts`, `apps/canvas/vitest.dom.config.ts`, `apps/canvas/vitest.components.config.ts`, `apps/canvas/playwright.base.ts`(고정 포트 `5173`과 `strictPort: true`, `forbidOnly`, CI 전용 `retries`, `locale`과 `timezoneId` 고정, 고정 `outputDir` 및 리포트 위치, `reuseExistingServer: !process.env.CI`와 `PLAYWRIGHT_SKIP_BUILD` 분기, 공통 `actionTimeout`과 `expect.timeout`), `apps/canvas/playwright.browser.config.ts`(`testDir: "./tests/integration/browser"`, Chromium 단일 프로젝트), `apps/canvas/playwright.e2e.config.ts`(`testDir: "./tests/e2e"`, Chromium, Firefox, WebKit 3개 프로젝트).
+- **생성.** `apps/canvas/vitest.shared.ts`(공용 React 플러그인, `tsconfigPaths`, `optimizeDeps.include`, 결정적 `TZ`, `restoreMocks`/`clearMocks`/`unstubGlobals`, 고정 아티팩트 위치), `apps/canvas/vitest.setup.dom.ts`(절대 경로 기반 DOM 정리 자동화), `apps/canvas/vitest.unit.config.ts`, `apps/canvas/vitest.model.config.ts`, `apps/canvas/vitest.dom.config.ts`, `apps/canvas/vitest.components.config.ts`, `apps/canvas/playwright.shared.ts`(고정 포트 `5173`과 `strictPort: true`, `forbidOnly`, CI 전용 `retries`, `locale`과 `timezoneId` 고정, 고정 `outputDir` 및 리포트 위치, `reuseExistingServer: !process.env.CI`와 `PLAYWRIGHT_SKIP_BUILD` 분기, 공통 `actionTimeout`과 `expect.timeout`), `apps/canvas/playwright.browser.config.ts`(`testDir: "./tests/integration/browser"`, Chromium 단일 프로젝트), `apps/canvas/playwright.e2e.config.ts`(`testDir: "./tests/e2e"`, Chromium, Firefox, WebKit 3개 프로젝트).
 - **수정.** `apps/canvas/package.json`(기존 `test`와 `test:integration` 제거, 6개 독립 실행 엔드포인트와 로컬 watch/UI만 단일 `-c <config>`로 정의), 루트 `package.json`(기존 `canvas:test`와 `canvas:test:integration` 제거, 독립 워크스페이스 프록시 엔드포인트 정의), `apps/canvas/tsconfig.test.json`(신규 `vitest.*.ts`, `playwright.*.ts` 설정 파일 포함).
 - **삭제.** `apps/canvas/vitest.config.ts`, `apps/canvas/playwright.config.ts`.
 

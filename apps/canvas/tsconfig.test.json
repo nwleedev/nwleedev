@@ -4,5 +4,5 @@
     "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true
   },
-  "include": ["tests", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["tests", "vitest.shared.ts", "vitest.setup.dom.ts", "vitest.*.config.ts", "playwright.shared.ts", "playwright.*.config.ts"]
 }

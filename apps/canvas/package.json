@@ -12,10 +12,18 @@
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
-    "test": "vitest run && playwright test",
-    "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project model --project dom --project 'components*' && playwright test --project browser",
-    "test:e2e": "playwright test --project 'e2e-*'"
+    "test:unit": "vitest run -c vitest.unit.config.ts",
+    "test:unit:watch": "vitest -c vitest.unit.config.ts",
+    "test:model": "vitest run -c vitest.model.config.ts",
+    "test:model:watch": "vitest -c vitest.model.config.ts",
+    "test:dom": "vitest run -c vitest.dom.config.ts",
+    "test:dom:watch": "vitest -c vitest.dom.config.ts",
+    "test:components": "vitest run -c vitest.components.config.ts",
+    "test:components:watch": "vitest -c vitest.components.config.ts",
+    "test:browser": "playwright test -c playwright.browser.config.ts",
+    "test:browser:ui": "playwright test -c playwright.browser.config.ts --ui",
+    "test:e2e": "playwright test -c playwright.e2e.config.ts",
+    "test:e2e:ui": "playwright test -c playwright.e2e.config.ts --ui"
   },
   "dependencies": {
     "@zip.js/zip.js": "2.24.0",
