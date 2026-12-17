@@ -10,7 +10,10 @@ export function BlobImage({ original, alt, onError }: BlobImageProps) {
     if (!element) return
     const url = URL.createObjectURL(original)
     element.src = url
-    return () => URL.revokeObjectURL(url)
+    return () => {
+      if (element.src === url) element.removeAttribute("src")
+      URL.revokeObjectURL(url)
+    }
   }, [original])
 
   return <img ref={image} alt={alt} onError={onError} />
