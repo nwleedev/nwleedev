@@ -32,12 +32,25 @@ type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
 type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
 type FocusObservation = Subscription & { reveal: () => void }
 
-function readViewportTop(element: HTMLElement, scroller: HTMLElement | null): number {
+function findSheetScroller(container: HTMLElement | null): HTMLElement | null {
+  if (!container) return null
+  if (container.matches("[data-sheet-scroll]")) return container
+  return container.querySelector<HTMLElement>("[data-sheet-scroll]") ?? container
+}
+
+function readLayoutTop(element: HTMLElement): number {
   let top = 0
-  for (let current: Element | null = element; current instanceof HTMLElement && current !== scroller; current = current.offsetParent) {
+  let current: HTMLElement | null = element
+  while (current) {
     top += current.offsetTop
+    current = current.offsetParent instanceof HTMLElement ? current.offsetParent : null
   }
-  return top - (scroller ? scroller.scrollTop : window.scrollY)
+  return top
+}
+
+function readViewportTop(element: HTMLElement, container: HTMLElement | null): number {
+  const scroller = findSheetScroller(container)
+  return readLayoutTop(element) - (scroller ? scroller.scrollTop : window.scrollY)
 }
 
 function atSnap(marker: HTMLElement, scroller: HTMLElement | null) {
@@ -110,11 +123,14 @@ export function useMobileSheetExpanded() {
   return useContext(ExpansionContext)
 }
 
-function findScrollableBody(active: HTMLElement, sheet: HTMLElement) {
+function findScrollableBodies(active: HTMLElement, sheet: HTMLElement): HTMLElement[] {
+  const bodies: HTMLElement[] = []
   for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
-    if (body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY !== "visible") return body
+    if (body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY !== "visible") {
+      bodies.push(body)
+    }
   }
-  return null
+  return bodies
 }
 
 function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
@@ -140,20 +156,26 @@ function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
     const keyboardOccludes = viewport.height < initialHeight || viewport.height < window.innerHeight
     if (!keyboardOccludes && !active.matches(":focus-visible")) return
 
-    const body = findScrollableBody(active, sheet)
-    if (!body) return
+    const bodies = findScrollableBodies(active, sheet)
+    if (!bodies.length) return
 
-    const observer = new IntersectionObserver(([entry]) => {
-      if (pending !== observer) return
-      disconnect()
-      if (!entry?.rootBounds || sheet.ownerDocument.activeElement !== active) return
+    const tryBody = (index: number) => {
+      const body = bodies[index]
+      if (!body) return
+      const observer = new IntersectionObserver(([entry]) => {
+        if (pending !== observer) return
+        disconnect()
+        if (!entry?.rootBounds || sheet.ownerDocument.activeElement !== active) return
 
-      const top = Math.max(entry.rootBounds.top, viewport.offsetTop)
-      const bottom = Math.min(entry.rootBounds.bottom, viewport.offsetTop + viewport.height)
-      if (bottom > top) revealControl(body, new DOMRect(0, top, 0, bottom - top), entry.boundingClientRect)
-    }, { root: body })
-    pending = observer
-    observer.observe(active)
+        const top = Math.max(entry.rootBounds.top, viewport.offsetTop)
+        const bottom = Math.min(entry.rootBounds.bottom, viewport.offsetTop + viewport.height)
+        if (bottom > top && revealControl(body, new DOMRect(0, top, 0, bottom - top), entry.boundingClientRect)) return
+        tryBody(index + 1)
+      }, { root: body })
+      pending = observer
+      observer.observe(active)
+    }
+    tryBody(0)
   }
 
   const scheduleReveal = () => {
