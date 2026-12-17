@@ -1,8 +1,241 @@
 # 이미지와 메모를 배치하는 캔버스 구현 계획
 
-이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
+테스트 환경의 다중 설정 분리, 단일 책임 엔드포인트 구축과 테스트 코드의 구현 내부 비의존 전환은 [테스트 환경 체계화와 구현 비의존 전환](#테스트-환경-체계화와-구현-비의존-전환)을 따른다. 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
 
 기준은 [캔버스 요구사항](requirements.md), [아키텍처 결정](decisions/group-and-detached-memo-architecture.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)과 [프런트엔드 개발 가이드](../developer-portfolio-f4b7/codes/frontend.md)에서 새 모듈과 테스트에 적용할 규칙을 확인한다. 앱 소스, 테스트와 설정은 새 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+
+## 테스트 환경 체계화와 구현 비의존 전환
+
+`apps/canvas`의 테스트 실행 구조를 단일 러너 및 단일 책임 엔드포인트로 재구성하고, FSD 공개 진입점(`index.ts`) 기반 배치와 197개 시나리오 중심의 TDD 검증 체계로 전환한다. 기준 요구사항은 [테스트 코드](requirements.md#테스트-코드), [테스트 환경](requirements.md#테스트-환경)과 [구현 전 정적 검사](requirements.md#구현-전-정적-검사)다.
+
+**진행 상태.** 착수 준비 완료. 두 가지 선행 결정(테스트 스크립트 전면 재구성, 모든 테스트의 `index.ts` 단일 참조)과 FSD 테스트 배치 구조, 5개 영역 197개 시나리오 목록과 TDD 실행 절차를 확정했다. 절차 1부터 순차 실행한다.
+
+### 확정된 설계 결정
+
+1. **테스트 스크립트 전면 재구성.** 기존 혼합 실행 스크립트 `test` (`vitest run && playwright test`), `test:integration` (`vitest ... && playwright ...`) 및 루트 `canvas:test`, `canvas:test:integration`을 완전히 제거한다. 실행 환경별 독립 설정 파일과 단일 책임 엔드포인트(`test:unit`, `test:model`, `test:dom`, `test:components`, `test:browser`, `test:e2e` 및 로컬 watch/UI)만 유지한다.
+2. **모든 테스트의 `index.ts` 단일 참조 강제.** `tests/**`의 모든 테스트 파일은 슬라이스의 공개 진입점(`index.ts` 및 `shared/styles/index.css`)만 참조한다. `export *` 대신 필요한 도메인 함수와 타입만 명시적으로 재수출하며, `eslint.config.mjs`의 `boundaries/dependencies`를 `tests/**`까지 확장해 내부 경로 우회를 정적 단계에서 차단한다.
+
+### 원하는 결과와 유지할 제약
+
+- **원하는 결과.**
+  - Vitest와 Playwright를 혼합 실행하지 않으며, 서로 다른 테스트 스위트를 `&&`로 직렬 결합하지 않는다.
+  - `package.json`의 테스트 엔드포인트에서 `--project` 수동 나열, 특정 인자 누적과 `'e2e-*'`, `'components*'` 같은 와일드카드 하드코딩을 0건으로 제거한다.
+  - 테스트 실행에 필요한 모든 엔드포인트(단위, 모델 통합, DOM 통합, 컴포넌트 브라우저, Playwright 브라우저 통합, 크로스 브라우저 E2E, 로컬 watch와 UI 모드)를 사전에 정의한다.
+  - 요구사항에 명시된 기능, UI와 UX 요소를 197개 시나리오로 고정하고, 시나리오 목록에 근거한 테스트만 유지해 무의미한 픽스처와 구현 내부 의존 테스트를 제거한다.
+  - CI 전용 재시도와 `forbidOnly`, 고정 로케일과 타임존, `pageerror` 및 미처리 콘솔 오류 자동 감시, 절대 경로 `setupFiles`를 적용한다.
+- **유지할 제약.**
+  - 요구사항에 명시된 모든 기능, UI와 UX 요소(이미지 배치, 뱃지, 테두리, 그룹, 다중 선택, 복사 붙여넣기, 독립 마크다운 메모, Color Picker, 객체별 상세 UI, 트레이, 모바일 바텀 시트, 메모 제외 내보내기, 썸네일 분리, IndexedDB v1~v5 업그레이드, ZIP v1~v3 호환, 다중 탭 동기화, 오류 복구, 토스트, 크로스 브라우저 E2E)를 누락 없이 검증한다.
+  - `apps/canvas/vite.config.mjs`의 고정 로컬 포트(`5173`, `strictPort: true`) 규칙을 유지한다.
+  - 운영 UI에 테스트 전용 식별자 속성, 테스트 전용 Props 또는 테스트 분기를 추가하지 않는다.
+  - 서비스 코드, 테스트 코드와 계획서에 임의의 식별자(시나리오 번호, 약어 코드 등)를 사용하지 않는다. 테스트 제목, 모듈명과 시나리오 설명이 주석이나 임의 번호 없이 검증 대상을 스스로 설명하도록 작성한다.
+  - 모든 파일명은 `kebab-case`를 준수하고, 작동에 필수적인 JSDoc 외 코드 주석은 작성하지 않는다.
+
+### 적용할 테스트 환경 디자인 패턴
+
+1. **설정 조합 팩토리 패턴 (`mergeConfig`와 `createPlaywrightConfig`).** Vitest는 공용 베이스(`vitest.base.ts`)와 용도별 독립 설정 파일(`vitest.unit.config.ts`, `vitest.model.config.ts`, `vitest.dom.config.ts`, `vitest.components.config.ts`)로 분리하고, Playwright는 공용 팩토리(`playwright.base.ts`)와 용도별 설정 파일(`playwright.browser.config.ts`, `playwright.e2e.config.ts`)로 분리한다. 각 엔드포인트는 `-c <config>` 단일 인자만 전달한다.
+2. **Playwright Custom Fixture와 App Harness 패턴 (`test.extend`).** `pageerror`와 미처리 콘솔 오류 자동 감지, `baseURL` 기반 세션 진입, WebKit 지속 컨텍스트 옵션 일관성, 접근성 역할과 이름 기반 UI 조작 및 중복 유틸리티(PNG 생성과 업로드, 캔버스 색상 좌표 탐색, ZIP 다운로드와 매니페스트 검증, 애니메이션 프레임 대기, 색상 입력과 뷰포트 표시 확인)를 `tests/support/playwright/`로 수렴한다.
+3. **Ports & Adapters 주입과 FSD 공개 진입점 패턴.** 단위, 모델, DOM, 컴포넌트 테스트는 슬라이스의 공개 진입점(`index.ts`)과 공용 인터페이스를 통해서만 호출하고, 저장소와 워커 연동은 동일 인터페이스의 테스트 공급자로 검증해 운영 코드에 테스트 분기가 유입되지 않도록 격리한다.
+4. **Test Data Builder와 시드 팩토리 패턴.** 도메인 불변식을 만족하는 최소 유효 객체 빌더(`tests/support/project-document.ts`)와 IndexedDB v1~v5 시드 팩토리(`tests/support/playwright/indexeddb-seed.ts`)를 제공해 시나리오에 필요한 속성만 지정한다.
+5. **결정적 실행 환경과 정적 가드 패턴.** `TZ`, `locale`, `forbidOnly`, CI 전용 `retries`, 고정 `outputDir`, 절대 경로 `setupFiles`, `tests/` 대상 ESLint 규칙을 적용한다.
+
+### FSD 기반 테스트 배치 구조와 `index.ts` 승격 전략
+
+FSD 공식 문서의 Public API 원칙에 따라 슬라이스 인접 배치(`src/**/__tests__`)는 `eslint.config.mjs`의 동일 슬라이스 `internal` 허용 규칙 때문에 `index.ts` 우회를 허용하고, `src/` 내부 파일 1:1 미러링은 테스트 파일 파편화를 유발한다. 이에 따라 `src/` 외부의 `apps/canvas/tests/`를 외부 소비자로 유지하고, 1차 분류는 실행 환경으로, 2차 분류(`tests/unit/`)는 FSD 슬라이스 공개 인터페이스 단위로 통합한다.
+
+- **디렉터리 배치.**
+  - `apps/canvas/tests/support/`: 공용 도메인 빌더(`project-document.ts`)와 `playwright/` 하위의 Custom Fixture, App Harness, 에셋/캔버스/다운로드/타이밍/시드 헬퍼(테스트 실행 대상에서 제외).
+  - `apps/canvas/tests/unit/`: 슬라이스 공개 인터페이스 단위 통합 디렉터리(`entities-project/`, `features-edit-project/`, `features-export-image/`, `widgets-editor-canvas/`, `shared/`).
+  - `apps/canvas/tests/integration/model/`: 2개 이상 슬라이스의 순수 모델 조합 검증(아카이브 v1~v3, 업로드, 내보내기 및 썸네일 분기).
+  - `apps/canvas/tests/integration/dom/`: jsdom 기반 DOM 입력, IME 조합, 폼 오류 복구 검증.
+  - `apps/canvas/tests/integration/components/`: Vitest Browser Mode(Chromium) 기반 실브라우저 스타일, 포커스, 스크롤, 공용 컨트롤, 마크다운 미러 검증.
+  - `apps/canvas/tests/integration/browser/`: Playwright(Chromium 운영 빌드) 기반 IndexedDB, Worker, Konva, 다중 탭, 모바일 시트, 내보내기 통합 검증.
+  - `apps/canvas/tests/e2e/`: Playwright(Chromium, Firefox, WebKit) 기반 크로스 브라우저 종단 편집 및 파일 왕복 검증.
+- **`index.ts` 명시적 재수출 대상 (`export *` 금지).**
+  - `entities/project/index.ts`, `shared/ui/index.ts`: 추가 승격 불필요(대상 심볼 전체 기수출, 기존 7개 테스트 파일의 import 경로만 단일화).
+  - `features/edit-project/index.ts`: `queueGeometry`, `settleGeometry`, `visibleGeometry`, `type PendingGeometry`, `uploadImages`, 제목 저장용 테스트 공급자(또는 `SaveProjectTitleContext` 공개 진입점).
+  - `features/export-image/index.ts`: `resizePanelWidth`, `exportRequestFormat`, `exportGroups`, `exportImages`, `exportStandaloneMemos`, `requestBounds`, `thumbnailRequest`, `resizeSelection`, `selectionInBounds`, `exportContentKey`, `selectionForContent`, `updateExportSelection`.
+  - `features/project-archive/index.ts`: `buildManifest`, `format`, `version`, `parseManifest`, `UnsupportedArchiveVersion`, `restoreDocument`.
+  - `widgets/editor-canvas/index.ts`: `createInteractionMachine`, `desktopDragSlop`, `touchDragSlop`, `touchLongPressMs`, `hitTestMarquee`, `mergeMarqueeSelection`, `normalizeMarqueeRect`, `fitViewport`, `zoomAt`, `zoomTo`, `emptySelection`, `selectSingle`, `createCameraStore`, `observePhotoPaint`, `registerPhotoPaint`, `recognizeOpaqueOriginal` 및 공개 타입(`resize-edge.ts`의 순수 기하 함수는 `entities/project`로 하향 재배치해 도메인 일관성을 유지하고, 미사용 `classifyPointerStart`와 `shouldCancelGesture`는 제거).
+
+### 사전에 정의할 테스트 엔드포인트 구성
+
+| 유형 | `apps/canvas` 스크립트 | 루트 `package.json` 스크립트 | 실행 대상 설정 파일 | 단일 책임 |
+| :--- | :--- | :--- | :--- | :--- |
+| 단위 (Node) | `test:unit` | `canvas:test:unit` | `vitest.unit.config.ts` | 순수 계산, 도메인 기하, 상태 머신, 토크나이저 검증 |
+| 모델 통합 (Node) | `test:model` | `canvas:test:model` | `vitest.model.config.ts` | 아카이브 v1~v3 호환, 업로드 순번, 내보내기 요청 분기 검증 |
+| DOM 통합 (jsdom) | `test:dom` | `canvas:test:dom` | `vitest.dom.config.ts` | 레이아웃 비의존 DOM 상태, IME 및 입력 오류 복구 검증 |
+| 컴포넌트 (Vitest Browser) | `test:components` | `canvas:test:components` | `vitest.components.config.ts` | 실제 Chromium 레이아웃, 포커스, ARIA 공용 컨트롤, 마크다운 미러 검증 |
+| 브라우저 통합 (Playwright) | `test:browser` | `canvas:test:browser` | `playwright.browser.config.ts` | 운영 빌드 기반 IndexedDB, Worker, Konva, 시트, 내보내기 통합 검증 |
+| 크로스 브라우저 E2E (Playwright) | `test:e2e` | `canvas:test:e2e` | `playwright.e2e.config.ts` | Chromium, Firefox, WebKit 프로젝트 편집과 파일 왕복 검증 |
+| 로컬 개발 Watch / UI | `test:unit:watch`, `test:model:watch`, `test:dom:watch`, `test:components:watch`, `test:browser:ui`, `test:e2e:ui` | `canvas:test:unit:watch`, `canvas:test:browser:ui`, `canvas:test:e2e:ui` | 각 계층의 설정 파일 | 로컬 반복 개발과 시각적 디버깅 |
+
+### 서비스 전체 테스트 시나리오 목록 (총 197건)
+
+모든 테스트 케이스는 아래 5개 영역의 시나리오 항목에 대응하며, 시나리오에 대응하지 않는 무의미한 픽스처나 내부 구현 전용 단언은 작성하지 않는다. 각 항목에는 임의의 번호나 약어 코드를 부여하지 않고 동작 문장 자체로 검증 대상을 식별한다.
+
+#### 이미지 배치, 뱃지, 테두리, 이미지 그룹, 다중 선택, 복사 붙여넣기와 뷰포트 (39건)
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 실행 계층 | TDD 적용 대상 |
+| :--- | :--- | :--- | :--- |
+| 업로드 순번과 뱃지 (5건) | 선택 순번 1..N 및 자동 메모 미생성, 중간 삭제 후 1..N 재정렬, 부분 실패 시 연속 순번, 바깥 좌상단 뱃지 위치 및 선택 무관 색상, 공백 `blur` 시 순번 복귀 | `model` 2, `browser` 3 | 중간 삭제 재정렬, 바깥 뱃지 위치 및 색상, 공백 `blur` 복귀 |
+| 리사이즈, 자르기와 안쪽 테두리 (6건) | 캔버스 밖 릴리스 확정 및 `pointercancel` 복원, 자르기 보존 및 원본 복원, 지연 저장 경합 방지, 테두리 1~10px 검증과 초소형 내부 채색 클램프, 선택선 우선 가림 | `unit` 3, `browser` 3 | 자르기 보존 및 복원, 테두리 1~10px 검증과 클램프, 선택선 우선 가림 |
+| 이미지 그룹 수명과 배치 (10건) | 생성 직후 자유 배치 유지, 수평(윗면 16px)/수직(왼쪽면 16px) 배치, 개별 멤버 리사이즈 시 자동 재배치 미실행, 뱃지 제외 비례 리사이즈와 최소 1px 클램프 및 crop 보존, 그룹 바깥 테두리와 그룹 뱃지(`그룹 N`/공백 복귀), 통합 z-order 가림, 1개 유지 및 0개 자동 삭제, 그룹 해제 | `unit` 4, `browser` 6 | 자유 배치 유지, 수평/수직 배치, 자동 재배치 미실행, 비례 리사이즈와 crop 보존, 그룹 테두리와 뱃지, 통합 z-order, 1개 유지 및 0개 자동 삭제 |
+| 다중 선택과 복사 붙여넣기 (11건) | 1px 교차 마키 및 가산 마키, `Cmd+Click`/`Cmd+Drag`, 모바일 450ms 롱프레스 아이콘 종료 UI와 드래그 취소, 라벨 접미사 없는 복제와 신규 순번, 15회 반복 계단식 래핑, 뷰포트 가시 대 비가시 중앙 배치, 그룹 복제, 모바일 터치 붙여넣기 UI, 300ms 도착 강조 링 | `unit` 3, `model` 3, `browser` 5 | 전체 11건 |
+| 뷰포트 줌, 팬과 삭제 보호 (7건) | 커서 기준 휠 줌과 `<output>` 포맷(`<0.1%`~`1600%`), `Space+Drag` 및 창 `blur` 해제, `전체 보기` 패널 회피와 빈 캔버스 복귀, 모바일 한 손가락 팬/선택 이동, 핀치 인터럽트 및 잔여 1손가락 잠금, 페이지 오버플로우 스크롤 차단, 편집 중 `Delete` 보호 | `unit` 1, `model` 2, `browser` 4 | 커서 기준 휠 줌과 포맷, `Space+Drag` 창 `blur` 해제, 모바일 팬과 핀치 잠금, 오버플로우 스크롤 차단 |
+
+#### 독립 마크다운 메모, Color Picker, 객체별 상세 UI, 트레이와 모바일 바텀 시트 (44건)
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 실행 계층 | TDD 적용 대상 |
+| :--- | :--- | :--- | :--- |
+| 독립 메모 CRUD와 호환 (7건) | 중앙 단독 메모 생성과 트레이 표시, 진입/종료 및 포커스 복귀, 이동 영속화, `e`/`s`/`se` 리사이즈 1px 하한, 복사 붙여넣기, 편집 중 `Delete` 보호, 구버전 부착 메모 단독 배치 호환 | `unit` 1, `browser` 6 | 전체 7건 |
+| 마크다운, 스크롤과 IME 병합 (12건) | `#`~`######` 크기 불변 굵게, `**` 비기울임 및 기호 스타일, 백틱 기호 스타일 및 중첩 차단, 백슬래시 이스케이프 원문 무손실, 미종결 5,000자 50ms 이내 선형 시간, 글자 크기 12~48px 정수 검증, 커스텀 스크롤 가로 폭 불변과 썸 드래그 및 대비, 한글 IME 조합 중 원격 Yjs 지연 병합, 반복 문자 동시 위치 삭제, 지연/역순 알림과 실패 재시도 | `unit` 4, `dom` 1, `components` 5, `browser` 2 | 전체 12건 |
+| 대비 팔레트와 Color Picker (7건) | WCAG 4.5:1 대비 팔레트, HSB 영역/슬라이더 동기화, HEX 3/6자리 정규화와 비유효 `aria-invalid`, 추천 스와치 중복 제거 및 모바일 44px 크기, 데스크톱 Popover `Escape` 복귀, 모바일 서브뷰 `뒤로` 복귀, 색상 저장 실패 복구 및 레이아웃 전환 초점 보존 | `unit` 1, `dom` 1, `components` 4, `browser` 1 | 전체 7건 |
+| 객체별 상세 UI와 트레이 (8건) | `ImageDetail` 필수 구성과 제외 요소(파일명, 배치 비율 슬라이더, 탭, 스위치, 테두리 슬라이더, 불필요 구분선) 부재, 라벨/테두리 1~10px/치수 경합 방지, `GroupDetail` 전용 구성, `MemoDetail` 투명 트리거 행 유지, 객체 전환 단일 교체, 데스크톱 중앙 하단 아이콘 트레이, 뷰포트 클램핑, 좁은 폭 `CompactTools` 초점 복귀 | `components` 3, `browser` 5 | 전체 8건 |
+| 모바일 바텀 시트와 반응형 접근성 (10건) | 2단계 스냅과 드래그 중 뷰포트 변동 하단 연속성, 본문 스크롤 후 스와이프 일체 종료, X/바깥 탭 첫 프레임 즉시 제거와 관통 차단, 터치 취소 스냅 복구, 활성 중 배경 차단과 상단 숨김, 시트 내 가상 키보드 가림 방지와 시트 Y 불변, 캔버스 메모 가상 키보드 임시 이동과 복귀, 320×280 `Tab` 접근, 가로 모드 우측 정렬, 기기별 조작 영역(44px 대 28~32px)과 포인터/키보드 포커스 링 구분 | `components` 1, `browser` 9 | 전체 10건 |
+
+#### 메모 제외 통합 이미지 내보내기, 출력 범위 조절과 썸네일 분리 (39건)
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 실행 계층 | TDD 적용 대상 |
+| :--- | :--- | :--- | :--- |
+| 메모 제외와 범위 키 불변성 (4건) | 통합 내보내기 단독 메모 제외, 메모/제목 편집 시 `exportContentKey` 불변 및 지정 범위 유지, 이미지/그룹 변경 시 범위와 배율 초기화, 빈/메모 전용 프로젝트 저장 비활성화 | `unit` 3, `model` 1 | 전체 4건 |
+| 뱃지, 테두리, 크롭, 그룹 합성 (7건) | 바깥 뱃지와 32px 여백, 불투명도 40% 이미지 안쪽 테두리 불투명 유지, 테두리 2배 미만 치수의 음수 사각형 방어, 크롭 및 배치 크기 반영, 그룹 바깥 테두리와 빈 그룹 제외, 통합 z-order 가림, 범위 밖 비겹침 요소 제외 | `unit` 3, `model` 1, `browser` 3 | 전체 7건 |
+| PNG, JPG, SVG 품질과 XML 정제 (7건) | PNG 무손실과 투명 여백, JPG 흰색 합성 및 안내, 형식별 품질 매핑, 개별 대 전체 JPG 품질 독립 적용, 240바이트 안전 파일명, SVG `<image>` 임베딩과 XML 특수문자 이스케이프, XML 1.0 제어문자/서로게이트/비문자 정제 | `unit` 2, `browser` 5 | 전체 7건 |
+| 범위 조절, 한도와 Worker 복구 (10건) | 데스크톱 범위 팝업 차단과 접근성, 사용자 지정 `<clipPath>` 경계 정밀도, 8핸들/4변 최소 1px 클램핑, 핸들 드래그 시점 고정, 12,288px 및 28M 픽셀 한도 판정과 기기별 안내, 64 MiB 초과 차단, 한도 상세 복귀, Worker 실패 재시도, 프로젝트 전환 시 이전 요청 억제 | `unit` 2, `browser` 8 | `<clipPath>` 경계 정밀도, 8핸들 최소 1px 클램핑, 12,288px/28M/64 MiB 한도 판정, Worker 재시도와 프로젝트 전환 억제 |
+| 데스크톱/모바일 내보내기 UI와 썸네일 분리 (11건) | 데스크톱 패널 너비 320~700px 클램핑 및 취소 복원, 모바일 기본 높이 제어 비활성화 및 스와이프 확장, 미리보기 팬/핀치와 본문 스크롤 분리, 핀치 5%p 눈금 보간, 모바일 즉시 시트 제거 및 백그라운드 다운로드, 썸네일 단독 메모 포함 및 0px 여백, 카드별 15초 타임아웃 격리, 카드 높이 유지 및 8 MiB 캐시, ZIP 미리보기 메모 전용 지원, ZIP 복원 직후 내보내기와 썸네일 분리 일관성 | `unit` 1, `model` 2, `browser` 8 | 패널 너비 클램핑, 모바일 즉시 시트 제거, 썸네일 메모 포함/0px 여백/15초 타임아웃 격리/8 MiB 캐시/ZIP 복원 일관성 |
+
+#### IndexedDB v5, ZIP v3 호환, 다중 탭 동기화, 실패 복구, 목록, 토스트와 E2E (47건)
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 실행 계층 | TDD 적용 대상 |
+| :--- | :--- | :--- | :--- |
+| IndexedDB v1~v4 -> v5 업그레이드 (7건) | v1~v4 승격과 스토어/인덱스 갱신, 빈 숨김 및 고아 메모 정리, 본문 있는 부착 메모 단독 변환, `registrationOrder`와 기본 테두리 보충, 레거시 단독 메모 비정수 `zIndex` 정규화, 손상 레코드 실패 시 원자적 롤백, 타 탭 연결 차단 대기 후 재개 | `browser` 7 | 고아 메모 정리, 부착 메모 단독 변환, `registrationOrder`와 테두리 보충, 레거시 단독 메모 비정수 `zIndex` 정규화 |
+| ZIP v3 및 v1/v2 아카이브 (11건) | v3 전 필드 라운드트립과 배치 `updatedAt` 보존, v2/v1 하위 호환, 손상/불일치 거부, 미지원 버전 `UnsupportedArchiveVersion`, 4대 한도(32 MiB, 10장, 20,736,000px), 오류 후 바깥 종료와 아이콘 재선택, 준비 중 바깥 차단, 모바일 저장 잠금 전환, 취소 및 실패 시 기존 프로젝트 보존 | `model` 7, `browser` 4 | v3 라운드트립, v1/v2 하위 호환, 손상 및 미지원 버전 거부, 4대 한도 검증 |
+| 다중 탭 동기화와 저장 실패 복구 (15건) | 정상 커밋 전파와 실패 시 알림 미전송, 단일 축 치수 동시 편집 병합, 동일 속성 경합 수렴, Yjs CRDT 병합, 지연/중복/역순 알림 허용, 백그라운드 복귀 동기화, `pendingGeometry` 대기 병합, 생성/제목/배치/품질/색상/메모/삭제/ZIP 다운로드 실패 복구 | `unit`/`model` 1, `dom` 2, `browser` 12 | 지연/역순 알림 허용, `pendingGeometry` 병합, 배치/품질/색상 저장 실패 복구 및 색상 토큰 경쟁 |
+| 프로젝트 목록, 필터와 토스트 (11건) | `createdAt` 기록과 불변성, 정렬 3종과 `createdAt` 누락 후순위, 공백/대소문자 정규화 검색과 초기화, 미확정 해제 보존, 모바일 필터 시트 스크롤 보존, 200% 확대/낮은 높이 접근성, 토스트 단일 교체와 배치, 4초 만료와 모션 감소, 버튼/스와이프/터치 취소 복귀 | `model`/`browser` 2, `components`/`browser` 1, `browser` 8 | `createdAt` 기록 및 불변성, 3종 정렬과 누락 후순위, 정규화 검색과 초기화 |
+| 크로스 브라우저 E2E (3건) | Chromium, Firefox, WebKit 생성 -> 편집 -> 딥링크 재진입 -> PNG 일치 -> ZIP v3 저장/복원 -> 새로고침 확인, WebKit 영속 컨텍스트 호환 및 프로필 정리 | `e2e` 3 | 패리티 검증 |
+
+#### 코드 불변식, 렌더링 성능, 정적 검사 규칙과 브라우저 자동화 결정성 (28건)
+
+| 영역 | 검증 시나리오와 검증 기준 | 실행 계층 | TDD 적용 대상 |
+| :--- | :--- | :--- | :--- |
+| 포인터 상태 머신 안전성 (7건) | `pointercancel`, `lostpointercapture`(정상 `pointerup` 후 무시 대 비정상 롤백), 창 `blur`/`visibilitychange`, `Escape` 조건부 취소, 드래그 중 핀치 인터럽트, 핀치 후 잔여 1손가락 잠금, `setPointerCapture` 캔버스 밖 릴리스 확정 | `unit` 6, `browser` 1 | 포인터 상태 머신 6개 복구 및 잠금 시나리오 |
+| 명령형 카메라, 컬링과 구독 수명 (6건) | 대형 10장 팬/줌 중 React 커밋 0회, 동일 뷰포트 무시 및 `yOffset` 분기, 불투명 JPEG 역순 컬링 2px inset과 테두리/뱃지 보존, 컬링 예외 조건(PNG, opacity<1, 회전 등), 컬링 픽셀 일치, `unsubscribe()` 자원 누수 0건 | `unit` 4, `browser` 2 | 카메라 `yOffset` 분기, JPEG 2px inset 역순 컬링과 예외 조건, `unsubscribe()` 누수 방지 |
+| 정적 검사, FSD 경계와 스크립트 규격 (6건) | 금지 DOM/이벤트 API 0건, `eslint-disable` 0건, `src/`와 `tests/` 전체 FSD `index.ts` 경계 강제, 테스트 내 `.locator("..")`/내부 CSS 클래스/`window.readEditorScene`/`test.only` 0건, `package.json` 혼합 실행/`--project`/와일드카드 0건, `tsconfig.test.json` 타입 무결성 | `static-lint` 6 | 금지 DOM/이벤트 API 규칙, `tests/` FSD `index.ts` 경계 강제, 스크립트 규격 검증 |
+| 러너 격리와 브라우저 자동화 결정성 (9건) | Vitest/Playwright 파일 수집 상호 배타, 고정 포트 `5173`과 `strictPort`, `forbidOnly`, CI 전용 `retries`, `TZ`/`locale` 고정, `pageerror`/`console.error` 자동 실패, WebKit persistent context 옵션 일관성, HiDPI `devicePixelRatio` 좌표 보정, 오프라인 외부 네트워크 요청 0건 | `browser` 5, `e2e` 4 | 고정 포트 `5173` 유지, `pageerror`/`console.error` 자동 실패, HiDPI `devicePixelRatio` 좌표 보정 |
+
+### 제거 및 재작성 대상 기존 테스트 감사 목록
+
+- **미사용 코드 중복 테스트 제거:** `viewport.test.ts`의 `classifyPointerStart`, `shouldCancelGesture` 검증 블록과 `src/widgets/editor-canvas/model/viewport.ts`의 미사용 함수를 제거한다.
+- **내부 구현 결합 단언 재작성:** `z-order-and-border.test.ts`의 `estimateBadgeWidth` 계수(`1.75`) 재계산과 `SceneEntry` 내부 타이브레이킹, `group-resize-geometry.test.ts`의 객체 참조 동일성(`notEqual`), `interaction-machine.test.ts`의 `getState().kind`와 `clock.pendingCount()` 단언을 모두 외부 관찰 결과 단언으로 교체한다.
+- **과대 결합 테스트 분할 및 누락 보강:** `inspector.test.ts`에 집중된 그룹 시나리오를 독립 시나리오(중간 삭제 순번 재정렬, 공백 라벨 복귀, 그룹 자유 배치, 통합 z-order, 그룹 1개 유지와 0개 삭제, `Cmd` 다중 선택, 모바일 롱프레스, 300ms 붙여넣기 강조 링)로 분할하고, 미검증 시나리오(레거시 단독 메모 비정수 `zIndex` 정규화, 색상 토큰 경쟁, ZIP 다운로드 한도 초과 대 일반 실패, 연속 토스트 교체 및 `prefers-reduced-motion`, `pageerror` 자동 실패, HiDPI 좌표 보정, 오프라인 무요청)를 보강한다.
+
+### 시나리오 기반 TDD 실행 규칙
+
+1. **시나리오 근거 선행 원칙.** 모든 신규 또는 재작성 테스트는 위 시나리오 목록의 검증 항목에 대응해야 하며, 시나리오 근거가 없는 픽스처와 유틸리티는 생성하지 않는다. 서비스 코드, 테스트 코드와 문서에 임의의 식별자(번호, 약어 코드)를 부여하지 않고 `describe`와 `test` 문장 자체가 검증 대상을 설명하도록 작성한다.
+2. **Red -> Green -> Refactor 적용 범위.**
+   - **TDD 적용:** 정적/설정 가드 신설(`tests/` FSD `index.ts` 경계, 테스트 금지 셀렉터 및 전역 훅, 스크립트 규격, `pageerror` 자동 실패), 미검증 시나리오 보강(중간 삭제 재정렬, 바깥 뱃지 및 공백 복귀, 선택선 우선 가림, 그룹 자유 배치와 수명 및 z-order, `Cmd`/롱프레스 다중 선택과 300ms 붙여넣기 강조 링, `Space+Drag` 창 `blur`와 오버플로우 차단, 레거시 단독 메모 비정수 `zIndex`, 색상 토큰 경쟁, ZIP 다운로드 실패 분기, HiDPI 좌표 보정, 오프라인 무요청), 내부 구현 의존 단언의 외부 인터페이스 교체(Red: 새 시나리오 테스트 또는 정적 가드 실패 확인 -> Green: 공개 진입점 승격, 표준 ARIA 보완 또는 결함 수정 -> Refactor: 중복 헬퍼를 `tests/support/`로 수렴).
+   - **TDD 비적용(패리티 검증):** 순수 설정 파일 분리(절차 1), 이미 통과 중인 E2E 및 브라우저 시나리오의 파일 이동과 헬퍼 치환은 인위적 Red 단계를 생략하고 전환 전후 동일 시나리오 통과로 검증한다.
+3. **검증 실행 규칙.** 각 절차 종료 시 변경된 계층의 독립 엔드포인트를 실행하고, 최종 절차에서 `canvas:lint`, `canvas:typecheck`, `canvas:build`와 6개 독립 테스트 엔드포인트를 각각 실행해 전체 통과를 판정한다.
+4. **서비스 코드 수정 대응 원칙.** 테스트 편의를 위한 테스트 전용 속성, Props, 전역 훅 또는 분기는 추가하지 않는다. FSD `index.ts` 명시적 재수출, 표준 ARIA 역할과 이름 보완, 또는 시나리오 테스트에서 드러난 요구사항 미충족 결함의 최소 수정만 수행하며, 기존 기능, UI와 UX, 저장 형식과 호환성이 변형되지 않도록 전 계층 테스트로 교차 검증한다. 요구사항 간 충돌이나 구조 변경이 필요하면 임의로 수정하지 않고 승인을 요청한다.
+
+### 1. 다중 설정 파일 분리와 규격 엔드포인트 구축
+
+**선행 조건.** 확정된 설계 결정 1 반영.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/vitest.base.ts`(공용 React 플러그인, `tsconfigPaths`, `optimizeDeps.include`, 결정적 `TZ`, `restoreMocks`/`clearMocks`/`unstubGlobals`, 고정 아티팩트 위치), `apps/canvas/vitest.setup.dom.ts`(절대 경로 기반 DOM 정리 자동화), `apps/canvas/vitest.unit.config.ts`, `apps/canvas/vitest.model.config.ts`, `apps/canvas/vitest.dom.config.ts`, `apps/canvas/vitest.components.config.ts`, `apps/canvas/playwright.base.ts`(고정 포트 `5173`과 `strictPort: true`, `forbidOnly`, CI 전용 `retries`, `locale`과 `timezoneId` 고정, 고정 `outputDir` 및 리포트 위치, `reuseExistingServer: !process.env.CI`와 `PLAYWRIGHT_SKIP_BUILD` 분기, 공통 `actionTimeout`과 `expect.timeout`), `apps/canvas/playwright.browser.config.ts`(`testDir: "./tests/integration/browser"`, Chromium 단일 프로젝트), `apps/canvas/playwright.e2e.config.ts`(`testDir: "./tests/e2e"`, Chromium, Firefox, WebKit 3개 프로젝트).
+- **수정.** `apps/canvas/package.json`(기존 `test`와 `test:integration` 제거, 6개 독립 실행 엔드포인트와 로컬 watch/UI만 단일 `-c <config>`로 정의), 루트 `package.json`(기존 `canvas:test`와 `canvas:test:integration` 제거, 독립 워크스페이스 프록시 엔드포인트 정의), `apps/canvas/tsconfig.test.json`(신규 `vitest.*.ts`, `playwright.*.ts` 설정 파일 포함).
+- **삭제.** `apps/canvas/vitest.config.ts`, `apps/canvas/playwright.config.ts`.
+
+**TDD 여부 및 검증 기준.**
+
+- 실행 인프라 분리 단계이므로 신규 단위 TDD는 적용하지 않으며, 러너 파일 수집 상호 배타, 고정 포트 `5173`, `forbidOnly`, CI 전용 `retries`, `TZ`/`locale` 고정과 스크립트 규격의 충족을 직접 확인한다.
+- `apps/canvas/package.json`과 루트 `package.json`에서 Vitest와 Playwright 혼합, `&&` 결합, `--project` 나열, `*` 와일드카드가 0건임을 확인한다.
+- 6개 독립 엔드포인트(`canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser`, `canvas:test:e2e`)와 `canvas:typecheck`, `canvas:build`가 각각 단독 실행으로 통과함을 확인한다.
+
+### 2. FSD 테스트 디렉터리 재편, `index.ts` 단일 참조와 ESLint 확장
+
+**선행 조건.** 절차 1 완료.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/tests/support/project-document.ts`(도메인 불변식을 만족하는 Test Data Builder, `@/entities/project`만 참조), FSD 슬라이스 단위 `apps/canvas/tests/unit/` 하위 5개 디렉터리(`entities-project/`, `features-edit-project/`, `features-export-image/`, `widgets-editor-canvas/`, `shared/`).
+- **수정.**
+  - 공개 진입점 승격: `apps/canvas/src/entities/project/index.ts`(필요 시 `resize-edge` 하향 이동), `apps/canvas/src/features/edit-project/index.ts`, `apps/canvas/src/features/export-image/index.ts`, `apps/canvas/src/features/project-archive/index.ts`, `apps/canvas/src/widgets/editor-canvas/index.ts`(명시적 재수출, `export *` 금지), `apps/canvas/src/widgets/editor-canvas/model/viewport.ts`(미사용 `classifyPointerStart`, `shouldCancelGesture` 제거).
+  - 정적 검사 확장: `apps/canvas/eslint.config.mjs`(`tests/**/*.{ts,tsx}` 및 테스트 설정 파일 린트 포함, `import/resolver`에 `./tsconfig.test.json` 지정, `boundaries/elements`에 `test`와 `test-support` 추가해 모든 테스트의 `index.ts` 단일 참조 강제, `test.only`/`it.only`와 `eslint-disable` 차단), `apps/canvas/tsconfig.test.json`(`eslint.config.mjs` 포함).
+  - 테스트 이동 및 내부 단언 교체: `tests/unit/` 16개 파일을 5개 슬라이스 공개 인터페이스 디렉터리로 재배치하고 19개 우회 테스트 파일 전체를 `index.ts` import로 전환하며, `viewport`, `z-order-and-border`, `group-resize-geometry`, `interaction-machine`의 내부 구현 결합 단언과 미사용 함수 테스트를 외부 관찰 시나리오(자르기/테두리/그룹 비례 리사이즈/통합 z-order/포인터 상태 머신 복구) 기준으로 재작성한다.
+- **삭제.** `tests/unit/` 평면 경로의 구형 파일(재배치 완료 후 제거) 및 미사용 `viewport.ts` 함수 테스트.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `eslint.config.mjs`의 `tests/` FSD 경계 규칙과 재작성된 단위 시나리오 단언(테두리, 그룹 비례 리사이즈, 통합 z-order, 포인터 상태 머신 6개 복구, 카메라와 컬링, `unsubscribe()` 해제)을 먼저 검증(Red -> Green -> Refactor)한다.
+- `canvas:lint`(경고 0건), `canvas:typecheck`, `canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`가 모두 통과하고 `tests/`의 `index.ts` 우회 import와 임의 식별자가 0건임을 확인한다.
+
+### 3. Playwright Custom Fixture, App Harness와 공용 테스트 헬퍼 통합
+
+**선행 조건.** 절차 2 완료.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/tests/support/playwright/fixtures.ts`(`test.extend` 기반 `pageerror` 및 미처리 콘솔 오류 자동 실패, `baseURL` 기반 에디터 세션 진입, WebKit 지속 컨텍스트 옵션 상속 및 임시 프로필 정리 일관화), `apps/canvas/tests/support/playwright/image-assets.ts`(PNG 생성과 업로드 통합), `apps/canvas/tests/support/playwright/canvas-probe.ts`(전역 `window` 오염 없는 HiDPI `devicePixelRatio` 보정 캔버스 색상 좌표 탐색), `apps/canvas/tests/support/playwright/downloads.ts`(다운로드 바이트 추출, ZIP 저장과 `manifest.json` 검증 통합), `apps/canvas/tests/support/playwright/timing.ts`(프레임 안정 대기), `apps/canvas/tests/support/playwright/controls.ts`(색상 HEX 입력, 입력값 정착 대기, 뷰포트 표시 확인, 접근성 기반 App Harness 조작), `apps/canvas/tests/support/playwright/indexeddb-seed.ts`(v1~v5 마이그레이션 시드, 날짜 정렬 시드, 격리된 저장소 오류 주입).
+- **수정.** 없음.
+- **삭제.** 없음(절차 4 완료 후 `context.ts`, `editor-scene.ts` 삭제).
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `pageerror`/콘솔 오류 발생 시 자동 실패와 `deviceScaleFactor: 2` HiDPI 캔버스 좌표 일치 조건을 검증한다.
+- `canvas:typecheck`, `canvas:lint` 통과 및 신규 헬퍼 모듈에 `window` 전역 훅, 하드코딩 `origin`, 내부 CSS 클래스 셀렉터가 0건임을 확인한다.
+
+### 4. 브라우저 통합과 E2E 테스트의 구현 내부 의존 제거와 App Harness 전환
+
+**선행 조건.** 절차 3 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.**
+  - 표준 ARIA 역할과 이름 보완(`src/`): 편집 툴바, 시트 핸들, `UnitField` 그룹, 미리보기 영역 등 테스트가 내부 CSS 클래스(`.editor-dock`, `.canvas-memo-key`, `.mobile-sheet-grip`, `.percent-track`, `.project-card-preview`)나 부모 탐색(`.locator("..")`)에 의존하지 않고 접근성 역할과 이름으로 식별할 수 있도록 필요한 요소에만 표준 ARIA 역할과 이름을 보완한다(테스트 전용 속성 및 분기 미추가).
+  - 테스트 전환: `apps/canvas/tests/integration/browser/` 8개 파일과 `apps/canvas/tests/e2e/project-files.test.ts`를 절차 3의 Custom Fixture와 App Harness로 전환하고, `window.readEditorScene`, 내부 CSS 클래스 셀렉터, `.locator("..")`/`xpath=..`/`parentElement` 순회, 하드코딩 `http://127.0.0.1:5173`, 일반 상태 확인용 IndexedDB 직접 조회를 제거한다.
+- **삭제.** `apps/canvas/tests/integration/browser/context.ts`, `apps/canvas/tests/integration/browser/editor-scene.ts`.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용(ARIA 보완 및 내부 의존 제거 지점): 접근성 로케이터로 전환한 테스트에서 미비한 ARIA 역할/이름을 먼저 확인(Red)하고 표준 ARIA를 보완(Green)한 뒤 구형 셀렉터를 제거(Refactor)한다.
+- `canvas:test:browser`와 `canvas:test:e2e` 실행 시 `pageerror`와 미처리 콘솔 오류 0건, 기존 시나리오 전수 통과를 확인한다.
+
+### 5. 미검증 시나리오 TDD 보강
+
+**선행 조건.** 절차 4 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 시나리오 응집 기준에 따라 기존 슬라이스/기능 테스트 파일에 추가하기 어려운 독립 영역이 있을 때만 최소 신규 테스트 파일을 생성한다(중복 파일 생성 금지).
+- **수정.**
+  - `tests/unit/` 및 `tests/integration/model/`: 카메라 `yOffset` 분기, 불투명 JPEG 2px inset 역순 컬링과 예외 조건, `unsubscribe()` 누수 방지, 내보내기 32px 여백, 40% 불투명도 테두리와 음수 사각형 방어 등 미검증 조건 보강.
+  - `tests/integration/dom/` 및 `tests/integration/components/`: 마크다운 굵게 비기울임과 백틱 기호 스타일, 커스텀 스크롤 가로 폭 불변과 썸 드래그, 한글 IME와 원격 Yjs 병합, Color Picker 동기화와 색상 토큰 경쟁 및 저장 실패 복구, 객체별 상세 UI 구성과 제외 요소 부재, 모바일 시트 2단계 스냅과 가상 키보드 대응 보강.
+  - `tests/integration/browser/`: 이미지 중간 삭제 순번 재정렬, 바깥 뱃지와 공백 라벨 복귀, 선택선 우선 가림, 그룹 자유 배치와 1개 유지 및 0개 자동 삭제, 그룹 z-order, 다중 선택(`Cmd+Click`/`Drag`, 450ms 롱프레스)과 300ms 붙여넣기 강조 링, `Space+Drag` 창 `blur` 해제와 페이지 오버플로우 스크롤 차단, 레거시 단독 메모 비정수 `zIndex` 정규화, ZIP 다운로드 한도 초과 대 일반 실패 구분, 연속 토스트 교체와 `prefers-reduced-motion`, `setPointerCapture` 캔버스 밖 릴리스, 대형 10장 팬/줌 중 React 커밋 0회, 컬링 픽셀 일치, HiDPI `devicePixelRatio` 좌표 보정 보강.
+  - `tests/e2e/project-files.test.ts`: WebKit 지속 컨텍스트 옵션 일관성과 오프라인 외부 네트워크 요청 0건 검증 보강.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: 각 미검증 시나리오마다 외부 관찰 기준의 테스트를 먼저 작성(Red 또는 미검증 조건 확인) -> 결함 발견 시 프로덕션 코드 최소 수정(Green) -> 공용 빌더 정리(Refactor) 순서로 진행한다.
+- 197개 시나리오 전체가 각 계층의 자동화 테스트 또는 정적 검사에 100% 매핑되어 통과하며, 테스트 코드에 임의 식별자와 불필요한 주석이 0건임을 확인한다.
+
+### 6. 정적 가드 최종 잠금과 전체 엔드포인트 교차 검증
+
+**선행 조건.** 절차 5 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.** `apps/canvas/eslint.config.mjs`(내부 CSS 셀렉터, `.locator("..")`, `xpath=..`, `window.readEditorScene`, `test.only`, `tests/` FSD 우회 import 차단 규칙을 모두 `error` 수준으로 최종 잠금), `docs/designs/image-annotation-canvas-2cb1ec/plan.md`(진행 상태와 최종 검증 결과 갱신).
+- **삭제.** 전환 과정에서 사용처가 사라진 중복 헬퍼와 임시 산출물 정리.
+
+**TDD 여부 및 검증 기준.**
+
+- 최종 완료 판정: `canvas:lint`(경고 0건), `canvas:typecheck`, `canvas:build`와 6개 독립 테스트 엔드포인트(`canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser`, `canvas:test:e2e`)가 각각 단독 실행으로 모두 통과한다.
+- `apps/canvas/tests/` 전수 검사에서 `window.readEditorScene`, 내부 CSS 클래스 셀렉터, `.locator("..")`, `xpath=..`, 하드코딩 `origin`, `eslint-disable`, FSD `index.ts` 우회 import, 임의 시나리오 식별자가 0건이고, `package.json`에 혼합 실행, `&&` 결합, `--project`, `*` 와일드카드가 0건임을 확인한다.
 
 ## 이미지 그룹, 분리 메모와 캔버스 엔진 개편
 
