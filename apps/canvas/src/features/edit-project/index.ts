@@ -4,6 +4,8 @@ export {
   useEditPlacement,
   useReadRevision,
   useSaveMemo,
+  type EditPlacement,
+  type SaveMemo,
   type SaveProjectTitle,
 } from "./operations"
 export { MemoSession, UnsavedMemos } from "./ui/memo-session"
@@ -41,6 +43,8 @@ export { MemoTray, type MemoTrayProps } from "./ui/memo-tray"
 export { ImageUpload, UploadButton, UploadTool } from "./ui/image-upload"
 export { ProjectTitle } from "./ui/project-title"
 export { ProjectTitleProvider, type ProjectTitleProviderProps } from "./ui/project-title-provider"
+export { EditPlacementProvider, type EditPlacementProviderProps } from "./ui/edit-placement-provider"
+export { SaveMemoProvider, type SaveMemoProviderProps } from "./ui/save-memo-provider"
 export { usePlacementEditing } from "./model/use-placement-editing"
 export { GeometryRevision, usePendingGeometry } from "./model/use-pending-geometry"
 export { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "./model/pending-geometry"
