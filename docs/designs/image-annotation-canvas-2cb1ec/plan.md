@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 절차 1을 완료하고 절차 2에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1과 절차 2를 완료하고 절차 3에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
 
 ### 공통 통합 설계 패턴
 
@@ -49,6 +49,8 @@
 - 기존 브라우저 통합 테스트(`toast.test.ts`, `mobile-export.test.ts`, `export.test.ts`, `inspector.test.ts`)에서 토스트 50%/80% 스와이프, 모바일 시트 높이 전환, 가상 키보드 커서 표시와 데스크톱 `Ctrl+Wheel` 캔버스 확대가 기존과 동일하게 통과함을 확인한다.
 
 ### 2. 도메인 모델, IndexedDB v5 마이그레이션과 편집 연산 확장
+
+**완료 및 검증 결과.** 도메인 모델(이미지 안쪽 테두리, 그룹 바깥쪽 테두리, 바깥 뱃지, 등록 순번, 그룹 수평 및 수직 정렬, 스냅샷 비례 크기 조절, 통합 겹침 순서, 클립보드 배치), IndexedDB v5 업그레이드(빈 숨김 레거시 메모 제외와 본문 있는 부착 메모 단독 변환)와 그룹 및 독립 메모 편집 연산을 구현했다. 규격화된 실행 명령어로 `lint`, `typecheck`, `build`, 단위 테스트 11개 파일 71건, Vitest 통합(`model`, `dom`, `components`) 5개 파일 21건과 브라우저 통합 `storage-upgrade` 검증 통과를 확인했다. 기존 부착 메모 자동 생성에 의존하는 브라우저 통합 테스트는 절차 4~6 전환 대상이며 절차 6에서 일괄 전환한다.
 
 **선행 조건.** 절차 1 완료.
 

@@ -1,14 +1,44 @@
-export { attachMemo, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, maximumImageOpacity, maximumMemoFontSize, minimumImageOpacity, minimumMemoFontSize, placeOriginal, validateMemoFontSize } from "./model/records"
-export type { Asset, Memo, MemoUpdate, Placement } from "./model/records"
-export { applyPlacementGeometry, attachedMemoRect, resizePlacementAtWidth, resizePlacementDimension, memoTextRect, resizeMemo, samePlacementGeometry, validatePlacementGeometry, validateSize } from "./model/geometry"
-export type { ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry } from "./model/geometry"
+export {
+  attachMemo, createDetachedMemo, defaultBorderColor, defaultBorderStyle, defaultMemoBackgroundColor,
+  defaultMemoFontSize, defaultOpacity, maximumBorderWidth, maximumImageOpacity, maximumMemoFontSize,
+  minimumBorderWidth, minimumImageOpacity, minimumMemoFontSize, placeOriginal, validateMemoFontSize,
+} from "./model/records"
+export type { Asset, BorderStyle, GroupLayoutDirection, ImageGroup, Memo, MemoSide, MemoUpdate, Placement, SourceRect } from "./model/records"
+export {
+  applyPlacementGeometry, attachedMemoRect, memoTextRect, moveMemo, resizeMemo, resizePlacementAtWidth,
+  resizePlacementDimension, samePlacementGeometry, validatePlacementGeometry, validateSize,
+} from "./model/geometry"
+export type {
+  ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry,
+} from "./model/geometry"
+export {
+  badgeCharacterWidth, badgeGap, badgeHeight, badgeMinimumWidth, badgePaddingX, borderInsetRect,
+  borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, outsideBadgeRect, resolveBorderStyle,
+} from "./model/border-geometry"
+export {
+  nextGroupOrder, nextRegistrationOrder, normalizeLabel, renumberPlacements,
+  resolveGroupBadgeLabel, resolvePlacementBadgeLabel,
+} from "./model/registration-order"
+export { buildSceneOrder, nextSceneZIndex, syncGroupMemberZOrder, type SceneEntry } from "./model/z-order"
+export { arrangeGroup, groupContentBounds, groupImageBounds, groupLayoutGap, unionRects } from "./model/group-layout"
+export {
+  createGroupResizeSnapshot, minimumMemberFrameSize, resizeGroupMembers,
+  type GroupResizeHandle, type GroupResizeSnapshot,
+} from "./model/group-resize"
+export {
+  computePasteDelta, createClipboardSnapshot, instantiateClipboardPaste, pasteCascadeScreenStep, rectsIntersect,
+  type ClipboardSnapshot, type PasteResult,
+} from "./model/clipboard"
 export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
 export { memoInk } from "./model/memo-ink"
 export { layoutMemoLines, memoLineCapacity } from "./model/memo-lines"
 
 export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop } from "./model/crop"
-export { maximumQuality, memoSides, validateAsset, validateDocument, validateMemoBackgroundColor, validateMemoUpdate, validateOpacity, validatePlacementTimestamp, validateQuality } from "./model/validate-document"
+export {
+  maximumQuality, memoSides, validateAsset, validateBorderStyle, validateDocument, validateGroup,
+  validateMemoBackgroundColor, validateMemoUpdate, validateOpacity, validatePlacementTimestamp, validateQuality,
+} from "./model/validate-document"
 
 export { isValidProjectTitle, recordProjectEdit, validateProject } from "./model/project"
 export type { CreateProject, ListProjects, Project, ProjectChange, ProjectDocument, ReadProject } from "./model/project"

@@ -1,4 +1,4 @@
-import type { Asset, Memo, MemoUpdate, Placement } from "./records"
+import type { Asset, ImageGroup, Memo, MemoUpdate, Placement } from "./records"
 
 export type Project = {
   id: string
@@ -21,6 +21,7 @@ export type ProjectDocument = {
   project: Project
   assets: readonly Asset[]
   placements: readonly Placement[]
+  groups?: readonly ImageGroup[]
   memos: readonly Memo[]
   memoUpdates: readonly MemoUpdate[]
 }

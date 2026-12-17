@@ -1,17 +1,89 @@
-import { attachMemo, defaultMemoBackgroundColor, memoSides, resizeMemo, validateMemoBackgroundColor, validateMemoFontSize, validateMemoUpdate, type ChangedSize, type Memo, type MemoUpdate } from "@/entities/project"
+import {
+  createDetachedMemo,
+  defaultMemoBackgroundColor,
+  moveMemo as applyMoveMemo,
+  nextSceneZIndex,
+  resizeMemo,
+  validateMemoBackgroundColor,
+  validateMemoFontSize,
+  validateMemoUpdate,
+  type ChangedSize,
+  type Memo,
+  type MemoUpdate,
+} from "@/entities/project"
 
 import type { createCommitEdit, WriteTransaction } from "./commit-edit"
-import { readProjectPlacement } from "./placement-records"
+import { keyPrefix } from "./placement-records"
 
 async function readProjectMemo(tx: WriteTransaction, projectId: string, memoId: string) {
   const memo = await tx.objectStore("memos").get(memoId)
-  const placement = memo && await tx.objectStore("placements").get(memo.placementId)
-  if (!memo || placement?.projectId !== projectId) throw new Error("Memo no longer exists")
+  if (!memo || memo.projectId !== projectId) throw new Error("Memo no longer exists")
   return memo
 }
 
+function sameMemoFrame(left: Memo, right: Memo) {
+  if (left.x !== right.x || left.y !== right.y) return false
+  return left.width === right.width && left.height === right.height
+}
+
 export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
+  async function removeMemos(projectId: string, memoIds: readonly string[]): Promise<boolean> {
+    const targetIds = [...new Set(memoIds)]
+    if (targetIds.length === 0) return false
+    const revision = await commitEdit(projectId, async (tx) => {
+      const memosStore = tx.objectStore("memos")
+      const updatesStore = tx.objectStore("memoUpdates")
+      let deleted = false
+      for (const memoId of targetIds) {
+        const memo = await memosStore.get(memoId)
+        if (memo?.projectId !== projectId) continue
+        await updatesStore.delete(keyPrefix(memoId))
+        await memosStore.delete(memoId)
+        deleted = true
+      }
+      return deleted
+    }, "skip")
+    return revision !== undefined
+  }
+
   return {
+    async createMemo(projectId: string, position: { x: number; y: number }): Promise<string> {
+      if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+        throw new Error("Invalid memo position")
+      }
+      const id = crypto.randomUUID()
+      await commitEdit(projectId, async (tx) => {
+        const range = keyPrefix(projectId)
+        const [placements, groups, memos] = await Promise.all([
+          tx.objectStore("placements").index("projectOrder").getAll(range),
+          tx.objectStore("groups").index("projectOrder").getAll(range),
+          tx.objectStore("memos").index("projectOrder").getAll(range),
+        ])
+        const zIndex = nextSceneZIndex(placements, groups, memos)
+        await tx.objectStore("memos").add(createDetachedMemo(id, projectId, position, zIndex))
+        return true
+      })
+      return id
+    },
+
+    async moveMemo(projectId: string, memoId: string, x: number, y: number): Promise<number | undefined> {
+      return commitEdit(projectId, async (tx) => {
+        const memo = await readProjectMemo(tx, projectId, memoId)
+        const moved = applyMoveMemo(memo, x, y)
+        if (moved.x === memo.x && moved.y === memo.y) return false
+        await tx.objectStore("memos").put(moved)
+        return true
+      })
+    },
+
+    async deleteMemo(projectId: string, memoId: string): Promise<boolean> {
+      return removeMemos(projectId, [memoId])
+    },
+
+    async deleteMemos(projectId: string, memoIds: readonly string[]): Promise<boolean> {
+      return removeMemos(projectId, memoIds)
+    },
+
     async updateMemoFontSize(projectId: string, memoId: string, fontSize: number) {
       validateMemoFontSize(fontSize)
       await commitEdit(projectId, async (tx) => {
@@ -33,41 +105,30 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
     },
 
     async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]) {
-      if (!memoSides.includes(side)) throw new Error("Invalid memo side")
-      await commitEdit(projectId, async (tx) => {
-        const memos = tx.objectStore("memos")
-        const memo = await readProjectMemo(tx, projectId, memoId)
-        if (memo.side === side) return false
-        await memos.put({ ...memo, side })
-        return true
-      })
+      void projectId
+      void memoId
+      void side
+      return undefined
     },
 
     async setMemoVisibility(projectId: string, placementId: string, visible: boolean) {
-      await commitEdit(projectId, async (tx) => {
-        const placement = await readProjectPlacement(tx, projectId, placementId)
-        const memos = tx.objectStore("memos")
-        const memo = await memos.index("placement").get(placementId)
-        if (!memo) {
-          if (!visible) return false
-          await memos.add(attachMemo(crypto.randomUUID(), placement))
-          return true
-        }
-
-        const hidden = !visible
-        if ((memo.hidden ?? false) === hidden) return false
-        await memos.put({ ...memo, hidden })
-        return true
-      })
+      void projectId
+      void placementId
+      void visible
+      return undefined
     },
 
-    async updateMemoSize(projectId: string, memoId: string, size: ChangedSize) {
+    async updateMemoSize(
+      projectId: string,
+      memoId: string,
+      size: ChangedSize & { dx?: number; dy?: number },
+    ) {
       return commitEdit(projectId, async (tx) => {
         const memos = tx.objectStore("memos")
         const memo = await readProjectMemo(tx, projectId, memoId)
 
         const resized = resizeMemo(memo, size)
-        if (resized.width === memo.width && resized.height === memo.height) return false
+        if (sameMemoFrame(memo, resized)) return false
         await memos.put(resized)
         return true
       })

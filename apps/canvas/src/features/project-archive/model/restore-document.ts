@@ -30,7 +30,12 @@ export async function restoreDocument(manifest: Manifest, readOriginal: ReadOrig
     } finally {
       text.destroy()
     }
-    return { ...memo, id, placementId: mapped(placementIds, memo.placementId) }
+    return {
+      ...memo,
+      id,
+      projectId,
+      ...(memo.placementId ? { placementId: mapped(placementIds, memo.placementId) } : {}),
+    }
   })
   const document = {
     project: { id: projectId, title: manifest.title, updatedAt: Date.now(), revision: 0 },

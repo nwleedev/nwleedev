@@ -136,7 +136,11 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
   const viewport = useViewport(selected, onSelect, surface !== undefined, !exportOpen, tapMemo, viewportGesturesEnabled)
   const assets = useMemo(() => new Map(document.assets.map((asset) => [asset.id, asset])), [document.assets])
   const memos = useMemo(
-    () => new Map(document.memos.filter(({ hidden }) => !hidden).map((memo) => [memo.placementId, memo])),
+    () => new Map(
+      document.memos
+        .filter((memo): memo is Memo & { placementId: string } => !memo.hidden && memo.placementId !== undefined)
+        .map((memo) => [memo.placementId, memo]),
+    ),
     [document.memos],
   )
   const currentPlacement = document.placements.find(({ id }) => id === selected)

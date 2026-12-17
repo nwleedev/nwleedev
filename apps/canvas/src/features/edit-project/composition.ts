@@ -1,5 +1,5 @@
-export { EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext, SaveProjectTitleContext } from "./operations"
-export type { EditMemo, EditPlacement, ReadRevision, SaveMemo } from "./operations"
+export { EditGroupContext, EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext, SaveProjectTitleContext } from "./operations"
+export type { EditGroup, EditMemo, EditPlacement, PasteEntries, PastedIds, ReadRevision, SaveMemo } from "./operations"
 export { useEditWrites } from "./model/use-edit-writes"
 export { readImage } from "./model/read-image"
 export { uploadImages } from "./model/upload-images"

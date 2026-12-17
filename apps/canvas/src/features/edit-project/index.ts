@@ -1,4 +1,4 @@
-export { useEditMemo, useEditPlacement, useReadRevision, useSaveMemo } from "./operations"
+export { useEditGroup, useEditMemo, useEditPlacement, useReadRevision, useSaveMemo } from "./operations"
 export { MemoSession, UnsavedMemos } from "./ui/memo-session"
 export { useMemoSession, useMemoUpdates } from "./model/use-memo-session"
 export { useImageQuality } from "./model/use-image-quality"

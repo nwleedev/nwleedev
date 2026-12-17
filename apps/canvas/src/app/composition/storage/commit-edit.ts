@@ -4,7 +4,7 @@ import { recordProjectEdit, validateProject, type ProjectChange } from "@/entiti
 
 import type { Schema } from "./schema"
 
-export const stores = ["projects", "assets", "placements", "memos", "memoUpdates"] as const
+export const stores = ["projects", "assets", "placements", "groups", "memos", "memoUpdates"] as const
 
 export type WriteTransaction = IDBPTransaction<Schema, typeof stores, "readwrite">
 
@@ -13,7 +13,6 @@ export async function commitWrite<TransactionStores extends ArrayLike<StoreNames
   operation: () => Promise<Result>,
 ): Promise<Result> {
   const completion = tx.done
-  // Observe rejection while individual requests are still pending.
   void completion.catch(() => undefined)
   try {
     const result = await operation()

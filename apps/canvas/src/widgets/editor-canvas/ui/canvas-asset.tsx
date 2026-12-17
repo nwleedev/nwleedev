@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useState } from "react"
 import { Group, Image, Line, Rect } from "react-konva"
 
-import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, samePlacementGeometry, type Asset, type ChangedSize, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
+import { attachedMemoRect, defaultMemoBackgroundColor, defaultMemoFontSize, defaultOpacity, cropCorner, cropEdge, cropSourceAtFrame, memoInk, memoTextRect, samePlacementGeometry, type Asset, type ChangedSize, type Memo, type MemoSide, type Placement, type PlacementGeometry, type PlacementResizeMode, type Rect as Frame, type Size } from "@/entities/project"
 import { usePendingGeometry } from "@/features/edit-project"
 
 import { useObjectActions } from "../model/object-editing"
@@ -38,7 +38,7 @@ function cornerPoint(frame: Frame, horizontal: "left" | "right", vertical: "top"
   }
 }
 
-function seamPoints(frame: Frame, side: Memo["side"]) {
+function seamPoints(frame: Frame, side: MemoSide) {
   const { x, y } = edgePoint(frame, side)
   return side === "left" || side === "right"
     ? [x, frame.y, x, frame.y + frame.height]
@@ -143,7 +143,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const visibleCrop = cropping ? (cropPreview?.value.source ?? cropSource) : undefined
   const baseNote = displayedMemo && attachedMemoRect(baseRect, displayedMemo)
   const note = displayedMemo && attachedMemoRect(imageRect, { ...displayedMemo, ...memoPreview?.value })
-  const memoSide = displayedMemo?.side
+  const memoSide = displayedMemo ? (displayedMemo.side ?? "bottom") : undefined
   const inward = memoSide && oppositeSide[memoSide]
   const textBox = note && memoTextRect(note)
   const selectionRect = outline(imageRect, note)
@@ -151,7 +151,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const handlePoints = selected ? [
     ...corners.map(({ horizontalEdge, verticalEdge }) => cornerPoint(imageRect, horizontalEdge, verticalEdge)),
     ...sides.map((side) => edgePoint(imageRect, side)),
-    ...(note && displayedMemo ? [edgePoint(note, displayedMemo.side)] : []),
+    ...(note && memoSide ? [edgePoint(note, memoSide)] : []),
   ] : []
   const editMemo = memo && onEditMemo ? () => onEditMemo(memo.id) : undefined
   const { accent, ink, line, background } = paint
@@ -237,7 +237,7 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
   const memoGestureId = Symbol()
 
   function memoDrag(memo: Memo, startFrame: Frame) {
-    const { side } = memo
+    const side = memo.side ?? "bottom"
     const start = edgePoint(startFrame, side)
     const resize = (delta: Point) =>
       memoSizeAtEdge(baseRect, side, { x: start.x + delta.x, y: start.y + delta.y })
@@ -331,8 +331,8 @@ export const CanvasAsset = memo(function CanvasAsset({ asset, placement, memo, m
               mobile={mobile} neighbors={handlePoints} touchDirection={side === memoSide ? inward : undefined}
               placementId={id} dragCancelled={dragCancelled} gesture={imageDrag(move, crop, pointAt)} />
           })}
-          {displayedMemo && note && baseNote && (
-            <ResizeHandle point={edgePoint(note, displayedMemo.side)} fill={accent} stroke={ink} draggable={movable}
+          {displayedMemo && note && baseNote && memoSide && (
+            <ResizeHandle point={edgePoint(note, memoSide)} fill={accent} stroke={ink} draggable={movable}
               mobile={mobile} neighbors={handlePoints} touchDirection={memoSide}
               placementId={id} dragCancelled={dragCancelled} gesture={memoDrag(displayedMemo, baseNote)} />
           )}

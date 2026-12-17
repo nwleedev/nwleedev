@@ -1,4 +1,4 @@
-import type { Asset, Memo, Placement } from "./records"
+import type { Asset, Memo, MemoSide, Placement } from "./records"
 
 const cropTolerance = 1e-9
 
@@ -79,9 +79,9 @@ export function memoTextRect(box: Rect): Rect {
   }
 }
 
-export function attachedMemoRect(image: Rect, memo: Size & Pick<Memo, "side">): Rect {
+export function attachedMemoRect(image: Rect, memo: Size & { side?: MemoSide }): Rect {
   const { x, y, width, height } = image
-  switch (memo.side) {
+  switch (memo.side ?? "bottom") {
     case "top": return { x, y: y - memo.height, width, height: memo.height }
     case "right": return { x: x + width, y, width: memo.width, height }
     case "bottom": return { x, y: y + height, width, height: memo.height }
@@ -115,8 +115,19 @@ export function samePlacementGeometry(left: Placement, right: Placement) {
     left.height === right.height && left.keepRatio === right.keepRatio && cropMatches
 }
 
-export function resizeMemo(memo: Memo, size: ChangedSize): Memo {
-  const resized = { ...memo, ...size }
+export function resizeMemo(memo: Memo, size: ChangedSize & { dx?: number; dy?: number }): Memo {
+  const resized = {
+    ...memo,
+    ...(size.width !== undefined ? { width: size.width } : {}),
+    ...(size.height !== undefined ? { height: size.height } : {}),
+    ...(memo.x !== undefined && size.dx !== undefined ? { x: memo.x + size.dx } : {}),
+    ...(memo.y !== undefined && size.dy !== undefined ? { y: memo.y + size.dy } : {}),
+  }
   validateSize(resized)
   return resized
+}
+
+export function moveMemo(memo: Memo, x: number, y: number): Memo {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("Invalid memo position")
+  return { ...memo, x, y }
 }

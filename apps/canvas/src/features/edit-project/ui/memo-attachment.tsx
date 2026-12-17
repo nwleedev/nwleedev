@@ -2,7 +2,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleAlert } from "lucide-r
 import { Radio } from "react-aria-components/RadioGroup"
 import { useRef, useState } from "react"
 
-import { defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, type Memo } from "@/entities/project"
+import { defaultMemoFontSize, maximumMemoFontSize, minimumMemoFontSize, type Memo, type MemoSide } from "@/entities/project"
 import { NumberInput, RadioChoices, Switch } from "@/shared/ui"
 
 import { MemoBackgroundColor } from "./memo-background-color"
@@ -11,9 +11,9 @@ import { useEditMemo } from "../operations"
 
 import "./memo-attachment.css"
 
-const sides = { top: "위", bottom: "아래", left: "왼쪽", right: "오른쪽" } satisfies Record<Memo["side"], string>
+const sides = { top: "위", bottom: "아래", left: "왼쪽", right: "오른쪽" } satisfies Record<MemoSide, string>
 const arrows = { top: ArrowUp, bottom: ArrowDown, left: ArrowLeft, right: ArrowRight }
-const directions = Object.keys(sides) as Memo["side"][]
+const directions = Object.keys(sides) as MemoSide[]
 
 type MemoAttachmentProps = {
   memo?: Memo

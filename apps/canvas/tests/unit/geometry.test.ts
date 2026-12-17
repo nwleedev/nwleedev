@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
+import { outsideBadgeRect } from "@/entities/project/model/border-geometry"
 import { applyPlacementGeometry, attachedMemoRect, resizeMemo, resizePlacementAtWidth, resizePlacementDimension } from "@/entities/project/model/geometry"
+import { arrangeGroup, groupContentBounds, groupLayoutGap } from "@/entities/project/model/group-layout"
+import { resolvePlacementBadgeLabel } from "@/entities/project/model/registration-order"
 import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "@/widgets/editor-canvas/model/resize-edge"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
@@ -101,4 +104,80 @@ test("an unlocked image corner can shrink one axis and grow the other", () => {
   const resized = resizeImageCorner(frame, "right", "top", { x: -25, y: -30 })
 
   assert.deepEqual(resized, { width: 95, height: 120, dx: 0, dy: -30 })
+})
+
+test("group arrangement aligns members horizontally or vertically with fixed gap and groupContentBounds encloses outside badges", () => {
+  const p1 = {
+    id: "p1",
+    projectId: "project",
+    assetId: "a1",
+    registrationOrder: 1,
+    label: "One",
+    x: 200,
+    y: 80,
+    width: 100,
+    height: 60,
+    zIndex: 0,
+    quality: 100,
+  }
+  const p2 = {
+    id: "p2",
+    projectId: "project",
+    assetId: "a2",
+    registrationOrder: 2,
+    label: "Two",
+    x: 50,
+    y: 120,
+    width: 80,
+    height: 90,
+    zIndex: 1,
+    quality: 100,
+  }
+  const p3 = {
+    id: "p3",
+    projectId: "project",
+    assetId: "a3",
+    registrationOrder: 3,
+    label: "Three",
+    x: 320,
+    y: 50,
+    width: 70,
+    height: 40,
+    zIndex: 2,
+    quality: 100,
+  }
+
+  const horizontal = arrangeGroup([p1, p2, p3], "horizontal")
+  assert.deepEqual(
+    horizontal.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })),
+    [
+      { id: "p2", x: 50, y: 50, width: 80, height: 90 },
+      { id: "p1", x: 50 + 80 + groupLayoutGap, y: 50, width: 100, height: 60 },
+      { id: "p3", x: 50 + 80 + groupLayoutGap + 100 + groupLayoutGap, y: 50, width: 70, height: 40 },
+    ],
+  )
+
+  const vertical = arrangeGroup([p1, p2, p3], "vertical")
+  assert.deepEqual(
+    vertical.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })),
+    [
+      { id: "p3", x: 50, y: 50, width: 70, height: 40 },
+      { id: "p1", x: 50, y: 50 + 40 + groupLayoutGap, width: 100, height: 60 },
+      { id: "p2", x: 50, y: 50 + 40 + groupLayoutGap + 60 + groupLayoutGap, width: 80, height: 90 },
+    ],
+  )
+
+  const bounds = groupContentBounds(horizontal)
+  assert.ok(bounds !== undefined)
+  for (const member of horizontal) {
+    const badge = outsideBadgeRect(member, resolvePlacementBadgeLabel(member))
+    assert.ok(bounds.x <= member.x)
+    assert.ok(bounds.y <= member.y)
+    assert.ok(bounds.x + bounds.width >= member.x + member.width)
+    assert.ok(bounds.y + bounds.height >= member.y + member.height)
+    assert.ok(bounds.x <= badge.x)
+    assert.ok(bounds.y <= badge.y)
+    assert.ok(bounds.x + bounds.width >= badge.x + badge.width)
+    assert.ok(bounds.y + bounds.height >= badge.y + badge.height)
+  }
 })

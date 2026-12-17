@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from "react"
 
 import {
   attachedMemoRect, cropCorner, cropEdge, cropSourceAtFrame,
-  type Asset, type Memo, type Placement, type PlacementGeometry, type PlacementResizeMode,
+  type Asset, type Memo, type MemoSide, type Placement, type PlacementGeometry, type PlacementResizeMode,
 } from "@/entities/project"
 
 import { useObjectActions } from "../model/object-editing"
@@ -59,7 +59,7 @@ export function CanvasKeys({ placement, asset, memo, mode, view, onEditMemo }: C
     void editPlacement(placement.id, change)
   }
 
-  function edgeControl(side: Memo["side"]): ReactNode {
+  function edgeControl(side: MemoSide): ReactNode {
     return <ResizeKey key={side} label={`이미지 ${sides[side]} 조절점`} point={edgePoint(frame, side)} view={view}
       onResize={({ x, y }) => {
         const delta = side === "left" || side === "right" ? x : y
@@ -83,12 +83,13 @@ export function CanvasKeys({ placement, asset, memo, mode, view, onEditMemo }: C
       }))}
       {horizontalEdges.map(edgeControl)}
       {verticalEdges.map(edgeControl)}
-      {memo && note && <ResizeKey label={`메모 ${sides[memo.side]} 조절점`} point={edgePoint(note, memo.side)} view={view}
+      {memo && note && <ResizeKey label={`메모 ${sides[memo.side ?? "bottom"]} 조절점`} point={edgePoint(note, memo.side ?? "bottom")} view={view}
         onResize={({ x, y }) => {
-          const point = edgePoint(note, memo.side)
-          const horizontal = memo.side === "left" || memo.side === "right"
+          const memoSide = memo.side ?? "bottom"
+          const point = edgePoint(note, memoSide)
+          const horizontal = memoSide === "left" || memoSide === "right"
           if (horizontal ? !x : !y) return
-          void resizeMemo(memo.id, memoSizeAtEdge(frame, memo.side, { x: point.x + x, y: point.y + y }))
+          void resizeMemo(memo.id, memoSizeAtEdge(frame, memoSide, { x: point.x + x, y: point.y + y }))
         }} />}
       {memo && note && edit && <button type="button" className="canvas-memo-key" aria-label="메모 편집"
         style={{ left: view.x + note.x * view.scale, top: view.y + note.y * view.scale, width: note.width * view.scale,

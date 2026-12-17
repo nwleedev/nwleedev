@@ -1584,7 +1584,7 @@ test("불투명도와 메모 배경색을 바꾸면 캔버스에 즉시 표시�
 type SavedObjects = {
   assets: { id: string; name: string }[]
   placements: { id: string; assetId: string; name: string }[]
-  memos: { id: string; placementId: string }[]
+  memos: { id: string; placementId?: string }[]
   memoUpdates: { memoId: string }[]
 }
 

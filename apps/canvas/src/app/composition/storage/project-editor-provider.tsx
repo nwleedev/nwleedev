@@ -2,8 +2,8 @@ import { useCallback, useMemo, type PropsWithChildren } from "react"
 import { data, useRevalidator } from "react-router"
 
 import {
-  EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext, SaveProjectTitleContext,
-  readImage, uploadImages, useEditWrites, type EditMemo, type EditPlacement, type SaveMemo,
+  EditGroupContext, EditMemoContext, EditPlacementContext, ReadRevisionContext, SaveMemoContext, SaveProjectTitleContext,
+  readImage, uploadImages, useEditWrites, type EditGroup, type EditMemo, type EditPlacement, type SaveMemo,
 } from "@/features/edit-project/composition"
 
 import { projects } from "./browser-projects"
@@ -28,10 +28,29 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     )),
     updateQuality: (id, quality) => commitTracked(`quality:${id}`, projects.updateQuality(projectId, id, quality)),
     updateOpacity: (id, opacity) => commitTracked(`opacity:${id}`, projects.updateOpacity(projectId, id, opacity)),
+    updateLabel: (id, label) => commitTracked(`label:${id}`, projects.updateLabel(projectId, id, label)),
+    updateBorder: (id, border) => commitTracked(`border:${id}`, projects.updateBorder(projectId, id, border)),
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
+    updatePlacementsBatch: (updates) => commitTracked("placements-batch", projects.updatePlacementsBatch(projectId, updates)),
     deletePlacement: (id) => commitTracked(`placement-delete:${id}`, projects.deletePlacement(projectId, id)),
+    deletePlacements: (ids) => commitTracked("placements-delete", projects.deletePlacements(projectId, ids)),
+    pasteEntries: (entries) => commitTracked("paste-entries", projects.pasteEntries(projectId, entries)),
+  }), [commitTracked, projectId])
+  const group = useMemo<EditGroup>(() => ({
+    createGroup: (placementIds) => commitTracked("group-create", projects.createGroup(projectId, placementIds)),
+    ungroup: (groupId) => commitTracked(`group-ungroup:${groupId}`, projects.ungroup(projectId, groupId)),
+    arrangeGroup: (groupId, direction) => commitTracked(`group-arrange:${groupId}`, projects.arrangeGroup(projectId, groupId, direction)),
+    updateGroupLabel: (groupId, label) => commitTracked(`group-label:${groupId}`, projects.updateGroupLabel(projectId, groupId, label)),
+    updateGroupBorder: (groupId, border) => commitTracked(`group-border:${groupId}`, projects.updateGroupBorder(projectId, groupId, border)),
+    moveGroup: (groupId, dx, dy) => commitTracked(`group-move:${groupId}`, projects.moveGroup(projectId, groupId, dx, dy)),
+    resizeGroup: (groupId, members) => commitTracked(`group-resize:${groupId}`, projects.resizeGroup(projectId, groupId, members)),
+    deleteGroup: (groupId) => commitTracked(`group-delete:${groupId}`, projects.deleteGroup(projectId, groupId)),
   }), [commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
+    createMemo: (position) => commitTracked("memo-create", projects.createMemo(projectId, position)),
+    moveMemo: (id, x, y) => commitTracked(`memo-move:${id}`, projects.moveMemo(projectId, id, x, y)),
+    deleteMemo: (id) => commitTracked(`memo-delete:${id}`, projects.deleteMemo(projectId, id)),
+    deleteMemos: (ids) => commitTracked("memos-delete", projects.deleteMemos(projectId, ids)),
     updateMemoFontSize: (id, size) => commitTracked(`memo-font-size:${id}`, projects.updateMemoFontSize(projectId, id, size)),
     updateMemoBackgroundColor: (id, backgroundColor) => commitTracked(`memo-background:${id}`, projects.updateMemoBackgroundColor(projectId, id, backgroundColor)),
     updateMemoSide: (id, side) => commitTracked(`memo-side:${id}`, projects.updateMemoSide(projectId, id, side)),
@@ -49,9 +68,11 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     <SaveProjectTitleContext value={saveProjectTitle}>
       <SaveMemoContext value={saveMemo}>
         <EditPlacementContext value={placement}>
-          <EditMemoContext value={memo}>
-            <ReadRevisionContext value={readRevision}>{children}</ReadRevisionContext>
-          </EditMemoContext>
+          <EditGroupContext value={group}>
+            <EditMemoContext value={memo}>
+              <ReadRevisionContext value={readRevision}>{children}</ReadRevisionContext>
+            </EditMemoContext>
+          </EditGroupContext>
         </EditPlacementContext>
       </SaveMemoContext>
     </SaveProjectTitleContext>

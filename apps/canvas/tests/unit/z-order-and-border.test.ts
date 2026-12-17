@@ -1,0 +1,212 @@
+import assert from "node:assert/strict"
+import { test } from "vitest"
+
+import {
+  badgeCharacterWidth,
+  badgeGap,
+  badgeHeight,
+  badgeMinimumWidth,
+  badgePaddingX,
+  borderInsetRect,
+  borderOuterBounds,
+  borderOutsetRect,
+  effectiveWorldStroke,
+  estimateBadgeWidth,
+  outsideBadgeRect,
+  resolveBorderStyle,
+} from "@/entities/project/model/border-geometry"
+import {
+  attachMemo,
+  createDetachedMemo,
+  defaultBorderStyle,
+  type ImageGroup,
+  type Placement,
+} from "@/entities/project/model/records"
+import {
+  nextGroupOrder,
+  nextRegistrationOrder,
+  normalizeLabel,
+  renumberPlacements,
+  resolveGroupBadgeLabel,
+  resolvePlacementBadgeLabel,
+} from "@/entities/project/model/registration-order"
+import {
+  buildSceneOrder,
+  nextSceneZIndex,
+  syncGroupMemberZOrder,
+} from "@/entities/project/model/z-order"
+
+function makePlacement(overrides: Partial<Placement> & Pick<Placement, "id" | "zIndex">): Placement {
+  return {
+    projectId: "project-1",
+    assetId: overrides.id,
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 80,
+    quality: 100,
+    ...overrides,
+  }
+}
+
+function makeGroup(overrides: Partial<ImageGroup> & Pick<ImageGroup, "id" | "order" | "zIndex">): ImageGroup {
+  return {
+    projectId: "project-1",
+    ...overrides,
+  }
+}
+
+test("deleting a middle placement and renumbering updates registrationOrder sequentially without mutating zIndex", () => {
+  const first = makePlacement({ id: "p-1", zIndex: 4, registrationOrder: 1 })
+  const middle = makePlacement({ id: "p-2", zIndex: 1, registrationOrder: 2 })
+  const last = makePlacement({ id: "p-3", zIndex: 9, registrationOrder: 3 })
+  const remaining = [last, first]
+
+  const renumbered = renumberPlacements(remaining)
+
+  assert.deepEqual(
+    renumbered.map(({ id, registrationOrder, zIndex }) => ({ id, registrationOrder, zIndex })),
+    [
+      { id: "p-3", registrationOrder: 2, zIndex: 9 },
+      { id: "p-1", registrationOrder: 1, zIndex: 4 },
+    ],
+  )
+  assert.equal(last.registrationOrder, 3)
+  assert.equal(middle.zIndex, 1)
+  assert.equal(nextRegistrationOrder(renumbered), 3)
+  assert.equal(nextRegistrationOrder([]), 1)
+})
+
+test("badge label resolvers prefer trimmed custom labels and revert to default numbering when blank", () => {
+  assert.equal(normalizeLabel("   "), undefined)
+  assert.equal(normalizeLabel("  Hero  "), "Hero")
+
+  assert.equal(
+    resolvePlacementBadgeLabel(makePlacement({ id: "p-1", zIndex: 2, registrationOrder: 5, label: "  Banner  " })),
+    "Banner",
+  )
+  assert.equal(
+    resolvePlacementBadgeLabel(makePlacement({ id: "p-2", zIndex: 2, registrationOrder: 5, label: "   " })),
+    "5",
+  )
+  assert.equal(
+    resolvePlacementBadgeLabel(makePlacement({ id: "p-3", zIndex: 2 }), 4),
+    "4",
+  )
+  assert.equal(
+    resolvePlacementBadgeLabel(makePlacement({ id: "p-4", zIndex: 2 })),
+    "3",
+  )
+
+  const group = makeGroup({ id: "g-1", order: 3, zIndex: 0 })
+  assert.equal(resolveGroupBadgeLabel(group), "그룹 3")
+  assert.equal(resolveGroupBadgeLabel({ ...group, label: "   " }), "그룹 3")
+  assert.equal(resolveGroupBadgeLabel({ ...group, label: "  카드 묶음  " }), "카드 묶음")
+  assert.equal(nextGroupOrder([group]), 4)
+  assert.equal(nextGroupOrder([]), 1)
+})
+
+test("borderInsetRect shifts inward by half stroke and switches to filled mode for thin frames", () => {
+  assert.deepEqual(borderInsetRect({ x: 10, y: 20, width: 100, height: 60 }, 4), {
+    rect: { x: 12, y: 22, width: 96, height: 56 },
+    strokeWidth: 4,
+    filled: false,
+  })
+  assert.deepEqual(borderInsetRect({ x: 10, y: 20, width: 8, height: 60 }, 4), {
+    rect: { x: 10, y: 20, width: 8, height: 60 },
+    strokeWidth: 0,
+    filled: true,
+  })
+  assert.deepEqual(borderInsetRect({ x: 10, y: 20, width: 60, height: 6 }, 4), {
+    rect: { x: 10, y: 20, width: 60, height: 6 },
+    strokeWidth: 0,
+    filled: true,
+  })
+  assert.deepEqual(borderInsetRect({ x: 10, y: 20, width: 60, height: 40 }, 0), {
+    rect: { x: 10, y: 20, width: 60, height: 40 },
+    strokeWidth: 0,
+    filled: false,
+  })
+})
+
+test("borderOutsetRect and borderOuterBounds expand outside anchor and effectiveWorldStroke maintains at least one device pixel", () => {
+  const frame = { x: 100, y: 200, width: 80, height: 40 }
+  assert.deepEqual(borderOutsetRect(frame, 6), { x: 97, y: 197, width: 86, height: 46 })
+  assert.deepEqual(borderOuterBounds(frame, 6), { x: 94, y: 194, width: 92, height: 52 })
+
+  assert.equal(effectiveWorldStroke(2, 1, 1), 2)
+  assert.equal(effectiveWorldStroke(2, 2, 2), 2)
+  assert.equal(effectiveWorldStroke(1, 0.25, 1), 4)
+  assert.equal(effectiveWorldStroke(1, 0.25, 2), 2)
+
+  assert.deepEqual(resolveBorderStyle(undefined), defaultBorderStyle)
+  const custom = { enabled: false, width: 5, color: "#123456" }
+  assert.equal(resolveBorderStyle(custom), custom)
+})
+
+test("outsideBadgeRect places badge strictly above anchor with expected gap and width estimation", () => {
+  const anchor = { x: 40, y: 120, width: 160, height: 90 }
+  const label = "그룹 1"
+  const badge = outsideBadgeRect(anchor, label)
+
+  assert.equal(badge.x, anchor.x)
+  assert.equal(badge.y, anchor.y - badgeGap - badgeHeight)
+  assert.equal(badge.height, badgeHeight)
+  assert.equal(badge.width, estimateBadgeWidth(label))
+
+  const expectedKoreanWidth = Math.ceil(
+    badgePaddingX * 2 + 2 * 1.75 * badgeCharacterWidth + 2 * badgeCharacterWidth,
+  )
+  assert.equal(estimateBadgeWidth(label), expectedKoreanWidth)
+  assert.equal(estimateBadgeWidth(""), badgeMinimumWidth)
+  assert.deepEqual(outsideBadgeRect(anchor, label, 88), {
+    x: 40,
+    y: 120 - badgeGap - badgeHeight,
+    width: 88,
+    height: badgeHeight,
+  })
+})
+
+test("buildSceneOrder and syncGroupMemberZOrder keep grouped placements synchronized with group zIndex", () => {
+  const group = makeGroup({ id: "g-1", order: 1, zIndex: 2 })
+  const memberA = makePlacement({ id: "p-a", groupId: "g-1", zIndex: 1 })
+  const memberB = makePlacement({ id: "p-b", groupId: "g-1", zIndex: 0 })
+  const externalBefore = makePlacement({ id: "p-before", zIndex: 1 })
+  const externalSameZ = makePlacement({ id: "p-same", zIndex: 2 })
+  const externalAfter = makePlacement({ id: "p-after", zIndex: 3 })
+  const attached = attachMemo("m-attached", externalBefore)
+  const detachedSameZ = createDetachedMemo("m-detached-same", "project-1", { x: 10, y: 20 }, 2)
+  const detachedLast = createDetachedMemo("m-detached-last", "project-1", { x: 30, y: 40 }, 5)
+
+  const preSyncOrder = buildSceneOrder(
+    [memberA, memberB, externalBefore, externalSameZ, externalAfter],
+    [group],
+    [attached, detachedSameZ, detachedLast],
+  )
+  assert.deepEqual(preSyncOrder, [
+    { kind: "placement", id: "p-before", zIndex: 1 },
+    { kind: "group", id: "g-1", zIndex: 2, memberIds: ["p-b", "p-a"] },
+    { kind: "placement", id: "p-same", zIndex: 2 },
+    { kind: "memo", id: "m-detached-same", zIndex: 2 },
+    { kind: "placement", id: "p-after", zIndex: 3 },
+    { kind: "memo", id: "m-detached-last", zIndex: 5 },
+  ])
+
+  const syncedPlacements = syncGroupMemberZOrder(
+    [memberA, memberB, externalBefore, externalSameZ, externalAfter],
+    [group],
+  )
+  for (const placement of syncedPlacements) {
+    if (placement.groupId === group.id) {
+      assert.equal(placement.zIndex, group.zIndex)
+    }
+  }
+  assert.equal(syncedPlacements.find(({ id }) => id === "p-after")?.zIndex, 3)
+
+  const postSyncOrder = buildSceneOrder(syncedPlacements, [group], [detachedLast])
+  const groupIndex = postSyncOrder.findIndex((entry) => entry.kind === "group" && entry.id === "g-1")
+  const afterIndex = postSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-after")
+  assert.ok(groupIndex >= 0 && afterIndex > groupIndex)
+  assert.equal(nextSceneZIndex(syncedPlacements, [group], [detachedLast]), 6)
+  assert.equal(nextSceneZIndex([], [], []), 0)
+})
