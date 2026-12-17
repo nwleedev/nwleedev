@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,10 +16,13 @@ import { createPortal } from "react-dom"
 import { Group, Layer, Stage } from "react-konva"
 
 import {
+  badgeGap,
+  badgeHeight,
   buildSceneOrder,
   groupContentBounds,
   memoTextRect,
   readMemoBodies,
+  resolveBorderStyle,
   type Asset,
   type ChangedSize,
   type ImageGroup,
@@ -41,7 +45,13 @@ import {
   useEditPlacement,
   useMemoUpdates,
 } from "@/features/edit-project"
-import { listenForBrowserZoomWheel, listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
+import {
+  listenForBrowserZoomWheel,
+  listenForPinch,
+  observeElementBounds,
+  trackBounds,
+  wheelUnitInPixels,
+} from "@/shared/input"
 import { observeSize } from "@/shared/observe"
 
 import type { CameraStore } from "../model/camera-store"
@@ -56,6 +66,7 @@ import { useObjectActions } from "../model/object-editing"
 import { observePhotoPaint } from "../model/photo-paint"
 import type { SceneCommitDiff, ScenePreview } from "../model/scene-snapshot"
 import { selectSingle, type SelectionState, type SelectionTargetKind } from "../model/selection"
+import { computeObjectTrayPosition, type TrayObstacles } from "../model/tray-position"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { fitViewport, initialViewport, zoomTo, type Point, type Viewport } from "../model/viewport"
 import { CanvasAsset } from "./canvas-asset"
@@ -75,6 +86,66 @@ const wheelPixelSteps = [40, 100, 120]
 type CanvasSurface = { size: Size; paint: CanvasPaint }
 type MemoEditing = { id: string; viewport: ReturnType<typeof readMemoViewport> }
 type BoundsTracker = ReturnType<typeof trackBounds>
+type TrayTarget = {
+  targetRect: Rect
+  targetTopBoundary: number
+  targetBottomBoundary: number
+}
+
+function readElementOffsetRect(element: HTMLElement): DOMRect {
+  let x = 0
+  let y = 0
+  let fixed = false
+  for (
+    let current: HTMLElement | null = element;
+    current;
+    current = current.offsetParent instanceof HTMLElement ? current.offsetParent : null
+  ) {
+    if (getComputedStyle(current).position === "fixed") fixed = true
+    x += current.offsetLeft
+    y += current.offsetTop
+    if (current !== element) {
+      x += current.clientLeft
+      y += current.clientTop
+    }
+  }
+  if (!fixed) {
+    x -= window.scrollX
+    y -= window.scrollY
+  }
+  if (getComputedStyle(element).position !== "fixed") {
+    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const isDocumentRoot = (ancestor === window.document.body) || (ancestor === window.document.documentElement)
+      if (isDocumentRoot) break
+      x -= ancestor.scrollLeft
+      y -= ancestor.scrollTop
+      if (getComputedStyle(ancestor).position === "fixed") break
+    }
+  }
+  return new DOMRect(x, y, element.offsetWidth, element.offsetHeight)
+}
+
+function createElementBoundsTracker(
+  element: HTMLElement,
+  onChange?: () => void,
+): BoundsTracker {
+  let bounds: DOMRect | undefined
+  const subscription = observeElementBounds(element, (rect) => {
+    bounds = rect
+    onChange?.()
+  })
+  return {
+    read() {
+      if (!bounds) return readElementOffsetRect(element)
+      const hiddenStale = (bounds.width <= 0) && (element.offsetWidth > 0)
+      if (hiddenStale) return readElementOffsetRect(element)
+      const visibleStale = (bounds.width > 0) && (element.offsetWidth <= 0)
+      if (visibleStale) return new DOMRect(0, 0, 0, 0)
+      return bounds
+    },
+    unsubscribe: subscription.unsubscribe,
+  }
+}
 
 export type CanvasStageProps = PropsWithChildren<{
   document: ProjectDocument
@@ -325,6 +396,9 @@ export function CanvasStage({
   const handRef = useRef(hand)
   const croppingRef = useRef(cropping)
   const gesturesRef = useRef(viewportGesturesEnabled)
+  const trayTargetRef = useRef<TrayTarget | undefined>(undefined)
+  const surfaceRef = useRef<CanvasSurface | undefined>(surface)
+  const detailOpenRef = useRef(detailOpen)
 
   useEffect(() => {
     documentRef.current = document
@@ -541,23 +615,92 @@ export function CanvasStage({
     }
   }, [cameraStore, surface])
 
+  const readTrayObstacles = useCallback((): TrayObstacles | undefined => {
+    const trackedStageRect = containerBounds.current?.read() ?? stageBounds.current?.read()
+    const fallbackStageRect = container.current ? readElementOffsetRect(container.current) : undefined
+    const stageRect = trackedStageRect ?? fallbackStageRect
+    if (!stageRect) return undefined
+
+    const topRect = topOverlayBounds.current?.read()
+      ?? (topOverlay.current ? readElementOffsetRect(topOverlay.current) : undefined)
+    const topBarBottom = (topRect && (topRect.height > 0))
+      ? (topRect.bottom - stageRect.top)
+      : undefined
+
+    const dockRect = dockBounds.current?.read()
+      ?? (dock.current ? readElementOffsetRect(dock.current) : undefined)
+    const bottomDockTop = (dockRect && (dockRect.height > 0))
+      ? (dockRect.top - stageRect.top)
+      : undefined
+
+    let inspectorRect: DOMRect | undefined
+    if (detailOpenRef.current) {
+      const trackedInspector = inspectorBounds.current?.read()
+      inspectorRect = trackedInspector ?? (inspectorPanel.current ? readElementOffsetRect(inspectorPanel.current) : undefined)
+    }
+    const rightPanelLeft = (inspectorRect && (inspectorRect.width > 0))
+      ? (inspectorRect.left - stageRect.left)
+      : undefined
+
+    return {
+      topBarBottom,
+      bottomDockTop,
+      rightPanelLeft,
+    }
+  }, [dock, inspectorPanel, topOverlay])
+
+  const positionTrayHost = useCallback((view: Viewport) => {
+    const host = trayHostRef.current
+    const target = trayTargetRef.current
+    if (!host || !target) return
+    const fallbackStageSize = container.current
+      ? { width: container.current.offsetWidth, height: container.current.offsetHeight }
+      : undefined
+    const stageSize = surfaceRef.current?.size ?? fallbackStageSize
+    if (!stageSize) return
+    const hasStageSize = (stageSize.width > 0) && (stageSize.height > 0)
+    if (!hasStageSize) return
+    const trayWidth = host.offsetWidth
+    const trayHeight = host.offsetHeight
+    const hasTraySize = (trayWidth > 0) && (trayHeight > 0)
+    if (!hasTraySize) return
+    const position = computeObjectTrayPosition({
+      targetRect: target.targetRect,
+      targetTopBoundary: target.targetTopBoundary,
+      targetBottomBoundary: target.targetBottomBoundary,
+      view,
+      stageSize,
+      traySize: { width: trayWidth, height: trayHeight },
+      obstacles: readTrayObstacles(),
+    })
+    const nextLeft = `${position.left}px`
+    const nextTop = `${position.top}px`
+    if (host.style.left !== nextLeft) host.style.left = nextLeft
+    if (host.style.top !== nextTop) host.style.top = nextTop
+    if (host.dataset.positioned !== "true") host.dataset.positioned = "true"
+  }, [readTrayObstacles])
+
   useEffect(() => {
+    const handleBoundsChange = () => {
+      if (!mobile && !exportOpen) positionTrayHost(cameraStore.getEffectiveView())
+    }
     const trackers: [RefObject<BoundsTracker | null>, HTMLElement | null][] = [
       [containerBounds, container.current],
       [topOverlayBounds, topOverlay.current],
-      [inspectorBounds, inspectorPanel.current],
+      [inspectorBounds, exportOpen ? null : inspectorPanel.current],
       [dockBounds, dock.current],
     ]
     for (const [ref, element] of trackers) {
-      ref.current = element ? trackBounds(element) : null
+      ref.current = element ? createElementBoundsTracker(element, handleBoundsChange) : null
     }
+    handleBoundsChange()
     return () => {
       for (const [ref] of trackers) {
         ref.current?.unsubscribe()
         ref.current = null
       }
     }
-  }, [topOverlay, inspectorPanel, dock])
+  }, [cameraStore, dock, exportOpen, inspectorPanel, mobile, positionTrayHost, topOverlay])
 
   useEffect(() => {
     const canvas = container.current
@@ -772,51 +915,77 @@ export function CanvasStage({
     return found ? applyPreviewMemo(found, preview) : undefined
   }, [document.memos, preview, singleSelectedId])
 
-  const trayTargetRect = useMemo<Rect | undefined>(() => {
-    if (mobile || exportOpen || editingMemo || hand) return undefined
+  const trayTarget = useMemo<TrayTarget | undefined>(() => {
+    const trayHidden = (mobile || exportOpen) || (Boolean(editingMemo) || hand)
+    if (trayHidden) return undefined
+    const badgeOffset = badgeGap + badgeHeight
     if (singlePlacement) {
       return {
-        x: singlePlacement.x,
-        y: singlePlacement.y,
-        width: singlePlacement.width,
-        height: singlePlacement.height,
+        targetRect: {
+          x: singlePlacement.x,
+          y: singlePlacement.y,
+          width: singlePlacement.width,
+          height: singlePlacement.height,
+        },
+        targetTopBoundary: singlePlacement.y - badgeOffset,
+        targetBottomBoundary: singlePlacement.y + singlePlacement.height,
       }
     }
     if (singleGroup) {
       const members = document.placements
         .filter((item) => item.groupId === singleGroup.id)
         .map((item) => applyPreviewPlacement(item, preview))
-      return groupContentBounds(members)
+      const bounds = groupContentBounds(members)
+      if (!bounds) return undefined
+      const border = resolveBorderStyle(singleGroup.border)
+      const groupBorderOutset = border.enabled ? border.width : 0
+      const groupTopOuter = bounds.y - groupBorderOutset
+      const groupBottomInner = bounds.y + bounds.height
+      return {
+        targetRect: bounds,
+        targetTopBoundary: groupTopOuter - badgeOffset,
+        targetBottomBoundary: groupBottomInner + groupBorderOutset,
+      }
     }
     if (singleMemo) {
+      const memoX = singleMemo.x ?? 0
+      const memoY = singleMemo.y ?? 0
       return {
-        x: singleMemo.x ?? 0,
-        y: singleMemo.y ?? 0,
-        width: singleMemo.width,
-        height: singleMemo.height,
+        targetRect: {
+          x: memoX,
+          y: memoY,
+          width: singleMemo.width,
+          height: singleMemo.height,
+        },
+        targetTopBoundary: memoY,
+        targetBottomBoundary: memoY + singleMemo.height,
       }
     }
     return undefined
   }, [document.placements, editingMemo, exportOpen, hand, mobile, preview, singleGroup, singleMemo, singlePlacement])
 
-  const positionTrayHost = useCallback((view: Viewport) => {
-    const host = trayHostRef.current
-    if (!host || !trayTargetRect || !surface) return
-    const rawX = view.x + ((trayTargetRect.x + (trayTargetRect.width / 2)) * view.scale)
-    const rawY = view.y + ((trayTargetRect.y + trayTargetRect.height) * view.scale) + 12
-    const minX = Math.min(120, surface.size.width / 2)
-    const maxX = Math.max(minX, surface.size.width - minX)
-    const clampedX = Math.max(minX, Math.min(maxX, rawX))
-    const clampedY = Math.max(64, Math.min(Math.max(64, surface.size.height - 88), rawY))
-    host.style.left = `${clampedX}px`
-    host.style.top = `${clampedY}px`
-  }, [surface, trayTargetRect])
+  const hasTray = Boolean(trayTarget)
 
-  useEffect(() => {
-    if (!trayTargetRect) return
-    positionTrayHost(cameraStore.get())
-    return cameraStore.bindOverlaySync(positionTrayHost).unsubscribe
-  }, [cameraStore, positionTrayHost, trayTargetRect])
+  useLayoutEffect(() => {
+    trayTargetRef.current = trayTarget
+    surfaceRef.current = surface
+    detailOpenRef.current = detailOpen
+    if (trayTarget) positionTrayHost(cameraStore.getEffectiveView())
+  }, [cameraStore, detailOpen, positionTrayHost, surface, trayTarget])
+
+  useLayoutEffect(() => {
+    if (!hasTray) return
+    const host = trayHostRef.current
+    if (!host) return
+    const sizeSubscription = observeSize(host, () => {
+      positionTrayHost(cameraStore.getEffectiveView())
+    })
+    const cameraSubscription = cameraStore.bindOverlaySync(positionTrayHost)
+    return () => {
+      sizeSubscription.unsubscribe()
+      cameraSubscription.unsubscribe()
+    }
+  }, [cameraStore, hasTray, positionTrayHost])
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
@@ -953,14 +1122,10 @@ export function CanvasStage({
           />
         </div>
       )}
-      {trayTargetRect && (
+      {trayTarget && (
         <div
           ref={trayHostRef}
           className="canvas-object-tray-host"
-          style={{
-            left: currentView.x + ((trayTargetRect.x + (trayTargetRect.width / 2)) * currentView.scale),
-            top: currentView.y + ((trayTargetRect.y + trayTargetRect.height) * currentView.scale) + 12,
-          }}
         >
           {singlePlacement && (
             <ImageTray

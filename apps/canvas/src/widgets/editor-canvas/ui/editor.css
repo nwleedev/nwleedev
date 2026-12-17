@@ -1116,9 +1116,16 @@
 
 .canvas-object-tray-host {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 4;
-  transform: translateX(-50%);
+  inline-size: max-content;
   pointer-events: auto;
+  visibility: hidden;
+}
+
+.canvas-object-tray-host[data-positioned="true"] {
+  visibility: visible;
 }
 
 .editor-inspector-body {

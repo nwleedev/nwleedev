@@ -8,6 +8,7 @@ import { initialViewport, type Point, type Viewport } from "./viewport"
 
 export type CameraStore = {
   get: () => Viewport
+  getEffectiveView: () => Viewport
   set: (next: Viewport) => void
   update: (updater: (current: Viewport) => Viewport) => void
   setViewportOffset: (yOffset: number) => void
@@ -95,6 +96,9 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
   return {
     get() {
       return current
+    },
+    getEffectiveView() {
+      return effectiveView()
     },
     set,
     update(updater) {

@@ -1,6 +1,6 @@
 import type { Subscription } from "@/shared/observe"
 
-const placementAttributes = ["style", "class", "hidden", "data-expanded", "data-entering", "data-exiting"]
+const placementAttributes = ["style", "class", "hidden", "data-open", "data-expanded", "data-entering", "data-exiting"]
 
 function watchBounds(
   element: Element,

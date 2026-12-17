@@ -1,6 +1,15 @@
 import assert from "node:assert/strict"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
-import type { Asset, ImageGroup, Memo, MemoUpdate, Placement, Project } from "@/entities/project"
+import {
+  badgeGap,
+  badgeHeight,
+  type Asset,
+  type ImageGroup,
+  type Memo,
+  type MemoUpdate,
+  type Placement,
+  type Project,
+} from "@/entities/project"
 import {
   findCanvasColorBounds,
   hasCanvasColor,
@@ -1994,4 +2003,123 @@ test("모바일 세로 시트는 상단 클리핑과 과다 공백 없이 썸네
   await panel.waitFor({ state: "hidden" })
   await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
   assert.deepEqual((await savedObjects(page)).placements, [])
+})
+
+test("데스크톱에서 우측 이미지의 트레이가 열린 상세 패널을 회피하고 휠 줌과 속성 수정 후에도 보정 위치를 유지하며 닫히면 복귀한다", async ({ openContext }) => {
+  const viewport = { width: 1440, height: 900 }
+  const { page } = await openEditor(openContext, viewport)
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "right-tray.png", color }], { width: 140, height: 120 })
+  const initialBounds = await fitImage(page, color)
+  const initialCenter = rectCenter(initialBounds)
+  const targetCenterX = viewport.width - 370
+
+  await page.mouse.move(initialCenter.x, initialCenter.y)
+  await page.mouse.down()
+  await page.mouse.move(targetCenterX, initialCenter.y, { steps: 10 })
+  await page.mouse.up()
+  await paintedFrame(page)
+
+  const movedBounds = await imageBounds(page, color)
+  const movedCenter = rectCenter(movedBounds)
+  assert.ok(movedCenter.x > initialCenter.x)
+
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+  const beforeOpenTray = await waitForStableBox(tray)
+
+  await tray.getByRole("button", { name: "상세", exact: true }).click()
+  const panel = detailPanel(page, false, "이미지 상세")
+  await panel.waitFor({ state: "visible" })
+  const panelBox = await waitForStableBox(panel)
+  await paintedFrame(page)
+
+  const openTrayBox = await waitForStableBox(tray)
+  assert.ok(openTrayBox.x >= 0)
+  assert.ok((openTrayBox.x + openTrayBox.width) <= panelBox.x)
+  assert.ok(openTrayBox.y >= 0)
+  assert.ok((openTrayBox.y + openTrayBox.height) <= viewport.height)
+  assert.ok(openTrayBox.x < beforeOpenTray.x)
+
+  const zoomOutput = page.getByLabel("확대율", { exact: true })
+  const zoomBefore = (await zoomOutput.textContent()) ?? "100%"
+  await page.mouse.move(panelBox.x - 80, movedCenter.y)
+  await page.mouse.wheel(0, -120)
+  await expect(zoomOutput).not.toHaveText(zoomBefore)
+  await paintedFrame(page)
+
+  const zoomedTrayBox = await waitForStableBox(tray)
+  assert.ok(zoomedTrayBox.x >= 0)
+  assert.ok((zoomedTrayBox.x + zoomedTrayBox.width) <= panelBox.x)
+  assert.ok(zoomedTrayBox.y >= 0)
+  assert.ok((zoomedTrayBox.y + zoomedTrayBox.height) <= viewport.height)
+
+  const labelInput = panel.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  await labelInput.fill("우측 배치")
+  await labelInput.press("Enter")
+  await waitForInputValue(labelInput, "우측 배치")
+  await paintedFrame(page)
+
+  const afterEditTrayBox = await waitForStableBox(tray)
+  assert.ok(afterEditTrayBox.x >= 0)
+  assert.ok((afterEditTrayBox.x + afterEditTrayBox.width) <= panelBox.x)
+  assert.ok(afterEditTrayBox.y >= 0)
+  assert.ok((afterEditTrayBox.y + afterEditTrayBox.height) <= viewport.height)
+  assert.ok(Math.abs(afterEditTrayBox.x - zoomedTrayBox.x) <= 2)
+  assert.ok(Math.abs(afterEditTrayBox.y - zoomedTrayBox.y) <= 2)
+
+  await panel.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await panel.waitFor({ state: "hidden" })
+  await paintedFrame(page)
+
+  const afterCloseTrayBox = await waitForStableBox(tray)
+  assert.ok(afterCloseTrayBox.x > afterEditTrayBox.x)
+  assert.ok((afterCloseTrayBox.x + afterCloseTrayBox.width) > panelBox.x)
+  assert.ok((afterCloseTrayBox.x + afterCloseTrayBox.width) <= viewport.width)
+})
+
+test("데스크톱에서 화면 하단으로 이동한 이미지를 선택하면 트레이가 하단 도크와 이미지를 피해서 뱃지 위로 배치된다", async ({ openContext }) => {
+  const viewport = { width: 1440, height: 900 }
+  const { page } = await openEditor(openContext, viewport)
+  const color: Color = [35, 130, 195]
+  const imageHeight = 120
+  await upload(page, [{ name: "bottom-tray.png", color }], { width: 160, height: imageHeight })
+  const initialBounds = await fitImage(page, color)
+  const initialCenter = rectCenter(initialBounds)
+
+  const dock = page.getByRole("toolbar", { name: "캔버스 도구 모음", exact: true })
+  const dockBox = await waitForStableBox(dock)
+  const targetCenterY = (dockBox.y - (initialBounds.height / 2)) - 16
+
+  await page.mouse.move(initialCenter.x, initialCenter.y)
+  await page.mouse.down()
+  await page.mouse.move(initialCenter.x, targetCenterY, { steps: 10 })
+  await page.mouse.up()
+  await paintedFrame(page)
+
+  const movedBounds = await imageBounds(page, color)
+  const movedCenter = rectCenter(movedBounds)
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+
+  await page.mouse.click(movedBounds.x - 40, movedBounds.y - 80)
+  await tray.waitFor({ state: "hidden" })
+
+  await page.mouse.click(movedCenter.x, movedCenter.y)
+  await tray.waitFor({ state: "visible" })
+  await paintedFrame(page)
+
+  const trayBox = await waitForStableBox(tray)
+  const badgeOffset = badgeGap + badgeHeight
+  const renderedScale = (movedBounds.height + 2) / imageHeight
+  const badgeTop = (movedBounds.y - 1) - (badgeOffset * renderedScale)
+  const trayBottom = trayBox.y + trayBox.height
+  const trayCenterX = trayBox.x + (trayBox.width / 2)
+
+  assert.ok(trayBox.x >= 0)
+  assert.ok((trayBox.x + trayBox.width) <= viewport.width)
+  assert.ok(trayBox.y >= 0)
+  assert.ok(trayBottom <= viewport.height)
+  assert.ok(trayBottom <= dockBox.y)
+  assert.ok(trayBottom <= movedBounds.y)
+  assert.ok(trayBottom <= badgeTop)
+  assert.ok(Math.abs(trayCenterX - movedCenter.x) <= 2)
 })
