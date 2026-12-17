@@ -3,17 +3,20 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 
 import "@/shared/styles/index.css"
-import type { Memo, MemoUpdate } from "@/entities/project"
+import { createMemoText, type Memo, type MemoUpdate } from "@/entities/project"
 import {
   EditPlacementProvider,
   GroupDetail,
   ImageDetail,
   MemoDetail,
+  MemoField,
   MemoMarkdownMirror,
   MemoSession,
+  observeMemoCaret,
   SaveMemoProvider,
   useMemoSession,
   type EditPlacement,
+  type MemoCaretLine,
   type SaveMemo,
 } from "@/features/edit-project"
 import { UnitField } from "@/shared/ui"
@@ -75,22 +78,81 @@ function expectUnderlineOnlyFocus(inputElement: Element, groupElement: Element) 
   expect(groupStyle.borderBottomWidth).toBe("1px")
 }
 
-test("MemoMarkdownMirror는 제목, 강조, 코드 토큰의 계산된 타이포그래피와 기호를 유지한다", async () => {
+function createMemoUpdate(memoId: string, body: string): MemoUpdate {
+  const text = createMemoText()
+  try {
+    text.replace(0, 0, body)
+    return {
+      memoId,
+      updateId: `update-${memoId}`,
+      payload: text.takeUpdate() ?? new Uint8Array(),
+    }
+  } finally {
+    text.destroy()
+  }
+}
+
+type MemoFieldHarnessProps = {
+  memoId: string
+  savedUpdates: readonly MemoUpdate[]
+  width: number
+  height: number
+  fontSize?: number
+}
+
+function MemoFieldHarness({
+  memoId,
+  savedUpdates,
+  width,
+  height,
+  fontSize = 16,
+}: MemoFieldHarnessProps) {
+  const { session } = useMemoSession(savedUpdates)
+
+  return (
+    <SaveMemoProvider save={saveMemoStub}>
+      <MemoSession value={session}>
+        <div style={{ width, height }}>
+          <MemoField
+            memoId={memoId}
+            fontSize={fontSize}
+            savedUpdates={savedUpdates}
+            surfaceMode="canvas"
+            autoFocus={false}
+          />
+        </div>
+      </MemoSession>
+    </SaveMemoProvider>
+  )
+}
+
+test("MemoMarkdownMirror는 400 메트릭을 고정하고 시각 굵기와 줄바꿈 일치로 커서 어긋남을 방지한다", async () => {
   const codeSurfaceColor = "rgb(236, 232, 224)"
+  const sampleText = "# 제목 줄\n본문 **강조** `코드`"
   const screen = await render(
-    <MemoMarkdownMirror
-      value={"# 제목 줄\n본문 **강조** `코드`"}
-      fontSize={16}
-      syntaxMarkerColor="rgba(33, 29, 32, 0.45)"
-      codeSurfaceColor={codeSurfaceColor}
-    />,
+    <div>
+      <div style={{ width: 220 }}>
+        <MemoMarkdownMirror
+          value={sampleText}
+          fontSize={16}
+          syntaxMarkerColor="rgba(33, 29, 32, 0.45)"
+          codeSurfaceColor={codeSurfaceColor}
+        />
+      </div>
+      <div aria-label="일반 폭 기준" style={{ fontSize: 16, fontWeight: 400, fontStyle: "normal" }}>
+        <span>제목 줄</span>
+        <span>**강조**</span>
+      </div>
+    </div>,
   )
 
   try {
     const headingMarkerLocator = screen.getByText("# ", { exact: true })
-    const headingTextLocator = screen.getByText("제목 줄", { exact: true })
+    const headingTextLocator = screen.getByText("제목 줄", { exact: true }).nth(0)
+    const plainHeadingReference = screen.getByText("제목 줄", { exact: true }).nth(1)
     const plainTextLocator = screen.getByText("본문", { exact: true })
-    const strongTokenLocator = screen.getByText("**강조**", { exact: true })
+    const strongTokenLocator = screen.getByText("**강조**", { exact: true }).nth(0)
+    const plainStrongReference = screen.getByText("**강조**", { exact: true }).nth(1)
     const codeTokenLocator = screen.getByText("`코드`", { exact: true })
 
     await expect.element(headingMarkerLocator).toBeInTheDocument()
@@ -99,33 +161,150 @@ test("MemoMarkdownMirror는 제목, 강조, 코드 토큰의 계산된 타이포
     await expect.element(strongTokenLocator).toBeInTheDocument()
     await expect.element(codeTokenLocator).toBeInTheDocument()
 
-    const headingMarker = headingMarkerLocator.element()
-    const headingText = headingTextLocator.element()
-    const plainText = plainTextLocator.element()
-    const strongToken = strongTokenLocator.element()
-    const codeToken = codeTokenLocator.element()
+    const headingMarker = headingMarkerLocator.element() as HTMLElement
+    const headingText = headingTextLocator.element() as HTMLElement
+    const plainHeadingRef = plainHeadingReference.element() as HTMLElement
+    const plainText = plainTextLocator.element() as HTMLElement
+    const strongToken = strongTokenLocator.element() as HTMLElement
+    const plainStrongRef = plainStrongReference.element() as HTMLElement
+    const codeToken = codeTokenLocator.element() as HTMLElement
 
     const plainStyle = getComputedStyle(plainText)
     const headingMarkerStyle = getComputedStyle(headingMarker)
     const headingTextStyle = getComputedStyle(headingText)
     expect(plainStyle.fontSize).toBe("16px")
+    expect(plainStyle.fontWeight).toBe("400")
+    expect(plainStyle.textShadow).toBe("none")
+
     expect(headingMarkerStyle.fontSize).toBe("16px")
-    expect(Number(headingMarkerStyle.fontWeight)).toBeGreaterThanOrEqual(700)
+    expect(headingMarkerStyle.fontWeight).toBe("400")
+    expect(headingMarkerStyle.fontStyle).toBe("normal")
+    expect(headingMarkerStyle.textShadow).not.toBe("none")
+
     expect(headingTextStyle.fontSize).toBe("16px")
     expect(headingTextStyle.fontSize).toBe(plainStyle.fontSize)
-    expect(Number(headingTextStyle.fontWeight)).toBeGreaterThanOrEqual(700)
-    expect(Number(plainStyle.fontWeight)).toBeLessThan(700)
+    expect(headingTextStyle.fontWeight).toBe("400")
+    expect(headingTextStyle.fontStyle).toBe("normal")
+    expect(headingTextStyle.textShadow).not.toBe("none")
+    expect(headingText.offsetWidth).toBe(plainHeadingRef.offsetWidth)
 
     expect(strongToken.textContent).toBe("**강조**")
     const strongStyle = getComputedStyle(strongToken)
     expect(strongStyle.fontStyle).toBe("normal")
-    expect(Number(strongStyle.fontWeight)).toBeGreaterThanOrEqual(700)
+    expect(strongStyle.fontWeight).toBe("400")
+    expect(strongStyle.textShadow).not.toBe("none")
+    expect(strongToken.offsetWidth).toBe(plainStrongRef.offsetWidth)
 
     expect(codeToken.textContent).toBe("`코드`")
     const codeStyle = getComputedStyle(codeToken)
     expect(codeStyle.backgroundColor).toBe(codeSurfaceColor)
     expect(codeStyle.fontStyle).toBe("normal")
   } finally {
+    await screen.unmount()
+  }
+
+  const wrappedMarkdown = "# 제목이 좁은 폭에서 자동으로 줄바꿈되는 문장\n**강조된 긴 텍스트가 일반 텍스트와 동일하게 줄바꿈되는지 확인**"
+  const wrapScreen = await render(
+    <div>
+      <MemoFieldHarness
+        memoId="memo-wrap"
+        savedUpdates={[createMemoUpdate("memo-wrap", wrappedMarkdown)]}
+        width={136}
+        height={60}
+      />
+      <div
+        role="region"
+        aria-label="일반 줄바꿈 기준"
+        style={{
+          width: 136,
+          fontFamily: "var(--memo-font-family)",
+          fontSize: 16,
+          lineHeight: "var(--memo-line-height)",
+          fontWeight: 400,
+          letterSpacing: "normal",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "break-word",
+          wordBreak: "break-word",
+        }}
+      >
+        {wrappedMarkdown}
+      </div>
+    </div>,
+  )
+
+  try {
+    const textarea = wrapScreen.getByRole("textbox", { name: "메모", exact: true }).element() as HTMLTextAreaElement
+    const reference = wrapScreen.getByRole("region", { name: "일반 줄바꿈 기준", exact: true }).element() as HTMLElement
+    expect(textarea.value).toBe(wrappedMarkdown)
+    expect(getComputedStyle(textarea).fontWeight).toBe("400")
+    expect(Math.abs(textarea.scrollHeight - reference.scrollHeight)).toBeLessThanOrEqual(1)
+  } finally {
+    await wrapScreen.unmount()
+  }
+})
+
+test("긴 메모가 오버레이 스크롤 컨테이너에서 스크롤된 상태에서도 observeMemoCaret이 scrollTop을 반영한 Y 좌표를 보고한다", async () => {
+  const lines = Array.from({ length: 20 }, (_, index) => `메모 줄 ${String(index + 1).padStart(2, "0")}`)
+  const body = lines.join("\n")
+  const screen = await render(
+    <MemoFieldHarness
+      memoId="memo-scroll"
+      savedUpdates={[createMemoUpdate("memo-scroll", body)]}
+      width={240}
+      height={80}
+      fontSize={16}
+    />,
+  )
+
+  let latestCaret: MemoCaretLine | undefined
+  let reportCount = 0
+  let subscription: { unsubscribe: () => void } | undefined
+
+  try {
+    const textarea = screen.getByRole("textbox", { name: "메모", exact: true }).element() as HTMLTextAreaElement
+    const scrollbar = screen.getByRole("scrollbar", { name: "스크롤바", exact: true })
+    await expect.element(scrollbar).toBeVisible()
+
+    const viewportId = scrollbar.element().getAttribute("aria-controls")
+    expect(viewportId).toBeTruthy()
+    const viewport = viewportId ? document.getElementById(viewportId) : null
+    expect(viewport).not.toBeNull()
+    if (!viewport) return
+
+    const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight)
+    const targetRow = 9
+    const caretOffset = lines.slice(0, targetRow).join("\n").length + 2
+
+    textarea.focus({ preventScroll: true })
+    textarea.setSelectionRange(caretOffset, caretOffset)
+
+    subscription = observeMemoCaret(textarea, 1, (line) => {
+      latestCaret = line
+      reportCount += 1
+    })
+
+    const firstScrollTop = lineHeight * 7
+    viewport.scrollTop = firstScrollTop
+    viewport.dispatchEvent(new Event("scroll"))
+
+    await expect.poll(() => latestCaret?.top).toBeDefined()
+    const expectedFirstTop = (targetRow * lineHeight) - firstScrollTop
+    const expectedFirstBottom = expectedFirstTop + lineHeight
+    expect(Math.abs((latestCaret?.top ?? -1) - expectedFirstTop)).toBeLessThanOrEqual(1)
+    expect(Math.abs((latestCaret?.bottom ?? -1) - expectedFirstBottom)).toBeLessThanOrEqual(1)
+
+    const countBeforeSecondScroll = reportCount
+    const secondScrollTop = lineHeight * 8
+    viewport.scrollTop = secondScrollTop
+    viewport.dispatchEvent(new Event("scroll"))
+
+    await expect.poll(() => reportCount).toBeGreaterThan(countBeforeSecondScroll)
+    const expectedSecondTop = (targetRow * lineHeight) - secondScrollTop
+    const expectedSecondBottom = expectedSecondTop + lineHeight
+    expect(Math.abs((latestCaret?.top ?? -1) - expectedSecondTop)).toBeLessThanOrEqual(1)
+    expect(Math.abs((latestCaret?.bottom ?? -1) - expectedSecondBottom)).toBeLessThanOrEqual(1)
+  } finally {
+    subscription?.unsubscribe()
     await screen.unmount()
   }
 })

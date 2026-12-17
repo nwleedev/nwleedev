@@ -1,4 +1,10 @@
-import { defaultMemoFontSize, layoutMemoLines, memoLineCapacity, memoTextRect, type Rect } from "@/entities/project"
+import {
+  defaultMemoFontSize,
+  layoutStyledMemoLines,
+  memoLineCapacity,
+  memoTextRect,
+  type Rect,
+} from "@/entities/project"
 
 import type { ExportRequest, MemoTypography } from "./request"
 
@@ -26,6 +32,20 @@ export function layoutMemo(
   const fontFamily = typography?.fontFamily || "Arial, sans-serif"
   const body = format === "svg" ? svgMemoBody(memo.body) : memo.body
   const maxLines = memoLineCapacity(textBox.height, fontSize, lineHeightRatio)
-  const layout = layoutMemoLines(context, body, { width: textBox.width, maxLines }, { fontFamily, fontSize, lineHeightRatio })
-  return { textBox, fontFamily, fontSize, ...layout }
+  const layout = layoutStyledMemoLines(
+    context,
+    body,
+    { width: textBox.width, maxLines },
+    { fontFamily, fontSize, lineHeightRatio },
+  )
+  return {
+    textBox,
+    fontFamily,
+    fontSize,
+    lines: layout.lines.map((line) => line.text),
+    styledLines: layout.lines,
+    clipped: layout.clipped,
+    font: layout.font,
+    lineHeight: layout.lineHeight,
+  }
 }

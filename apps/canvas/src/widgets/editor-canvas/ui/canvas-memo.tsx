@@ -72,6 +72,8 @@ export const CanvasMemo = memo(function CanvasMemo({
           body={displayText}
           hint={showHint}
           fill={palette.foreground}
+          syntaxMarker={palette.syntaxMarker}
+          codeSurface={palette.codeSurface}
           fontSize={fontSize}
           typography={paint.memo}
         />

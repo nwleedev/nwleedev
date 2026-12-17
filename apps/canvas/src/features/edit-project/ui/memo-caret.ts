@@ -14,6 +14,7 @@ export function observeMemoCaret(
   report: (line: MemoCaretLine | undefined) => void,
 ): Subscription {
   const document = input.ownerDocument
+  const scrollContainer = input.closest<HTMLElement>(".overlay-scroll-viewport") ?? input
   const layout = document.createElement("div")
   layout.className = "editor-memo-caret"
   layout.setAttribute("aria-hidden", "true")
@@ -29,25 +30,29 @@ export function observeMemoCaret(
   let clientX = 0
   let frame: number | undefined
   let scroll = 0
+  let visibleHeight = 0
   let lineHeight = 0
   const listeners = new AbortController()
 
   const position = new IntersectionObserver(([entry]) => {
     if (listeners.signal.aborted) return
-    if (!entry?.rootBounds || frame !== undefined || document.activeElement !== input || !(lineHeight > 0)) return
+    const inactive = (frame !== undefined) || (document.activeElement !== input)
+    if ((!entry?.rootBounds) || inactive) return
+    if (!(lineHeight > 0)) return
     clientX = entry.boundingClientRect.left
     const root = entry.rootBounds
     const textTop = entry.boundingClientRect.top - root.top
     const row = Math.round(textTop / lineHeight)
     const top = (row * lineHeight) - scroll
     const bottom = top + lineHeight
-    if (bottom <= 0 || top >= root.height) {
+    const viewportHeight = visibleHeight > 0 ? visibleHeight : root.height
+    if ((bottom <= 0) || (top >= viewportHeight)) {
       report(undefined)
       return
     }
     report({
       top: Math.max(0, top),
-      bottom: Math.min(root.height, bottom),
+      bottom: Math.min(viewportHeight, bottom),
       clientLeft: root.left,
       clientRight: root.right,
       readClientX: () => clientX,
@@ -56,10 +61,11 @@ export function observeMemoCaret(
 
   function measure() {
     frame = undefined
-    if (listeners.signal.aborted || document.activeElement !== input) return
+    if (listeners.signal.aborted || (document.activeElement !== input)) return
     const style = getComputedStyle(input)
     lineHeight = Number.parseFloat(style.lineHeight) * scale
-    scroll = input.scrollTop * scale
+    scroll = scrollContainer.scrollTop * scale
+    visibleHeight = scrollContainer.clientHeight * scale
     const caret = input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd
     layout.style.fontSize = style.fontSize
     prefix.data = input.value.slice(0, caret)
@@ -81,6 +87,9 @@ export function observeMemoCaret(
   const options = { passive: true, signal: listeners.signal }
   input.addEventListener("input", schedule, options)
   input.addEventListener("scroll", schedule, options)
+  if (scrollContainer !== input) {
+    scrollContainer.addEventListener("scroll", schedule, options)
+  }
   input.addEventListener("selectionchange", schedule, options)
   input.addEventListener("select", schedule, options)
   document.addEventListener("selectionchange", schedule, options)

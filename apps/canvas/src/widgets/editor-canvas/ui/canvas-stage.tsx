@@ -61,7 +61,7 @@ import {
   type HitHandleKind,
   type HitTarget,
 } from "../model/hit-test"
-import { createInteractionMachine } from "../model/interaction-machine"
+import { createInteractionMachine, isMacPlatform } from "../model/interaction-machine"
 import { observePhotoPaint } from "../model/photo-paint"
 import { createPreviewStore, type PreviewStore } from "../model/preview-store"
 import type { SceneCommitDiff, ScenePreview } from "../model/scene-snapshot"
@@ -354,7 +354,7 @@ const SceneContent = memo(function SceneContent({
     [effectivePlacements],
   )
   const groupById = useMemo(
-    () => new Map(groups.map((group, index) => [group.id, { group, order: index + 1 }])),
+    () => new Map(groups.map((group) => [group.id, group])),
     [groups],
   )
   const memoById = useMemo(
@@ -388,16 +388,15 @@ const SceneContent = memo(function SceneContent({
         }
 
         if (entry.kind === "group") {
-          const info = groupById.get(entry.id)
-          if (!info) return null
+          const group = groupById.get(entry.id)
+          if (!group) return null
           const members = effectivePlacements
-            .filter((placement) => placement.groupId === info.group.id)
+            .filter((placement) => placement.groupId === group.id)
             .sort((left, right) => left.zIndex - right.zIndex)
           return (
             <CanvasGroup
-              key={info.group.id}
-              group={info.group}
-              groupOrder={info.order}
+              key={group.id}
+              group={group}
               members={members}
               assets={assets}
               paint={paint}
@@ -486,6 +485,7 @@ export function CanvasStage({
 
   const getLatestDocumentRef = useRef(getLatestDocument)
   const selectionRef = useRef(selection)
+  const memoEditingRef = useRef(memoEditing)
   const handRef = useRef(hand)
   const croppingRef = useRef(cropping)
   const gesturesRef = useRef(viewportGesturesEnabled)
@@ -496,6 +496,7 @@ export function CanvasStage({
   useLayoutEffect(() => {
     getLatestDocumentRef.current = getLatestDocument
     selectionRef.current = selection
+    memoEditingRef.current = memoEditing
     handRef.current = hand
     croppingRef.current = cropping
     gesturesRef.current = viewportGesturesEnabled
@@ -887,8 +888,23 @@ export function CanvasStage({
   }, [cameraStore, inspectorPanel, mobile])
 
   const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const macContextClick = ((event.button === 0) && event.ctrlKey) && isMacPlatform()
+    if (macContextClick) return
     setPointerFocused(true)
-    setMemoEditing(undefined)
+    const activeMemoId = memoEditingRef.current?.id
+    const insideMemoEditor = (event.target instanceof Node) && Boolean(memoEditorHost.current?.contains(event.target))
+    if ((activeMemoId !== undefined) && (!insideMemoEditor)) {
+      const activeTextarea = memoInput.current
+      const textareaFocused = (activeTextarea !== null) && (activeTextarea.ownerDocument.activeElement === activeTextarea)
+      if (textareaFocused) {
+        activeTextarea.blur()
+        queueMicrotask(() => {
+          setMemoEditing((current) => (current?.id === activeMemoId ? undefined : current))
+        })
+      } else {
+        setMemoEditing(undefined)
+      }
+    }
     event.currentTarget.focus({ preventScroll: true })
     if (event.currentTarget.setPointerCapture) {
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -904,6 +920,7 @@ export function CanvasStage({
       screen,
       world,
       metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
       hit,
     })
@@ -919,6 +936,7 @@ export function CanvasStage({
       screen,
       world,
       metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
     })
   }, [cameraStore, machine, readLocalPoint])
@@ -933,6 +951,7 @@ export function CanvasStage({
       screen,
       world,
       metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
       shiftKey: event.shiftKey,
     })
   }, [cameraStore, machine, readLocalPoint])

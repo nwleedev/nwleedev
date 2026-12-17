@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
   type Ref,
 } from "react"
 
@@ -20,7 +21,6 @@ import {
   instantiateClipboardPaste,
   nextGroupOrder,
   nextSceneZIndex,
-  readMemoBodies,
   type BorderStyle,
   type ChangedSize,
   type ClipboardSnapshot,
@@ -64,6 +64,7 @@ import {
 } from "../model/selection"
 import { useInspectorPanel } from "../model/use-inspector-panel"
 import { useRetainOriginals } from "../model/use-original"
+import { handleCanvasStageKeyDown } from "./canvas-keys"
 import { CanvasStage } from "./canvas-stage"
 import { GroupActionTool, MemoCreateTool, MobileMultiSelectExit, MobilePasteTool } from "./canvas-tools"
 import { CompactTools } from "./compact-tools"
@@ -158,7 +159,7 @@ export function Editor({ document }: EditorProps) {
   const editMemoOps = useEditMemo()
   const inspector = useInspectorPanel(mobile, canvasArea)
   const { closeForEmptySelection, openPanel, restoreFocus } = inspector
-  const { unsaved, session, flushMemos } = useMemoSession(effectiveDocument.memoUpdates)
+  const { unsaved, session, flushMemos, readLiveMemoBodies } = useMemoSession(effectiveDocument.memoUpdates)
   const readSavedRevision = useReadRevision()
   const output = useExportSession(effectiveDocument.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active
@@ -575,14 +576,14 @@ export function Editor({ document }: EditorProps) {
     const selectedMemos = currentDoc.memos.filter((item) => activeSelection.ids.has(item.id))
     const snapshot = createClipboardSnapshot(selectedPlacements, selectedGroups, selectedMemos)
     if (!snapshot) return
-    const allBodies = readMemoBodies(currentDoc.memoUpdates)
+    const allBodies = readLiveMemoBodies(currentDoc.memoUpdates)
     const memoBodies = new Map<string, string>()
     for (const item of selectedMemos) {
       memoBodies.set(item.id, allBodies.get(item.id) ?? "")
     }
     clipboardRef.current = { snapshot, memoBodies, pasteCount: 0 }
     setHasClipboard(true)
-  }, [optimisticStore])
+  }, [optimisticStore, readLiveMemoBodies])
 
   const pasteClipboard = useCallback(async () => {
     const entry = clipboardRef.current
@@ -793,6 +794,16 @@ export function Editor({ document }: EditorProps) {
     setArrivalRects([])
   }, [])
 
+  const handleEditorKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    const hasSelection = selectionRef.current.ids.size > 0
+    handleCanvasStageKeyDown(event, {
+      disabled: output.active,
+      onDeleteSelection: hasSelection ? () => { void deleteSelection() } : undefined,
+      onCopy: hasSelection ? copySelection : undefined,
+      onPaste: () => { void pasteClipboard() },
+    })
+  }, [copySelection, deleteSelection, output.active, pasteClipboard])
+
   const hasWriteNotice = (placementFailed || memoResizeFailed) || (placementDeletionFailed || output.failed)
   const openInspector = inspector.openOnDesktop
   const objectActions = useMemo(() => ({
@@ -861,6 +872,7 @@ export function Editor({ document }: EditorProps) {
             ref={header}
             data-export-open={mobileExportOpen}
             data-inspector-open={mobileInspectorOpen}
+            onKeyDown={handleEditorKeyDown}
           >
             <EditorToolbar>
               <div className="editor-document">
@@ -888,7 +900,7 @@ export function Editor({ document }: EditorProps) {
             </div>
             <div className="editor-header-notices" ref={setHeaderNotices} />
           </header>
-          <div className="editor-workspace">
+          <div className="editor-workspace" onKeyDown={handleEditorKeyDown}>
             <ImageUpload onAdded={selectAddedPlacement}>
               <div className="editor-workbench">
                 <CanvasStage

@@ -3,12 +3,18 @@ export { EditorLoadError } from "./ui/editor-load-error"
 export {
   createInteractionMachine,
   desktopDragSlop,
+  isMacPlatform,
   touchDragSlop,
   touchLongPressMs,
   type PointerInput,
 } from "./model/interaction-machine"
 export type { SceneCommitDiff, ScenePreview } from "./model/scene-snapshot"
-export { hitTestMarquee, mergeMarqueeSelection, normalizeMarqueeRect } from "./model/hit-test"
+export {
+  hitTestMarquee,
+  hitTestWorldPoint,
+  mergeMarqueeSelection,
+  normalizeMarqueeRect,
+} from "./model/hit-test"
 export { fitViewport, zoomAt, zoomTo, type Point, type Viewport } from "./model/viewport"
 export { emptySelection, selectSingle, type SelectionState } from "./model/selection"
 export { createCameraStore, formatZoomLabel, useCameraScale, type CameraStore } from "./model/camera-store"
@@ -27,3 +33,9 @@ export {
 } from "./model/tray-position"
 export { observePhotoPaint, registerPhotoPaint } from "./model/photo-paint"
 export { isOpaqueOriginal, recognizeOpaqueOriginal } from "./model/original-opacity"
+export { readMemoViewport, useMemoViewportOffset } from "./model/use-memo-viewport"
+export {
+  handleCanvasStageKeyDown,
+  type CanvasStageKeyHandlers,
+  type StageKeyEvent,
+} from "./ui/canvas-keys"

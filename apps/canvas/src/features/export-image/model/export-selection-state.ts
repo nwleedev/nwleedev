@@ -49,11 +49,10 @@ export function exportContentKey(document: ProjectDocument): string {
       placement.opacity ?? defaultOpacity,
     ]
   })
-  const groups = (document.groups ?? []).map((group, index) => {
+  const groups = (document.groups ?? []).map((group) => {
     const border = resolveBorderStyle(group.border)
     return [
       group.id,
-      index + 1,
       group.zIndex,
       group.order,
       normalizeLabel(group.label ?? "") ?? null,

@@ -50,7 +50,7 @@ export function MemoField({
   const internalRef = useRef<HTMLTextAreaElement | null>(null)
   const textareaRef = element ?? internalRef
   const shouldAutoFocus = autoFocus ?? (surfaceMode === "canvas")
-  const { pending, preserve, registerFlush, trackClose } = useMemoInputSession()
+  const { pending, preserve, registerFlush, registerReader, trackClose } = useMemoInputSession()
   const updates = useMemoUpdates(savedUpdates, { only: memoId })
   const save = useSaveMemo()
   const write = useCallback((update: MemoUpdate) => pending.save(update, save), [pending, save])
@@ -69,7 +69,8 @@ export function MemoField({
     if (!textarea) return
     const input = bindMemoInput(textarea, memoId, write, setFailed)
     binding.current = input
-    const unregister = registerFlush(memoId, input.flush)
+    const unregisterFlush = registerFlush(memoId, input.flush)
+    const unregisterReader = registerReader(memoId, () => textarea.value)
     const syncMirror = () => {
       setMirrorText(textarea.value)
     }
@@ -81,7 +82,8 @@ export function MemoField({
       textarea.removeEventListener("input", syncMirror)
       textarea.removeEventListener("compositionupdate", syncMirror)
       textarea.removeEventListener("compositionend", syncMirror)
-      unregister()
+      unregisterReader()
+      unregisterFlush()
       const unsaved = input.unsaved()
       binding.current = null
       trackClose(input.dispose().catch((error: unknown) => {
@@ -89,7 +91,7 @@ export function MemoField({
         throw error
       }))
     }
-  }, [memoId, preserve, registerFlush, textareaRef, trackClose, write])
+  }, [memoId, preserve, registerFlush, registerReader, textareaRef, trackClose, write])
 
   useLayoutEffect(() => {
     binding.current?.merge(updates)
@@ -103,6 +105,23 @@ export function MemoField({
       textareaRef.current?.focus({ preventScroll: true })
     }
   }, [shouldAutoFocus, textareaRef])
+
+  function handleBlur() {
+    const active = binding.current
+    if (!active) return
+    if (active.isComposing()) {
+      queueMicrotask(() => {
+        const current = binding.current
+        if (!current) return
+        if (textareaRef.current) {
+          setMirrorText(textareaRef.current.value)
+        }
+        void current.commitComposition()
+      })
+      return
+    }
+    void active.persist()
+  }
 
   const fieldStyle: MemoFieldStyle = {
     "--memo-bg": resolvedBackground,
@@ -127,9 +146,9 @@ export function MemoField({
             ref={textareaRef}
             className="editor-memo-textarea"
             style={{ fontSize }}
-            onBlur={() => void binding.current?.persist()}
+            onBlur={handleBlur}
             onKeyDown={(event) => {
-              if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose?.()
+              if ((event.key === "Escape") && (!event.nativeEvent.isComposing)) onClose?.()
             }}
           />
         </div>

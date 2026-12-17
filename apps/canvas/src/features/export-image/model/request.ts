@@ -1,8 +1,9 @@
 import {
-  borderOuterBounds,
   defaultMemoBackgroundColor,
   defaultOpacity,
   groupContentBounds,
+  groupOuterBadgeRect,
+  groupOuterBounds,
   outsideBadgeRect,
   readMemoBodies,
   resolveBorderStyle,
@@ -114,14 +115,14 @@ export function exportGroups(document: ProjectDocument): ExportGroupFrame[] {
   }
 
   const frames: ExportGroupFrame[] = []
-  groups.forEach((group, index) => {
+  for (const group of groups) {
     const members = membersByGroup.get(group.id)
-    if (!members || members.length === 0) return
+    if (!members || (members.length === 0)) continue
     const bounds = groupContentBounds(members)
-    if (!bounds) return
+    if (!bounds) continue
     const border = resolveBorderStyle(group.border)
-    const label = resolveGroupBadgeLabel({ label: group.label, order: index + 1 })
-    const badge: ExportBadge = { rect: outsideBadgeRect(bounds, label), label, kind: "group" }
+    const label = resolveGroupBadgeLabel(group)
+    const badge: ExportBadge = { rect: groupOuterBadgeRect(bounds, border, label), label, kind: "group" }
     frames.push({
       id: group.id,
       zIndex: group.zIndex,
@@ -129,7 +130,7 @@ export function exportGroups(document: ProjectDocument): ExportGroupFrame[] {
       border,
       badge,
     })
-  })
+  }
   return frames
 }
 
@@ -173,8 +174,7 @@ export function requestBounds(
     }
     if (groups) {
       for (const group of groups) {
-        const strokeWidth = group.border.enabled ? group.border.width : 0
-        rects.push(borderOuterBounds(group.bounds, strokeWidth), group.badge.rect)
+        rects.push(groupOuterBounds(group.bounds, group.border), group.badge.rect)
       }
     }
     if (memos) {

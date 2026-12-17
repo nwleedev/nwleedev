@@ -1,6 +1,6 @@
 import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
-import type { MemoUpdate } from "@/entities/project"
+import { readMemoBodies, type MemoUpdate } from "@/entities/project"
 
 import { mergeMemoUpdates, pendingMemoUpdates } from "./pending-memo-updates"
 
@@ -8,6 +8,7 @@ export function useMemoSession(savedUpdates: readonly MemoUpdate[]) {
   const [unsaved, setUnsaved] = useState<ReadonlyMap<string, string>>(() => new Map())
   const [pending] = useState(pendingMemoUpdates)
   const memoFlushes = useRef(new Map<string, () => Promise<void>>())
+  const memoReaders = useRef(new Map<string, () => string>())
   const closing = useRef(new Set<Promise<void>>())
   useEffect(() => pending.acknowledge(savedUpdates), [pending, savedUpdates])
   const trackClose = useCallback((write: Promise<void>) => {
@@ -20,17 +21,38 @@ export function useMemoSession(savedUpdates: readonly MemoUpdate[]) {
     flushes.set(id, flush)
     return () => { flushes.delete(id) }
   }, [])
+  const registerReader = useCallback((id: string, read: () => string) => {
+    const readers = memoReaders.current
+    readers.set(id, read)
+    return () => {
+      if (readers.get(id) === read) {
+        readers.delete(id)
+      }
+    }
+  }, [])
   const preserve = useCallback((id: string, value: string) => {
     setUnsaved((previous) => new Map(previous).set(id, value))
   }, [])
+
+  const readLiveMemoBodies = useCallback((currentSavedUpdates: readonly MemoUpdate[]): Map<string, string> => {
+    const merged = mergeMemoUpdates(currentSavedUpdates, pending.getSnapshot())
+    const bodies = readMemoBodies(merged)
+    for (const [id, read] of memoReaders.current) {
+      bodies.set(id, read())
+    }
+    return bodies
+  }, [pending])
 
   async function flushMemos() {
     await Promise.all([...closing.current, ...Array.from(memoFlushes.current.values(), (flush) => flush())])
     await pending.flush()
   }
 
-  const session = useMemo(() => ({ pending, registerFlush, preserve, trackClose }), [pending, registerFlush, preserve, trackClose])
-  return { unsaved, session, flushMemos }
+  const session = useMemo(
+    () => ({ pending, registerFlush, registerReader, preserve, trackClose }),
+    [pending, registerFlush, registerReader, preserve, trackClose],
+  )
+  return { unsaved, session, flushMemos, readLiveMemoBodies }
 }
 
 

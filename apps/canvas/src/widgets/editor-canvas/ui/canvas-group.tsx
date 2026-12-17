@@ -6,7 +6,7 @@ import {
   borderOutsetRect,
   effectiveWorldStroke,
   groupContentBounds,
-  outsideBadgeRect,
+  groupOuterBadgeRect,
   resolveBorderStyle,
   resolveGroupBadgeLabel,
   type Asset,
@@ -22,7 +22,7 @@ const badgeFontSize = 11.5
 
 export type CanvasGroupProps = {
   group: ImageGroup
-  groupOrder: number
+  groupOrder?: number
   members: readonly Placement[]
   assets: ReadonlyMap<string, Asset>
   paint: CanvasPaint
@@ -58,8 +58,7 @@ function resolveEffectiveStroke(
 }
 
 function sameCanvasGroup(previous: CanvasGroupProps, next: CanvasGroupProps) {
-  if ((previous.groupOrder !== next.groupOrder) || (previous.paint !== next.paint)) return false
-  if (previous.onDblClickPlacement !== next.onDblClickPlacement) return false
+  if ((previous.paint !== next.paint) || (previous.onDblClickPlacement !== next.onDblClickPlacement)) return false
   if ((previous.group.id !== next.group.id) || (previous.group.label !== next.group.label)) return false
   if ((previous.group.order !== next.group.order) || (previous.group.zIndex !== next.group.zIndex)) return false
   if (!sameBorder(previous.group.border, next.group.border)) return false
@@ -108,7 +107,6 @@ function GroupMemberAsset({
 
 export const CanvasGroup = memo(function CanvasGroup({
   group,
-  groupOrder,
   members,
   assets,
   paint,
@@ -123,8 +121,8 @@ export const CanvasGroup = memo(function CanvasGroup({
   const border = resolveBorderStyle(group.border)
   const effectiveStroke = border.enabled ? effectiveWorldStroke(border.width, cameraScale, pixelRatio) : 0
   const outset = border.enabled ? borderOutsetRect(bounds, effectiveStroke) : undefined
-  const badgeText = resolveGroupBadgeLabel({ label: group.label, order: groupOrder })
-  const badgeRect = outsideBadgeRect(bounds, badgeText)
+  const badgeText = resolveGroupBadgeLabel(group)
+  const badgeRect = groupOuterBadgeRect(bounds, group.border, badgeText, effectiveStroke)
   const badgeTextWidth = Math.max(0, badgeRect.width - (badgePaddingX * 2))
 
   return (

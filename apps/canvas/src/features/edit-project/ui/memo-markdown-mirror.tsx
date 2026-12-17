@@ -1,6 +1,6 @@
 import { Fragment, memo, useMemo, type CSSProperties } from "react"
 
-import { tokenizeMarkdown, type MarkdownLine, type MarkdownToken } from "../model/memo-markdown"
+import { tokenizeMarkdown, type MarkdownLine, type MarkdownToken } from "@/entities/project"
 
 type MemoMarkdownMirrorStyle = CSSProperties & {
   "--memo-syntax-marker": string

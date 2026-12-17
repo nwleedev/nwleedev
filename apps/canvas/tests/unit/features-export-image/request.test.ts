@@ -6,12 +6,14 @@ import {
   createDetachedMemo,
   createMemoText,
   groupContentBounds,
+  groupOuterBadgeRect,
   outsideBadgeRect,
   type ImageGroup,
   type Placement,
   type ProjectDocument,
 } from "@/entities/project"
 import {
+  exportContentKey,
   exportGroups,
   exportImages,
   exportRequestFormat,
@@ -153,7 +155,7 @@ test("requestBounds는 이미지 배지, 그룹 바깥쪽 테두리, 그룹 배�
 
   const contentBounds = groupContentBounds([first, second])
   assert.ok(contentBounds)
-  const expectedGroupBadge = outsideBadgeRect(contentBounds, "캐릭터 시트")
+  const expectedGroupBadge = groupOuterBadgeRect(contentBounds, group.border, "캐릭터 시트")
   assert.deepEqual(groups[0].badge, {
     rect: expectedGroupBadge,
     label: "캐릭터 시트",
@@ -269,6 +271,66 @@ test("exportGroups는 매칭 배치가 없거나 자산이 누락된 빈 그룹�
 
   assert.deepEqual(exportImages(document).map((image) => image.id), ["p-valid"])
   assert.deepEqual(exportGroups(document).map((group) => group.id), ["g-valid"])
+})
+
+test("단독으로 남은 order 2 그룹은 exportGroups와 exportContentKey 모두 group.order 기준으로 처리한다", () => {
+  const member: Placement = {
+    id: "p-remaining",
+    projectId: project.id,
+    assetId: asset.id,
+    registrationOrder: 1,
+    groupId: "g-second",
+    x: 40,
+    y: 60,
+    width: 120,
+    height: 90,
+    zIndex: 0,
+    quality: 100,
+  }
+  const secondGroup: ImageGroup = {
+    id: "g-second",
+    projectId: project.id,
+    order: 2,
+    border: { enabled: true, width: 4, color: "#112233" },
+    zIndex: 0,
+  }
+  const firstOrderGroup: ImageGroup = {
+    ...secondGroup,
+    order: 1,
+  }
+  const documentWithOrderTwo: ProjectDocument = {
+    project,
+    assets: [asset],
+    placements: [member],
+    groups: [secondGroup],
+    memos: [],
+    memoUpdates: [],
+  }
+  const documentWithOrderOne: ProjectDocument = {
+    ...documentWithOrderTwo,
+    groups: [firstOrderGroup],
+  }
+
+  const exported = exportGroups(documentWithOrderTwo)
+  assert.equal(exported.length, 1)
+  assert.equal(exported[0].badge.label, "그룹 2")
+
+  const contentBounds = groupContentBounds([member])
+  assert.ok(contentBounds)
+  assert.deepEqual(
+    exported[0].badge.rect,
+    groupOuterBadgeRect(contentBounds, secondGroup.border, "그룹 2"),
+  )
+
+  const keyForOrderTwo = exportContentKey(documentWithOrderTwo)
+  const keyForOrderTwoRepeat = exportContentKey({
+    ...documentWithOrderTwo,
+    groups: [{ ...secondGroup }],
+  })
+  const keyForOrderOne = exportContentKey(documentWithOrderOne)
+
+  assert.equal(keyForOrderTwo, keyForOrderTwoRepeat)
+  assert.notEqual(keyForOrderTwo, keyForOrderOne)
 })
 
 test("thumbnailRequest는 숨겨진 독립 메모를 제외하고 보이는 독립 메모를 0px 여백으로 포함한다", () => {

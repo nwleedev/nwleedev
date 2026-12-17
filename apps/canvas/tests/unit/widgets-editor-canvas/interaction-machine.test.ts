@@ -6,6 +6,8 @@ import {
   createInteractionMachine,
   desktopDragSlop,
   emptySelection,
+  handleCanvasStageKeyDown,
+  isMacPlatform,
   selectSingle,
   touchDragSlop,
   touchLongPressMs,
@@ -14,6 +16,7 @@ import {
   type SceneCommitDiff,
   type ScenePreview,
   type SelectionState,
+  type StageKeyEvent,
 } from "@/widgets/editor-canvas"
 
 type ScheduledTimer = {
@@ -707,4 +710,200 @@ test("marquee drag skips duplicate onSelectionChange notifications while selecte
   harness.machine.pointerMove(pointer({ screen: { x: 500, y: 200 } }))
   harness.machine.pointerUp(pointer({ screen: { x: 500, y: 200 } }))
   assert.equal(harness.selectionChanges.length, 2)
+})
+
+test("non-macOS Ctrl+Click toggles multi-selection and Ctrl+Drag performs additive marquee", () => {
+  const clickHarness = createHarness({ initialSelection: selectSingle("p1") })
+
+  clickHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      isMac: false,
+      hit: { kind: "placement", id: "p2" },
+    }),
+  )
+  clickHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      isMac: false,
+    }),
+  )
+  assert.deepEqual([...clickHarness.getSelection().ids].sort(), ["p1", "p2"])
+
+  clickHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      isMac: false,
+      hit: { kind: "placement", id: "p2" },
+    }),
+  )
+  clickHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      isMac: false,
+    }),
+  )
+  assert.deepEqual([...clickHarness.getSelection().ids], ["p1"])
+
+  const marqueeHarness = createHarness({ initialSelection: selectSingle("p1") })
+  marqueeHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 380, y: 80 },
+      ctrlKey: true,
+      isMac: false,
+    }),
+  )
+  marqueeHarness.machine.pointerMove(
+    pointer({
+      screen: { x: 460, y: 180 },
+      ctrlKey: true,
+      isMac: false,
+    }),
+  )
+  marqueeHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 460, y: 180 },
+      ctrlKey: true,
+      isMac: false,
+    }),
+  )
+  assert.deepEqual([...marqueeHarness.getSelection().ids].sort(), ["p1", "p2"])
+})
+
+test("macOS Ctrl+Click preserves single selection instead of toggling multi-selection", () => {
+  assert.equal(typeof isMacPlatform(), "boolean")
+
+  const macHarness = createHarness({ initialSelection: selectSingle("p1") })
+  macHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      isMac: true,
+      hit: { kind: "placement", id: "p2" },
+    }),
+  )
+  macHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 420, y: 120 },
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      isMac: true,
+    }),
+  )
+  assert.deepEqual([...macHarness.getSelection().ids], ["p2"])
+
+  macHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 20, y: 20 },
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      isMac: true,
+    }),
+  )
+  macHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 20, y: 20 },
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      isMac: true,
+    }),
+  )
+  assert.deepEqual([...macHarness.getSelection().ids], [])
+})
+
+test("handleCanvasStageKeyDown triggers delete on non-input targets and blocks input, textarea, and dialog targets", () => {
+  class StubElement {
+    readonly tagName: string
+    readonly isContentEditable = false
+    private readonly role: string | null
+    private readonly insideDialog: boolean
+
+    constructor(tagName: string, options?: { role?: string; insideDialog?: boolean }) {
+      this.tagName = tagName
+      this.role = options?.role ?? null
+      this.insideDialog = options?.insideDialog ?? false
+    }
+
+    getAttribute(name: string): string | null {
+      if (name === "role") return this.role
+      return null
+    }
+
+    closest(selector: string): StubElement | null {
+      const checksDialog = selector.includes('[role="dialog"]')
+      const matchesDialog = (this.role === "dialog") || this.insideDialog
+      return (checksDialog && matchesDialog) ? this : null
+    }
+  }
+
+  class StubHTMLElement extends StubElement {}
+
+  const previousElement = Object.getOwnPropertyDescriptor(globalThis, "Element")
+  const previousHTMLElement = Object.getOwnPropertyDescriptor(globalThis, "HTMLElement")
+
+  Object.defineProperty(globalThis, "Element", {
+    configurable: true,
+    writable: true,
+    value: StubElement,
+  })
+  Object.defineProperty(globalThis, "HTMLElement", {
+    configurable: true,
+    writable: true,
+    value: StubHTMLElement,
+  })
+
+  try {
+    let deleteCount = 0
+    const handlers = {
+      onDeleteSelection: () => {
+        deleteCount += 1
+      },
+    }
+
+    const createKeyEvent = (key: string, target: EventTarget | null): StageKeyEvent => ({
+      key,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      target,
+    })
+
+    const trayButton = new StubHTMLElement("BUTTON") as unknown as EventTarget
+    const inputElement = new StubHTMLElement("INPUT") as unknown as EventTarget
+    const textareaElement = new StubHTMLElement("TEXTAREA") as unknown as EventTarget
+    const dialogButton = new StubHTMLElement("BUTTON", { insideDialog: true }) as unknown as EventTarget
+
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Delete", trayButton), handlers), true)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Backspace", trayButton), handlers), true)
+    assert.equal(deleteCount, 2)
+
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Delete", inputElement), handlers), false)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Backspace", inputElement), handlers), false)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Delete", textareaElement), handlers), false)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Backspace", textareaElement), handlers), false)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Delete", dialogButton), handlers), false)
+    assert.equal(handleCanvasStageKeyDown(createKeyEvent("Backspace", dialogButton), handlers), false)
+    assert.equal(deleteCount, 2)
+  } finally {
+    if (previousElement) {
+      Object.defineProperty(globalThis, "Element", previousElement)
+    } else {
+      Reflect.deleteProperty(globalThis, "Element")
+    }
+    if (previousHTMLElement) {
+      Object.defineProperty(globalThis, "HTMLElement", previousHTMLElement)
+    } else {
+      Reflect.deleteProperty(globalThis, "HTMLElement")
+    }
+  }
 })

@@ -88,13 +88,15 @@
 }
 
 .memo-md-line[data-kind="heading"] {
-  font-weight: 700;
+  font-weight: 400;
   font-style: normal;
+  text-shadow: 0.025em 0 0 currentColor, -0.025em 0 0 currentColor;
 }
 
 .memo-md-token[data-kind="strong"] {
-  font-weight: 700;
+  font-weight: 400;
   font-style: normal;
+  text-shadow: 0.025em 0 0 currentColor, -0.025em 0 0 currentColor;
 }
 
 .memo-md-token[data-kind="code"] {
@@ -114,6 +116,7 @@
   overflow: hidden;
   resize: none;
   outline: none;
+  font-weight: 400;
   background: transparent;
   color: transparent;
   caret-color: var(--memo-ink);

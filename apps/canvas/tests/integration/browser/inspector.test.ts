@@ -564,15 +564,25 @@ test("데스크톱에서 독립 메모를 마크다운과 커스텀 스크롤바
   await codeText.waitFor({ state: "visible" })
   const headingStyle = await headingText.evaluate((element) => {
     const computed = getComputedStyle(element)
-    return { fontWeight: Number(computed.fontWeight), color: computed.color }
+    return {
+      fontWeight: Number(computed.fontWeight),
+      textShadow: computed.textShadow,
+      color: computed.color,
+    }
   })
   const strongStyle = await strongText.evaluate((element) => {
     const computed = getComputedStyle(element)
-    return { fontWeight: Number(computed.fontWeight), fontStyle: computed.fontStyle }
+    return {
+      fontWeight: Number(computed.fontWeight),
+      fontStyle: computed.fontStyle,
+      textShadow: computed.textShadow,
+    }
   })
   const codeBackground = await codeText.evaluate((element) => getComputedStyle(element).backgroundColor)
-  assert.ok(headingStyle.fontWeight >= 700)
-  assert.ok(strongStyle.fontWeight >= 700)
+  assert.equal(headingStyle.fontWeight, 400)
+  assert.notEqual(headingStyle.textShadow, "none")
+  assert.equal(strongStyle.fontWeight, 400)
+  assert.notEqual(strongStyle.textShadow, "none")
   assert.equal(strongStyle.fontStyle, "normal")
   assert.notEqual(codeBackground, "rgba(0, 0, 0, 0)")
   assert.notEqual(codeBackground, "transparent")
@@ -2122,4 +2132,100 @@ test("데스크톱에서 화면 하단으로 이동한 이미지를 선택하면
   assert.ok(trayBottom <= movedBounds.y)
   assert.ok(trayBottom <= badgeTop)
   assert.ok(Math.abs(trayCenterX - movedCenter.x) <= 2)
+})
+
+test("한글 IME 조합 중 캔버스 빈 영역을 클릭해도 조합 글자가 유실되지 않고 저장되며 저장 실패 배너가 표시되지 않는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
+  const memo = await addAndOpenCanvasMemo(page)
+  await memo.fill("메모 ")
+  const [stageBox, memoBox] = await Promise.all([canvasBox(page), memo.boundingBox()])
+  assert.ok(memoBox)
+
+  await memo.evaluate((element: HTMLTextAreaElement) => {
+    element.focus({ preventScroll: true })
+    element.setSelectionRange(element.value.length, element.value.length)
+    element.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }))
+    element.value = `${element.value}한`
+    element.setSelectionRange(element.value.length, element.value.length)
+    element.dispatchEvent(new CompositionEvent("compositionupdate", { data: "한" }))
+    element.value = `${element.value.slice(0, -1)}한글`
+    element.setSelectionRange(element.value.length, element.value.length)
+    element.dispatchEvent(new CompositionEvent("compositionupdate", { data: "한글" }))
+  })
+
+  const emptyX = (memoBox.x - 100) > (stageBox.x + 24)
+    ? memoBox.x - 100
+    : memoBox.x + memoBox.width + 100
+  const emptyY = stageBox.y + 180
+  await page.mouse.click(emptyX, emptyY)
+
+  await memo.waitFor({ state: "hidden" })
+  await waitForMemoSave(page)
+  await paintedFrame(page)
+
+  assert.equal(await page.getByRole("textbox", { name: "저장하지 못한 메모", exact: true }).count(), 0)
+
+  await page.reload()
+  const reopened = await openExistingCanvasMemo(page)
+  await waitForInputValue(reopened, "메모 한글")
+})
+
+test("플로팅 트레이 버튼 포커스 상태에서 Delete로 이미지를 삭제하고 상세 라벨 입력란 포커스 상태에서 Backspace는 객체를 삭제하지 않는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "keyboard-delete.png", color }])
+  const bounds = await fitImage(page, color)
+  const center = rectCenter(bounds)
+  await page.mouse.click(center.x, center.y)
+
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+  await tray.waitFor({ state: "visible" })
+  await tray.getByRole("button", { name: "상세", exact: true }).click()
+
+  const panel = detailPanel(page, false, "이미지 상세")
+  await panel.waitFor({ state: "visible" })
+  const labelInput = panel.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  await labelInput.fill("유지라벨")
+  await labelInput.focus()
+  await page.keyboard.press("Backspace")
+
+  assert.equal(await labelInput.inputValue(), "유지라")
+  assert.equal((await savedObjects(page)).placements.length, 1)
+  assert.equal(await hasCanvasColor(page, color, { tolerance: 0, minAlpha: 1 }), true)
+
+  await panel.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await panel.waitFor({ state: "hidden" })
+  await tray.waitFor({ state: "visible" })
+
+  const trayDetailButton = tray.getByRole("button", { name: "상세", exact: true })
+  await trayDetailButton.focus()
+  assert.equal(await trayDetailButton.evaluate((element) => document.activeElement === element), true)
+
+  await page.keyboard.press("Delete")
+  await tray.waitFor({ state: "hidden" })
+  await expect.poll(async () => (await savedObjects(page)).placements.length, { timeout: 5000 }).toBe(0)
+  await expect.poll(() => hasCanvasColor(page, color, { tolerance: 0, minAlpha: 1 }), { timeout: 5000 }).toBe(false)
+})
+
+test("메모 입력 후 디바운스 저장 완료 전에 바로 복사하고 붙여넣으면 방금 입력한 실시간 텍스트가 새 메모에 즉시 반영된다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
+  const memo = await addAndOpenCanvasMemo(page)
+  const liveBody = "저장 전 즉시 복사 텍스트"
+
+  await memo.fill(liveBody)
+  await memo.press("Escape")
+  await memo.waitFor({ state: "hidden" })
+
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.keyboard.press("ControlOrMeta+v")
+
+  await expect.poll(async () => (await savedObjects(page)).memos.length, { timeout: 5000 }).toBe(2)
+
+  const memoTray = page.getByRole("toolbar", { name: "메모 도구", exact: true })
+  await memoTray.waitFor({ state: "visible" })
+  await memoTray.getByRole("button", { name: "메모 편집", exact: true }).click()
+
+  const pastedMemo = page.getByRole("region", { name: "캔버스", exact: true }).getByRole("textbox", { name: "메모", exact: true })
+  await pastedMemo.waitFor({ state: "visible" })
+  await waitForInputValue(pastedMemo, liveBody)
 })

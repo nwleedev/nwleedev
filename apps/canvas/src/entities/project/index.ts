@@ -13,8 +13,9 @@ export type {
 } from "./model/geometry"
 export { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "./model/resize-edge"
 export {
-  badgeCharacterWidth, badgeGap, badgeHeight, badgeMinimumWidth, badgePaddingX, borderInsetRect,
-  borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, outsideBadgeRect, resolveBorderStyle,
+  badgeCharacterWidth, badgeGap, badgeHeight, badgeMaxWidth, badgeMinimumWidth, badgePaddingX, borderInsetRect,
+  borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, groupOuterBadgeRect,
+  groupOuterBounds, outsideBadgeRect, resolveBorderStyle, truncateBadgeLabel,
 } from "./model/border-geometry"
 export {
   nextGroupOrder, nextRegistrationOrder, normalizeLabel, renumberPlacements,
@@ -33,7 +34,14 @@ export {
 export { applyPlacementDimension } from "./model/dimension-edit"
 export { createMemoText, readMemoBodies } from "./model/memo-text"
 export { memoInk } from "./model/memo-ink"
-export { layoutMemoLines, memoLineCapacity } from "./model/memo-lines"
+export {
+  layoutMemoLines, layoutStyledMemoLines, memoLineCapacity,
+  type StyledMemoLine, type StyledMemoSegment,
+} from "./model/memo-lines"
+export {
+  tokenizeMarkdown,
+  type MarkdownLine, type MarkdownLineKind, type MarkdownToken, type MarkdownTokenKind,
+} from "./model/memo-markdown"
 
 export { cropCorner, cropEdge, cropSourceAtFrame, cropToDimension, initialCrop } from "./model/crop"
 export {

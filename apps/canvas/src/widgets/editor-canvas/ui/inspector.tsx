@@ -146,9 +146,7 @@ export function Inspector({
     if (mobile) onMobilePresenceChange(element !== null)
   }, [mobile, onMobilePresenceChange, panelRef])
 
-  const groups = document.groups ?? []
-  const groupIndex = selectedGroup ? groups.findIndex(({ id }) => id === selectedGroup.id) : -1
-  const groupOrder = groupIndex >= 0 ? (groupIndex + 1) : 1
+  const groupOrder = selectedGroup?.order ?? 1
   const groupMemberCount = selectedGroup
     ? document.placements.filter((item) => item.groupId === selectedGroup.id).length
     : 0

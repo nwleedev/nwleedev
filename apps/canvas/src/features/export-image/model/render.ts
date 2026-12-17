@@ -4,10 +4,11 @@ import {
   borderOuterBounds,
   borderOutsetRect,
   defaultMemoBackgroundColor,
-  memoInk,
+  truncateBadgeLabel,
   type BorderStyle,
   type Rect,
 } from "@/entities/project"
+import { deriveSurfaceContrastPalette } from "@/shared/color"
 import { fitsOutput, overlapsOutput } from "@/shared/export"
 
 import { layoutMemo } from "./memo-layout"
@@ -32,6 +33,9 @@ const previewDimension = 768
 const badgeFontFamily = "system-ui, sans-serif"
 const badgeFontSize = 11.5
 const badgeFont = `600 ${badgeFontSize}px ${badgeFontFamily}`
+const minimumBoldOffset = 0.25
+const boldOffsetRatio = 0.025
+const codeCornerRadius = 2
 const xmlInvalidCharacters = /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu
 const xmlAllowedWhitespace = new Set(["\t", "\n", "\r"])
 const escapeCharacters = /[&<>"']/gu
@@ -294,18 +298,25 @@ function drawBadge(context: OffscreenCanvasRenderingContext2D, badge: ExportBadg
     context.fillStyle = paint.ink
     context.font = badgeFont
     context.textBaseline = "middle"
-    context.fillText(label, rect.x + badgePaddingX, rect.y + (rect.height / 2))
+    const displayLabel = truncateBadgeLabel(label, textWidth, (text) => context.measureText(text).width)
+    context.fillText(displayLabel, rect.x + badgePaddingX, rect.y + (rect.height / 2))
   }
   context.restore()
+}
+
+function memoBoldOffset(fontSize: number) {
+  return Math.max(minimumBoldOffset, fontSize * boldOffsetRatio)
 }
 
 function drawMemo(
   context: OffscreenCanvasRenderingContext2D,
   box: Rect,
   layout: ReturnType<typeof layoutMemo>,
-  { backgroundColor, ink }: { backgroundColor: string; ink: string },
+  backgroundColor: string,
 ) {
-  const { textBox, lines, lineHeight, font } = layout
+  const { textBox, styledLines, fontSize, lineHeight, font } = layout
+  const palette = deriveSurfaceContrastPalette(backgroundColor)
+  const boldOffset = memoBoldOffset(fontSize)
   context.save()
   context.globalAlpha = 1
   context.fillStyle = backgroundColor
@@ -313,9 +324,28 @@ function drawMemo(
   context.beginPath()
   context.rect(textBox.x, textBox.y, textBox.width, textBox.height)
   context.clip()
-  context.fillStyle = ink
   context.font = font
-  lines.forEach((line, index) => context.fillText(line, textBox.x, textBox.y + index * lineHeight))
+  context.textBaseline = "top"
+  styledLines.forEach((line, index) => {
+    const lineY = textBox.y + (index * lineHeight)
+    for (const segment of line.segments) {
+      const segmentX = textBox.x + segment.x
+      if ((segment.kind === "code") && (segment.width > 0)) {
+        context.fillStyle = palette.codeSurface
+        context.fillRect(segmentX, lineY, segment.width, lineHeight)
+      }
+      const isMarker = segment.kind === "marker"
+      const isBold = (line.kind === "heading") || (segment.kind === "strong")
+      context.fillStyle = isMarker ? palette.syntaxMarker : palette.foreground
+      if (isBold) {
+        context.fillText(segment.text, segmentX - boldOffset, lineY)
+        context.fillText(segment.text, segmentX, lineY)
+        context.fillText(segment.text, segmentX + boldOffset, lineY)
+      } else {
+        context.fillText(segment.text, segmentX, lineY)
+      }
+    }
+  })
   context.restore()
 }
 
@@ -325,7 +355,6 @@ type RenderPipeline = {
   context: OffscreenCanvasRenderingContext2D
   format: ExportRequest["format"]
   svg: boolean
-  ink: string
   badgePaint: BadgePaint
   memoTypography: ExportRequest["memoTypography"]
   markup: string[]
@@ -409,9 +438,11 @@ async function renderBadge(pipeline: RenderPipeline, badge: ExportBadge | undefi
     const clipId = `badge-${pipeline.markup.length}`
     const textRect = { x: rect.x + badgePaddingX, y: rect.y, width: textWidth, height: rect.height }
     const textY = rect.y + (rect.height / 2)
+    pipeline.context.font = badgeFont
+    const displayLabel = truncateBadgeLabel(label, textWidth, (text) => pipeline.context.measureText(text).width)
     pipeline.markup.push(`<clipPath id="${clipId}"><rect ${svgRect(textRect)}/></clipPath>`)
     pipeline.markup.push(
-      `<text x="${textRect.x}" y="${textY}" clip-path="url(#${clipId})" fill="${xml(pipeline.badgePaint.ink)}" font-family="${xml(badgeFontFamily)}" font-size="${badgeFontSize}" font-weight="600" dominant-baseline="central" xml:space="preserve">${xml(label)}</text>`,
+      `<text x="${textRect.x}" y="${textY}" clip-path="url(#${clipId})" fill="${xml(pipeline.badgePaint.ink)}" font-family="${xml(badgeFontFamily)}" font-size="${badgeFontSize}" font-weight="600" dominant-baseline="central" xml:space="preserve">${xml(displayLabel)}</text>`,
     )
   }
 }
@@ -438,24 +469,45 @@ async function renderMemoItem(pipeline: RenderPipeline, memo: ExportStandaloneMe
   if (!hasPositiveSize(box) || !overlapsOutput(pipeline.bounds, box)) return
   const layout = layoutMemo(pipeline.context, memo, pipeline.format, pipeline.memoTypography)
   const backgroundColor = memo.backgroundColor ?? defaultMemoBackgroundColor
-  const textInk = memoInk(backgroundColor, pipeline.ink)
-  const { textBox, lines, fontFamily, fontSize, lineHeight } = layout
+  const palette = deriveSurfaceContrastPalette(backgroundColor)
+  const { textBox, styledLines, fontFamily, fontSize, lineHeight } = layout
 
   if (!pipeline.svg) {
-    drawMemo(pipeline.context, box, layout, { backgroundColor, ink: textInk })
+    drawMemo(pipeline.context, box, layout, backgroundColor)
     return
   }
   if (pipeline.clip || extendsOutside(box, pipeline.bounds)) {
-    const layer = await rasterLayer(box, pipeline.bounds, pipeline.clip, (target) => drawMemo(target, box, layout, { backgroundColor, ink: textInk }))
+    const layer = await rasterLayer(box, pipeline.bounds, pipeline.clip, (target) => drawMemo(target, box, layout, backgroundColor))
     if (layer) pipeline.markup.push(layer)
     return
   }
   pipeline.markup.push(`<rect ${svgRect(box)} fill="${xml(backgroundColor)}"/>`)
   if (!hasPositiveSize(textBox)) return
   const id = `memo-${pipeline.markup.length}`
+  const boldOffset = memoBoldOffset(fontSize)
+  const strokeWidth = boldOffset * 2
   pipeline.markup.push(`<clipPath id="${id}"><rect ${svgRect(textBox)}/></clipPath>`)
-  pipeline.markup.push(`<g clip-path="url(#${id})" fill="${xml(textInk)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" dominant-baseline="hanging">`)
-  lines.forEach((line, index) => pipeline.markup.push(`<text x="${textBox.x}" y="${textBox.y + index * lineHeight}" xml:space="preserve">${xml(line)}</text>`))
+  pipeline.markup.push(`<g clip-path="url(#${id})" fill="${xml(palette.foreground)}" font-family="${xml(fontFamily)}" font-size="${fontSize}" font-weight="400" dominant-baseline="hanging">`)
+  styledLines.forEach((line, index) => {
+    const lineY = textBox.y + (index * lineHeight)
+    for (const segment of line.segments) {
+      const segmentX = textBox.x + segment.x
+      if ((segment.kind === "code") && (segment.width > 0)) {
+        const codeRect = { x: segmentX, y: lineY, width: segment.width, height: lineHeight }
+        pipeline.markup.push(`<rect ${svgRect(codeRect)} rx="${codeCornerRadius}" fill="${xml(palette.codeSurface)}"/>`)
+      }
+      const isMarker = segment.kind === "marker"
+      const isBold = (line.kind === "heading") || (segment.kind === "strong")
+      const textColor = isMarker ? palette.syntaxMarker : palette.foreground
+      const fillAttr = isMarker ? ` fill="${xml(palette.syntaxMarker)}"` : ""
+      const emphasisAttr = isBold
+        ? ` stroke="${xml(textColor)}" stroke-width="${strokeWidth}" paint-order="stroke"`
+        : ""
+      pipeline.markup.push(
+        `<text x="${segmentX}" y="${lineY}"${fillAttr}${emphasisAttr} xml:space="preserve">${xml(segment.text)}</text>`,
+      )
+    }
+  })
   pipeline.markup.push("</g>")
 }
 
@@ -466,7 +518,7 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
     const format = request.format === "svg" ? "png" : request.format
     return render({ ...request, format, previewOnly: false }, scale)
   }
-  const { bounds, region, format, quality, ink } = request
+  const { bounds, region, format, quality } = request
   const outputBounds = {
     ...bounds,
     width: Math.ceil(bounds.width * previewScale),
@@ -496,7 +548,6 @@ export async function render(request: ExportRequest, previewScale = 1): Promise<
       context,
       format,
       svg,
-      ink,
       badgePaint: request.badgePaint ?? defaultBadgePaint,
       memoTypography: request.memoTypography,
       markup,

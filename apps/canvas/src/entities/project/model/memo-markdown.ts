@@ -37,6 +37,7 @@ const backslashCode = 92
 const backtickCode = 96
 const maximumHeadingLevel = 6
 const maximumOrderedDigits = 9
+const whitespacePattern = /\s/
 
 function isAsciiDigit(code: number): boolean {
   return (code >= zeroCode) && (code <= nineCode)
@@ -50,7 +51,7 @@ function isAsciiPunctuation(code: number): boolean {
 }
 
 function isWhitespaceChar(char: string): boolean {
-  return /\s/.test(char)
+  return whitespacePattern.test(char)
 }
 
 function isBulletCode(code: number): boolean {
@@ -202,7 +203,8 @@ function scanInlineAtoms(slice: string): RawAtom[] {
       pushTextAtom(atoms, slice.slice(textStart, runStart))
       const pairCount = Math.floor(runLength / 2)
       const hasOdd = (runLength % 2) === 1
-      const leadOdd = hasOdd && canOpen && !canClose
+      const opensOnly = canOpen && !canClose
+      const leadOdd = hasOdd && opensOnly
       if (leadOdd) {
         pushTextAtom(atoms, "*")
       }
@@ -253,7 +255,8 @@ function matchStrongDelimiters(atoms: readonly RawAtom[]): Int32Array {
 function pushToken(tokens: MarkdownToken[], kind: MarkdownTokenKind, text: string): void {
   if (text.length === 0) return
   const last = tokens[tokens.length - 1]
-  if ((kind === "text") && last && (last.kind === "text")) {
+  const lastIsText = (last !== undefined) && (last.kind === "text")
+  if ((kind === "text") && lastIsText) {
     last.text += text
     return
   }

@@ -44,6 +44,36 @@ export const touchDragSlop = 8
 export const touchLongPressMs = 450
 
 const minimumMemoSize = 1
+const macPlatformPattern = /mac/i
+
+type NavigatorWithUserAgentData = Navigator & {
+  userAgentData?: { platform?: string }
+}
+
+type AdditiveModifierInput = {
+  metaKey: boolean
+  ctrlKey?: boolean
+  shiftKey: boolean
+  isMac?: boolean
+}
+
+export function isMacPlatform(): boolean {
+  if (typeof navigator === "undefined") return false
+  const uaData = (navigator as NavigatorWithUserAgentData).userAgentData
+  const primaryPlatform = uaData?.platform || navigator.platform
+  const fallbackAgent = navigator.userAgent ?? ""
+  const platform = primaryPlatform || fallbackAgent
+  return macPlatformPattern.test(platform)
+}
+
+function isAdditiveModifier(input: AdditiveModifierInput): boolean {
+  const mac = input.isMac ?? isMacPlatform()
+  if (mac) {
+    return input.metaKey || input.shiftKey
+  }
+  const primary = input.metaKey || Boolean(input.ctrlKey)
+  return primary || input.shiftKey
+}
 
 const groupHandleMap: Record<HitHandleKind, GroupResizeHandle> = {
   nw: "top-left",
@@ -65,8 +95,7 @@ export type InteractionState =
       originWorld: Point
       hit?: HitTarget
       pointerType: string
-      metaKey: boolean
-      shiftKey: boolean
+      additiveModifier: boolean
       baseSelection: ReadonlySet<string>
       longPressTriggered: boolean
     }
@@ -123,7 +152,9 @@ export type PointerInput = {
   screen: Point
   world: Point
   metaKey: boolean
+  ctrlKey?: boolean
   shiftKey: boolean
+  isMac?: boolean
   hit?: HitTarget
 }
 
@@ -430,8 +461,7 @@ export function createInteractionMachine(host: InteractionMachineHost) {
       originWorld: input.world,
       hit: input.hit,
       pointerType: input.pointerType,
-      metaKey: input.metaKey,
-      shiftKey: input.shiftKey,
+      additiveModifier: isAdditiveModifier(input),
       baseSelection,
       longPressTriggered: false,
     }
@@ -496,7 +526,7 @@ export function createInteractionMachine(host: InteractionMachineHost) {
           host.onCameraPan(dx, dy)
           return
         }
-        const additive = state.metaKey || state.shiftKey
+        const additive = state.additiveModifier
         const originWorld = state.originWorld
         const baseSelection = state.baseSelection
         const rect = normalizeMarqueeRect(originWorld, input.world)
@@ -548,7 +578,7 @@ export function createInteractionMachine(host: InteractionMachineHost) {
       }
 
       let nextSelection = host.getSelection()
-      if (state.metaKey) {
+      if (state.additiveModifier) {
         nextSelection = toggleSelection(nextSelection, hitId, nextSelection.touchMultiSelect)
         host.onSelectionChange(nextSelection)
       } else if (!nextSelection.ids.has(hitId)) {
@@ -651,12 +681,12 @@ export function createInteractionMachine(host: InteractionMachineHost) {
       state = { kind: "idle" }
       if (!finished.longPressTriggered) {
         if (!finished.hit) {
-          if (!finished.metaKey && !finished.shiftKey) {
+          if (!finished.additiveModifier) {
             host.onSelectionChange(clearSelection())
           }
         } else {
           const current = host.getSelection()
-          if (finished.metaKey || current.touchMultiSelect) {
+          if (finished.additiveModifier || current.touchMultiSelect) {
             host.onSelectionChange(toggleSelection(current, finished.hit.id, current.touchMultiSelect))
           } else {
             host.onSelectionChange(selectSingle(finished.hit.id))

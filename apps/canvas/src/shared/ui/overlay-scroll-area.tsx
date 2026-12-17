@@ -31,6 +31,7 @@ type DragSession = {
   startScrollTop: number
   maxScrollTop: number
   maxThumbTravel: number
+  thumbHeight: number
 }
 
 type OverlayScrollAreaStyle = CSSProperties & {
@@ -94,6 +95,18 @@ function measureScrollMetrics(viewport: HTMLDivElement, track: HTMLDivElement | 
   }
 }
 
+function computeDragMetrics(scrollTop: number, drag: DragSession): ScrollMetrics {
+  const scrollRatio = drag.maxScrollTop > 0 ? (scrollTop / drag.maxScrollTop) : 0
+  const thumbOffset = scrollRatio * drag.maxThumbTravel
+  const scrollPercent = Math.round(scrollRatio * 100)
+  return {
+    overflowing: true,
+    thumbHeight: drag.thumbHeight,
+    thumbOffset,
+    scrollPercent,
+  }
+}
+
 function sameMetrics(first: ScrollMetrics, second: ScrollMetrics): boolean {
   if (first.overflowing !== second.overflowing) return false
   if (first.scrollPercent !== second.scrollPercent) return false
@@ -139,6 +152,8 @@ export function OverlayScrollArea({
   const contentRef = useRef<HTMLDivElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragSession | null>(null)
+  const dragFrameRef = useRef<number | null>(null)
+  const pendingDragScrollRef = useRef<number | null>(null)
   const scrollTimerRef = useRef<number | null>(null)
   const [metrics, setMetrics] = useState<ScrollMetrics>(emptyMetrics)
   const [scrolling, setScrolling] = useState(false)
@@ -176,6 +191,11 @@ export function OverlayScrollArea({
         window.clearTimeout(scrollTimerRef.current)
         scrollTimerRef.current = null
       }
+      if (dragFrameRef.current !== null) {
+        cancelAnimationFrame(dragFrameRef.current)
+        dragFrameRef.current = null
+      }
+      pendingDragScrollRef.current = null
     }
   }, [])
 
@@ -191,7 +211,9 @@ export function OverlayScrollArea({
   }
 
   function handleScroll(event: UIEvent<HTMLDivElement>) {
-    syncMetrics()
+    if (dragRef.current === null) {
+      syncMetrics()
+    }
     markScrolling()
     onScroll?.(event)
   }
@@ -213,31 +235,59 @@ export function OverlayScrollArea({
       startScrollTop: viewport.scrollTop,
       maxScrollTop,
       maxThumbTravel,
+      thumbHeight: metrics.thumbHeight,
     }
     setDragging(true)
   }
 
-  function handleThumbPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current
-    if (!drag || (drag.pointerId !== event.pointerId)) return
+  function applyDragScroll(scrollTop: number, drag: DragSession) {
     const viewport = internalViewportRef.current
     if (!viewport) return
+    viewport.scrollTop = scrollTop
+    const next = computeDragMetrics(scrollTop, drag)
+    setMetrics((prev) => (sameMetrics(prev, next) ? prev : next))
+  }
+
+  function handleThumbPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current
+    if ((!drag) || (drag.pointerId !== event.pointerId)) return
 
     const deltaY = event.clientY - drag.startY
     const scrollDelta = (deltaY * drag.maxScrollTop) / drag.maxThumbTravel
     const rawScrollTop = drag.startScrollTop + scrollDelta
-    viewport.scrollTop = Math.max(0, Math.min(drag.maxScrollTop, rawScrollTop))
-    syncMetrics()
+    const nextScrollTop = Math.max(0, Math.min(drag.maxScrollTop, rawScrollTop))
+    pendingDragScrollRef.current = nextScrollTop
+
+    if (dragFrameRef.current !== null) return
+    dragFrameRef.current = requestAnimationFrame(() => {
+      dragFrameRef.current = null
+      const pendingScroll = pendingDragScrollRef.current
+      pendingDragScrollRef.current = null
+      const activeDrag = dragRef.current
+      if ((pendingScroll === null) || (!activeDrag)) return
+      applyDragScroll(pendingScroll, activeDrag)
+    })
   }
 
   function finishThumbDrag(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current
-    if (!drag || (drag.pointerId !== event.pointerId)) return
+    if ((!drag) || (drag.pointerId !== event.pointerId)) return
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    if (dragFrameRef.current !== null) {
+      cancelAnimationFrame(dragFrameRef.current)
+      dragFrameRef.current = null
+    }
+    const pendingScroll = pendingDragScrollRef.current
+    pendingDragScrollRef.current = null
+    const viewport = internalViewportRef.current
+    if ((pendingScroll !== null) && viewport) {
+      viewport.scrollTop = pendingScroll
+    }
     dragRef.current = null
     setDragging(false)
+    syncMetrics()
   }
 
   const areaStyle: OverlayScrollAreaStyle = {}

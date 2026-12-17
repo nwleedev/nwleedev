@@ -5,6 +5,7 @@ import {
   attachMemo,
   badgeGap,
   badgeHeight,
+  badgeMaxWidth,
   badgeMinimumWidth,
   borderInsetRect,
   borderOuterBounds,
@@ -14,6 +15,8 @@ import {
   defaultBorderStyle,
   effectiveWorldStroke,
   estimateBadgeWidth,
+  groupOuterBadgeRect,
+  groupOuterBounds,
   nextGroupOrder,
   nextRegistrationOrder,
   nextSceneZIndex,
@@ -24,6 +27,7 @@ import {
   resolveGroupBadgeLabel,
   resolvePlacementBadgeLabel,
   syncGroupMemberZOrder,
+  truncateBadgeLabel,
   type ImageGroup,
   type Placement,
 } from "@/entities/project"
@@ -155,6 +159,58 @@ test("outsideBadgeRect places badge strictly above anchor with expected gap and 
     width: 88,
     height: badgeHeight,
   })
+
+  const longLabel = "아주 긴 이미지 및 그룹 라벨 텍스트가 최대 너비 상한을 초과하는 경우"
+  const cappedByEstimate = outsideBadgeRect(anchor, longLabel)
+  assert.ok(estimateBadgeWidth(longLabel) > badgeMaxWidth)
+  assert.equal(cappedByEstimate.width, badgeMaxWidth)
+
+  const cappedByMeasurement = outsideBadgeRect(anchor, label, badgeMaxWidth + 120)
+  assert.equal(cappedByMeasurement.width, badgeMaxWidth)
+})
+
+test("groupOuterBounds and groupOuterBadgeRect clear enabled 1px and 10px borders by badgeGap and use contentBounds when disabled", () => {
+  const contentBounds = { x: 100, y: 200, width: 180, height: 120 }
+  const label = "그룹 1"
+
+  for (const width of [1, 10]) {
+    const border = { enabled: true, width, color: "#111111" }
+    const outer = groupOuterBounds(contentBounds, border)
+    const badge = groupOuterBadgeRect(contentBounds, border, label)
+    const badgeBottom = badge.y + badge.height
+
+    assert.deepEqual(outer, borderOuterBounds(contentBounds, width))
+    assert.equal(badge.x, outer.x)
+    assert.equal(badgeBottom, outer.y - badgeGap)
+    assert.ok(badgeBottom < outer.y)
+  }
+
+  const disabledBorder = { enabled: false, width: 10, color: "#111111" }
+  const disabledOuter = groupOuterBounds(contentBounds, disabledBorder)
+  const disabledBadge = groupOuterBadgeRect(contentBounds, disabledBorder, label)
+
+  assert.deepEqual(disabledOuter, contentBounds)
+  assert.equal(disabledBadge.x, contentBounds.x)
+  assert.equal(disabledBadge.y + disabledBadge.height, contentBounds.y - badgeGap)
+})
+
+test("truncateBadgeLabel preserves fitting labels, adds ellipsis when overflowing, and respects custom measureText", () => {
+  const measureFixedWidth = (text: string) => Array.from(text).length * 10
+
+  assert.equal(truncateBadgeLabel("짧은 라벨", 200), "짧은 라벨")
+  assert.equal(truncateBadgeLabel("ABCD", 40, measureFixedWidth), "ABCD")
+
+  const truncatedCustom = truncateBadgeLabel("ABCDEFGH", 45, measureFixedWidth)
+  assert.equal(truncatedCustom, "ABC\u2026")
+  assert.ok(measureFixedWidth(truncatedCustom) <= 45)
+
+  const truncatedDefault = truncateBadgeLabel("매우 긴 한국어 라벨 텍스트입니다", 80)
+  assert.equal(truncatedDefault.endsWith("\u2026"), true)
+  assert.ok(truncatedDefault.length < "매우 긴 한국어 라벨 텍스트입니다".length)
+
+  assert.equal(truncateBadgeLabel("", 50, measureFixedWidth), "")
+  assert.equal(truncateBadgeLabel("ABCD", 0, measureFixedWidth), "")
+  assert.equal(truncateBadgeLabel("ABCD", 5, measureFixedWidth), "")
 })
 
 test("buildSceneOrder and syncGroupMemberZOrder keep grouped placements synchronized with group zIndex", () => {

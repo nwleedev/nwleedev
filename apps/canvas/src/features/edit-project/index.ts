@@ -9,9 +9,16 @@ export {
   type SaveProjectTitle,
 } from "./operations"
 export { MemoSession, UnsavedMemos } from "./ui/memo-session"
+export { bindMemoInput } from "./model/memo-input"
 export { useMemoSession, useMemoUpdates } from "./model/use-memo-session"
 export { useImageQuality } from "./model/use-image-quality"
-export { tokenizeMarkdown, type MarkdownLine, type MarkdownLineKind, type MarkdownToken, type MarkdownTokenKind } from "./model/memo-markdown"
+export {
+  tokenizeMarkdown,
+  type MarkdownLine,
+  type MarkdownLineKind,
+  type MarkdownToken,
+  type MarkdownTokenKind,
+} from "@/entities/project"
 export {
   clampBorderWidth,
   normalizeBadgeLabelDraft,

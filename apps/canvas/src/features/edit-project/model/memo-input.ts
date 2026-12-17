@@ -102,6 +102,21 @@ export function bindMemoInput(
     scheduleSave()
   }
 
+  function commitCurrentComposition() {
+    if (!composing) return
+    composing = false
+    accept()
+    merge(deferred)
+    deferred = []
+  }
+
+  async function commitComposition() {
+    if (disposed) return
+    commitCurrentComposition()
+    clearTimeout(timeout)
+    await persist()
+  }
+
   function startComposition() {
     rememberSelection()
     composing = true
@@ -124,23 +139,27 @@ export function bindMemoInput(
   return {
     merge,
     persist,
+    isComposing: () => composing,
+    commitComposition,
     flush() {
-      if (composing) return Promise.reject(new Error("Memo composition is active"))
+      commitCurrentComposition()
       clearTimeout(timeout)
       return writer.flush()
     },
     unsaved() {
-      if (text.hasPending() || writer.hasPending() || input.value !== text.read()) return input.value
+      const hasPendingChanges = text.hasPending() || writer.hasPending()
+      if (hasPendingChanges || (input.value !== text.read())) return input.value
       return undefined
     },
     dispose() {
       disposed = true
+      commitCurrentComposition()
       clearTimeout(timeout)
       input.removeEventListener("beforeinput", rememberSelection)
       input.removeEventListener("input", accept)
       input.removeEventListener("compositionstart", startComposition)
       input.removeEventListener("compositionend", endComposition)
-      return (composing ? Promise.reject(new Error("Memo composition is active")) : writer.flush()).finally(text.destroy)
+      return writer.flush().finally(text.destroy)
     },
   }
 }

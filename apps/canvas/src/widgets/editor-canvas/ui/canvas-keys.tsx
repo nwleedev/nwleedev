@@ -34,6 +34,7 @@ const arrows = {
 const minimumMemoSize = 1
 const nudgeNormalStep = 1
 const nudgeLargeStep = 10
+const modalDialogSelector = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 
 export type StageKeyEvent = {
   key: string
@@ -47,6 +48,10 @@ export type StageKeyEvent = {
   nativeEvent?: { isComposing?: boolean }
   target: EventTarget | null
 }
+
+type TrackedStageKeyEvent = StageKeyEvent | { readonly isComposing?: boolean }
+
+const handledStageKeyEvents = new WeakSet<TrackedStageKeyEvent>()
 
 export type CanvasStageKeyHandlers = {
   disabled?: boolean
@@ -87,49 +92,65 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return editable === "" || editable === "true" || editable === "plaintext-only"
 }
 
+function isInsideModalDialog(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  return Boolean(target.closest(modalDialogSelector))
+}
+
 function isResizeKeyTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLButtonElement && target.classList.contains("canvas-resize-key")
+  return (target instanceof HTMLButtonElement) && target.classList.contains("canvas-resize-key")
 }
 
 export function handleCanvasStageKeyDown(event: StageKeyEvent, handlers: CanvasStageKeyHandlers): boolean {
   if (handlers.disabled) return false
+  const trackedEvent: TrackedStageKeyEvent = event.nativeEvent ?? event
+  if (handledStageKeyEvents.has(trackedEvent)) return false
   const composing = Boolean(event.isComposing || event.nativeEvent?.isComposing)
-  if (composing || isEditableTarget(event.target)) return false
+  const blockedTarget = isEditableTarget(event.target) || isInsideModalDialog(event.target)
+  if (composing || blockedTarget) return false
 
-  const noModifier = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-  if (event.key === "Escape" && noModifier) {
+  const noAltOrCtrl = (!event.altKey) && (!event.ctrlKey)
+  const noMetaOrShift = (!event.metaKey) && (!event.shiftKey)
+  const noModifier = noAltOrCtrl && noMetaOrShift
+  if ((event.key === "Escape") && noModifier) {
     if (!handlers.onCancel) return false
     handlers.onCancel()
+    handledStageKeyEvents.add(trackedEvent)
     return true
   }
 
-  const primaryModifier = (event.metaKey || event.ctrlKey) && !event.altKey
+  const primaryModifier = (event.metaKey || event.ctrlKey) && (!event.altKey)
   const normalizedKey = event.key.toLowerCase()
-  if (primaryModifier && !event.shiftKey && normalizedKey === "c") {
-    if (event.repeat || !handlers.onCopy) return false
+  const isPlainPrimary = primaryModifier && (!event.shiftKey)
+  if (isPlainPrimary && (normalizedKey === "c")) {
+    if (event.repeat || (!handlers.onCopy)) return false
     handlers.onCopy()
+    handledStageKeyEvents.add(trackedEvent)
     return true
   }
 
-  if (primaryModifier && !event.shiftKey && normalizedKey === "v") {
-    if (event.repeat || !handlers.onPaste) return false
+  if (isPlainPrimary && (normalizedKey === "v")) {
+    if (event.repeat || (!handlers.onPaste)) return false
     handlers.onPaste()
+    handledStageKeyEvents.add(trackedEvent)
     return true
   }
 
-  const isDeleteKey = event.key === "Delete" || event.key === "Backspace"
+  const isDeleteKey = (event.key === "Delete") || (event.key === "Backspace")
   if (isDeleteKey && noModifier) {
-    if (event.repeat || !handlers.onDeleteSelection) return false
+    if (event.repeat || (!handlers.onDeleteSelection)) return false
     handlers.onDeleteSelection()
+    handledStageKeyEvents.add(trackedEvent)
     return true
   }
 
-  const noNonShiftModifier = !event.altKey && !event.ctrlKey && !event.metaKey
-  if (event.key in arrows && noNonShiftModifier) {
+  const noNonShiftModifier = noAltOrCtrl && (!event.metaKey)
+  if ((event.key in arrows) && noNonShiftModifier) {
     if (!handlers.onNudge) return false
     const direction = arrows[event.key as keyof typeof arrows]
     const step = event.shiftKey ? nudgeLargeStep : nudgeNormalStep
     handlers.onNudge(direction.x * step, direction.y * step)
+    handledStageKeyEvents.add(trackedEvent)
     return true
   }
 

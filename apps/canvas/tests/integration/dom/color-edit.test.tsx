@@ -1,16 +1,18 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
 
-import type { BorderStyle } from "@/entities/project"
+import { readMemoBodies, type BorderStyle, type MemoUpdate } from "@/entities/project"
 import {
+  bindMemoInput,
   BorderFields,
   EditPlacementProvider,
   useColorEdit,
   useImageQuality,
   type EditPlacement,
 } from "@/features/edit-project"
+import { readMemoViewport, useMemoViewportOffset } from "@/widgets/editor-canvas"
 
 type DeferredPromise = {
   promise: Promise<void>
@@ -415,5 +417,260 @@ test("이미지 JPG 품질 변경은 타이머 대기 없이 미리보기에 즉
     expect(screen.queryByRole("alert")).toBeNull()
   } finally {
     vi.useRealTimers()
+  }
+})
+
+test("bindMemoInput은 IME 조합 중 compositionend 없이 dispose를 호출해도 조합 중인 문자열을 커밋해 저장한다", async () => {
+  const textarea = document.createElement("textarea")
+  document.body.append(textarea)
+  const savedUpdates: MemoUpdate[] = []
+  const failureReports: boolean[] = []
+
+  try {
+    const binding = bindMemoInput(
+      textarea,
+      "memo-ime",
+      async (update) => {
+        savedUpdates.push(update)
+      },
+      (failed) => {
+        failureReports.push(failed)
+      },
+    )
+
+    textarea.dispatchEvent(new Event("compositionstart"))
+    expect(binding.isComposing()).toBe(true)
+
+    textarea.value = "조합중문자열"
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+    expect(savedUpdates.length).toBe(0)
+
+    await expect(binding.dispose()).resolves.toBeUndefined()
+
+    expect(savedUpdates.length).toBeGreaterThan(0)
+    expect(readMemoBodies(savedUpdates).get("memo-ime")).toBe("조합중문자열")
+    expect(failureReports.includes(true)).toBe(false)
+  } finally {
+    textarea.remove()
+  }
+})
+
+type MemoViewportHarnessProps = {
+  initial: { width: number; height: number; scale: number }
+  origin: number
+  scale: number
+  onOffset: (value: number) => void
+}
+
+function MemoViewportHarness({ initial, origin, scale, onOffset }: MemoViewportHarnessProps) {
+  const canvasRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const inspectorRef = useRef<HTMLElement | null>(null)
+  const offset = useMemoViewportOffset(canvasRef, inputRef, inspectorRef, initial, origin, scale)
+  onOffset(offset)
+
+  return (
+    <div ref={canvasRef}>
+      <textarea
+        ref={inputRef}
+        aria-label="메모"
+        defaultValue={"첫 줄\n둘째 줄\n셋째 줄"}
+        style={{ fontSize: "16px", lineHeight: "16px" }}
+      />
+      <output aria-label="뷰포트 오프셋">{offset}</output>
+    </div>
+  )
+}
+
+function createDomRect(rect: { x: number; y: number; width: number; height: number }): DOMRectReadOnly {
+  return {
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height,
+    top: rect.y,
+    left: rect.x,
+    right: rect.x + rect.width,
+    bottom: rect.y + rect.height,
+    toJSON: () => rect,
+  }
+}
+
+test("useMemoViewportOffset은 origin이나 scale이 갱신되어도 계산된 오프셋을 0으로 리셋하지 않는다", async () => {
+  const previousViewport = Object.getOwnPropertyDescriptor(window, "visualViewport")
+  const previousIntersection = Object.getOwnPropertyDescriptor(globalThis, "IntersectionObserver")
+  const previousResize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver")
+
+  const viewportListeners = new EventTarget()
+  const mockVisualViewport = {
+    width: 390,
+    height: 420,
+    scale: 1,
+    offsetTop: 0,
+    offsetLeft: 0,
+    pageTop: 0,
+    pageLeft: 0,
+    onresize: null,
+    onscroll: null,
+    addEventListener: viewportListeners.addEventListener.bind(viewportListeners),
+    removeEventListener: viewportListeners.removeEventListener.bind(viewportListeners),
+    dispatchEvent: viewportListeners.dispatchEvent.bind(viewportListeners),
+  }
+
+  class MockResizeObserver {
+    private readonly callback: ResizeObserverCallback
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback
+    }
+
+    observe(target: Element) {
+      const entry = {
+        target,
+        contentRect: createDomRect({ x: 0, y: 0, width: 200, height: 120 }),
+        borderBoxSize: [],
+        contentBoxSize: [],
+        devicePixelContentBoxSize: [],
+      } as unknown as ResizeObserverEntry
+      this.callback([entry], this as unknown as ResizeObserver)
+    }
+
+    unobserve() {}
+    disconnect() {}
+  }
+
+  class MockIntersectionObserver {
+    private readonly callback: IntersectionObserverCallback
+    private readonly root: Element | Document | null
+
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      this.callback = callback
+      this.root = options?.root ?? null
+    }
+
+    observe(target: Element) {
+      if (this.root) {
+        const entry = {
+          target,
+          isIntersecting: true,
+          intersectionRatio: 1,
+          time: 0,
+          rootBounds: createDomRect({ x: 0, y: 0, width: 200, height: 120 }),
+          boundingClientRect: createDomRect({ x: 10, y: 32, width: 2, height: 16 }),
+          intersectionRect: createDomRect({ x: 10, y: 32, width: 2, height: 16 }),
+        } as IntersectionObserverEntry
+        this.callback([entry], this as unknown as IntersectionObserver)
+        return
+      }
+      const entry = {
+        target,
+        isIntersecting: true,
+        intersectionRatio: 1,
+        time: 0,
+        rootBounds: null,
+        boundingClientRect: createDomRect({ x: 0, y: 0, width: 390, height: 844 }),
+        intersectionRect: createDomRect({ x: 0, y: 0, width: 390, height: 844 }),
+      } as IntersectionObserverEntry
+      this.callback([entry], this as unknown as IntersectionObserver)
+    }
+
+    unobserve() {}
+    disconnect() {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return []
+    }
+  }
+
+  Object.defineProperty(window, "visualViewport", {
+    configurable: true,
+    value: mockVisualViewport,
+  })
+  Object.defineProperty(globalThis, "IntersectionObserver", {
+    configurable: true,
+    writable: true,
+    value: MockIntersectionObserver,
+  })
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    configurable: true,
+    writable: true,
+    value: MockResizeObserver,
+  })
+
+  try {
+    expect(readMemoViewport()).toEqual({ width: 390, height: 420, scale: 1 })
+
+    const initialViewport = { width: 390, height: 844, scale: 1 }
+    const observedOffsets: number[] = []
+    const rendered = render(
+      <MemoViewportHarness
+        initial={initialViewport}
+        origin={410}
+        scale={1}
+        onOffset={(value) => {
+          observedOffsets.push(value)
+        }}
+      />,
+    )
+
+    const textarea = screen.getByRole("textbox", { name: "메모" }) as HTMLTextAreaElement
+    const output = screen.getByRole("status", { name: "뷰포트 오프셋" })
+
+    act(() => {
+      textarea.focus()
+    })
+
+    await waitFor(() => {
+      expect(Number(output.textContent)).toBeLessThan(0)
+    })
+
+    const computedOffset = Number(output.textContent)
+    expect(computedOffset).toBe(-38)
+
+    const beforeUpdatesIndex = observedOffsets.length
+    rendered.rerender(
+      <MemoViewportHarness
+        initial={initialViewport}
+        origin={408}
+        scale={1}
+        onOffset={(value) => {
+          observedOffsets.push(value)
+        }}
+      />,
+    )
+    expect(Number(output.textContent)).toBe(computedOffset)
+
+    rendered.rerender(
+      <MemoViewportHarness
+        initial={initialViewport}
+        origin={408}
+        scale={1.1}
+        onOffset={(value) => {
+          observedOffsets.push(value)
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(Number(output.textContent)).toBeLessThan(0)
+    })
+
+    const offsetsAfterUpdate = observedOffsets.slice(beforeUpdatesIndex)
+    expect(offsetsAfterUpdate.includes(0)).toBe(false)
+  } finally {
+    if (previousViewport) {
+      Object.defineProperty(window, "visualViewport", previousViewport)
+    } else {
+      Reflect.deleteProperty(window, "visualViewport")
+    }
+    if (previousIntersection) {
+      Object.defineProperty(globalThis, "IntersectionObserver", previousIntersection)
+    } else {
+      Reflect.deleteProperty(globalThis, "IntersectionObserver")
+    }
+    if (previousResize) {
+      Object.defineProperty(globalThis, "ResizeObserver", previousResize)
+    } else {
+      Reflect.deleteProperty(globalThis, "ResizeObserver")
+    }
   }
 })

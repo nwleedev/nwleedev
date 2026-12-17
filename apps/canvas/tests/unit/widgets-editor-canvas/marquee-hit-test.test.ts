@@ -3,6 +3,9 @@ import { describe, expect, test } from "vitest"
 import {
   badgeGap,
   badgeHeight,
+  groupContentBounds,
+  groupOuterBadgeRect,
+  groupOuterBounds,
   type ImageGroup,
   type Memo,
   type Placement,
@@ -10,6 +13,7 @@ import {
 } from "@/entities/project"
 import {
   hitTestMarquee,
+  hitTestWorldPoint,
   mergeMarqueeSelection,
   normalizeMarqueeRect,
 } from "@/widgets/editor-canvas"
@@ -189,6 +193,105 @@ describe("hitTestMarquee", () => {
 
     const marquee = normalizeMarqueeRect({ x: 420, y: 200 }, { x: 100, y: 90 })
     expect(hitTestMarquee(document, marquee)).toEqual(["group-1", "standalone-1", "memo-1"])
+  })
+
+  test("selects a 10px bordered group via its outer badge in hitTestWorldPoint and hitTestMarquee and misses outside the badge gap", () => {
+    const border = { enabled: true, width: 10, color: "#111111" }
+    const group: ImageGroup = {
+      id: "group-bordered",
+      projectId: "project-1",
+      order: 1,
+      border,
+      zIndex: 1,
+    }
+    const member = createPlacement({
+      id: "member-1",
+      groupId: group.id,
+      x: 200,
+      y: 200,
+      width: 120,
+      height: 80,
+      zIndex: 1,
+    })
+    const document = createDocument({
+      groups: [group],
+      placements: [member],
+    })
+
+    const contentBounds = groupContentBounds([member])
+    expect(contentBounds).toBeDefined()
+    if (!contentBounds) return
+
+    const outerBounds = groupOuterBounds(contentBounds, border)
+    const badgeRect = groupOuterBadgeRect(contentBounds, border, "그룹 1")
+    const emptySelected = new Set<string>()
+
+    expect(
+      hitTestWorldPoint(
+        document,
+        { x: badgeRect.x + 8, y: badgeRect.y + 8 },
+        emptySelected,
+      ),
+    ).toEqual({ kind: "group", id: group.id })
+
+    expect(
+      hitTestWorldPoint(
+        document,
+        { x: outerBounds.x + 4, y: outerBounds.y + 4 },
+        emptySelected,
+      ),
+    ).toEqual({ kind: "group", id: group.id })
+
+    expect(
+      hitTestWorldPoint(
+        document,
+        { x: badgeRect.x + 8, y: outerBounds.y - (badgeGap / 2) },
+        emptySelected,
+      ),
+    ).toBeUndefined()
+
+    expect(
+      hitTestWorldPoint(
+        document,
+        { x: badgeRect.x + 8, y: badgeRect.y - 2 },
+        emptySelected,
+      ),
+    ).toBeUndefined()
+
+    expect(
+      hitTestWorldPoint(
+        document,
+        { x: badgeRect.x + badgeRect.width + 2, y: badgeRect.y + 8 },
+        emptySelected,
+      ),
+    ).toBeUndefined()
+
+    expect(
+      hitTestMarquee(document, {
+        x: badgeRect.x + 2,
+        y: badgeRect.y + 2,
+        width: 10,
+        height: 10,
+      }),
+    ).toEqual([group.id])
+
+    expect(
+      hitTestMarquee(document, {
+        x: badgeRect.x + 2,
+        y: badgeRect.y - 11,
+        width: 10,
+        height: 10,
+      }),
+    ).toEqual([])
+
+    expect(
+      hitTestMarquee(document, {
+        x: outerBounds.x - 11,
+        y: outerBounds.y + 10,
+        width: 10,
+        height: 10,
+      }),
+    ).toEqual([])
   })
 })
 

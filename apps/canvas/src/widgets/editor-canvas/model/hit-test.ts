@@ -1,13 +1,12 @@
 import {
-  borderOuterBounds,
   buildSceneOrder,
   groupContentBounds,
+  groupOuterBadgeRect,
+  groupOuterBounds,
   outsideBadgeRect,
-  resolveBorderStyle,
   resolveGroupBadgeLabel,
   resolvePlacementBadgeLabel,
   unionRects,
-  type ImageGroup,
   type Memo,
   type Placement,
   type ProjectDocument,
@@ -26,21 +25,15 @@ export type HitTarget =
   | { kind: "memo"; id: string }
 
 function rectsIntersectInclusive(a: Rect, b: Rect): boolean {
-  return (
-    a.x <= b.x + b.width &&
-    a.x + a.width >= b.x &&
-    a.y <= b.y + b.height &&
-    a.y + a.height >= b.y
-  )
+  const horizontal = (a.x <= (b.x + b.width)) && ((a.x + a.width) >= b.x)
+  const vertical = (a.y <= (b.y + b.height)) && ((a.y + a.height) >= b.y)
+  return horizontal && vertical
 }
 
 function pointInRect(point: Point, rect: Rect): boolean {
-  return (
-    point.x >= rect.x &&
-    point.x <= rect.x + rect.width &&
-    point.y >= rect.y &&
-    point.y <= rect.y + rect.height
-  )
+  const insideX = (point.x >= rect.x) && (point.x <= (rect.x + rect.width))
+  const insideY = (point.y >= rect.y) && (point.y <= (rect.y + rect.height))
+  return insideX && insideY
 }
 
 function placementFrameRect(placement: Placement): Rect {
@@ -61,16 +54,9 @@ function placementWithBadgeBounds(placement: Placement): Rect {
   return unionRects([frame, placementBadgeRect(placement)]) ?? frame
 }
 
-function resolveGroupBorderedBounds(group: ImageGroup, contentBounds: Rect): Rect {
-  const border = resolveBorderStyle(group.border)
-  if (!border.enabled || border.width <= 0) return contentBounds
-  return borderOuterBounds(contentBounds, border.width)
-}
-
 function detachedMemoRect(memo: Memo): Rect | undefined {
-  if (memo.placementId !== undefined || memo.x === undefined || memo.y === undefined) {
-    return undefined
-  }
+  if (memo.placementId !== undefined) return undefined
+  if ((memo.x === undefined) || (memo.y === undefined)) return undefined
   return {
     x: memo.x,
     y: memo.y,
@@ -116,8 +102,9 @@ export function hitTestMarquee(document: ProjectDocument, marqueeWorld: Rect): s
       }
       const contentBounds = groupContentBounds(members)
       if (!contentBounds) continue
-      const badgeRect = outsideBadgeRect(contentBounds, resolveGroupBadgeLabel(group))
-      const bounds = unionRects([contentBounds, badgeRect]) ?? contentBounds
+      const outerBounds = groupOuterBounds(contentBounds, group.border)
+      const badgeRect = groupOuterBadgeRect(contentBounds, group.border, resolveGroupBadgeLabel(group))
+      const bounds = unionRects([outerBounds, badgeRect]) ?? outerBounds
       if (rectsIntersectInclusive(marqueeWorld, bounds)) {
         matched.push(entry.id)
       }
@@ -189,9 +176,9 @@ export function hitTestWorldPoint(
         }
       }
 
-      const borderedBounds = resolveGroupBorderedBounds(group, contentBounds)
-      const groupBadge = outsideBadgeRect(borderedBounds, resolveGroupBadgeLabel(group))
-      if (pointInRect(worldPoint, borderedBounds) || pointInRect(worldPoint, groupBadge)) {
+      const outerBounds = groupOuterBounds(contentBounds, group.border)
+      const groupBadge = groupOuterBadgeRect(contentBounds, group.border, resolveGroupBadgeLabel(group))
+      if (pointInRect(worldPoint, outerBounds) || pointInRect(worldPoint, groupBadge)) {
         return { kind: "group", id: group.id }
       }
       continue
@@ -238,11 +225,12 @@ export function computeSceneContentBounds(document: ProjectDocument): Rect | und
 
   for (const group of document.groups ?? []) {
     const members = membersByGroup.get(group.id)
-    if (!members || members.length === 0) continue
+    if ((!members) || (members.length === 0)) continue
     const contentBounds = groupContentBounds(members)
     if (!contentBounds) continue
-    const borderedBounds = resolveGroupBorderedBounds(group, contentBounds)
-    rects.push(borderedBounds, outsideBadgeRect(borderedBounds, resolveGroupBadgeLabel(group)))
+    const outerBounds = groupOuterBounds(contentBounds, group.border)
+    const groupBadge = groupOuterBadgeRect(contentBounds, group.border, resolveGroupBadgeLabel(group))
+    rects.push(outerBounds, groupBadge)
   }
 
   for (const memo of document.memos) {
