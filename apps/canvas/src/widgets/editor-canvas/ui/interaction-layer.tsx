@@ -4,7 +4,7 @@ import { Group, Image as KonvaImage, Layer, Rect as KonvaRect } from "react-konv
 
 import {
   cropSourceAtFrame,
-  groupContentBounds,
+  groupImageBounds,
   type Asset,
   type MemoSide,
   type Placement,
@@ -295,7 +295,7 @@ export const InteractionLayer = memo(function InteractionLayer({
       const groupMembers = membersByGroup.get(id)
       const hasMembers = (groupMembers !== undefined) && (groupMembers.length > 0)
       if (hasMembers) {
-        const bounds = groupContentBounds(groupMembers)
+        const bounds = groupImageBounds(groupMembers)
         if (bounds) {
           entries.push({ id, kind: "group", rect: bounds })
         }

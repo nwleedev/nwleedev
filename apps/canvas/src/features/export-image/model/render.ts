@@ -1,4 +1,5 @@
 import {
+  badgeFontSize,
   badgePaddingX,
   borderInsetRect,
   borderOuterBounds,
@@ -31,7 +32,6 @@ const opaque = 255
 const scanRows = 64
 const previewDimension = 768
 const badgeFontFamily = "system-ui, sans-serif"
-const badgeFontSize = 11.5
 const badgeFont = `600 ${badgeFontSize}px ${badgeFontFamily}`
 const minimumBoldOffset = 0.25
 const boldOffsetRatio = 0.025

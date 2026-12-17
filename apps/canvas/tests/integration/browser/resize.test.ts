@@ -22,6 +22,10 @@ type SavedPlacement = {
   y: number
   width: number
   height: number
+  keepRatio?: boolean
+  registrationOrder?: number
+  label?: string
+  groupId?: string
 }
 
 type SavedMemo = {
@@ -933,4 +937,314 @@ test("메모 Color Picker를 드래그하는 동안 저장 완료 전에도 캔�
     await writeTracker.evaluate((ctrl) => ctrl.restore())
     await writeTracker.dispose()
   }
+})
+
+type RenderedRect = {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+function unionRenderedBounds(first: RenderedRect, second: RenderedRect): RenderedRect {
+  return {
+    left: Math.min(first.left, second.left),
+    right: Math.max(first.right, second.right),
+    top: Math.min(first.top, second.top),
+    bottom: Math.max(first.bottom, second.bottom),
+  }
+}
+
+test("데스크톱에서 긴 라벨 뱃지가 돌출된 그룹의 변과 꼭짓점을 드래그하면 소속 이미지 비율을 유지하며 조절점이 포인터를 추종한다", async ({ openContext }) => {
+  const firstColor: RgbColor = [214, 52, 64]
+  const secondColor: RgbColor = [34, 112, 218]
+  const firstOriginal = { width: 200, height: 120 }
+  const secondOriginal = { width: 120, height: 160 }
+  const longLabel = "긴 이미지 라벨 텍스트가 프레임 너비를 넘어서 오른쪽으로 돌출되는 테스트 라벨"
+
+  const { page } = await openNewEditor(openContext)
+  await uploadImagesViaChooser(page, [
+    { name: "group-first.png", color: firstColor, width: firstOriginal.width, height: firstOriginal.height },
+    { name: "group-second.png", color: secondColor, width: secondOriginal.width, height: secondOriginal.height },
+  ])
+
+  await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  await fitCanvasView(page)
+  await paintedFrame(page)
+
+  const secondInitial = await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  const secondCenter = rectCenter(secondInitial)
+  await page.mouse.dblclick(secondCenter.x, secondCenter.y)
+  const inspector = page.getByRole("complementary", { name: "이미지 상세", exact: true })
+  await inspector.waitFor({ state: "visible" })
+
+  const labelInput = inspector.getByRole("textbox", { name: "이미지 라벨", exact: true })
+  await labelInput.fill(longLabel)
+  await labelInput.press("Enter")
+  await waitForInputValue(labelInput, longLabel)
+
+  const keepRatio = inspector.getByRole("checkbox", { name: "비율 유지", exact: true })
+  assert.equal(await keepRatio.isChecked(), true)
+  await keepRatio.click()
+  assert.equal(await keepRatio.isChecked(), false)
+
+  await inspector.getByRole("button", { name: "상세 닫기", exact: true }).click()
+  await inspector.waitFor({ state: "hidden" })
+
+  await fitCanvasView(page)
+  await paintedFrame(page)
+  assert.equal(await page.getByLabel("확대율", { exact: true }).textContent(), "100%")
+
+  const firstBeforeMarquee = await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  const secondBeforeMarquee = await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  const marqueeStartX = Math.min(firstBeforeMarquee.x, secondBeforeMarquee.x) - 32
+  const marqueeStartY = Math.min(firstBeforeMarquee.y, secondBeforeMarquee.y) - 56
+  const firstMarqueeRight = firstBeforeMarquee.x + firstBeforeMarquee.width
+  const secondMarqueeRight = secondBeforeMarquee.x + secondBeforeMarquee.width
+  const firstMarqueeBottom = firstBeforeMarquee.y + firstBeforeMarquee.height
+  const secondMarqueeBottom = secondBeforeMarquee.y + secondBeforeMarquee.height
+  const marqueeEndX = Math.max(firstMarqueeRight, secondMarqueeRight) + 24
+  const marqueeEndY = Math.max(firstMarqueeBottom, secondMarqueeBottom) + 24
+
+  await page.mouse.move(marqueeStartX, marqueeStartY)
+  await page.mouse.down()
+  await page.mouse.move(marqueeEndX, marqueeEndY, { steps: 6 })
+  await page.mouse.up()
+
+  const createGroupButton = page.getByRole("button", { name: "그룹 만들기", exact: true })
+  await createGroupButton.waitFor({ state: "visible" })
+  await createGroupButton.click()
+  const groupTray = page.getByRole("toolbar", { name: "그룹 도구", exact: true })
+  await groupTray.waitFor({ state: "visible" })
+  await groupTray.getByRole("button", { name: "수평 배치", exact: true }).click()
+  await fitCanvasView(page)
+  await paintedFrame(page)
+
+  const firstBeforeEdge = await renderedBounds(page, firstColor)
+  const secondBeforeEdge = await renderedBounds(page, secondColor)
+  const unionBeforeEdge = unionRenderedBounds(firstBeforeEdge, secondBeforeEdge)
+  const edgeStartX = unionBeforeEdge.right + 1
+  const edgeStartY = (unionBeforeEdge.top + unionBeforeEdge.bottom) / 2
+  const edgeDeltaX = 80
+  const edgeDeltaY = 18
+
+  await page.mouse.move(edgeStartX, edgeStartY)
+  await page.mouse.down()
+  await page.mouse.move(edgeStartX + edgeDeltaX, edgeStartY + edgeDeltaY, { steps: 10 })
+  await page.mouse.up()
+  await paintedFrame(page)
+
+  const firstAfterEdge = await renderedBounds(page, firstColor)
+  const secondAfterEdge = await renderedBounds(page, secondColor)
+  const unionAfterEdge = unionRenderedBounds(firstAfterEdge, secondAfterEdge)
+  const edgeRightDelta = unionAfterEdge.right - unionBeforeEdge.right
+  const edgeCenterYAfter = (unionAfterEdge.top + unionAfterEdge.bottom) / 2
+
+  assert.ok(Math.abs(edgeRightDelta - edgeDeltaX) <= 4)
+  assert.ok(Math.abs(unionAfterEdge.left - unionBeforeEdge.left) <= 3)
+  assert.ok(Math.abs(edgeCenterYAfter - edgeStartY) <= 3)
+  assert.ok((firstAfterEdge.right - firstAfterEdge.left) > ((firstBeforeEdge.right - firstBeforeEdge.left) + 20))
+  assert.ok((firstAfterEdge.bottom - firstAfterEdge.top) > ((firstBeforeEdge.bottom - firstBeforeEdge.top) + 15))
+  assert.ok((secondAfterEdge.right - secondAfterEdge.left) > ((secondBeforeEdge.right - secondBeforeEdge.left) + 15))
+  assert.ok((secondAfterEdge.bottom - secondAfterEdge.top) > ((secondBeforeEdge.bottom - secondBeforeEdge.top) + 20))
+
+  const afterEdgeManifest = await savedGeometry(page)
+  assert.equal(afterEdgeManifest.groups?.length, 1)
+  assert.equal(afterEdgeManifest.placements.length, 2)
+  const firstEdgeSaved = afterEdgeManifest.placements.find(({ registrationOrder }) => registrationOrder === 1)
+  const secondEdgeSaved = afterEdgeManifest.placements.find(({ registrationOrder }) => registrationOrder === 2)
+  assert.ok(firstEdgeSaved)
+  assert.ok(secondEdgeSaved)
+  assert.ok(firstEdgeSaved.groupId !== undefined)
+  assert.equal(firstEdgeSaved.groupId, secondEdgeSaved.groupId)
+  assert.equal(secondEdgeSaved.keepRatio, false)
+
+  const firstOriginalRatio = firstOriginal.width / firstOriginal.height
+  const secondOriginalRatio = secondOriginal.width / secondOriginal.height
+  const firstEdgeScale = firstEdgeSaved.width / firstOriginal.width
+  const secondEdgeScale = secondEdgeSaved.width / secondOriginal.width
+  assert.ok(firstEdgeScale > 1.15)
+  assert.ok(Math.abs(firstEdgeScale - secondEdgeScale) <= 0.02)
+  assert.ok(Math.abs((firstEdgeSaved.width / firstEdgeSaved.height) - firstOriginalRatio) <= 0.02)
+  assert.ok(Math.abs((secondEdgeSaved.width / secondEdgeSaved.height) - secondOriginalRatio) <= 0.02)
+
+  const unionWidthAfterEdge = unionAfterEdge.right - unionAfterEdge.left
+  const unionHeightAfterEdge = unionAfterEdge.bottom - unionAfterEdge.top
+  const cornerStartX = unionAfterEdge.right + 1
+  const cornerStartY = unionAfterEdge.bottom + 1
+  const cornerDeltaX = 64
+  const cornerDeltaY = Math.round((cornerDeltaX * unionHeightAfterEdge) / unionWidthAfterEdge)
+
+  await page.mouse.move(cornerStartX, cornerStartY)
+  await page.mouse.down()
+  await page.mouse.move(cornerStartX + cornerDeltaX, cornerStartY + cornerDeltaY, { steps: 10 })
+  await page.mouse.up()
+  await paintedFrame(page)
+
+  const firstAfterCorner = await renderedBounds(page, firstColor)
+  const secondAfterCorner = await renderedBounds(page, secondColor)
+  const unionAfterCorner = unionRenderedBounds(firstAfterCorner, secondAfterCorner)
+  const cornerRightDelta = unionAfterCorner.right - unionAfterEdge.right
+  const cornerBottomDelta = unionAfterCorner.bottom - unionAfterEdge.bottom
+
+  assert.ok(Math.abs(unionAfterCorner.left - unionAfterEdge.left) <= 3)
+  assert.ok(Math.abs(unionAfterCorner.top - unionAfterEdge.top) <= 3)
+  assert.ok(Math.abs(cornerRightDelta - cornerDeltaX) <= 4)
+  assert.ok(Math.abs(cornerBottomDelta - cornerDeltaY) <= 4)
+
+  const afterCornerManifest = await savedGeometry(page)
+  assert.equal(afterCornerManifest.groups?.length, 1)
+  assert.equal(afterCornerManifest.placements.length, 2)
+  const firstCornerSaved = afterCornerManifest.placements.find(({ registrationOrder }) => registrationOrder === 1)
+  const secondCornerSaved = afterCornerManifest.placements.find(({ registrationOrder }) => registrationOrder === 2)
+  assert.ok(firstCornerSaved)
+  assert.ok(secondCornerSaved)
+  assert.equal(secondCornerSaved.keepRatio, false)
+  assert.ok(firstCornerSaved.width > firstEdgeSaved.width)
+  assert.ok(secondCornerSaved.width > secondEdgeSaved.width)
+
+  const firstCornerScale = firstCornerSaved.width / firstOriginal.width
+  const secondCornerScale = secondCornerSaved.width / secondOriginal.width
+  assert.ok(Math.abs(firstCornerScale - secondCornerScale) <= 0.02)
+  assert.ok(Math.abs((firstCornerSaved.width / firstCornerSaved.height) - firstOriginalRatio) <= 0.02)
+  assert.ok(Math.abs((secondCornerSaved.width / secondCornerSaved.height) - secondOriginalRatio) <= 0.02)
+
+  const firstRenderedRatio = (firstAfterCorner.right - firstAfterCorner.left) / (firstAfterCorner.bottom - firstAfterCorner.top)
+  const secondRenderedRatio = (secondAfterCorner.right - secondAfterCorner.left) / (secondAfterCorner.bottom - secondAfterCorner.top)
+  assert.ok(Math.abs(firstRenderedRatio - (firstCornerSaved.width / firstCornerSaved.height)) <= 0.04)
+  assert.ok(Math.abs(secondRenderedRatio - (secondCornerSaved.width / secondCornerSaved.height)) <= 0.04)
+})
+
+test("모바일에서 터치 다중 선택으로 그룹을 만들고 조절점을 터치 드래그하면 소속 이미지가 균일 비율로 조절되고 ZIP에 저장된다", async ({ openContext }) => {
+  const firstColor: RgbColor = [214, 52, 64]
+  const secondColor: RgbColor = [34, 112, 218]
+  const firstOriginal = { width: 120, height: 90 }
+  const secondOriginal = { width: 90, height: 120 }
+
+  const { context, page } = await openNewEditor(openContext, { mobile: true })
+  await uploadImagesViaChooser(
+    page,
+    [
+      { name: "mobile-group-first.png", color: firstColor, width: firstOriginal.width, height: firstOriginal.height },
+      { name: "mobile-group-second.png", color: secondColor, width: secondOriginal.width, height: secondOriginal.height },
+    ],
+    { touch: true },
+  )
+
+  await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  await fitCanvasView(page, true)
+  await paintedFrame(page)
+
+  const firstBox = await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  const secondBox = await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  const emptyX = Math.max(24, Math.min(firstBox.x, secondBox.x) - 24)
+  const emptyY = Math.max(100, Math.min(firstBox.y, secondBox.y) - 80)
+  await page.touchscreen.tap(emptyX, emptyY)
+  await waitForSelection(page, false)
+
+  const firstTouchPoint = { x: firstBox.x + 12, y: firstBox.y + 12 }
+  const secondCenter = rectCenter(secondBox)
+  const exitMultiSelect = page.getByRole("button", { name: "다중 선택 종료", exact: true })
+
+  const longPressSession = await context.newCDPSession(page)
+  try {
+    await longPressSession.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ id: 1, x: Math.round(firstTouchPoint.x), y: Math.round(firstTouchPoint.y) }],
+    })
+    await exitMultiSelect.waitFor({ state: "visible" })
+    await longPressSession.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+  } finally {
+    await longPressSession.detach()
+  }
+
+  await page.touchscreen.tap(secondCenter.x, secondCenter.y)
+  const createGroupButton = page.getByRole("button", { name: "그룹 만들기", exact: true })
+  await createGroupButton.waitFor({ state: "visible" })
+  await createGroupButton.tap()
+
+  const ungroupButton = page.getByRole("button", { name: "그룹 해제", exact: true })
+  await ungroupButton.waitFor({ state: "visible" })
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+  const groupSheet = page.getByRole("dialog", { name: "그룹 상세", exact: true })
+  await groupSheet.waitFor({ state: "visible" })
+  await groupSheet.getByRole("button", { name: "수평 배치", exact: true }).tap()
+  await groupSheet.getByRole("button", { name: "상세 닫기", exact: true }).tap()
+  await groupSheet.waitFor({ state: "hidden" })
+  await fitCanvasView(page, true)
+  await paintedFrame(page)
+
+  const firstBefore = await renderedBounds(page, firstColor)
+  const secondBefore = await renderedBounds(page, secondColor)
+  const unionBefore = unionRenderedBounds(firstBefore, secondBefore)
+  const touchStartX = unionBefore.right + 14
+  const touchStartY = Math.round((unionBefore.top + unionBefore.bottom) / 2)
+  const touchDragDeltaX = 36
+  const dragSteps = 8
+
+  const dragSession = await context.newCDPSession(page)
+  try {
+    await dragSession.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ id: 1, x: touchStartX, y: touchStartY }],
+    })
+    for (let step = 1; step <= dragSteps; step += 1) {
+      const nextX = touchStartX + ((touchDragDeltaX * step) / dragSteps)
+      await dragSession.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ id: 1, x: nextX, y: touchStartY }],
+      })
+      await paintedFrame(page, 1)
+    }
+    await dragSession.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+  } finally {
+    await dragSession.detach()
+  }
+  await paintedFrame(page)
+
+  const firstAfter = await renderedBounds(page, firstColor)
+  const secondAfter = await renderedBounds(page, secondColor)
+  const unionAfter = unionRenderedBounds(firstAfter, secondAfter)
+  const centerYBefore = (unionBefore.top + unionBefore.bottom) / 2
+  const centerYAfter = (unionAfter.top + unionAfter.bottom) / 2
+
+  assert.ok(unionAfter.right > (unionBefore.right + 20))
+  assert.ok(Math.abs(unionAfter.left - unionBefore.left) <= 3)
+  assert.ok(Math.abs(centerYAfter - centerYBefore) <= 3)
+  assert.ok((firstAfter.right - firstAfter.left) > ((firstBefore.right - firstBefore.left) + 8))
+  assert.ok((firstAfter.bottom - firstAfter.top) > ((firstBefore.bottom - firstBefore.top) + 6))
+  assert.ok((secondAfter.right - secondAfter.left) > ((secondBefore.right - secondBefore.left) + 6))
+  assert.ok((secondAfter.bottom - secondAfter.top) > ((secondBefore.bottom - secondBefore.top) + 8))
+
+  const manifest = await savedGeometry(page)
+  assert.equal(manifest.groups?.length, 1)
+  assert.equal(manifest.placements.length, 2)
+  const firstSaved = manifest.placements.find(({ registrationOrder }) => registrationOrder === 1)
+  const secondSaved = manifest.placements.find(({ registrationOrder }) => registrationOrder === 2)
+  assert.ok(firstSaved)
+  assert.ok(secondSaved)
+  assert.ok(firstSaved.groupId !== undefined)
+  assert.equal(firstSaved.groupId, secondSaved.groupId)
+
+  const firstOriginalRatio = firstOriginal.width / firstOriginal.height
+  const secondOriginalRatio = secondOriginal.width / secondOriginal.height
+  const firstScale = firstSaved.width / firstOriginal.width
+  const secondScale = secondSaved.width / secondOriginal.width
+  assert.ok(firstScale > 1.08)
+  assert.ok(Math.abs(firstScale - secondScale) <= 0.03)
+  assert.ok(Math.abs((firstSaved.width / firstSaved.height) - firstOriginalRatio) <= 0.02)
+  assert.ok(Math.abs((secondSaved.width / secondSaved.height) - secondOriginalRatio) <= 0.02)
+
+  const firstRenderedRatio = (firstAfter.right - firstAfter.left) / (firstAfter.bottom - firstAfter.top)
+  const secondRenderedRatio = (secondAfter.right - secondAfter.left) / (secondAfter.bottom - secondAfter.top)
+  assert.ok(Math.abs(firstRenderedRatio - (firstSaved.width / firstSaved.height)) <= 0.05)
+  assert.ok(Math.abs(secondRenderedRatio - (secondSaved.width / secondSaved.height)) <= 0.05)
 })

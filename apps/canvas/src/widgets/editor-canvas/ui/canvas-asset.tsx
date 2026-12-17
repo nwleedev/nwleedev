@@ -2,6 +2,7 @@ import { memo } from "react"
 import { Group, Image, Rect, Text } from "react-konva"
 
 import {
+  badgeFontSize,
   badgePaddingX,
   borderInsetRect,
   defaultOpacity,
@@ -18,8 +19,6 @@ import {
 import { registerPhotoPaint } from "../model/photo-paint"
 import { useOriginal } from "../model/use-original"
 import type { CanvasPaint } from "./canvas-paint"
-
-const badgeFontSize = 11.5
 
 export type CanvasAssetProps = {
   asset: Asset

@@ -2,6 +2,7 @@ import { memo, useCallback } from "react"
 import { Group, Rect, Text } from "react-konva"
 
 import {
+  badgeFontSize,
   badgePaddingX,
   borderOutsetRect,
   effectiveWorldStroke,
@@ -17,8 +18,6 @@ import {
 
 import { CanvasAsset } from "./canvas-asset"
 import type { CanvasPaint } from "./canvas-paint"
-
-const badgeFontSize = 11.5
 
 export type CanvasGroupProps = {
   group: ImageGroup

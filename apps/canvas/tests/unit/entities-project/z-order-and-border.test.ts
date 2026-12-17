@@ -3,10 +3,12 @@ import { test } from "vitest"
 
 import {
   attachMemo,
+  badgeFontSize,
   badgeGap,
   badgeHeight,
   badgeMaxWidth,
   badgeMinimumWidth,
+  badgePaddingX,
   borderInsetRect,
   borderOuterBounds,
   borderOutsetRect,
@@ -138,6 +140,15 @@ test("borderOutsetRect and borderOuterBounds expand outside anchor and effective
   assert.deepEqual(resolveBorderStyle(undefined), defaultBorderStyle)
   const custom = { enabled: false, width: 5, color: "#123456" }
   assert.deepEqual(resolveBorderStyle(custom), custom)
+})
+
+test("unified badge dimension tokens match the specified world-pixel typography and sizing", () => {
+  assert.equal(badgeHeight, 26)
+  assert.equal(badgeFontSize, 14)
+  assert.equal(badgePaddingX, 10)
+  assert.equal(badgeMinimumWidth, 28)
+  assert.equal(badgeMaxWidth, 300)
+  assert.equal(badgeGap, 8)
 })
 
 test("outsideBadgeRect places badge strictly above anchor with expected gap and width invariants", () => {

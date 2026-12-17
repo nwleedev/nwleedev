@@ -33,7 +33,7 @@ export function createGroupResizeSnapshot(
 ): GroupResizeSnapshot | undefined {
   const imageBounds = groupImageBounds(members)
   const contentBounds = groupContentBounds(members)
-  if (imageBounds === undefined || contentBounds === undefined) {
+  if ((imageBounds === undefined) || (contentBounds === undefined)) {
     return undefined
   }
   return {
@@ -43,29 +43,69 @@ export function createGroupResizeSnapshot(
   }
 }
 
-function isCornerHandle(handle: GroupResizeHandle): boolean {
-  return (
-    handle === "top-left" ||
-    handle === "top-right" ||
-    handle === "bottom-right" ||
-    handle === "bottom-left"
-  )
+const cornerHandles = new Set<GroupResizeHandle>([
+  "top-left",
+  "top-right",
+  "bottom-right",
+  "bottom-left",
+])
+const leftEdgeHandles = new Set<GroupResizeHandle>(["left", "top-left", "bottom-left"])
+const topEdgeHandles = new Set<GroupResizeHandle>(["top", "top-left", "top-right"])
+const horizontalEdgeHandles = new Set<GroupResizeHandle>(["left", "right"])
+
+type ResizeTransform = {
+  anchorX: number
+  anchorY: number
+  rawScale: number
 }
 
-function hasLeftEdge(handle: GroupResizeHandle): boolean {
-  return handle === "left" || handle === "top-left" || handle === "bottom-left"
+function computeMinimumScale(members: readonly Placement[]): number {
+  let minScaleX = 0
+  let minScaleY = 0
+  for (const member of members) {
+    minScaleX = Math.max(minScaleX, minimumMemberFrameSize / member.width)
+    minScaleY = Math.max(minScaleY, minimumMemberFrameSize / member.height)
+  }
+  return Math.max(minScaleX, minScaleY)
 }
 
-function hasRightEdge(handle: GroupResizeHandle): boolean {
-  return handle === "right" || handle === "top-right" || handle === "bottom-right"
+function resolveCornerTransform(
+  bounds: Rect,
+  handle: GroupResizeHandle,
+  delta: { x: number; y: number },
+): ResizeTransform {
+  const left = leftEdgeHandles.has(handle)
+  const top = topEdgeHandles.has(handle)
+  const anchorX = left ? bounds.x + bounds.width : bounds.x
+  const anchorY = top ? bounds.y + bounds.height : bounds.y
+  const targetWidth = left ? bounds.width - delta.x : bounds.width + delta.x
+  const targetHeight = top ? bounds.height - delta.y : bounds.height + delta.y
+  const widthSquared = bounds.width ** 2
+  const heightSquared = bounds.height ** 2
+  const numerator = (targetWidth * bounds.width) + (targetHeight * bounds.height)
+  const rawScale = numerator / (widthSquared + heightSquared)
+  return { anchorX, anchorY, rawScale }
 }
 
-function hasTopEdge(handle: GroupResizeHandle): boolean {
-  return handle === "top" || handle === "top-left" || handle === "top-right"
-}
-
-function hasBottomEdge(handle: GroupResizeHandle): boolean {
-  return handle === "bottom" || handle === "bottom-left" || handle === "bottom-right"
+function resolveEdgeTransform(
+  bounds: Rect,
+  handle: GroupResizeHandle,
+  delta: { x: number; y: number },
+): ResizeTransform {
+  if (horizontalEdgeHandles.has(handle)) {
+    const left = handle === "left"
+    const anchorX = left ? bounds.x + bounds.width : bounds.x
+    const anchorY = bounds.y + (bounds.height / 2)
+    const targetWidth = left ? bounds.width - delta.x : bounds.width + delta.x
+    const rawScale = targetWidth / bounds.width
+    return { anchorX, anchorY, rawScale }
+  }
+  const top = handle === "top"
+  const anchorX = bounds.x + (bounds.width / 2)
+  const anchorY = top ? bounds.y + bounds.height : bounds.y
+  const targetHeight = top ? bounds.height - delta.y : bounds.height + delta.y
+  const rawScale = targetHeight / bounds.height
+  return { anchorX, anchorY, rawScale }
 }
 
 export function resizeGroupMembers(
@@ -78,51 +118,17 @@ export function resizeGroupMembers(
   }
 
   const bounds = snapshot.imageBounds
-  const left = hasLeftEdge(handle)
-  const right = hasRightEdge(handle)
-  const top = hasTopEdge(handle)
-  const bottom = hasBottomEdge(handle)
-
-  const anchorX = left ? bounds.x + bounds.width : bounds.x
-  const anchorY = top ? bounds.y + bounds.height : bounds.y
-
-  const rawScaleX = left
-    ? (bounds.width - delta.x) / bounds.width
-    : right
-      ? (bounds.width + delta.x) / bounds.width
-      : 1
-  const rawScaleY = top
-    ? (bounds.height - delta.y) / bounds.height
-    : bottom
-      ? (bounds.height + delta.y) / bounds.height
-      : 1
-
-  const minScaleX = Math.max(
-    ...snapshot.members.map((member) => minimumMemberFrameSize / member.width),
-  )
-  const minScaleY = Math.max(
-    ...snapshot.members.map((member) => minimumMemberFrameSize / member.height),
-  )
-
-  let scaleX: number
-  let scaleY: number
-
-  if (isCornerHandle(handle)) {
-    const primaryScale = Math.abs(rawScaleX - 1) >= Math.abs(rawScaleY - 1) ? rawScaleX : rawScaleY
-    const minScale = Math.max(minScaleX, minScaleY)
-    const uniformScale = Math.max(minScale, primaryScale)
-    scaleX = uniformScale
-    scaleY = uniformScale
-  } else {
-    scaleX = left || right ? Math.max(minScaleX, rawScaleX) : 1
-    scaleY = top || bottom ? Math.max(minScaleY, rawScaleY) : 1
-  }
+  const minScale = computeMinimumScale(snapshot.members)
+  const { anchorX, anchorY, rawScale } = cornerHandles.has(handle)
+    ? resolveCornerTransform(bounds, handle, delta)
+    : resolveEdgeTransform(bounds, handle, delta)
+  const uniformScale = Math.max(minScale, rawScale)
 
   return snapshot.members.map((member) => ({
     ...cloneMember(member),
-    x: anchorX + (member.x - anchorX) * scaleX,
-    y: anchorY + (member.y - anchorY) * scaleY,
-    width: member.width * scaleX,
-    height: member.height * scaleY,
+    x: anchorX + ((member.x - anchorX) * uniformScale),
+    y: anchorY + ((member.y - anchorY) * uniformScale),
+    width: member.width * uniformScale,
+    height: member.height * uniformScale,
   }))
 }

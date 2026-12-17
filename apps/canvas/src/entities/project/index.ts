@@ -13,8 +13,8 @@ export type {
 } from "./model/geometry"
 export { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "./model/resize-edge"
 export {
-  badgeCharacterWidth, badgeGap, badgeHeight, badgeMaxWidth, badgeMinimumWidth, badgePaddingX, borderInsetRect,
-  borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, groupOuterBadgeRect,
+  badgeCharacterWidth, badgeFontSize, badgeGap, badgeHeight, badgeMaxWidth, badgeMinimumWidth, badgePaddingX,
+  borderInsetRect, borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, groupOuterBadgeRect,
   groupOuterBounds, outsideBadgeRect, resolveBorderStyle, truncateBadgeLabel,
 } from "./model/border-geometry"
 export {

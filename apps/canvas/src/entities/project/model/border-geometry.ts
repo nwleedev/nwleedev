@@ -1,12 +1,13 @@
 import type { Rect } from "./geometry"
 import { defaultBorderStyle, type BorderStyle } from "./records"
 
-export const badgeHeight = 20
-export const badgeGap = 6
-export const badgePaddingX = 8
-export const badgeMinimumWidth = 22
-export const badgeMaxWidth = 240
-export const badgeCharacterWidth = 7.5
+export const badgeHeight = 26
+export const badgeFontSize = 14
+export const badgeGap = 8
+export const badgePaddingX = 10
+export const badgeMinimumWidth = 28
+export const badgeMaxWidth = 300
+export const badgeCharacterWidth = 9
 
 const badgeWideCodePoint = 0x1100
 const badgeWideCharacterScale = 1.75
