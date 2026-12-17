@@ -2,11 +2,15 @@ import type { PropsWithChildren } from "react"
 
 import "./unit-field.css"
 
-type UnitFieldProps = PropsWithChildren<{ unit?: string; framed?: boolean }>
+export type UnitFieldProps = PropsWithChildren<{
+  unit?: string
+  framed?: boolean
+  variant?: "underline" | "framed"
+}>
 
-export function UnitField({ unit, framed, children }: UnitFieldProps) {
+export function UnitField({ unit, framed, variant, children }: UnitFieldProps) {
   return (
-    <div className="unit-field" data-framed={framed || undefined}>
+    <div className="unit-field" data-framed={framed || undefined} data-variant={variant}>
       {children}
       {unit && <span aria-hidden="true">{unit}</span>}
     </div>

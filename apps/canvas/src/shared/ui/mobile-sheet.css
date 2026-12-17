@@ -8,7 +8,6 @@
   touch-action: none;
 }
 
-/* React Aria의 인라인 contain을 재정의해 연속 드래그 중 발생하는 끝단의 튕김을 차단한다. */
 [data-sheet-scroll]:has(.aria-mobile-sheet) {
   overscroll-behavior-y: none !important;
 }
@@ -72,4 +71,13 @@
 
 .aria-mobile-sheet[data-expanded] > [role="dialog"] {
   overflow-y: auto;
+}
+
+.aria-mobile-sheet[data-surface="dark"],
+.dark-detail-surface .aria-mobile-sheet {
+  --sheet-surface: var(--detail-surface, rgb(18 17 21 / 92%));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-block-start: 1px solid var(--editor-chrome-border, rgb(244 242 238 / 18%));
+  color: var(--detail-ink, #f4f2ee);
 }

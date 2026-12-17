@@ -1,0 +1,62 @@
+.overlay-scroll-area {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.overlay-scroll-viewport {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.overlay-scroll-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.overlay-scroll-content {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.overlay-scroll-track {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-end: 0;
+  inline-size: 18px;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.overlay-scroll-thumb {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 4px;
+  inline-size: 3px;
+  block-size: var(--overlay-scroll-thumb-size, 24px);
+  min-block-size: 24px;
+  border-radius: 999px;
+  background: var(--overlay-scroll-thumb-rest, rgb(244 242 238 / 38%));
+  transform: translateY(var(--overlay-scroll-thumb-offset, 0px));
+  transition: inline-size 140ms ease, background-color 140ms ease;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.overlay-scroll-area:hover .overlay-scroll-thumb,
+.overlay-scroll-area[data-scrolling="true"] .overlay-scroll-thumb {
+  inline-size: 5px;
+  background: var(--overlay-scroll-thumb-active, rgb(244 242 238 / 68%));
+}
+
+.overlay-scroll-area[data-dragging="true"] .overlay-scroll-thumb {
+  cursor: grabbing;
+}

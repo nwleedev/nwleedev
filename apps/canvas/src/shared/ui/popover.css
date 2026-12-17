@@ -1,0 +1,36 @@
+.studio-popover {
+  box-sizing: border-box;
+  border-radius: var(--radius-surface, 10px);
+}
+
+.studio-popover[data-surface="dark"] {
+  border: 1px solid var(--editor-chrome-border, rgb(244 242 238 / 18%));
+  background: var(--detail-surface, rgb(18 17 21 / 92%));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--detail-ink, #f4f2ee);
+  box-shadow: var(--editor-floating-shadow, 0 12px 32px rgb(0 0 0 / 38%));
+  --inspector-surface: var(--detail-surface, rgb(18 17 21 / 92%));
+  --inspector-ink: var(--detail-ink, #f4f2ee);
+  --muted: var(--detail-muted, rgb(244 242 238 / 60%));
+  --inspector-divider: var(--detail-divider, rgb(244 242 238 / 13%));
+  --field-line: var(--detail-field-line, rgb(244 242 238 / 28%));
+  --focus: var(--detail-focus, #f48c9a);
+  --control-hover-tint: var(--detail-hover, rgb(244 242 238 / 10%));
+  --control-selection-surface: rgb(238 81 101 / 24%);
+  --accent-ink: #f48c9a;
+  --work-surface: rgb(244 242 238 / 10%);
+}
+
+.studio-popover[data-surface="light"] {
+  border: 1px solid var(--line, rgb(22 20 22 / 12%));
+  background: var(--surface, #fffcf8);
+  color: var(--text, #161416);
+  box-shadow: var(--editor-notice-shadow, 0 12px 36px rgb(0 0 0 / 30%));
+}
+
+.studio-popover-dialog {
+  box-sizing: border-box;
+  padding: var(--space-3);
+  outline: none;
+}

@@ -8,6 +8,24 @@ const artifacts = fileURLToPath(new URL(`../../temps/canvas-vitest-${process.pid
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  optimizeDeps: {
+    include: [
+      "react-aria-components/Button",
+      "react-aria-components/Checkbox",
+      "react-aria-components/ColorArea",
+      "react-aria-components/ColorField",
+      "react-aria-components/ColorPicker",
+      "react-aria-components/ColorSlider",
+      "react-aria-components/ColorSwatchPicker",
+      "react-aria-components/Dialog",
+      "react-aria-components/Input",
+      "react-aria-components/Label",
+      "react-aria-components/Popover",
+      "react-aria-components/TextField",
+      "react-aria-components/ToggleButton",
+      "react-aria-components/ToggleButtonGroup",
+    ],
+  },
   test: {
     attachmentsDir: artifacts,
     projects: [

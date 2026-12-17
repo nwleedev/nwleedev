@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 절차 1과 절차 2를 완료하고 절차 3에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1~3을 완료하고 절차 4에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
 
 ### 공통 통합 설계 패턴
 
@@ -70,6 +70,8 @@
 - **브라우저 통합 검증 (`storage-upgrade.test.ts`).** v1, v2, v3, v4 시드 DB(빈 숨김 메모와 본문 있는 부착 메모 혼재)를 v5로 업그레이드했을 때 본문 있는 메모만 원래 좌표의 단독 메모로 복원되고 빈 숨김 메모는 생성되지 않음을 확인한다. 업그레이드 중 손상 레코드 오류 시 기존 DB 버전과 데이터가 원자적으로 보존되고, 두 탭 간 `BroadcastChannel`과 Yjs `Y.Text` 동시 편집이 수렴함을 확인한다.
 
 ### 3. 다크 프로스티드 토큰과 React Aria 공용 UI 프리미티브
+
+**완료 및 검증 결과.** `shared/styles/index.css`에 다크 프로스티드 디자인 토큰과 공용 편집 레이아웃 클래스를 추가하고, `shared/color/index.ts`에 `normalizeHexColor`와 WCAG 4.5:1 이상 대비를 보장하는 `deriveSurfaceContrastPalette`를 구현했다. `shared/ui`에 `Checkbox`, `ToggleButtonGroup`, `Popover`, `ColorPicker`, `OverlayScrollArea`와 하단 선 전용 `UnitField`/`NumberInput` 변형, 다크 `mobile-sheet.css`를 추가하고 공개 진입점을 통합했다. 규격화된 실행 명령어로 `lint`, `typecheck`, `build`, 단위 테스트 12개 파일 77건(`color-palette.test.ts` 6건 포함)과 Vitest 통합 6개 파일 26건(Chromium Browser Mode `shared-controls.test.tsx` 5건 포함) 통과를 확인했다.
 
 **선행 조건.** 절차 1 완료. 절차 2와 파일이 겹치지 않으나 순차 검증 원칙에 따라 절차 2 완료 후 진행한다.
 

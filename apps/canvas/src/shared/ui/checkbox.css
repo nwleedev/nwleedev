@@ -1,0 +1,77 @@
+.studio-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-inline-size: var(--control-pointer-compact, 28px);
+  min-block-size: var(--control-pointer-compact, 28px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.studio-checkbox[data-placement="end"] {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  inline-size: 100%;
+}
+
+.studio-checkbox-box {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1.5px solid var(--field-line, var(--line-strong));
+  border-radius: 3px;
+  background: transparent;
+  color: var(--on-accent-ink, #161416);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.studio-checkbox-box svg {
+  inline-size: 12px;
+  block-size: 12px;
+  stroke-width: 2.6;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.studio-checkbox[data-hovered] .studio-checkbox-box {
+  border-color: var(--inspector-ink, var(--text));
+}
+
+.studio-checkbox[data-selected] .studio-checkbox-box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.studio-checkbox[data-selected] .studio-checkbox-box svg {
+  opacity: 1;
+}
+
+.studio-checkbox[data-focus-visible] .studio-checkbox-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.studio-checkbox[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.studio-checkbox-label {
+  font-size: var(--text-meta);
+  line-height: 1.25;
+}
+
+@media (pointer: coarse) {
+  .studio-checkbox {
+    min-inline-size: var(--control-touch, 44px);
+    min-block-size: var(--control-touch, 44px);
+  }
+}

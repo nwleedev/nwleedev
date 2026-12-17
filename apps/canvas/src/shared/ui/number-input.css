@@ -14,7 +14,7 @@
   border: 0;
   border-radius: var(--control-radius);
   background: transparent;
-  color: var(--text);
+  color: var(--inspector-ink, var(--text));
 }
 
 .number-input-value button:disabled {

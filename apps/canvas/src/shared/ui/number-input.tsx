@@ -8,13 +8,14 @@ import { UnitField } from "./unit-field"
 
 import "./number-input.css"
 
-type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled" | "aria-describedby"> & {
+export type NumberInputProps = Pick<NumberFieldProps, "className" | "minValue" | "maxValue" | "step" | "value" | "onChange" | "isDisabled" | "aria-describedby"> & {
   label: string
   unit?: string
   stepControls?: boolean
+  variant?: "underline" | "framed"
 }
 
-export function NumberInput({ label, unit, stepControls, className, minValue, maxValue, step, value, onChange, isDisabled,
+export function NumberInput({ label, unit, stepControls, variant, className, minValue, maxValue, step, value, onChange, isDisabled,
   "aria-describedby": describedBy }: NumberInputProps) {
   return (
     <NumberField className={className} minValue={minValue} maxValue={maxValue} step={step} value={value}
@@ -22,7 +23,7 @@ export function NumberInput({ label, unit, stepControls, className, minValue, ma
       <Label>{label}{unit && <span className="number-input-unit-label"> ({unit})</span>}</Label>
       <div className="number-input-value">
         {stepControls && <Button slot="decrement" aria-label={`${label} 줄이기`}><Minus aria-hidden="true" /></Button>}
-        <UnitField unit={unit} framed={stepControls}>
+        <UnitField unit={unit} framed={stepControls} variant={variant}>
           <Input className="control-field" />
         </UnitField>
         {stepControls && <Button slot="increment" aria-label={`${label} 늘리기`}><Plus aria-hidden="true" /></Button>}
