@@ -30,8 +30,18 @@ export type ColorPickerProps = {
   isDisabled?: boolean
 }
 
-function toHsbColor(hex: string): Color {
-  return parseColor(hex).toFormat("hsb")
+function isAchromaticHsb(hsb: Color): boolean {
+  return (hsb.getChannelValue("saturation") === 0) || (hsb.getChannelValue("brightness") === 0)
+}
+
+function toHsbColor(input: string | Color, fallbackHue?: number): Color {
+  if ((typeof input !== "string") && (input.getColorSpace() === "hsb")) {
+    return input
+  }
+  const parsed = typeof input === "string" ? parseColor(input) : input
+  const hsb = parsed.toFormat("hsb")
+  if (fallbackHue === undefined) return hsb
+  return isAchromaticHsb(hsb) ? hsb.withChannelValue("hue", fallbackHue) : hsb
 }
 
 function formatHex(color: Color): string {
@@ -71,7 +81,7 @@ export function ColorPicker({
   if (prevExternalHex !== externalHex) {
     setPrevExternalHex(externalHex)
     if (formatHex(color) !== externalHex) {
-      setColor(toHsbColor(externalHex))
+      setColor(toHsbColor(externalHex, color.getChannelValue("hue")))
       setHexEdit(null)
     }
   }
@@ -82,7 +92,7 @@ export function ColorPicker({
   const hexInvalid = hexEdit ? hexEdit.invalid : false
 
   function handlePickerChange(nextColor: Color) {
-    const nextHsb = nextColor.toFormat("hsb")
+    const nextHsb = toHsbColor(nextColor, color.getChannelValue("hue"))
     const nextHex = formatHex(nextHsb)
     setColor(nextHsb)
     setHexEdit(null)
@@ -93,10 +103,19 @@ export function ColorPicker({
     onChangeEnd?.(formatHex(nextColor))
   }
 
+  function handleSwatchChange(nextColor: Color) {
+    const nextHsb = toHsbColor(nextColor, color.getChannelValue("hue"))
+    const nextHex = formatHex(nextHsb)
+    setColor(nextHsb)
+    setHexEdit(null)
+    onChange?.(nextHex)
+    onChangeEnd?.(nextHex)
+  }
+
   function handleHexChange(nextText: string) {
     const normalized = normalizeHexColor(nextText)
     if (normalized) {
-      setColor(toHsbColor(normalized))
+      setColor(toHsbColor(normalized, color.getChannelValue("hue")))
       setHexEdit({ text: nextText, invalid: false })
       onChange?.(normalized)
       onChangeEnd?.(normalized)
@@ -111,7 +130,7 @@ export function ColorPicker({
     if (normalized) {
       setHexEdit(null)
       if (formatHex(color) !== normalized) {
-        setColor(toHsbColor(normalized))
+        setColor(toHsbColor(normalized, color.getChannelValue("hue")))
         onChange?.(normalized)
         onChangeEnd?.(normalized)
       }
@@ -127,8 +146,8 @@ export function ColorPicker({
   }
 
   return (
-    <AriaColorPicker value={color} onChange={handlePickerChange}>
-      <div className="color-picker">
+    <div className="color-picker">
+      <AriaColorPicker value={color} onChange={handlePickerChange}>
         <ColorArea
           className="color-picker-area"
           colorSpace="hsb"
@@ -153,43 +172,44 @@ export function ColorPicker({
             <ColorThumb className="color-picker-thumb" />
           </SliderTrack>
         </ColorSlider>
+      </AriaColorPicker>
 
-        <TextField
-          className="color-picker-hex-field"
-          value={hexText}
-          onChange={handleHexChange}
-          onBlur={commitHexText}
-          isInvalid={hexInvalid}
-          isDisabled={isDisabled}
+      <TextField
+        className="color-picker-hex-field"
+        value={hexText}
+        onChange={handleHexChange}
+        onBlur={commitHexText}
+        isInvalid={hexInvalid}
+        isDisabled={isDisabled}
+      >
+        <Label className="color-picker-hex-label">{hexLabel}</Label>
+        <Input
+          className="color-picker-hex-input"
+          spellCheck={false}
+          autoComplete="off"
+          onKeyDown={handleHexKeyDown}
+        />
+      </TextField>
+
+      {normalizedPresets.length > 0 && (
+        <ColorSwatchPicker
+          className="color-picker-swatches"
+          aria-label={presetsLabel}
+          value={color}
+          onChange={handleSwatchChange}
         >
-          <Label className="color-picker-hex-label">{hexLabel}</Label>
-          <Input
-            className="color-picker-hex-input"
-            spellCheck={false}
-            autoComplete="off"
-            onKeyDown={handleHexKeyDown}
-          />
-        </TextField>
-
-        {normalizedPresets.length > 0 && (
-          <ColorSwatchPicker
-            className="color-picker-swatches"
-            aria-label={presetsLabel}
-            onChange={handlePickerChangeEnd}
-          >
-            {normalizedPresets.map((preset) => (
-              <ColorSwatchPickerItem
-                key={preset}
-                className="color-picker-swatch-item"
-                color={preset}
-                isDisabled={isDisabled}
-              >
-                <ColorSwatch className="color-picker-swatch" />
-              </ColorSwatchPickerItem>
-            ))}
-          </ColorSwatchPicker>
-        )}
-      </div>
-    </AriaColorPicker>
+          {normalizedPresets.map((preset) => (
+            <ColorSwatchPickerItem
+              key={preset}
+              className="color-picker-swatch-item"
+              color={preset}
+              isDisabled={isDisabled}
+            >
+              <ColorSwatch className="color-picker-swatch" />
+            </ColorSwatchPickerItem>
+          ))}
+        </ColorSwatchPicker>
+      )}
+    </div>
   )
 }

@@ -30,7 +30,8 @@
   block-size: 1rem;
 }
 
-@media (max-width: 48rem), (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .number-input-value button {
     min-inline-size: var(--control-touch);
     min-block-size: var(--control-touch);

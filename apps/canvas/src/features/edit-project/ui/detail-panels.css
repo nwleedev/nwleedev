@@ -38,7 +38,7 @@
 .object-tray-button[data-selected],
 .object-tray-button[aria-pressed="true"] {
   background: var(--accent);
-  color: var(--on-accent);
+  color: var(--on-accent-ink, #161416);
 }
 
 .object-tray-button[data-focus-visible] {
@@ -109,7 +109,7 @@
 .group-arrange-actions {
   display: flex;
   align-items: center;
-  gap: var(--optical-icon-gap);
+  gap: var(--space-1);
 }
 
 .detail-action-button {

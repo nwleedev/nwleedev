@@ -87,8 +87,9 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 48rem) {
-  .radio-choices[data-layout="row"] .react-aria-Radio {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .radio-choices[data-layout="row"] .radio-choices-options .react-aria-Radio {
     min-block-size: var(--control-touch);
   }
 }

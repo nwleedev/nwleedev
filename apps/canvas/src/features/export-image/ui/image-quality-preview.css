@@ -1,15 +1,16 @@
 .image-quality-preview {
   --preview-height: clamp(4.375rem, 11dvh, 6.5625rem);
-  --preview-mat: #efe5df;
-  --preview-feedback-surface: var(--preview-mat);
+  --preview-feedback-surface: var(--preview-mat, var(--detail-preview-surface, #0d0c10));
+  box-sizing: border-box;
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   block-size: var(--preview-height);
-  border-radius: 0.375rem;
+  border: 1px solid var(--detail-divider);
+  border-radius: var(--radius-none, 0);
   overflow: clip;
-  background: var(--preview-mat);
+  background: var(--preview-mat, var(--detail-preview-surface, #0d0c10));
 }
 
 .image-quality-preview img {

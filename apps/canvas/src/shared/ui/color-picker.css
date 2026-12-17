@@ -100,7 +100,7 @@
 
 .color-picker-hex-field[data-invalid] .color-picker-hex-input,
 .color-picker-hex-input[data-invalid] {
-  border-block-end-color: var(--detail-focus, var(--error, #f48c9a));
+  border-block-end-color: var(--error);
 }
 
 .color-picker-hex-field[data-disabled] {
@@ -124,11 +124,13 @@
   place-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-inline-size: 28px;
-  min-block-size: 28px;
+  min-inline-size: var(--control-pointer-compact, 28px);
+  min-block-size: var(--control-pointer-compact, 28px);
   aspect-ratio: 1;
   padding: 0;
+  border: 0;
   border-radius: 3px;
+  background: transparent;
   cursor: pointer;
   outline: none;
 }
@@ -155,7 +157,40 @@
   cursor: not-allowed;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .color-picker-hue {
+    justify-content: center;
+    min-block-size: var(--control-touch, 44px);
+  }
+
+  .color-picker-hue-track {
+    block-size: 16px;
+    margin-block: 0;
+  }
+
+  .color-picker-hue-track::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block: -14px;
+  }
+
+  .color-picker-hue-track .color-picker-thumb {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .color-picker-hue-track .color-picker-thumb::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+
+  .color-picker-hex-input {
+    min-block-size: var(--control-touch, 44px);
+  }
+
   .color-picker-swatches {
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
     gap: 8px;

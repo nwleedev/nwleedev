@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 
 import "@/shared/styles/index.css"
+import { contrastRatio, hexChannels, relativeLuminance } from "@/shared/color"
 import {
   Checkbox,
   ColorPicker,
@@ -11,7 +12,61 @@ import {
   Popover,
   ToggleButtonGroup,
   ToggleButtonItem,
+  UnitField,
 } from "@/shared/ui"
+
+const defaultPickerPresets = ["#EE5165", "#2563EB", "#10B981"] as const
+const responsivePickerPresets = [
+  "#EE5165",
+  "#2563EB",
+  "#10B981",
+  "#F59E0B",
+  "#8B5CF6",
+  "#14B8A6",
+  "#111827",
+] as const
+const initialChromaticHex = "#3366FF"
+const minimumExpectedBlueHue = 215
+const maximumExpectedBlueHue = 235
+const darkSurfaceBackgroundHex = "#141317"
+const lightSurfaceErrorRgb = "rgb(154, 40, 61)"
+const wcagAaMinimumContrast = 4.5
+const rgbColorPattern = /^rgba?\(\s*(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/i
+const colorAreaNamePattern = /채도와 명도/
+const desktopViewportWidth = 1280
+const desktopViewportHeight = 800
+const compactViewportWidth = 390
+const compactViewportHeight = 844
+const minimumDesktopControlHeight = 24
+const maximumDesktopControlHeight = 34
+const minimumTouchControlHeight = 44
+
+function readInputValue(element: Element): string {
+  return element instanceof HTMLInputElement ? element.value : ""
+}
+
+function readElementHeight(element: Element): number {
+  return element instanceof HTMLElement ? element.offsetHeight : 0
+}
+
+function parseRgbChannels(cssColor: string): readonly [number, number, number] {
+  const match = rgbColorPattern.exec(cssColor.trim())
+  if (!match) {
+    throw new Error(`Expected RGB color string, received: ${cssColor}`)
+  }
+  return [Number(match[1]), Number(match[2]), Number(match[3])] as const
+}
+
+function contrastAgainstDarkSurface(cssColor: string): number {
+  const foreground = parseRgbChannels(cssColor)
+  const background = hexChannels(darkSurfaceBackgroundHex)
+  if (!background) {
+    throw new Error(`Invalid dark surface hex: ${darkSurfaceBackgroundHex}`)
+  }
+  const foregroundLuminance = relativeLuminance(foreground[0], foreground[1], foreground[2])
+  const backgroundLuminance = relativeLuminance(background[0], background[1], background[2])
+  return contrastRatio(foregroundLuminance, backgroundLuminance)
+}
 
 function CheckboxHarness({ onChange }: { onChange: (selected: boolean) => void }) {
   const [selected, setSelected] = useState(false)
@@ -43,13 +98,17 @@ function ToggleGroupHarness() {
 }
 
 function ColorPickerHarness({
+  initialHex = "#EE5165",
+  presets = defaultPickerPresets,
   onChange,
   onChangeEnd,
 }: {
+  initialHex?: string
+  presets?: readonly string[]
   onChange: (hex: string) => void
   onChangeEnd: (hex: string) => void
 }) {
-  const [hex, setHex] = useState("#EE5165")
+  const [hex, setHex] = useState(initialHex)
 
   function handleChange(nextHex: string) {
     setHex(nextHex)
@@ -66,7 +125,7 @@ function ColorPickerHarness({
       value={hex}
       onChange={handleChange}
       onChangeEnd={handleChangeEnd}
-      presets={["#EE5165", "#2563EB", "#10B981"]}
+      presets={presets}
     />
   )
 }
@@ -112,6 +171,64 @@ function ScrollAreaHarness({
         </OverlayScrollArea>
       </div>
       <button type="button">하단 기준</button>
+    </div>
+  )
+}
+
+function SurfaceErrorContrastHarness() {
+  const popoverTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const [popoverOpen, setPopoverOpen] = useState(false)
+
+  return (
+    <div>
+      <div className="dark-detail-surface">
+        <ColorPicker value="#EE5165" hexLabel="다크 HEX" />
+      </div>
+      <div>
+        <ColorPicker value="#EE5165" hexLabel="라이트 HEX" />
+      </div>
+      <button type="button">포커스 해제</button>
+      <button ref={popoverTriggerRef} type="button" onClick={() => setPopoverOpen(true)}>
+        다크 팝오버 열기
+      </button>
+      <Popover
+        isOpen={popoverOpen}
+        onOpenChange={setPopoverOpen}
+        triggerRef={popoverTriggerRef}
+        aria-label="다크 색상 설정"
+        surface="dark"
+      >
+        <ColorPicker value="#EE5165" hexLabel="팝오버 HEX" />
+        <button type="button">팝오버 포커스 해제</button>
+      </Popover>
+    </div>
+  )
+}
+
+function ResponsiveControlsHarness() {
+  const [selected, setSelected] = useState(false)
+  const [alignment, setAlignment] = useState<Set<string>>(() => new Set(["left"]))
+  const [hex, setHex] = useState("#EE5165")
+
+  return (
+    <div style={{ width: "232px", display: "flex", flexDirection: "column", gap: "12px" }}>
+      <Checkbox label="테두리 표시" isSelected={selected} onChange={setSelected} />
+      <ToggleButtonGroup
+        aria-label="정렬"
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={alignment}
+        onSelectionChange={setAlignment}
+      >
+        <ToggleButtonItem id="left">왼쪽</ToggleButtonItem>
+        <ToggleButtonItem id="center">가운데</ToggleButtonItem>
+      </ToggleButtonGroup>
+      <ColorPicker value={hex} onChange={setHex} presets={responsivePickerPresets} />
+      <section aria-label="치수 입력">
+        <UnitField variant="underline" unit="px">
+          <input aria-label="너비" type="text" defaultValue="120" />
+        </UnitField>
+      </section>
     </div>
   )
 }
@@ -259,5 +376,209 @@ test("OverlayScrollArea는 오버플로우 전환 시 뷰포트 너비를 유지
     expect(viewportRef.current ? viewportRef.current.clientWidth : -1).toBe(initialWidth)
   } finally {
     await screen.unmount()
+  }
+})
+
+test("ColorPicker는 무채색으로 전환한 뒤 채도와 명도를 다시 조작해도 기존 Hue를 유지한다", async () => {
+  const onChange = vi.fn<(hex: string) => void>()
+  const onChangeEnd = vi.fn<(hex: string) => void>()
+  const screen = await render(
+    <ColorPickerHarness
+      initialHex={initialChromaticHex}
+      onChange={onChange}
+      onChangeEnd={onChangeEnd}
+    />,
+  )
+
+  try {
+    const hexInput = screen.getByRole("textbox", { name: "HEX" })
+    const hueSlider = screen.getByRole("slider", { name: "색상", exact: true })
+    const colorArea = screen.getByRole("group", { name: colorAreaNamePattern })
+
+    await expect.element(hexInput).toHaveValue(initialChromaticHex)
+    const initialHue = Number(readInputValue(hueSlider.element()))
+    expect(initialHue).toBeGreaterThanOrEqual(minimumExpectedBlueHue)
+    expect(initialHue).toBeLessThanOrEqual(maximumExpectedBlueHue)
+
+    await hexInput.click()
+    await userEvent.clear(hexInput)
+    await userEvent.type(hexInput, "#000000")
+    await expect.element(hexInput).toHaveValue("#000000")
+    expect(Number(readInputValue(hueSlider.element()))).toBe(initialHue)
+
+    await colorArea.click()
+    await expect.element(hexInput).not.toHaveValue("#000000")
+    const hueAfterBlack = Number(readInputValue(hueSlider.element()))
+    expect(hueAfterBlack).not.toBe(0)
+    expect(hueAfterBlack).toBe(initialHue)
+    const blackRecoveryChannels = hexChannels(readInputValue(hexInput.element()))
+    expect(blackRecoveryChannels).toBeDefined()
+    if (blackRecoveryChannels) {
+      expect(blackRecoveryChannels[2]).toBeGreaterThan(blackRecoveryChannels[0])
+    }
+
+    await hexInput.click()
+    await userEvent.clear(hexInput)
+    await userEvent.type(hexInput, "#FFFFFF")
+    await expect.element(hexInput).toHaveValue("#FFFFFF")
+    expect(Number(readInputValue(hueSlider.element()))).toBe(initialHue)
+
+    await colorArea.click()
+    await expect.element(hexInput).not.toHaveValue("#FFFFFF")
+    const hueAfterWhite = Number(readInputValue(hueSlider.element()))
+    expect(hueAfterWhite).not.toBe(0)
+    expect(hueAfterWhite).toBe(initialHue)
+    const whiteRecoveryChannels = hexChannels(readInputValue(hexInput.element()))
+    expect(whiteRecoveryChannels).toBeDefined()
+    if (whiteRecoveryChannels) {
+      expect(whiteRecoveryChannels[2]).toBeGreaterThan(whiteRecoveryChannels[0])
+    }
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test("ColorPicker는 프리셋 스와치 클릭 시 onChange와 onChangeEnd를 정규화된 HEX 색상으로 모두 호출한다", async () => {
+  const events: Array<{ type: "change" | "changeEnd"; hex: string }> = []
+  const onChange = vi.fn<(hex: string) => void>((hex) => {
+    events.push({ type: "change", hex })
+  })
+  const onChangeEnd = vi.fn<(hex: string) => void>((hex) => {
+    events.push({ type: "changeEnd", hex })
+  })
+  const screen = await render(
+    <ColorPickerHarness
+      initialHex="#ee5165"
+      presets={["#ee5165", "#2563eb", "#0f8"]}
+      onChange={onChange}
+      onChangeEnd={onChangeEnd}
+    />,
+  )
+
+  try {
+    const hexInput = screen.getByRole("textbox", { name: "HEX" })
+    const swatchOptions = screen.getByRole("listbox", { name: "추천 색상" }).getByRole("option")
+
+    await expect.element(hexInput).toHaveValue("#EE5165")
+
+    await swatchOptions.nth(1).click()
+    await expect.element(hexInput).toHaveValue("#2563EB")
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChangeEnd).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenLastCalledWith("#2563EB")
+    expect(onChangeEnd).toHaveBeenLastCalledWith("#2563EB")
+    expect(events).toEqual([
+      { type: "change", hex: "#2563EB" },
+      { type: "changeEnd", hex: "#2563EB" },
+    ])
+
+    events.length = 0
+    onChange.mockClear()
+    onChangeEnd.mockClear()
+
+    await swatchOptions.nth(2).click()
+    await expect.element(hexInput).toHaveValue("#00FF88")
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChangeEnd).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenLastCalledWith("#00FF88")
+    expect(onChangeEnd).toHaveBeenLastCalledWith("#00FF88")
+    expect(events).toEqual([
+      { type: "change", hex: "#00FF88" },
+      { type: "changeEnd", hex: "#00FF88" },
+    ])
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test("다크 표면에서는 WCAG AA 이상의 밝은 오류 색상을 적용하고 라이트 표면에서는 어두운 적색을 유지한다", async () => {
+  const screen = await render(<SurfaceErrorContrastHarness />)
+
+  try {
+    const darkInput = screen.getByRole("textbox", { name: "다크 HEX" })
+    const lightInput = screen.getByRole("textbox", { name: "라이트 HEX" })
+    const blurButton = screen.getByRole("button", { name: "포커스 해제" })
+
+    await darkInput.click()
+    await userEvent.clear(darkInput)
+    await userEvent.type(darkInput, "#ZZZZZZ")
+    await expect.element(darkInput).toHaveAttribute("aria-invalid", "true")
+
+    await lightInput.click()
+    await userEvent.clear(lightInput)
+    await userEvent.type(lightInput, "#ZZZZZZ")
+    await expect.element(lightInput).toHaveAttribute("aria-invalid", "true")
+
+    await blurButton.click()
+
+    const darkErrorColor = getComputedStyle(darkInput.element()).borderBottomColor
+    const lightErrorColor = getComputedStyle(lightInput.element()).borderBottomColor
+
+    expect(lightErrorColor).toBe(lightSurfaceErrorRgb)
+    expect(darkErrorColor).not.toBe(lightErrorColor)
+    expect(contrastAgainstDarkSurface(darkErrorColor)).toBeGreaterThanOrEqual(wcagAaMinimumContrast)
+
+    const openPopoverButton = screen.getByRole("button", { name: "다크 팝오버 열기" })
+    await openPopoverButton.click()
+
+    const dialog = page.getByRole("dialog", { name: "다크 색상 설정" })
+    await expect.element(dialog).toBeVisible()
+
+    const popoverInput = dialog.getByRole("textbox", { name: "팝오버 HEX" })
+    const popoverBlurButton = dialog.getByRole("button", { name: "팝오버 포커스 해제" })
+
+    await popoverInput.click()
+    await userEvent.clear(popoverInput)
+    await userEvent.type(popoverInput, "#ZZZZZZ")
+    await expect.element(popoverInput).toHaveAttribute("aria-invalid", "true")
+    await popoverBlurButton.click()
+
+    const popoverErrorColor = getComputedStyle(popoverInput.element()).borderBottomColor
+    expect(contrastAgainstDarkSurface(popoverErrorColor)).toBeGreaterThanOrEqual(
+      wcagAaMinimumContrast,
+    )
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test("공용 컨트롤은 데스크톱 뷰포트에서 포인터 규격을 유지하고 48rem 이하 뷰포트에서 44px 이상으로 전환한다", async () => {
+  const initialWidth = window.innerWidth
+  const initialHeight = window.innerHeight
+  let screen: Awaited<ReturnType<typeof render>> | null = null
+
+  try {
+    await page.viewport(desktopViewportWidth, desktopViewportHeight)
+    screen = await render(<ResponsiveControlsHarness />)
+
+    const checkbox = screen.getByRole("checkbox", { name: "테두리 표시" })
+    const toggleItem = screen.getByRole("radio", { name: "왼쪽" })
+    const swatchOption = screen.getByRole("listbox", { name: "추천 색상" }).getByRole("option").first()
+    const hexInput = screen.getByRole("textbox", { name: "HEX" })
+    const unitField = screen.getByRole("region", { name: "치수 입력" }).getByRole("group")
+
+    const controls = [checkbox, toggleItem, swatchOption, hexInput, unitField]
+
+    for (const control of controls) {
+      await expect.poll(() => readElementHeight(control.element())).toBeGreaterThanOrEqual(
+        minimumDesktopControlHeight,
+      )
+      await expect.poll(() => readElementHeight(control.element())).toBeLessThanOrEqual(
+        maximumDesktopControlHeight,
+      )
+    }
+
+    await page.viewport(compactViewportWidth, compactViewportHeight)
+
+    for (const control of controls) {
+      await expect.poll(() => readElementHeight(control.element())).toBeGreaterThanOrEqual(
+        minimumTouchControlHeight,
+      )
+    }
+  } finally {
+    if (screen) {
+      await screen.unmount()
+    }
+    await page.viewport(initialWidth, initialHeight)
   }
 })

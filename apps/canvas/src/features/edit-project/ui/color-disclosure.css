@@ -44,7 +44,7 @@
 .color-disclosure-main {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--optical-icon-gap, 6px);
   min-inline-size: 0;
 }
 
@@ -134,7 +134,7 @@
 .color-disclosure-header {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--optical-icon-gap, 6px);
   min-block-size: var(--control-touch, 44px);
 }
 
@@ -173,9 +173,15 @@
   min-inline-size: 0;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .color-disclosure-trigger[data-variant="borderless-hex"] {
     min-block-size: var(--control-touch, 44px);
+  }
+
+  .color-disclosure-trigger[data-variant="tray-swatch"] {
+    inline-size: var(--control-touch, 44px);
+    block-size: var(--control-touch, 44px);
   }
 
   .color-disclosure-chevron {

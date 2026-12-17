@@ -17,5 +17,5 @@
 }
 
 .border-fields .editor-field-error {
-  color: var(--detail-focus, var(--error, #f48c9a));
+  color: var(--error);
 }

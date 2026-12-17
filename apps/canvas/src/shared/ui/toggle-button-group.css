@@ -11,8 +11,8 @@
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  min-inline-size: var(--control-pointer-toggle, 30px);
-  min-block-size: var(--control-pointer-toggle, 30px);
+  min-inline-size: var(--control-pointer-toggle, var(--control-pointer, 30px));
+  min-block-size: var(--control-pointer-toggle, var(--control-pointer, 30px));
   padding-inline: var(--space-2);
   border: 0;
   border-radius: calc(var(--radius-control, var(--control-radius, 6px)) - 2px);
@@ -62,7 +62,8 @@
   cursor: not-allowed;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .studio-toggle-item,
   .studio-toggle-group[data-density="compact"] .studio-toggle-item {
     min-inline-size: var(--control-touch, 44px);

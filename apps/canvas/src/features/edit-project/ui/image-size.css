@@ -67,6 +67,13 @@
   line-height: 1.2;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .image-size-tool,
+  .editor-image-reset {
+    transition: none;
+  }
+}
+
 @media (forced-colors: active) {
   .image-size-tool[data-focus-visible],
   .editor-image-reset[data-focus-visible] {

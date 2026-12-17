@@ -36,7 +36,7 @@
   appearance: textfield;
 }
 
-.unit-field:focus-within {
+.unit-field:is([data-framed], [data-variant="framed"]):focus-within {
   border-color: transparent;
   outline: 2px solid var(--unit-field-outline, var(--focus));
   outline-offset: -2px;
@@ -120,9 +120,7 @@
   .unit-field[data-variant="framed"] > .control-field {
     font-size: var(--text-item);
   }
-}
 
-@media (pointer: coarse) {
   .unit-field[data-variant="underline"] {
     min-block-size: var(--control-touch, 44px);
   }

@@ -95,7 +95,8 @@
   line-height: 1.25;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .studio-checkbox {
     min-inline-size: var(--control-touch, 44px);
     min-block-size: var(--control-touch, 44px);

@@ -3,12 +3,12 @@
 .project-download-retry {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--optical-icon-gap, 6px);
   inline-size: auto;
-  min-block-size: var(--control-desktop);
+  min-block-size: var(--control-pointer, 30px);
   padding-inline: var(--space-2);
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-control, 6px);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -19,14 +19,18 @@
 .project-download .project-download-button {
   display: grid;
   place-items: center;
-  min-inline-size: var(--control-desktop);
+  inline-size: var(--control-pointer, 30px);
+  block-size: var(--control-pointer, 30px);
+  min-inline-size: var(--control-pointer, 30px);
   padding-inline: 0;
 }
 
 .project-download .project-download-menu-trigger {
   justify-content: center;
-  min-inline-size: var(--control-touch);
-  min-block-size: var(--control-touch);
+  inline-size: var(--control-pointer, 30px);
+  block-size: var(--control-pointer, 30px);
+  min-inline-size: var(--control-pointer, 30px);
+  min-block-size: var(--control-pointer, 30px);
   padding-inline: 0;
 }
 
@@ -49,7 +53,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   min-block-size: var(--control-touch);
   padding-inline: clamp(var(--space-1),
     calc((var(--file-menu-available-width, 100vw) - 2 * var(--file-menu-padding) - 2.5rem) / 2),
@@ -109,7 +113,7 @@
 .project-download-error {
   display: flex;
   align-items: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   margin: 0;
   padding: var(--editor-notice-padding);
   border-radius: var(--control-primary-radius);
@@ -137,8 +141,15 @@
 
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
-  .project-download-retry {
-    min-block-size: var(--control-touch);
+  .project-download .project-download-button,
+  .project-download .project-download-menu-trigger {
+    inline-size: var(--control-touch, 44px);
+    block-size: var(--control-touch, 44px);
+    min-inline-size: var(--control-touch, 44px);
+    min-block-size: var(--control-touch, 44px);
   }
 
+  .project-download-retry {
+    min-block-size: var(--control-touch, 44px);
+  }
 }

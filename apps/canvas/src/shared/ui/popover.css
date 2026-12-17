@@ -16,6 +16,7 @@
   --inspector-divider: var(--detail-divider, rgb(244 242 238 / 13%));
   --field-line: var(--detail-field-line, rgb(244 242 238 / 28%));
   --focus: var(--detail-focus, #f48c9a);
+  --error: var(--detail-error, #f48c9a);
   --control-hover-tint: var(--detail-hover, rgb(244 242 238 / 10%));
   --control-selection-surface: rgb(238 81 101 / 24%);
   --accent-ink: #f48c9a;

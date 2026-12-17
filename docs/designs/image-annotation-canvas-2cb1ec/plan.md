@@ -8,7 +8,7 @@
 
 캔버스 편집기와 프로젝트 목록, 이미지 내보내기, 아카이브 전반에서 확인된 시각 불일치, 상세 패널 최상단 누락, 모바일 바텀 시트 클리핑, 조작 종료 되돌아감(snap-back), 이미지 재디코딩 깜빡임, 프레임당 전체 재렌더링, 마크다운 메모 조회 및 커서 어긋남, 그룹 뱃지 겹침, 내보내기 대기 무표시 비활성화를 여섯 절차로 순차 해결한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [코드 구조](requirements.md#코드-구조), [테스트 환경](requirements.md#테스트-환경), [UI](requirements.md#ui), [모바일 바텀 시트](requirements.md#모바일-바텀-시트)와 [UI 조작의 응답성과 렌더링](requirements.md#ui-조작의-응답성과-렌더링)이다.
 
-**진행 상태.** 착수 전(절차 1~6 확정). 각 절차를 마칠 때마다 진행 상태와 검증 결과를 이 항목에 갱신한다.
+**진행 상태.** 절차 1 완료(`canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:build`, `canvas:test:components` 14건, `canvas:test:browser` 124건 통과, 구 팔레트 및 밝은 매트 잔존 0건). 절차 2~6 대기 중. 각 절차를 마칠 때마다 진행 상태와 검증 결과를 이 항목에 갱신한다.
 
 ### 원하는 결과와 유지할 제약
 

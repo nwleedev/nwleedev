@@ -1,18 +1,20 @@
 :root {
   --accent: #ee5165;
+  --accent-hover: #f26879;
   --accent-ink: #a52b42;
   --accent-solid: #b52b44;
   --accent-solid-hover: #982339;
-  --accent-hover: color-mix(in srgb, var(--accent), var(--surface) 8%);
-  --on-accent: #fff;
-  --surface: #fff;
-  --text: #211d20;
-  --muted: #625860;
-  --work-surface: #f5f3f1;
+  --on-accent-ink: #161416;
+  --on-accent: #ffffff;
+  --surface: #fffcf8;
+  --text: #161416;
+  --muted: #655f5b;
+  --work-surface: #f4f1ea;
   --catalog-hover: #eee5dc;
-  --line: #e4e4e7;
-  --line-strong: #887d83;
-  --placeholder: #eeece8;
+  --line: rgb(22 20 22 / 12%);
+  --field-line: #8a837e;
+  --line-strong: #8a837e;
+  --placeholder: #ede9e1;
   --focus: #a32945;
   --error: #9a283d;
   --success: #415a48;
@@ -36,9 +38,12 @@
   --control-primary-gap: 0.4375rem;
   --control-primary-weight: 680;
   --control-primary-stroke: 1.75;
+  --control-pointer: 30px;
+  --control-pointer-compact: 28px;
+  --optical-icon-gap: 6px;
   --control-touch: 44px;
-  --control-hover-tint: rgb(132 87 107 / 12%);
-  --control-selection-surface: #f5e2e6;
+  --control-hover-tint: rgb(22 20 22 / 7%);
+  --control-selection-surface: #f7e4e8;
   --control-primary-radius: 7px;
   --control-radius: 8px;
   --preview-radius: 12px;
@@ -52,6 +57,8 @@
   --editor-chrome-hover: rgb(244 242 238 / 12%);
   --editor-chrome-focus: #f48c9a;
   --editor-floating-shadow: 0 12px 32px rgb(0 0 0 / 38%);
+  --editor-notice-surface: #fffcf8;
+  --editor-notice-shadow: 0 12px 36px rgb(0 0 0 / 30%);
   --detail-surface: rgb(18 17 21 / 92%);
   --detail-surface-solid: #141317;
   --detail-ink: #f4f2ee;
@@ -59,8 +66,10 @@
   --detail-divider: rgb(244 242 238 / 13%);
   --detail-field-line: rgb(244 242 238 / 28%);
   --detail-focus: #f48c9a;
+  --detail-error: #f48c9a;
   --detail-hover: rgb(244 242 238 / 10%);
   --detail-active: rgb(244 242 238 / 15%);
+  --detail-preview-surface: #0d0c10;
   --badge-surface: #161416;
   --badge-ink: #f4f2ee;
   --badge-border: rgb(244 242 238 / 72%);
@@ -72,9 +81,6 @@
   --radius-chrome: 8px;
   --radius-surface: 10px;
   --radius-sheet-top: 16px;
-  --control-pointer: 30px;
-  --control-pointer-compact: 28px;
-  --optical-icon-gap: 6px;
   --detail-title-size: 0.84375rem;
   --detail-caption-size: 0.75rem;
   font-family: system-ui, sans-serif;
@@ -85,6 +91,23 @@
 
 body {
   margin: 0;
+}
+
+:where(button, input, textarea) {
+  font: inherit;
+}
+
+:where(button) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(button:disabled, button[aria-disabled="true"]) {
+  cursor: not-allowed;
 }
 
 .canvas-preview-tile {
@@ -226,7 +249,8 @@ body {
   outline-offset: -2px;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .choice-trigger,
   .control-field,
   .control-button {
@@ -279,10 +303,6 @@ body {
 .choice-popover [role="option"][data-selected] {
   color: var(--accent-ink);
   font-weight: 600;
-}
-
-:where(button, input, textarea) {
-  font: inherit;
 }
 
 .percent-slider {
@@ -401,7 +421,13 @@ body {
   --muted: var(--detail-muted);
   --line: var(--detail-divider);
   --line-strong: var(--detail-field-line);
+  --field-line: var(--detail-field-line);
   --focus: var(--detail-focus);
+  --error: var(--detail-error);
+  --inspector-surface: var(--detail-surface);
+  --inspector-ink: var(--detail-ink);
+  --inspector-divider: var(--detail-divider);
+  --preview-mat: var(--detail-preview-surface);
   --work-surface: var(--detail-hover);
   --control-hover-tint: var(--detail-hover);
   --control-selection-surface: rgb(238 81 101 / 24%);
@@ -521,7 +547,8 @@ body {
   min-block-size: 26px;
 }
 
-@media (pointer: coarse) {
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .underline-input,
   .color-trigger-borderless {
     min-block-size: var(--control-touch);

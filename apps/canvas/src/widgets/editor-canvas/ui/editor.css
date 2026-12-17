@@ -1,11 +1,3 @@
-:root {
-  --editor-floating-shadow: 0 0.75rem 2rem rgb(24 24 27 / 20%);
-  --editor-chrome: #3a303b;
-  --editor-chrome-ink: #f8eee9;
-  --editor-chrome-hover: #503d4d;
-  --editor-chrome-focus: #f1a5b8;
-}
-
 .editor-page {
   --editor-notice-surface: #fffcf8;
   --editor-notice-shadow: 0 10px 40px rgb(39 25 38 / 20%);
@@ -15,15 +7,13 @@
   --editor-notice-text-size: 0.75rem;
   --editor-ink: var(--text);
   --editor-tool-selected: color-mix(in srgb, var(--accent) 15%, var(--surface));
-  --editor-tool-radius: var(--control-radius);
-  --editor-dock-control: 2.375rem;
+  --editor-tool-radius: var(--radius-control, 6px);
+  --editor-dock-control: var(--control-pointer, 30px);
   --editor-dock-block-size: calc(var(--editor-dock-control) + 2 * var(--space-1));
   --editor-dock-inset: calc(var(--editor-edge) + 0.125rem);
   --editor-header-size: 4rem;
   --editor-edge: var(--space-4);
-  --editor-board: #27232b;
-  --editor-board-dot: rgb(255 227 236 / 18%);
-  --editor-title-size: 0.9375rem;
+  --editor-title-size: var(--text-control);
   --editor-inspector-edge: 1.125rem;
   --editor-inspector-width: min(20.75rem, 45vw);
   --editor-inspector-clearance: calc(var(--editor-inspector-width) + 2 * var(--editor-inspector-edge));
@@ -36,7 +26,7 @@
 
 .editor-header {
   --editor-header-edge: 1.125rem;
-  --editor-header-button-size: var(--control-primary);
+  --editor-header-button-size: var(--control-pointer, 30px);
   --editor-header-top: var(--editor-header-edge);
   position: absolute;
   inset-block-start: var(--editor-header-top);
@@ -53,8 +43,11 @@
   --focus: var(--editor-chrome-focus);
   inline-size: fit-content;
   max-inline-size: 100%;
-  border-radius: var(--editor-tool-radius);
+  border: 1px solid var(--editor-chrome-border);
+  border-radius: var(--radius-chrome, 8px);
   background: var(--editor-chrome);
+  backdrop-filter: var(--editor-chrome-blur);
+  -webkit-backdrop-filter: var(--editor-chrome-blur);
   color: var(--editor-chrome-ink);
   box-shadow: var(--editor-floating-shadow);
   pointer-events: auto;
@@ -78,7 +71,7 @@
 }
 
 .editor-header-notices:has(.project-title-status) {
-  inset-block-start: calc(var(--editor-header-button-size) + var(--space-2));
+  inset-block-start: calc(var(--editor-header-button-size) + var(--space-3));
 }
 
 .editor-header-notices > * {
@@ -105,11 +98,14 @@
 .editor-document {
   flex-wrap: nowrap;
   gap: var(--space-3);
+  padding-inline-start: 1px;
 }
 
 .editor-header-tools {
   flex-wrap: nowrap;
   gap: 0;
+  padding-block: 0.1875rem;
+  padding-inline: 0.25rem 0.1875rem;
 }
 
 .editor-header > .editor-header-tools {
@@ -120,42 +116,55 @@
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: var(--editor-header-button-size);
+  inline-size: 1.5rem;
   min-block-size: var(--editor-header-button-size);
   padding: 0;
-  border-radius: var(--control-primary-radius);
+  border-radius: var(--radius-control, 6px);
   color: inherit;
 }
 
+.editor-header-tools > a:hover {
+  background: var(--editor-chrome-hover);
+}
+
+.editor-header-tools > a .editor-back-icon {
+  transform: translateX(1px);
+}
+
 .editor-back-icon,
-.editor-archive-slot svg,
+.editor-archive-slot svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
 .image-export-trigger svg {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
 }
 
 .editor-file-actions {
   justify-self: end;
   justify-content: end;
   flex-wrap: nowrap;
-  gap: 0.125rem;
+  gap: 0.1875rem;
   padding: 0.1875rem;
 }
 
 .editor-file-actions .image-export-trigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   inline-size: auto;
-  min-block-size: var(--control-primary);
-  padding: 0 var(--space-3);
+  min-block-size: var(--editor-header-button-size);
+  padding-block: 0;
+  padding-inline: 0.5rem 0.6875rem;
   border: 0;
-  border-radius: var(--control-primary-radius);
+  border-radius: var(--radius-control, 6px);
   background: var(--accent);
-  color: var(--text);
-  font-size: var(--text-control);
-  font-weight: var(--control-primary-weight);
+  color: var(--on-accent-ink, #161416);
+  font-size: var(--text-meta);
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -168,11 +177,13 @@
 }
 
 .editor-file-actions .project-download :is(.project-download-button, .project-download-menu-trigger) {
-  border-radius: var(--control-primary-radius);
+  border-radius: var(--radius-control, 6px);
   color: inherit;
 }
 
 .editor-file-actions .project-download .project-download-button {
+  inline-size: var(--editor-header-button-size);
+  block-size: var(--editor-header-button-size);
   min-inline-size: var(--editor-header-button-size);
   min-block-size: var(--editor-header-button-size);
 }
@@ -183,7 +194,7 @@
 
 .editor-file-actions .project-download .project-download-menu-trigger[aria-expanded="true"] {
   background: var(--accent);
-  color: var(--text);
+  color: var(--on-accent-ink, #161416);
 }
 
 .editor-write-notices [role="alert"] {
@@ -202,18 +213,18 @@
   min-block-size: var(--editor-dock-control);
   padding: 0;
   border: 0;
-  border-radius: var(--editor-tool-radius);
+  border-radius: var(--radius-control, 6px);
   background: transparent;
   color: inherit;
 }
 
 .editor-tools svg,
 .editor-properties-trigger svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 1rem;
+  block-size: 1rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -233,9 +244,13 @@
 .editor-zoom {
   --focus: var(--editor-chrome-focus);
   flex-wrap: nowrap;
+  gap: var(--space-1);
   padding: var(--space-1);
-  border-radius: var(--editor-tool-radius);
+  border: 1px solid var(--editor-chrome-border);
+  border-radius: var(--radius-chrome, 8px);
   background: var(--editor-chrome);
+  backdrop-filter: var(--editor-chrome-blur);
+  -webkit-backdrop-filter: var(--editor-chrome-blur);
   color: var(--editor-chrome-ink);
   box-shadow: var(--editor-floating-shadow);
 }
@@ -256,7 +271,7 @@
 .editor-zoom button:has(svg) {
   display: grid;
   place-items: center;
-  min-inline-size: var(--control-desktop);
+  min-inline-size: var(--editor-dock-control);
   min-block-size: var(--editor-dock-control);
   border: 0;
   background: transparent;
@@ -271,9 +286,11 @@
 .editor-zoom output {
   display: grid;
   place-items: center;
-  min-inline-size: 4ch;
+  min-inline-size: 2.625rem;
+  block-size: var(--editor-dock-control);
   line-height: 1;
-  font-size: var(--text-meta);
+  font-size: 0.75rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -295,8 +312,8 @@
   min-width: 0;
   min-height: 24rem;
   background-color: var(--editor-board);
-  background-image: radial-gradient(var(--editor-board-dot) 0.6px, transparent 0.8px);
-  background-size: 21px 21px;
+  background-image: radial-gradient(var(--editor-board-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 .editor-load-error {
@@ -350,10 +367,10 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  min-block-size: var(--control-primary);
+  min-block-size: var(--control-pointer, 30px);
   padding: 0 min(var(--space-3), 4vw);
   border: 0;
-  border-radius: var(--control-primary-radius);
+  border-radius: var(--radius-control, 6px);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -476,12 +493,12 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--control-desktop);
-  min-inline-size: var(--control-desktop);
-  min-block-size: var(--control-desktop);
+  inline-size: var(--control-pointer-compact, 28px);
+  min-inline-size: var(--control-pointer-compact, 28px);
+  min-block-size: var(--control-pointer-compact, 28px);
   padding: 0;
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-control, 6px);
   background: transparent;
   color: var(--error);
 }
@@ -631,13 +648,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   min-block-size: var(--editor-dock-control);
   padding-inline: var(--space-3);
   border: 0;
-  border-radius: var(--control-primary-radius);
+  border-radius: var(--radius-control, 6px);
   background: var(--accent);
-  color: var(--text);
+  color: var(--on-accent-ink, #161416);
   font: inherit;
   font-size: var(--text-control);
   font-weight: var(--control-primary-weight);
@@ -659,8 +676,8 @@
 
 .editor-empty-upload svg {
   flex: none;
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .editor-dock {
@@ -749,8 +766,11 @@
   z-index: 6;
   min-inline-size: 10rem;
   padding: var(--space-1);
-  border-radius: var(--control-radius);
+  border: 1px solid var(--editor-chrome-border);
+  border-radius: var(--radius-chrome, 8px);
   background: var(--editor-chrome);
+  backdrop-filter: var(--editor-chrome-blur);
+  -webkit-backdrop-filter: var(--editor-chrome-blur);
   color: var(--editor-chrome-ink);
   box-shadow: var(--editor-floating-shadow);
 }
@@ -764,11 +784,11 @@
 .editor-tool-menu button {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--control-desktop);
+  gap: var(--optical-icon-gap, 6px);
+  min-block-size: var(--control-pointer, 30px);
   padding-inline: var(--space-2);
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-control, 6px);
   background: transparent;
   color: inherit;
 }
@@ -778,8 +798,8 @@
 }
 
 .editor-tool-menu svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .editor-tool-menu button[data-hovered] {
@@ -790,9 +810,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--optical-icon-gap, 6px);
   padding-inline: var(--space-2);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-control, 6px);
   font: inherit;
   font-size: var(--text-control);
   font-weight: 700;
@@ -816,7 +836,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   padding: var(--editor-notice-padding);
   border-radius: var(--control-primary-radius);
   background: var(--editor-notice-surface);
@@ -838,7 +858,7 @@
 .editor-upload-status p {
   display: flex;
   align-items: center;
-  gap: var(--control-primary-gap);
+  gap: var(--optical-icon-gap, 6px);
   margin: 0;
   padding-block: var(--editor-notice-padding-block);
 }
@@ -873,7 +893,7 @@
   .editor-more-tools[aria-expanded="true"]
 ) {
   background: var(--accent);
-  color: var(--text);
+  color: var(--on-accent-ink, #161416);
 }
 
 .editor-tool-menu :is(.editor-mode button[data-selected], .editor-properties-trigger[aria-expanded="true"]) {
@@ -883,6 +903,17 @@
 
 :is(.editor-header, .editor-dock)[data-export-open="true"] {
   opacity: 0;
+}
+
+@media (max-width: 1050px) {
+  .editor-file-actions .image-export-trigger {
+    inline-size: var(--editor-header-button-size);
+    padding-inline: 0;
+  }
+
+  .editor-file-label {
+    display: none;
+  }
 }
 
 @media (max-width: 48rem), (pointer: coarse),
@@ -897,10 +928,6 @@
     display: none;
   }
 
-}
-
-@media (max-width: 48rem), (pointer: coarse),
-  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .editor-page {
     --editor-edge: var(--space-2);
     --editor-dock-control: var(--control-touch);
@@ -926,6 +953,7 @@
 
   .editor-header > .editor-header-tools {
     max-inline-size: 100%;
+    padding: 0;
   }
 
   .editor-header .editor-file-actions {
@@ -951,6 +979,7 @@
 
   .editor-document {
     gap: var(--space-2);
+    padding-inline-start: 0;
   }
 
   .editor-header-tools > a,
@@ -965,6 +994,28 @@
   .editor-header-tools > a,
   .editor-file-actions button {
     inline-size: var(--control-touch);
+  }
+
+  .editor-header-tools > a .editor-back-icon {
+    transform: none;
+  }
+
+  .editor-back-icon,
+  .editor-archive-slot svg,
+  .image-export-trigger svg,
+  .editor-empty-upload svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+
+  .editor-tools svg,
+  .editor-properties-trigger svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  .editor-tool-menu button {
+    min-block-size: var(--control-touch);
   }
 
 
@@ -1168,7 +1219,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--optical-icon-gap, 6px);
   box-sizing: border-box;
   min-inline-size: var(--control-touch);
   min-block-size: var(--control-touch);
@@ -1217,7 +1268,7 @@
 .editor-size-status p {
   display: flex;
   align-items: start;
-  gap: var(--space-2);
+  gap: var(--optical-icon-gap, 6px);
   margin: 0;
 }
 
