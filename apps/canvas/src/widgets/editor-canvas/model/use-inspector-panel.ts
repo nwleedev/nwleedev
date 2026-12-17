@@ -11,14 +11,21 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
     focused?.focus({ preventScroll: !pageZoomed })
   }, [canvasArea])
 
-  function openPanel() {
+  const openPanel = useCallback(() => {
     setOpen(true)
-  }
+  }, [])
 
-  function close() {
+  const close = useCallback(() => {
     if (!mobile) restoreFocus()
     setOpen(false)
-  }
+  }, [mobile, restoreFocus])
+
+  const toggle = useCallback(() => {
+    setOpen((current) => {
+      if (current && !mobile) restoreFocus()
+      return !current
+    })
+  }, [mobile, restoreFocus])
 
   const closeForEmptySelection = useCallback(() => {
     setOpen(false)
@@ -32,6 +39,7 @@ export function useInspectorPanel(mobile: boolean, canvasArea: RefObject<HTMLDiv
     open,
     openOnDesktop,
     openPanel,
+    toggle,
     closeForEmptySelection,
     restoreFocus,
     trigger,

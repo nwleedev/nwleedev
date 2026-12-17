@@ -1,0 +1,197 @@
+.object-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--editor-chrome-border);
+  border-radius: var(--radius-chrome);
+  background: var(--editor-chrome);
+  backdrop-filter: var(--editor-chrome-blur);
+  -webkit-backdrop-filter: var(--editor-chrome-blur);
+  color: var(--editor-chrome-ink);
+  box-shadow: var(--editor-floating-shadow);
+  --focus: var(--editor-chrome-focus);
+  --control-hover-tint: var(--editor-chrome-hover);
+  --control-selection-surface: rgb(244 242 238 / 18%);
+  --accent-ink: var(--editor-chrome-ink);
+}
+
+.object-tray-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-pointer);
+  block-size: var(--control-pointer);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--editor-chrome-ink);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.object-tray-button[data-hovered] {
+  background: var(--editor-chrome-hover);
+}
+
+.object-tray-button[data-selected],
+.object-tray-button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.object-tray-button[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.object-tray-button[data-disabled],
+.object-tray-button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.object-tray-button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  stroke-width: 1.8;
+}
+
+.object-tray-divider {
+  flex: none;
+  inline-size: 1px;
+  block-size: 1rem;
+  margin-inline: var(--space-1);
+  background: var(--editor-chrome-border);
+}
+
+.detail-delete-row {
+  min-block-size: var(--control-pointer-compact);
+}
+
+.detail-delete-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-pointer-compact);
+  block-size: var(--control-pointer-compact);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.detail-delete-button[data-hovered] {
+  background: rgb(238 81 101 / 20%);
+}
+
+.detail-delete-button[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.detail-delete-button[data-disabled],
+.detail-delete-button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.detail-delete-button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.group-arrange-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--optical-icon-gap);
+}
+
+.detail-action-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-pointer);
+  block-size: var(--control-pointer);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.detail-action-button[data-hovered] {
+  background: var(--control-hover-tint);
+}
+
+.detail-action-button[data-focus-visible] {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.detail-action-button[data-disabled],
+.detail-action-button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.detail-action-button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  stroke-width: var(--control-primary-stroke);
+}
+
+.memo-detail-editor {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--detail-surface-solid);
+  overflow: clip;
+}
+
+.memo-detail-editor:focus-within {
+  border-color: var(--focus);
+}
+
+.memo-detail-editor .editor-memo-field {
+  min-block-size: 7.5rem;
+}
+
+.memo-style-fields > .editor-field-error {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 48rem), (pointer: coarse),
+  (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
+  .object-tray-button,
+  .detail-delete-button,
+  .detail-action-button {
+    inline-size: var(--control-touch);
+    block-size: var(--control-touch);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .object-tray-button,
+  .detail-delete-button,
+  .detail-action-button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .object-tray-button[data-focus-visible],
+  .detail-delete-button[data-focus-visible],
+  .detail-action-button[data-focus-visible] {
+    outline-color: Highlight;
+  }
+}

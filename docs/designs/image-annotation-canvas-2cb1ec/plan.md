@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 절차 1~4를 완료하고 절차 5에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1~5를 완료하고 절차 6에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
 
 ### 공통 통합 설계 패턴
 
@@ -110,6 +110,8 @@
   - 반복 복사 붙여넣기(계단식/중앙 배치, 라벨 접미사 없음, 모바일 터치 붙여넣기 UI, `300ms` 도착 강조 링과 `prefers-reduced-motion`)를 확인한다.
 
 ### 5. 독립 마크다운 메모 편집기, 기기별 상세 UI와 이미지 하단 트레이
+
+**완료 및 검증 결과.** 선형 $O(n)$ 마크다운 토크나이저(`memo-markdown.ts`), 투명 입력과 동일 메트릭 미러 레이어 및 `OverlayScrollArea`를 결합한 `MemoField`, 테두리 검증(`border-validation.ts`), 최신성 토큰 기반 `useColorEdit`, 데스크톱 `Popover`와 모바일 시트 서브뷰를 통합한 `ColorDisclosure`와 체크박스 및 병렬 굵기/색상 `BorderFields`를 구현했다. `ImageSize`에서 배치 비율 슬라이더와 원본 치수 텍스트를 제거하고 `너비`/`높이` 캡션, `비율 유지` 체크박스와 초기화 아이콘 버튼으로 전환했으며, 파일명과 불필요한 구분선을 제거한 `ImageDetail`, `GroupDetail`, `MemoDetail`과 데스크톱 중앙 하단 아이콘 트레이(`ImageTray`, `GroupTray`, `MemoTray`)를 `Inspector`와 `CanvasStage`에 통합했다. 구형 `memo-attachment`, `memo-background-color`, `memo-background-layout`, `use-memo-background-save`와 미사용 `shared/ui/switch`를 삭제했다. 규격화된 실행 명령어로 `lint`, `typecheck`, `build`와 단위 테스트 16개 파일 104건(`memo-markdown.test.ts` 7건, `border-validation.test.ts` 6건 포함) 통과를 확인했다.
 
 **선행 조건.** 절차 3과 절차 4 완료.
 

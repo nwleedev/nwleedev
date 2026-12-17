@@ -472,10 +472,14 @@ export function Editor({ document }: EditorProps) {
                   modeHost={modeHost}
                   selection={selection}
                   resizeMode={resizeMode}
+                  detailOpen={inspectorVisible}
                   arrivalRects={arrivalRects}
                   arrivalToken={arrivalToken}
                   onArrivalComplete={clearArrival}
                   onSelectionChange={applySelection}
+                  onModeChange={selectResizeMode}
+                  onToggleDetail={inspector.toggle}
+                  onUngroupSelection={ungroupSelection}
                   onOpenInspector={openInspector}
                   onDeleteSelection={deleteSelection}
                   onCopy={copySelection}
@@ -545,6 +549,7 @@ export function Editor({ document }: EditorProps) {
             <GeometryRevision revision={document.project.revision}>
               <SelectedObjectContext value={selectedObject}>
                 <Inspector
+                  document={document}
                   panelRef={inspectorPanel}
                   mobile={mobile}
                   open={inspectorVisible}

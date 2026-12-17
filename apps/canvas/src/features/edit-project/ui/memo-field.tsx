@@ -1,39 +1,86 @@
-import { TextArea } from "react-aria-components/TextArea"
 import { Button } from "react-aria-components/Button"
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { TextArea } from "react-aria-components/TextArea"
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react"
 
-import { defaultMemoFontSize, memoInk, type MemoUpdate } from "@/entities/project"
+import { defaultMemoBackgroundColor, defaultMemoFontSize, type MemoUpdate } from "@/entities/project"
+import { deriveSurfaceContrastPalette } from "@/shared/color"
+import { OverlayScrollArea } from "@/shared/ui"
 
-import { useSaveMemo } from "../operations"
-
-import { useMemoInputSession, useMemoUpdates } from "../model/use-memo-session"
 import { bindMemoInput } from "../model/memo-input"
+import { useMemoInputSession, useMemoUpdates } from "../model/use-memo-session"
+import { useSaveMemo } from "../operations"
+import { MemoMarkdownMirror } from "./memo-markdown-mirror"
 
 import "./memo-field.css"
 
-type MemoFieldProps = {
-  ref: RefObject<HTMLTextAreaElement | null>
+type MemoFieldStyle = CSSProperties & {
+  "--memo-bg": string
+  "--memo-ink": string
+}
+
+export type MemoFieldProps = {
+  ref?: RefObject<HTMLTextAreaElement | null>
   memoId: string
   fontSize?: number
   backgroundColor?: string
   savedUpdates: readonly MemoUpdate[]
-  onClose: () => void
+  onClose?: () => void
+  autoFocus?: boolean
+  surfaceMode?: "canvas" | "detail"
 }
 
-export function MemoField({ ref: element, memoId, fontSize = defaultMemoFontSize, backgroundColor, savedUpdates, onClose }: MemoFieldProps) {
+export function MemoField({
+  ref: element,
+  memoId,
+  fontSize = defaultMemoFontSize,
+  backgroundColor,
+  savedUpdates,
+  onClose,
+  autoFocus,
+  surfaceMode = "canvas",
+}: MemoFieldProps) {
+  const internalRef = useRef<HTMLTextAreaElement | null>(null)
+  const textareaRef = element ?? internalRef
+  const shouldAutoFocus = autoFocus ?? (surfaceMode === "canvas")
   const { pending, preserve, registerFlush, trackClose } = useMemoInputSession()
   const updates = useMemoUpdates(savedUpdates, { only: memoId })
   const save = useSaveMemo()
   const write = useCallback((update: MemoUpdate) => pending.save(update, save), [pending, save])
   const binding = useRef<ReturnType<typeof bindMemoInput> | null>(null)
   const [failed, setFailed] = useState(false)
+  const [mirrorText, setMirrorText] = useState("")
+
+  const resolvedBackground = backgroundColor ?? defaultMemoBackgroundColor
+  const palette = useMemo(
+    () => deriveSurfaceContrastPalette(resolvedBackground),
+    [resolvedBackground],
+  )
 
   useLayoutEffect(() => {
-    if (!element.current) return
-    const input = bindMemoInput(element.current, memoId, write, setFailed)
+    const textarea = textareaRef.current
+    if (!textarea) return
+    const input = bindMemoInput(textarea, memoId, write, setFailed)
     binding.current = input
     const unregister = registerFlush(memoId, input.flush)
+    const syncMirror = () => {
+      setMirrorText(textarea.value)
+    }
+    textarea.addEventListener("input", syncMirror)
+    textarea.addEventListener("compositionupdate", syncMirror)
+    textarea.addEventListener("compositionend", syncMirror)
+
     return () => {
+      textarea.removeEventListener("input", syncMirror)
+      textarea.removeEventListener("compositionupdate", syncMirror)
+      textarea.removeEventListener("compositionend", syncMirror)
       unregister()
       const unsaved = input.unsaved()
       binding.current = null
@@ -42,31 +89,60 @@ export function MemoField({ ref: element, memoId, fontSize = defaultMemoFontSize
         throw error
       }))
     }
-  }, [element, memoId, preserve, registerFlush, trackClose, write])
+  }, [memoId, preserve, registerFlush, textareaRef, trackClose, write])
 
   useLayoutEffect(() => {
     binding.current?.merge(updates)
-  }, [memoId, write, updates])
+    if (textareaRef.current) {
+      setMirrorText(textareaRef.current.value)
+    }
+  }, [memoId, textareaRef, updates, write])
 
   useLayoutEffect(() => {
-    const input = element.current
-    if (!input) return
-    const preferredInk = getComputedStyle(input).getPropertyValue("--text").trim()
-    input.style.color = memoInk(backgroundColor, preferredInk)
-  }, [element, backgroundColor])
+    if (shouldAutoFocus) {
+      textareaRef.current?.focus({ preventScroll: true })
+    }
+  }, [shouldAutoFocus, textareaRef])
 
-  useLayoutEffect(() => {
-    element.current?.focus({ preventScroll: true })
-  }, [element])
+  const fieldStyle: MemoFieldStyle = {
+    "--memo-bg": resolvedBackground,
+    "--memo-ink": palette.foreground,
+  }
 
   return (
-    <div className="editor-memo-field">
-      <TextArea aria-label="메모" ref={element} style={{ fontSize }}
-        onBlur={() => void binding.current?.persist()}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose()
-        }} />
-      {failed && <Button className="control-button" type="button" onPress={() => void binding.current?.persist()}>메모 저장 다시 시도</Button>}
+    <div className="editor-memo-field" data-surface-mode={surfaceMode} style={fieldStyle}>
+      <OverlayScrollArea
+        thumbColor={palette.scrollThumbRest}
+        thumbActiveColor={palette.scrollThumbActive}
+      >
+        <div className="editor-memo-stack">
+          <MemoMarkdownMirror
+            value={mirrorText}
+            fontSize={fontSize}
+            syntaxMarkerColor={palette.syntaxMarker}
+            codeSurfaceColor={palette.codeSurface}
+          />
+          <TextArea
+            aria-label="메모"
+            ref={textareaRef}
+            className="editor-memo-textarea"
+            style={{ fontSize }}
+            onBlur={() => void binding.current?.persist()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) onClose?.()
+            }}
+          />
+        </div>
+      </OverlayScrollArea>
+      {failed && (
+        <Button
+          className="control-button editor-memo-retry"
+          type="button"
+          onPress={() => void binding.current?.persist()}
+        >
+          메모 저장 다시 시도
+        </Button>
+      )}
     </div>
   )
 }

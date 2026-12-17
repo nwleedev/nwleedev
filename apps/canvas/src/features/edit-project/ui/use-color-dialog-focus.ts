@@ -2,8 +2,8 @@ import { useCallback, useRef } from "react"
 
 import type { Subscription } from "@/shared/observe"
 
-const codeField = ".memo-color-field input"
-const closeButton = ".memo-color-heading button"
+const codeField = ".color-picker-hex-input"
+const closeButton = ".color-disclosure-back"
 
 type ColorControl =
   | { kind: "code"; selection: Pick<HTMLInputElement, "selectionStart" | "selectionEnd" | "selectionDirection"> }

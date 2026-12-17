@@ -1,0 +1,21 @@
+.border-fields {
+  min-inline-size: 0;
+}
+
+.border-fields-row[data-disabled] .detail-caption {
+  opacity: 0.5;
+}
+
+.border-width-field {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.border-width-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.border-fields .editor-field-error {
+  color: var(--detail-focus, var(--error, #f48c9a));
+}

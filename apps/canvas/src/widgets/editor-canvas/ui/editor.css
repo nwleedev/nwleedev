@@ -1063,31 +1063,26 @@
   border-block-start: 1px solid var(--inspector-divider);
 }
 
-.editor-inspector-group:has(.memo-attachment-settings) {
-  gap: 0.6875rem;
-}
-
 .editor-inspector-group-heading {
   margin: 0;
   color: var(--inspector-ink);
-  font-size: var(--text-meta);
-  font-weight: 760;
+  font-size: var(--detail-title-size);
+  font-weight: 600;
 }
 
 .editor-inspector-body :is(
   .image-mode > span,
   .image-dimension > span,
   .react-aria-Label,
-  .percent-slider > span,
-  .control-switch
+  .percent-slider > span
 ) {
-  font-size: var(--text-meta);
-  font-weight: 640;
+  font-size: var(--detail-caption-size);
+  font-weight: 500;
 }
 
 .editor-inspector .percent-slider > span,
 .editor-inspector .editor-image-opacity .unit-field {
-  font-weight: 620;
+  font-weight: 500;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1097,58 +1092,31 @@
   font-size: var(--text-meta);
 }
 
-.editor-inspector .memo-attachment-settings .control-switch {
-  --inspector-switch-off: #aa969f;
-  --inspector-switch-on: #a03250;
-  min-block-size: var(--inspector-switch-height, var(--control-primary));
-  font-size: var(--text-control);
-  font-weight: var(--control-primary-weight);
-}
-
-.editor-inspector .memo-attachment-settings .control-switch-track {
-  inline-size: var(--control-desktop);
-  block-size: 1.375rem;
-  padding-inline: 0.1875rem;
-  background: var(--inspector-switch-off);
-}
-
-.editor-inspector .memo-attachment-settings .control-switch[data-selected] .control-switch-track {
-  background: var(--inspector-switch-on);
-}
-
 .editor-inspector .control-field {
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
   background: transparent;
 }
 
-.editor-inspector-tabs {
+.editor-inspector-stack {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-4);
   min-block-size: 0;
   min-inline-size: 0;
-}
-
-.editor-inspector[data-mobile="false"] .editor-inspector-tabs {
-  display: contents;
+  position: relative;
 }
 
 .editor-inspector-heading {
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   flex: none;
-  flex-wrap: wrap;
-  min-block-size: 4.25rem;
+  min-block-size: 2.5rem;
   margin: 0;
-  padding-block: var(--space-2);
-  padding-inline: var(--inspector-gutter) var(--inspector-heading-end);
-  border-block-end: 1px solid var(--inspector-divider);
-}
-
-.editor-inspector-heading .editor-selection {
-  flex: 1;
-  min-inline-size: 0;
-  margin: 0;
+  padding-block: var(--space-2) 0;
+  padding-inline: var(--inspector-gutter) var(--space-2);
+  border: 0;
 }
 
 .editor-inspector-actions {
@@ -1158,16 +1126,31 @@
 }
 
 .editor-inspector-heading .editor-inspector-close {
-  min-inline-size: var(--control-primary);
-  min-block-size: var(--control-primary);
-  border-radius: var(--control-primary-radius);
-  color: var(--inspector-ink);
+  min-inline-size: var(--control-pointer-compact);
+  min-block-size: var(--control-pointer-compact);
+  border-radius: var(--radius-control);
+  color: var(--detail-ink);
 }
 
 .editor-inspector-heading .editor-inspector-close svg {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  stroke-width: var(--control-primary-stroke);
+  inline-size: 1rem;
+  block-size: 1rem;
+  stroke-width: 1.8;
+}
+
+.editor-workspace > .editor-inspector.dark-detail-surface[data-open="true"] {
+  background: var(--detail-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--editor-chrome-border);
+  color: var(--detail-ink);
+}
+
+.canvas-object-tray-host {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  pointer-events: auto;
 }
 
 .editor-inspector-tab-list {
@@ -1377,12 +1360,19 @@
     overscroll-behavior: auto;
   }
 
-  .editor-inspector-sheet:not([data-expanded]) :where(.editor-inspector-body, .memo-color-dialog, .editor-inspector-tabs) {
+  .editor-inspector-sheet:not([data-expanded]) :where(.editor-inspector-body, .editor-inspector-stack) {
     overflow-y: hidden;
   }
 
-  .editor-inspector .memo-attachment-settings .control-switch {
-    --inspector-switch-height: var(--control-touch);
+  .editor-inspector-viewport > .editor-inspector-stack {
+    box-sizing: border-box;
+    block-size: 100%;
+    padding-block-start: var(--sheet-grip-row);
+  }
+
+  .editor-inspector:has(.editor-inspector-subview:not(:empty)) .editor-inspector-body,
+  .editor-inspector:has(.editor-inspector-subview:not(:empty)) .editor-inspector-heading {
+    visibility: hidden;
   }
 
   .editor-image-opacity {

@@ -16,6 +16,7 @@ import { Group, Layer, Stage } from "react-konva"
 
 import {
   buildSceneOrder,
+  groupContentBounds,
   memoTextRect,
   readMemoBodies,
   type Asset,
@@ -31,7 +32,10 @@ import {
 } from "@/entities/project"
 import {
   GeometryRevision,
+  GroupTray,
+  ImageTray,
   MemoField,
+  MemoTray,
   useEditGroup,
   useEditMemo,
   useEditPlacement,
@@ -85,10 +89,14 @@ export type CanvasStageProps = PropsWithChildren<{
   inspectorPanel: RefObject<HTMLElement | null>
   selection: SelectionState
   resizeMode: PlacementResizeMode
+  detailOpen: boolean
   arrivalRects: readonly ArrivalRingEntry[]
   arrivalToken: number
   onArrivalComplete: () => void
   onSelectionChange: (next: SelectionState) => void
+  onModeChange: (mode: PlacementResizeMode) => void
+  onToggleDetail: () => void
+  onUngroupSelection: () => Promise<void>
   onOpenInspector: () => void
   onDeleteSelection: () => Promise<boolean>
   onCopy: () => void
@@ -270,10 +278,14 @@ export function CanvasStage({
   inspectorPanel,
   selection,
   resizeMode,
+  detailOpen,
   arrivalRects,
   arrivalToken,
   onArrivalComplete,
   onSelectionChange,
+  onModeChange,
+  onToggleDetail,
+  onUngroupSelection,
   onOpenInspector,
   onDeleteSelection,
   onCopy,
@@ -290,6 +302,7 @@ export function CanvasStage({
   const container = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
   const memoEditorHost = useRef<HTMLDivElement>(null)
+  const trayHostRef = useRef<HTMLDivElement>(null)
   const containerBounds = useRef<BoundsTracker>(null)
   const stageBounds = useRef<BoundsTracker>(null)
   const topOverlayBounds = useRef<BoundsTracker>(null)
@@ -728,6 +741,67 @@ export function CanvasStage({
 
   const activeSelection = showSelection ? selection : { ids: new Set<string>(), primaryId: undefined, touchMultiSelect: false }
   const currentView = cameraStore.get()
+  const singleSelectedId = activeSelection.ids.size === 1 ? activeSelection.primaryId : undefined
+  const singlePlacement = useMemo(() => {
+    if (!singleSelectedId) return undefined
+    const found = document.placements.find(({ id }) => id === singleSelectedId)
+    return found ? applyPreviewPlacement(found, preview) : undefined
+  }, [document.placements, preview, singleSelectedId])
+  const singleGroup = useMemo(() => {
+    if (!singleSelectedId) return undefined
+    return (document.groups ?? []).find(({ id }) => id === singleSelectedId)
+  }, [document.groups, singleSelectedId])
+  const singleMemo = useMemo(() => {
+    if (!singleSelectedId) return undefined
+    const found = document.memos.find(({ id }) => id === singleSelectedId)
+    return found ? applyPreviewMemo(found, preview) : undefined
+  }, [document.memos, preview, singleSelectedId])
+
+  const trayTargetRect = useMemo<Rect | undefined>(() => {
+    if (mobile || exportOpen || editingMemo || hand) return undefined
+    if (singlePlacement) {
+      return {
+        x: singlePlacement.x,
+        y: singlePlacement.y,
+        width: singlePlacement.width,
+        height: singlePlacement.height,
+      }
+    }
+    if (singleGroup) {
+      const members = document.placements
+        .filter((item) => item.groupId === singleGroup.id)
+        .map((item) => applyPreviewPlacement(item, preview))
+      return groupContentBounds(members)
+    }
+    if (singleMemo) {
+      return {
+        x: singleMemo.x ?? 0,
+        y: singleMemo.y ?? 0,
+        width: singleMemo.width,
+        height: singleMemo.height,
+      }
+    }
+    return undefined
+  }, [document.placements, editingMemo, exportOpen, hand, mobile, preview, singleGroup, singleMemo, singlePlacement])
+
+  const positionTrayHost = useCallback((view: Viewport) => {
+    const host = trayHostRef.current
+    if (!host || !trayTargetRect || !surface) return
+    const rawX = view.x + ((trayTargetRect.x + (trayTargetRect.width / 2)) * view.scale)
+    const rawY = view.y + ((trayTargetRect.y + trayTargetRect.height) * view.scale) + 12
+    const minX = Math.min(120, surface.size.width / 2)
+    const maxX = Math.max(minX, surface.size.width - minX)
+    const clampedX = Math.max(minX, Math.min(maxX, rawX))
+    const clampedY = Math.max(64, Math.min(Math.max(64, surface.size.height - 88), rawY))
+    host.style.left = `${clampedX}px`
+    host.style.top = `${clampedY}px`
+  }, [surface, trayTargetRect])
+
+  useEffect(() => {
+    if (!trayTargetRect) return
+    positionTrayHost(cameraStore.get())
+    return cameraStore.bindOverlaySync(positionTrayHost).unsubscribe
+  }, [cameraStore, positionTrayHost, trayTargetRect])
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
@@ -861,6 +935,51 @@ export function CanvasStage({
               canvasArea.current?.focus({ preventScroll: true })
             }}
           />
+        </div>
+      )}
+      {trayTargetRect && (
+        <div
+          ref={trayHostRef}
+          className="canvas-object-tray-host"
+          style={{
+            left: currentView.x + ((trayTargetRect.x + (trayTargetRect.width / 2)) * currentView.scale),
+            top: currentView.y + ((trayTargetRect.y + trayTargetRect.height) * currentView.scale) + 12,
+          }}
+        >
+          {singlePlacement && (
+            <ImageTray
+              placement={singlePlacement}
+              mode={resizeMode}
+              detailOpen={detailOpen}
+              onModeChange={onModeChange}
+              onSaveBorder={(border) => editPlacementOps.updateBorder(singlePlacement.id, border)}
+              onCopy={onCopy}
+              onToggleDetail={onToggleDetail}
+            />
+          )}
+          {singleGroup && (
+            <GroupTray
+              group={singleGroup}
+              detailOpen={detailOpen}
+              onArrange={async (direction) => {
+                await editGroupOps.arrangeGroup(singleGroup.id, direction)
+              }}
+              onSaveBorder={(border) => editGroupOps.updateGroupBorder(singleGroup.id, border)}
+              onCopy={onCopy}
+              onUngroup={onUngroupSelection}
+              onToggleDetail={onToggleDetail}
+            />
+          )}
+          {singleMemo && (
+            <MemoTray
+              memo={singleMemo}
+              detailOpen={detailOpen}
+              onEdit={() => editMemo(singleMemo.id)}
+              onSaveBackgroundColor={(hex) => editMemoOps.updateMemoBackgroundColor(singleMemo.id, hex)}
+              onCopy={onCopy}
+              onToggleDetail={onToggleDetail}
+            />
+          )}
         </div>
       )}
       {children}

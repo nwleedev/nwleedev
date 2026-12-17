@@ -1,26 +1,127 @@
 .editor-memo-field {
-  block-size: 100%;
-}
-
-.editor-memo-field :is(textarea, .editor-memo-caret) {
-  font-family: var(--memo-font-family);
-  line-height: var(--memo-line-height);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-}
-
-.editor-memo-field textarea {
-  display: block;
-  box-sizing: border-box;
+  --memo-field-padding: 0px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   inline-size: 100%;
   block-size: 100%;
+  min-inline-size: 0;
   min-block-size: 0;
-  resize: none;
-  padding: 0;
+}
+
+.editor-memo-field[data-surface-mode="detail"] {
+  --memo-field-padding: 10px 14px 10px 12px;
+  block-size: auto;
+  min-block-size: 120px;
+  max-block-size: 240px;
+  border: 1px solid color-mix(in srgb, var(--memo-ink) 18%, transparent);
+  border-radius: var(--radius-control, 6px);
+  background: var(--memo-bg);
+}
+
+.editor-memo-field[data-surface-mode="detail"]:focus-within {
+  border-color: var(--focus, var(--detail-focus, #f48c9a));
+}
+
+.editor-memo-field > .overlay-scroll-area {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.editor-memo-field[data-surface-mode="detail"] > .overlay-scroll-area,
+.editor-memo-field[data-surface-mode="detail"] .overlay-scroll-viewport {
+  min-block-size: 120px;
+  max-block-size: 240px;
+}
+
+.editor-memo-field .overlay-scroll-content {
+  display: grid;
+  min-block-size: 100%;
+}
+
+.editor-memo-stack {
+  position: relative;
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 100%;
+}
+
+.editor-memo-stack > .memo-markdown-mirror,
+.editor-memo-stack > .editor-memo-textarea,
+.editor-memo-stack > .editor-memo-caret {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--memo-field-padding);
   border: 0;
+  font-family: var(--memo-font-family);
+  line-height: var(--memo-line-height);
+  letter-spacing: normal;
+  font-synthesis-weight: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.editor-memo-stack > .memo-markdown-mirror,
+.editor-memo-stack > .editor-memo-textarea {
+  grid-area: 1 / 1;
+}
+
+.editor-memo-stack > .memo-markdown-mirror {
+  color: var(--memo-ink);
+  pointer-events: none;
+  user-select: none;
+}
+
+.memo-md-line,
+.memo-md-token {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-synthesis-weight: none;
+}
+
+.memo-md-line[data-kind="heading"] {
+  font-weight: 700;
+  font-style: normal;
+}
+
+.memo-md-token[data-kind="strong"] {
+  font-weight: 700;
+  font-style: normal;
+}
+
+.memo-md-token[data-kind="code"] {
+  background: var(--memo-code-surface);
+  border-radius: 2px;
+  font-style: normal;
+}
+
+.memo-md-token[data-kind="marker"] {
+  color: var(--memo-syntax-marker);
+}
+
+.editor-memo-stack > .editor-memo-textarea {
+  display: block;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  resize: none;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: transparent;
+  caret-color: var(--memo-ink);
+}
+
+.editor-memo-stack > .editor-memo-textarea::selection {
+  background: rgb(238 81 101 / 28%);
+  color: transparent;
 }
 
 .editor-memo-caret {
@@ -29,4 +130,9 @@
   inset-inline-start: 0;
   visibility: hidden;
   overflow: clip;
+  pointer-events: none;
+}
+
+.editor-memo-retry {
+  margin-block-start: var(--space-2, 0.5rem);
 }
