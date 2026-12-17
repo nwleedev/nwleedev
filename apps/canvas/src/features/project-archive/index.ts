@@ -1,2 +1,5 @@
 export { ProjectImport } from "./project-import"
 export { ProjectDownload } from "./project-download"
+export { buildManifest, format, version } from "./model/manifest"
+export { parseManifest, UnsupportedArchiveVersion } from "./model/parse-manifest"
+export { restoreDocument } from "./model/restore-document"

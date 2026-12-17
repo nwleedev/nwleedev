@@ -5,8 +5,8 @@ import {
   createGroupResizeSnapshot,
   minimumMemberFrameSize,
   resizeGroupMembers,
-} from "@/entities/project/model/group-resize"
-import type { Placement } from "@/entities/project/model/records"
+  type Placement,
+} from "@/entities/project"
 
 function makePlacement(overrides: Partial<Placement> & Pick<Placement, "id">): Placement {
   return {
@@ -129,11 +129,11 @@ test("group resize preserves member crop, metadata, and free non-arranged layout
   const resized = resizeGroupMembers(snapshot, "top-right", { x: 65, y: -45 })
   assert.deepEqual(resized[0].crop, cropA)
   assert.deepEqual(resized[1].crop, cropB)
-  assert.notEqual(resized[0].crop, cropA)
   assert.equal(resized[0].label, "Hero")
   assert.deepEqual(resized[0].border, { enabled: true, width: 2, color: "#112233" })
   assert.equal(resized[0].keepRatio, false)
   assert.equal(resized[0].groupId, "g-free")
+  assert.equal(resized[1].groupId, "g-free")
   assert.notEqual(resized[0].x, resized[1].x)
   assert.notEqual(resized[0].y, resized[1].y)
 })

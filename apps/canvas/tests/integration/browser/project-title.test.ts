@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { BlobReader, TextWriter, ZipReader } from "@zip.js/zip.js"
-import type { BrowserContext, Page } from "playwright"
+import type { Page } from "playwright"
 import { test, type OpenContext } from "./context.ts"
 
 const origin = "http://127.0.0.1:5173"

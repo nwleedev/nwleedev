@@ -1,17 +1,20 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
-import type { PlacementGeometry, ProjectDocument, Rect } from "@/entities/project"
+import type { PlacementGeometry, ProjectDocument } from "@/entities/project"
 import {
   createInteractionMachine,
   desktopDragSlop,
+  emptySelection,
+  selectSingle,
   touchDragSlop,
   touchLongPressMs,
+  type Point,
   type PointerInput,
-} from "@/widgets/editor-canvas/model/interaction-machine"
-import type { SceneCommitDiff, ScenePreview } from "@/widgets/editor-canvas/model/scene-snapshot"
-import { emptySelection, selectSingle, type SelectionState } from "@/widgets/editor-canvas/model/selection"
-import type { Point } from "@/widgets/editor-canvas/model/viewport"
+  type SceneCommitDiff,
+  type ScenePreview,
+  type SelectionState,
+} from "@/widgets/editor-canvas"
 
 type ScheduledTimer = {
   id: number
@@ -44,9 +47,6 @@ function createFakeClock() {
         timers.delete(entry.id)
         entry.fn()
       }
-    },
-    pendingCount(): number {
-      return timers.size
     },
   }
 }
@@ -126,13 +126,12 @@ function createHarness(options?: {
   const clock = createFakeClock()
   const document = createTestDocument()
   let selection: SelectionState = options?.initialSelection ?? emptySelection
-  let cropMode = options?.cropMode ?? false
-  let handMode = options?.handMode ?? false
+  const cropMode = options?.cropMode ?? false
+  const handMode = options?.handMode ?? false
   const gesturesEnabled = options?.gesturesEnabled ?? true
 
   let lastPreview: ScenePreview | undefined
   let previewChanges = 0
-  let lastMarquee: Rect | undefined
   let cancelRestoreCount = 0
   const moveCommits: SceneCommitDiff[] = []
   const resizeCommits: SceneCommitDiff[] = []
@@ -151,9 +150,7 @@ function createHarness(options?: {
       selection = next
       selectionChanges.push(next)
     },
-    onMarqueeChange: (rect) => {
-      lastMarquee = rect
-    },
+    onMarqueeChange: () => {},
     onPreviewChange: (preview) => {
       lastPreview = preview
       previewChanges += 1
@@ -184,15 +181,8 @@ function createHarness(options?: {
     clock,
     machine,
     getSelection: () => selection,
-    setCropMode: (next: boolean) => {
-      cropMode = next
-    },
-    setHandMode: (next: boolean) => {
-      handMode = next
-    },
     getLastPreview: () => lastPreview,
     getPreviewChanges: () => previewChanges,
-    getLastMarquee: () => lastMarquee,
     getCancelRestoreCount: () => cancelRestoreCount,
     moveCommits,
     resizeCommits,
@@ -223,14 +213,20 @@ test("pointercancel during moving restores snapshot, clears preview, returns to 
   )
   harness.machine.pointerMove(pointer({ screen: { x: 160, y: 150 } }))
 
-  assert.equal(harness.machine.getState().kind, "moving")
   assert.ok(harness.getLastPreview() !== undefined)
 
   harness.machine.pointerCancel(1)
 
-  assert.equal(harness.machine.getState().kind, "idle")
   assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.getCancelRestoreCount(), 1)
+  assert.equal(harness.moveCommits.length, 0)
+  assert.equal(harness.resizeCommits.length, 0)
+  assert.equal(harness.cropCommits.length, 0)
+
+  harness.machine.pointerMove(pointer({ screen: { x: 200, y: 190 } }))
+  harness.machine.pointerUp(pointer({ screen: { x: 200, y: 190 } }))
+
+  assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.moveCommits.length, 0)
   assert.equal(harness.resizeCommits.length, 0)
   assert.equal(harness.cropCommits.length, 0)
@@ -247,14 +243,20 @@ test("cancelAll during resizing restores snapshot, clears preview, returns to id
   )
   harness.machine.pointerMove(pointer({ screen: { x: 340, y: 220 } }))
 
-  assert.equal(harness.machine.getState().kind, "resizing")
   assert.ok(harness.getLastPreview() !== undefined)
 
   harness.machine.cancelAll()
 
-  assert.equal(harness.machine.getState().kind, "idle")
   assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.getCancelRestoreCount(), 1)
+  assert.equal(harness.moveCommits.length, 0)
+  assert.equal(harness.resizeCommits.length, 0)
+  assert.equal(harness.cropCommits.length, 0)
+
+  harness.machine.pointerMove(pointer({ screen: { x: 380, y: 250 } }))
+  harness.machine.pointerUp(pointer({ screen: { x: 380, y: 250 } }))
+
+  assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.moveCommits.length, 0)
   assert.equal(harness.resizeCommits.length, 0)
   assert.equal(harness.cropCommits.length, 0)
@@ -279,7 +281,6 @@ test("two-finger pinch interrupt during cropping restores snapshot, clears previ
     }),
   )
 
-  assert.equal(harness.machine.getState().kind, "cropping")
   assert.ok(harness.getLastPreview() !== undefined)
 
   harness.machine.pointerDown(
@@ -290,11 +291,22 @@ test("two-finger pinch interrupt during cropping restores snapshot, clears previ
     }),
   )
 
-  assert.equal(harness.machine.getState().kind, "pinching")
   assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.getCancelRestoreCount(), 1)
   assert.equal(harness.moveCommits.length, 0)
   assert.equal(harness.resizeCommits.length, 0)
+  assert.equal(harness.cropCommits.length, 0)
+
+  harness.machine.pointerMove(
+    pointer({
+      pointerId: 2,
+      pointerType: "touch",
+      screen: { x: 60, y: 150 },
+    }),
+  )
+
+  assert.equal(harness.pinches.length, 1)
+  assert.equal(harness.getLastPreview(), undefined)
   assert.equal(harness.cropCommits.length, 0)
 })
 
@@ -309,8 +321,6 @@ test("mobile touch drag past slop before 450ms cancels timer and pans unselected
       hit: { kind: "placement", id: "p1" },
     }),
   )
-  assert.equal(unselectedHarness.clock.pendingCount(), 1)
-
   unselectedHarness.machine.pointerMove(
     pointer({
       pointerId: 1,
@@ -319,13 +329,13 @@ test("mobile touch drag past slop before 450ms cancels timer and pans unselected
     }),
   )
 
-  assert.equal(unselectedHarness.machine.getState().kind, "panning")
-  assert.equal(unselectedHarness.clock.pendingCount(), 0)
   assert.equal(unselectedHarness.pans.length, 1)
+  assert.equal(unselectedHarness.getLastPreview(), undefined)
 
   unselectedHarness.clock.advance(touchLongPressMs)
   assert.equal(unselectedHarness.getSelection().touchMultiSelect, false)
   assert.equal(unselectedHarness.getSelection().ids.size, 0)
+  assert.equal(unselectedHarness.selectionChanges.length, 0)
 
   const selectedHarness = createHarness({ initialSelection: selectSingle("p1") })
 
@@ -337,8 +347,6 @@ test("mobile touch drag past slop before 450ms cancels timer and pans unselected
       hit: { kind: "placement", id: "p1" },
     }),
   )
-  assert.equal(selectedHarness.clock.pendingCount(), 1)
-
   selectedHarness.machine.pointerMove(
     pointer({
       pointerId: 1,
@@ -347,12 +355,12 @@ test("mobile touch drag past slop before 450ms cancels timer and pans unselected
     }),
   )
 
-  assert.equal(selectedHarness.machine.getState().kind, "moving")
-  assert.equal(selectedHarness.clock.pendingCount(), 0)
   assert.ok(selectedHarness.getLastPreview() !== undefined)
+  assert.equal(selectedHarness.pans.length, 0)
 
   selectedHarness.clock.advance(touchLongPressMs)
   assert.equal(selectedHarness.getSelection().touchMultiSelect, false)
+  assert.equal(selectedHarness.selectionChanges.length, 0)
 
   selectedHarness.machine.pointerUp(
     pointer({
@@ -361,7 +369,24 @@ test("mobile touch drag past slop before 450ms cancels timer and pans unselected
       screen: { x: 150 + touchDragSlop + 4, y: 160 },
     }),
   )
-  assert.equal(selectedHarness.machine.getState().kind, "idle")
+  assert.equal(selectedHarness.getLastPreview(), undefined)
+  assert.equal(selectedHarness.moveCommits.length, 1)
+
+  selectedHarness.machine.pointerMove(
+    pointer({
+      pointerId: 1,
+      pointerType: "touch",
+      screen: { x: 220, y: 200 },
+    }),
+  )
+  selectedHarness.machine.pointerUp(
+    pointer({
+      pointerId: 1,
+      pointerType: "touch",
+      screen: { x: 220, y: 200 },
+    }),
+  )
+  assert.equal(selectedHarness.getLastPreview(), undefined)
   assert.equal(selectedHarness.moveCommits.length, 1)
 })
 
@@ -393,9 +418,27 @@ test("mobile 450ms long-press enables touchMultiSelect, selects target, and bloc
     }),
   )
 
-  assert.equal(harness.machine.getState().kind, "idle")
   assert.equal(harness.getSelection().touchMultiSelect, true)
   assert.deepEqual([...harness.getSelection().ids], ["p1"])
+
+  harness.machine.pointerMove(
+    pointer({
+      pointerId: 1,
+      pointerType: "touch",
+      screen: { x: 200, y: 200 },
+    }),
+  )
+  harness.machine.pointerUp(
+    pointer({
+      pointerId: 1,
+      pointerType: "touch",
+      screen: { x: 200, y: 200 },
+    }),
+  )
+
+  assert.equal(harness.selectionChanges.length, 1)
+  assert.equal(harness.getLastPreview(), undefined)
+  assert.equal(harness.moveCommits.length, 0)
 })
 
 test("pinch stays locked until all fingers lift and suppresses residual single-finger pan, move, and selection", () => {
@@ -417,8 +460,6 @@ test("pinch stays locked until all fingers lift and suppresses residual single-f
     }),
   )
 
-  assert.equal(harness.machine.getState().kind, "pinching")
-
   harness.machine.pointerMove(
     pointer({
       pointerId: 2,
@@ -435,7 +476,6 @@ test("pinch stays locked until all fingers lift and suppresses residual single-f
       screen: { x: 300, y: 100 },
     }),
   )
-  assert.equal(harness.machine.getState().kind, "pinching")
 
   harness.machine.pointerMove(
     pointer({
@@ -444,7 +484,6 @@ test("pinch stays locked until all fingers lift and suppresses residual single-f
       screen: { x: 160, y: 140 },
     }),
   )
-  assert.equal(harness.machine.getState().kind, "pinching")
   assert.equal(harness.pans.length, 0)
   assert.equal(harness.pinches.length, 1)
   assert.equal(harness.getPreviewChanges(), 0)
@@ -457,10 +496,26 @@ test("pinch stays locked until all fingers lift and suppresses residual single-f
       screen: { x: 160, y: 140 },
     }),
   )
-  assert.equal(harness.machine.getState().kind, "idle")
   assert.equal(harness.pans.length, 0)
   assert.equal(harness.moveCommits.length, 0)
   assert.equal(harness.selectionChanges.length, 0)
+
+  harness.machine.pointerDown(
+    pointer({
+      pointerId: 3,
+      pointerType: "touch",
+      screen: { x: 150, y: 150 },
+      hit: { kind: "placement", id: "p1" },
+    }),
+  )
+  harness.machine.pointerMove(
+    pointer({
+      pointerId: 3,
+      pointerType: "touch",
+      screen: { x: 150 + touchDragSlop + 5, y: 150 },
+    }),
+  )
+  assert.ok(harness.getLastPreview() !== undefined)
 })
 
 test("lostPointerCapture after normal pointerup is ignored while unexpected lostPointerCapture cancels and restores", () => {
@@ -473,7 +528,7 @@ test("lostPointerCapture after normal pointerup is ignored while unexpected lost
   normalHarness.machine.pointerUp(pointer({ screen: { x: 145, y: 135 } }))
   normalHarness.machine.lostPointerCapture(1)
 
-  assert.equal(normalHarness.machine.getState().kind, "idle")
+  assert.equal(normalHarness.getLastPreview(), undefined)
   assert.equal(normalHarness.getCancelRestoreCount(), 0)
   assert.equal(normalHarness.moveCommits.length, 1)
 
@@ -483,13 +538,18 @@ test("lostPointerCapture after normal pointerup is ignored while unexpected lost
     pointer({ screen: { x: 120, y: 120 }, hit: { kind: "placement", id: "p1" } }),
   )
   interruptedHarness.machine.pointerMove(pointer({ screen: { x: 160, y: 145 } }))
-  assert.equal(interruptedHarness.machine.getState().kind, "moving")
+  assert.ok(interruptedHarness.getLastPreview() !== undefined)
 
   interruptedHarness.machine.lostPointerCapture(1)
 
-  assert.equal(interruptedHarness.machine.getState().kind, "idle")
   assert.equal(interruptedHarness.getLastPreview(), undefined)
   assert.equal(interruptedHarness.getCancelRestoreCount(), 1)
+  assert.equal(interruptedHarness.moveCommits.length, 0)
+
+  interruptedHarness.machine.pointerMove(pointer({ screen: { x: 200, y: 185 } }))
+  interruptedHarness.machine.pointerUp(pointer({ screen: { x: 200, y: 185 } }))
+
+  assert.equal(interruptedHarness.getLastPreview(), undefined)
   assert.equal(interruptedHarness.moveCommits.length, 0)
 })
 
@@ -509,7 +569,8 @@ test("desktop Cmd+Click toggles selection without moving and Cmd+Drag moves the 
       metaKey: true,
     }),
   )
-  assert.equal(clickHarness.machine.getState().kind, "pointing")
+  assert.equal(clickHarness.getLastPreview(), undefined)
+  assert.deepEqual([...clickHarness.getSelection().ids], ["p1"])
 
   clickHarness.machine.pointerUp(
     pointer({
@@ -517,8 +578,23 @@ test("desktop Cmd+Click toggles selection without moving and Cmd+Drag moves the 
       metaKey: true,
     }),
   )
-  assert.equal(clickHarness.machine.getState().kind, "idle")
   assert.deepEqual([...clickHarness.getSelection().ids], ["p1", "p2"])
+  assert.equal(clickHarness.getLastPreview(), undefined)
+  assert.equal(clickHarness.moveCommits.length, 0)
+
+  clickHarness.machine.pointerMove(
+    pointer({
+      screen: { x: 460, y: 150 },
+      metaKey: true,
+    }),
+  )
+  clickHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 460, y: 150 },
+      metaKey: true,
+    }),
+  )
+  assert.equal(clickHarness.getLastPreview(), undefined)
   assert.equal(clickHarness.moveCommits.length, 0)
 
   const dragHarness = createHarness({ initialSelection: selectSingle("p1") })
@@ -537,7 +613,7 @@ test("desktop Cmd+Click toggles selection without moving and Cmd+Drag moves the 
     }),
   )
 
-  assert.equal(dragHarness.machine.getState().kind, "moving")
+  assert.ok(dragHarness.getLastPreview() !== undefined)
   assert.deepEqual([...dragHarness.getSelection().ids], ["p1", "p2"])
 
   dragHarness.machine.pointerUp(
@@ -547,8 +623,23 @@ test("desktop Cmd+Click toggles selection without moving and Cmd+Drag moves the 
     }),
   )
 
-  assert.equal(dragHarness.machine.getState().kind, "idle")
+  assert.equal(dragHarness.getLastPreview(), undefined)
   assert.equal(dragHarness.moveCommits.length, 1)
   const movedIds = dragHarness.moveCommits[0].placementUpdates.map((entry) => entry.id).sort()
   assert.deepEqual(movedIds, ["p1", "p2"])
+
+  dragHarness.machine.pointerMove(
+    pointer({
+      screen: { x: 500, y: 180 },
+      metaKey: true,
+    }),
+  )
+  dragHarness.machine.pointerUp(
+    pointer({
+      screen: { x: 500, y: 180 },
+      metaKey: true,
+    }),
+  )
+  assert.equal(dragHarness.getLastPreview(), undefined)
+  assert.equal(dragHarness.moveCommits.length, 1)
 })

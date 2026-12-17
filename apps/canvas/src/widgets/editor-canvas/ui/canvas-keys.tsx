@@ -4,6 +4,9 @@ import {
   cropCorner,
   cropEdge,
   cropSourceAtFrame,
+  edgePoint,
+  resizeImageCorner,
+  resizeImageEdge,
   type ChangedSize,
   type MemoSide,
   type PlacementGeometry,
@@ -11,7 +14,6 @@ import {
   type ProjectDocument,
 } from "@/entities/project"
 
-import { edgePoint, resizeImageCorner, resizeImageEdge } from "../model/resize-edge"
 import {
   resolvePrimarySelection,
   resolveSelectionTarget,

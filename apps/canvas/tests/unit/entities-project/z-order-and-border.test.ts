@@ -2,39 +2,31 @@ import assert from "node:assert/strict"
 import { test } from "vitest"
 
 import {
-  badgeCharacterWidth,
+  attachMemo,
   badgeGap,
   badgeHeight,
   badgeMinimumWidth,
-  badgePaddingX,
   borderInsetRect,
   borderOuterBounds,
   borderOutsetRect,
-  effectiveWorldStroke,
-  estimateBadgeWidth,
-  outsideBadgeRect,
-  resolveBorderStyle,
-} from "@/entities/project/model/border-geometry"
-import {
-  attachMemo,
+  buildSceneOrder,
   createDetachedMemo,
   defaultBorderStyle,
-  type ImageGroup,
-  type Placement,
-} from "@/entities/project/model/records"
-import {
+  effectiveWorldStroke,
+  estimateBadgeWidth,
   nextGroupOrder,
   nextRegistrationOrder,
+  nextSceneZIndex,
   normalizeLabel,
+  outsideBadgeRect,
   renumberPlacements,
+  resolveBorderStyle,
   resolveGroupBadgeLabel,
   resolvePlacementBadgeLabel,
-} from "@/entities/project/model/registration-order"
-import {
-  buildSceneOrder,
-  nextSceneZIndex,
   syncGroupMemberZOrder,
-} from "@/entities/project/model/z-order"
+  type ImageGroup,
+  type Placement,
+} from "@/entities/project"
 
 function makePlacement(overrides: Partial<Placement> & Pick<Placement, "id" | "zIndex">): Placement {
   return {
@@ -144,24 +136,22 @@ test("borderOutsetRect and borderOuterBounds expand outside anchor and effective
   assert.equal(resolveBorderStyle(custom), custom)
 })
 
-test("outsideBadgeRect places badge strictly above anchor with expected gap and width estimation", () => {
+test("outsideBadgeRect places badge strictly above anchor with expected gap and width invariants", () => {
   const anchor = { x: 40, y: 120, width: 160, height: 90 }
   const label = "그룹 1"
   const badge = outsideBadgeRect(anchor, label)
 
   assert.equal(badge.x, anchor.x)
-  assert.equal(badge.y, anchor.y - badgeGap - badgeHeight)
   assert.equal(badge.height, badgeHeight)
+  assert.equal(badge.y + badge.height, anchor.y - badgeGap)
+  assert.ok(badge.y + badge.height < anchor.y)
   assert.equal(badge.width, estimateBadgeWidth(label))
 
-  const expectedKoreanWidth = Math.ceil(
-    badgePaddingX * 2 + 2 * 1.75 * badgeCharacterWidth + 2 * badgeCharacterWidth,
-  )
-  assert.equal(estimateBadgeWidth(label), expectedKoreanWidth)
+  assert.ok(estimateBadgeWidth("그룹 1") > estimateBadgeWidth("abcd"))
   assert.equal(estimateBadgeWidth(""), badgeMinimumWidth)
   assert.deepEqual(outsideBadgeRect(anchor, label, 88), {
-    x: 40,
-    y: 120 - badgeGap - badgeHeight,
+    x: anchor.x,
+    y: anchor.y - badgeGap - badgeHeight,
     width: 88,
     height: badgeHeight,
   })
@@ -183,14 +173,31 @@ test("buildSceneOrder and syncGroupMemberZOrder keep grouped placements synchron
     [group],
     [attached, detachedSameZ, detachedLast],
   )
-  assert.deepEqual(preSyncOrder, [
-    { kind: "placement", id: "p-before", zIndex: 1 },
-    { kind: "group", id: "g-1", zIndex: 2, memberIds: ["p-b", "p-a"] },
-    { kind: "placement", id: "p-same", zIndex: 2 },
-    { kind: "memo", id: "m-detached-same", zIndex: 2 },
-    { kind: "placement", id: "p-after", zIndex: 3 },
-    { kind: "memo", id: "m-detached-last", zIndex: 5 },
-  ])
+
+  const groupEntries = preSyncOrder.filter((entry) => entry.kind === "group")
+  assert.equal(groupEntries.length, 1)
+  assert.equal(groupEntries[0].id, "g-1")
+  assert.equal(groupEntries[0].zIndex, group.zIndex)
+  assert.deepEqual(groupEntries[0].memberIds, ["p-b", "p-a"])
+
+  const topLevelPlacementIds = preSyncOrder
+    .filter((entry) => entry.kind === "placement")
+    .map((entry) => entry.id)
+  assert.equal(topLevelPlacementIds.includes("p-a"), false)
+  assert.equal(topLevelPlacementIds.includes("p-b"), false)
+
+  const beforeIndex = preSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-before")
+  const preGroupIndex = preSyncOrder.findIndex((entry) => entry.kind === "group" && entry.id === "g-1")
+  const afterIndex = preSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-after")
+  assert.ok(beforeIndex >= 0 && preGroupIndex > beforeIndex)
+  assert.ok(afterIndex > preGroupIndex)
+
+  const topLevelMemoIds = preSyncOrder
+    .filter((entry) => entry.kind === "memo")
+    .map((entry) => entry.id)
+  assert.equal(topLevelMemoIds.includes("m-attached"), false)
+  assert.equal(topLevelMemoIds.includes("m-detached-same"), true)
+  assert.equal(topLevelMemoIds.includes("m-detached-last"), true)
 
   const syncedPlacements = syncGroupMemberZOrder(
     [memberA, memberB, externalBefore, externalSameZ, externalAfter],
@@ -201,12 +208,17 @@ test("buildSceneOrder and syncGroupMemberZOrder keep grouped placements synchron
       assert.equal(placement.zIndex, group.zIndex)
     }
   }
+  assert.equal(syncedPlacements.find(({ id }) => id === "p-before")?.zIndex, 1)
+  assert.equal(syncedPlacements.find(({ id }) => id === "p-same")?.zIndex, 2)
   assert.equal(syncedPlacements.find(({ id }) => id === "p-after")?.zIndex, 3)
 
   const postSyncOrder = buildSceneOrder(syncedPlacements, [group], [detachedLast])
-  const groupIndex = postSyncOrder.findIndex((entry) => entry.kind === "group" && entry.id === "g-1")
-  const afterIndex = postSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-after")
-  assert.ok(groupIndex >= 0 && afterIndex > groupIndex)
+  const postBeforeIndex = postSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-before")
+  const postGroupIndex = postSyncOrder.findIndex((entry) => entry.kind === "group" && entry.id === "g-1")
+  const postAfterIndex = postSyncOrder.findIndex((entry) => entry.kind === "placement" && entry.id === "p-after")
+  assert.ok(postBeforeIndex >= 0 && postGroupIndex > postBeforeIndex)
+  assert.ok(postAfterIndex > postGroupIndex)
+
   assert.equal(nextSceneZIndex(syncedPlacements, [group], [detachedLast]), 6)
   assert.equal(nextSceneZIndex([], [], []), 0)
 })

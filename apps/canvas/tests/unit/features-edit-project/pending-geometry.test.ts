@@ -5,7 +5,7 @@ import {
   queueGeometry,
   settleGeometry,
   visibleGeometry,
-} from "@/features/edit-project/model/pending-geometry"
+} from "@/features/edit-project"
 
 test("an earlier save finishing leaves the latest drag position visible", () => {
   const firstDrag = Symbol()

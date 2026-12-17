@@ -1,4 +1,5 @@
-import type { ChangedSize, MemoSide, Rect } from "@/entities/project"
+import type { ChangedSize, Rect } from "./geometry"
+import type { MemoSide } from "./records"
 
 const minimumSize = 1
 

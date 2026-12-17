@@ -12,12 +12,16 @@ import {
   type Memo,
   type Placement,
   type ProjectDocument,
-} from "@/entities/project/index"
-import { exportGroups, exportImages, requestBounds } from "@/features/export-image/model/request"
-import { thumbnailRequest } from "@/features/export-image/model/thumbnail-request"
-import { buildManifest, format, version } from "@/features/project-archive/model/manifest"
-import { parseManifest, UnsupportedArchiveVersion } from "@/features/project-archive/model/parse-manifest"
-import { restoreDocument } from "@/features/project-archive/model/restore-document"
+} from "@/entities/project"
+import { exportGroups, exportImages, requestBounds, thumbnailRequest } from "@/features/export-image"
+import {
+  buildManifest,
+  format,
+  parseManifest,
+  restoreDocument,
+  UnsupportedArchiveVersion,
+  version,
+} from "@/features/project-archive"
 
 const originalA = new Uint8Array([1, 2, 3])
 const originalB = new Uint8Array([4, 5, 6])

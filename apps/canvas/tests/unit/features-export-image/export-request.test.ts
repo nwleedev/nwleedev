@@ -10,16 +10,16 @@ import {
   type ImageGroup,
   type Placement,
   type ProjectDocument,
-} from "@/entities/project/index"
-import { exportRequestFormat } from "@/features/export-image/model/export-quality"
+} from "@/entities/project"
 import {
   exportGroups,
   exportImages,
+  exportRequestFormat,
   exportStandaloneMemos,
   requestBounds,
-} from "@/features/export-image/model/request"
-import { thumbnailRequest } from "@/features/export-image/model/thumbnail-request"
-import { exportBounds } from "@/shared/export/index"
+  thumbnailRequest,
+} from "@/features/export-image"
+import { exportBounds } from "@/shared/export"
 
 const project = { id: "project", title: "합성 내보내기", updatedAt: 0, revision: 1 }
 const asset = {

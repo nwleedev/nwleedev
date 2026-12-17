@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
-import { resizePanelWidth } from "@/features/export-image/model/panel-width"
+import { resizePanelWidth } from "@/features/export-image"
 
 test("왼쪽으로 끌면 패널이 넓어지고 오른쪽으로 끌면 좁아진다", () => {
   assert.equal(resizePanelWidth(400, -80, 320, 700), 480)

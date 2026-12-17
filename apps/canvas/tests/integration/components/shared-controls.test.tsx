@@ -4,11 +4,14 @@ import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 
 import "@/shared/styles/index.css"
-import { Checkbox } from "@/shared/ui/checkbox"
-import { ColorPicker } from "@/shared/ui/color-picker"
-import { OverlayScrollArea } from "@/shared/ui/overlay-scroll-area"
-import { Popover } from "@/shared/ui/popover"
-import { ToggleButtonGroup, ToggleButtonItem } from "@/shared/ui/toggle-button-group"
+import {
+  Checkbox,
+  ColorPicker,
+  OverlayScrollArea,
+  Popover,
+  ToggleButtonGroup,
+  ToggleButtonItem,
+} from "@/shared/ui"
 
 function CheckboxHarness({ onChange }: { onChange: (selected: boolean) => void }) {
   const [selected, setSelected] = useState(false)

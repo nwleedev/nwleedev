@@ -6,8 +6,10 @@ import {
   instantiateClipboardPaste,
   pasteCascadeScreenStep,
   rectsIntersect,
-} from "@/entities/project/model/clipboard"
-import type { ImageGroup, Memo, Placement } from "@/entities/project/model/records"
+  type ImageGroup,
+  type Memo,
+  type Placement,
+} from "@/entities/project"
 
 function makePlacement(overrides: Partial<Placement> & Pick<Placement, "id">): Placement {
   return {

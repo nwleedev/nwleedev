@@ -2,6 +2,8 @@ import {
   cropCorner,
   cropEdge,
   cropSourceAtFrame,
+  resizeImageCorner,
+  resizeImageEdge,
   resizeMemo,
   type GroupResizeHandle,
   type PlacementGeometry,
@@ -16,7 +18,6 @@ import {
   type HitHandleKind,
   type HitTarget,
 } from "./hit-test"
-import { resizeImageCorner, resizeImageEdge } from "./resize-edge"
 import {
   buildCommitDiff,
   captureSceneSnapshot,

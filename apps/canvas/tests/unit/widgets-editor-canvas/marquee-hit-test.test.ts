@@ -12,7 +12,7 @@ import {
   hitTestMarquee,
   mergeMarqueeSelection,
   normalizeMarqueeRect,
-} from "@/widgets/editor-canvas/model/hit-test"
+} from "@/widgets/editor-canvas"
 
 function createDocument(overrides: {
   placements?: Placement[]

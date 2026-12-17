@@ -1,11 +1,21 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
-import { outsideBadgeRect } from "@/entities/project/model/border-geometry"
-import { applyPlacementGeometry, attachedMemoRect, resizeMemo, resizePlacementAtWidth, resizePlacementDimension } from "@/entities/project/model/geometry"
-import { arrangeGroup, groupContentBounds, groupLayoutGap } from "@/entities/project/model/group-layout"
-import { resolvePlacementBadgeLabel } from "@/entities/project/model/registration-order"
-import { memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "@/widgets/editor-canvas/model/resize-edge"
+import {
+  applyPlacementGeometry,
+  arrangeGroup,
+  attachedMemoRect,
+  groupContentBounds,
+  groupLayoutGap,
+  memoSizeAtEdge,
+  outsideBadgeRect,
+  resizeImageCorner,
+  resizeImageEdge,
+  resizeMemo,
+  resizePlacementAtWidth,
+  resizePlacementDimension,
+  resolvePlacementBadgeLabel,
+} from "@/entities/project"
 
 test("placement width can exceed the original and keeps the current ratio when locked", () => {
   const stretched = { width: 160, height: 90 }

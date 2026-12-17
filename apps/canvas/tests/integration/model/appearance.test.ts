@@ -9,11 +9,9 @@ import {
   type BorderStyle,
   type ImageGroup,
   type ProjectDocument,
-} from "@/entities/project/index"
-import { exportGroups, exportImages, exportStandaloneMemos } from "@/features/export-image/model/request"
-import { buildManifest, format, version } from "@/features/project-archive/model/manifest"
-import { parseManifest } from "@/features/project-archive/model/parse-manifest"
-import { restoreDocument } from "@/features/project-archive/model/restore-document"
+} from "@/entities/project"
+import { exportGroups, exportImages, exportStandaloneMemos } from "@/features/export-image"
+import { buildManifest, format, parseManifest, restoreDocument, version } from "@/features/project-archive"
 
 const project = { id: "project", title: "참고 이미지", revision: 1, updatedAt: 0 }
 const original = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })

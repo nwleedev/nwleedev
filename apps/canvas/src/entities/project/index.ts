@@ -11,6 +11,7 @@ export {
 export type {
   ChangedSize, PlacementDimensionChange, PlacementGeometry, PlacementResizeMode, Rect, Size, StoredPlacementGeometry,
 } from "./model/geometry"
+export { edgePoint, memoSizeAtEdge, resizeImageCorner, resizeImageEdge } from "./model/resize-edge"
 export {
   badgeCharacterWidth, badgeGap, badgeHeight, badgeMinimumWidth, badgePaddingX, borderInsetRect,
   borderOuterBounds, borderOutsetRect, effectiveWorldStroke, estimateBadgeWidth, outsideBadgeRect, resolveBorderStyle,

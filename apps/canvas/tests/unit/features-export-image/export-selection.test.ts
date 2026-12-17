@@ -1,11 +1,20 @@
 import assert from "node:assert/strict"
 import { test } from "vitest"
 
-import { createDetachedMemo, createMemoText, type ImageGroup, type ProjectDocument } from "@/entities/project/index"
-import { resizeSelection, selectionInBounds } from "@/features/export-image/model/resize-selection"
-import { exportBounds, fitsOutput } from "@/shared/export/index"
-
-import { exportContentKey, selectionForContent, updateExportSelection } from "@/features/export-image/model/export-selection-state"
+import {
+  createDetachedMemo,
+  createMemoText,
+  type ImageGroup,
+  type ProjectDocument,
+} from "@/entities/project"
+import {
+  exportContentKey,
+  resizeSelection,
+  selectionForContent,
+  selectionInBounds,
+  updateExportSelection,
+} from "@/features/export-image"
+import { exportBounds, fitsOutput } from "@/shared/export"
 
 test("the initial export includes 32 pixels around the content", () => {
   const source = exportBounds([{ x: 40, y: 60, width: 200, height: 100 }], 32)

@@ -14,8 +14,8 @@ import {
   type Memo,
   type Placement,
   type ProjectDocument,
-} from "@/entities/project/index"
-import { uploadImages } from "@/features/edit-project/model/upload-images"
+} from "@/entities/project"
+import { uploadImages } from "@/features/edit-project"
 
 const projectId = "project-upload"
 

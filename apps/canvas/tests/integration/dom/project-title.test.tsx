@@ -1,12 +1,9 @@
 import { useState } from "react"
-import { cleanup, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { ProjectTitle } from "@/features/edit-project"
-import { SaveProjectTitleContext } from "@/features/edit-project/composition"
-
-afterEach(cleanup)
+import { ProjectTitle, ProjectTitleProvider } from "@/features/edit-project"
 
 test("공백 제목은 제출할 수 없고 저장에 실패한 초안은 그대로 다시 저장할 수 있다", async () => {
   const originalTitle = "여행 사진"
@@ -23,10 +20,10 @@ test("공백 제목은 제출할 수 없고 저장에 실패한 초안은 그대
     }
 
     return (
-      <SaveProjectTitleContext value={save}>
+      <ProjectTitleProvider save={save}>
         <ProjectTitle title={title} noticeHost={noticeHost} />
         <div ref={setNoticeHost} />
-      </SaveProjectTitleContext>
+      </ProjectTitleProvider>
     )
   }
 

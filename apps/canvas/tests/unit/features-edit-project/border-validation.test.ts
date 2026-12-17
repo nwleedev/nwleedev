@@ -4,7 +4,7 @@ import {
   clampBorderWidth,
   normalizeBadgeLabelDraft,
   validateBorderWidthInput,
-} from "@/features/edit-project/model/border-validation"
+} from "@/features/edit-project"
 
 describe("validateBorderWidthInput", () => {
   it("accepts integer widths within 1 to 10", () => {

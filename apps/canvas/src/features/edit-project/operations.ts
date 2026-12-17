@@ -7,7 +7,7 @@ import type {
 import type { uploadImages } from "./model/upload-images"
 
 export type SaveMemo = (update: MemoUpdate) => Promise<void>
-type SaveProjectTitle = (title: string) => Promise<void>
+export type SaveProjectTitle = (title: string) => Promise<void>
 
 export type PasteEntries = {
   placements: readonly Placement[]

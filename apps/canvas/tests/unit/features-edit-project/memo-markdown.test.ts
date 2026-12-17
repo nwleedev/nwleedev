@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { tokenizeMarkdown, type MarkdownLine } from "@/features/edit-project/model/memo-markdown"
+import { tokenizeMarkdown, type MarkdownLine } from "@/features/edit-project"
 
 function reconstruct(lines: readonly MarkdownLine[]): string {
   return lines.map((line) => line.tokens.map((token) => token.text).join("")).join("\n")
