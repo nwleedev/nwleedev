@@ -8,7 +8,7 @@
 
 `apps/canvas`의 테스트 실행 구조를 단일 러너 및 단일 책임 엔드포인트로 재구성하고, FSD 공개 진입점(`index.ts`) 기반 배치와 197개 시나리오 중심의 TDD 검증 체계로 전환한다. 기준 요구사항은 [테스트 코드](requirements.md#테스트-코드), [테스트 환경](requirements.md#테스트-환경)과 [구현 전 정적 검사](requirements.md#구현-전-정적-검사)다.
 
-**진행 상태.** 절차 1~2 완료(`canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:build`, `test:unit`/`test:model`/`test:dom`/`test:components` 통과, `tests/` FSD `index.ts` 우회 0건). 절차 3(Playwright Custom Fixture, App Harness와 공용 테스트 헬퍼 통합)을 진행한다.
+**진행 상태.** 절차 1~3 완료(`tests/support/playwright/` 7개 공용 헬퍼 모듈 구축, `canvas:lint` 경고 0건, `canvas:typecheck` 통과). 절차 4(브라우저 통합과 E2E 테스트의 구현 내부 의존 제거와 App Harness 전환)를 진행한다.
 
 ### 확정된 설계 결정
 
