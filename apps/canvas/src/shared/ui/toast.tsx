@@ -5,6 +5,9 @@ import {
   type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject,
 } from "react"
 
+import { observeSize } from "@/shared/observe"
+
+import { observeElementBounds } from "../input/track-bounds"
 import "./toast.css"
 
 export type ToastKind = "info" | "success" | "warning" | "error"
@@ -74,24 +77,6 @@ const toastIcons: Record<ToastKind, LucideIcon> = {
 }
 
 const ToastContext = createContext<ToastCommand | null>(null)
-
-function observeToastAnchor(anchor: HTMLElement, listener: () => void) {
-  const observer = new ResizeObserver(listener)
-  observer.observe(anchor)
-  if (anchor.parentElement) observer.observe(anchor.parentElement)
-  window.addEventListener("resize", listener)
-  window.visualViewport?.addEventListener("resize", listener)
-  window.visualViewport?.addEventListener("scroll", listener)
-
-  return {
-    unsubscribe() {
-      observer.disconnect()
-      window.removeEventListener("resize", listener)
-      window.visualViewport?.removeEventListener("resize", listener)
-      window.visualViewport?.removeEventListener("scroll", listener)
-    },
-  }
-}
 
 function getToastTransitionDuration() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : toastFadeDuration
@@ -178,18 +163,22 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
     if (!currentViewport || !currentAnchor) return
     const container: HTMLDivElement = currentViewport
     const anchorElement: HTMLElement = currentAnchor
+    let latestBounds: DOMRect | undefined
 
-    function updatePosition() {
-      const bounds = anchorElement.getBoundingClientRect()
+    function applyPosition(bounds: DOMRect) {
+      latestBounds = bounds
       container.style.setProperty("--shared-toast-anchor-bottom", `${bounds.bottom}px`)
       container.style.setProperty("--shared-toast-end", `${container.clientWidth - bounds.right}px`)
     }
 
-    updatePosition()
-    const observation = observeToastAnchor(anchorElement, updatePosition)
+    const boundsObservation = observeElementBounds(anchorElement, applyPosition)
+    const containerObservation = observeSize(container, () => {
+      if (latestBounds) applyPosition(latestBounds)
+    })
 
     return () => {
-      observation.unsubscribe()
+      boundsObservation.unsubscribe()
+      containerObservation.unsubscribe()
       container.style.removeProperty("--shared-toast-anchor-bottom")
       container.style.removeProperty("--shared-toast-end")
     }
@@ -250,14 +239,29 @@ function ToastViewport({ store, anchor, mobile, overlayOpen, placement }: ToastV
 
 function ToastCard({ notification, anchor, mobile, placement, closing, onClose }: ToastCardProps) {
   const card = useRef<HTMLDivElement>(null)
+  const cardSize = useRef<{ width: number; height: number } | null>(null)
   const drag = useRef<ToastDrag | null>(null)
   const pendingDistance = useRef<number | null>(null)
   const animationFrame = useRef<number | null>(null)
   const blockedControls = useRef<HTMLElement | null>(null)
 
-  useLayoutEffect(() => () => {
-    if (animationFrame.current !== null) window.cancelAnimationFrame(animationFrame.current)
-    if (blockedControls.current) blockedControls.current.inert = false
+  useLayoutEffect(() => {
+    const element = card.current
+    const subscription = element
+      ? observeSize(element, (entry) => {
+          const borderBox = entry.borderBoxSize?.[0]
+          cardSize.current = borderBox
+            ? { width: borderBox.inlineSize, height: borderBox.blockSize }
+            : { width: entry.contentRect.width, height: entry.contentRect.height }
+        }, "border-box")
+      : null
+
+    return () => {
+      subscription?.unsubscribe()
+      cardSize.current = null
+      if (animationFrame.current !== null) window.cancelAnimationFrame(animationFrame.current)
+      if (blockedControls.current) blockedControls.current.inert = false
+    }
   }, [])
 
   function updateControlInteraction(distance: number) {
@@ -340,12 +344,13 @@ function ToastCard({ notification, anchor, mobile, placement, closing, onClose }
   function beginPointer(event: ReactPointerEvent<HTMLDivElement>) {
     if (placement !== "canvas" || closing || !event.isPrimary || event.button !== 0) return
     if (event.target instanceof Element && event.target.closest("button")) return
-    const bounds = event.currentTarget.getBoundingClientRect()
+    const width = cardSize.current?.width ?? event.currentTarget.offsetWidth
+    const height = cardSize.current?.height ?? event.currentTarget.offsetHeight
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      size: mobile ? bounds.height : bounds.width,
+      size: mobile ? height : width,
       distance: 0,
       accepted: null,
       axis: mobile ? "y" : "x",

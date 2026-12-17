@@ -5,6 +5,7 @@ import { Group, Layer, Stage } from "react-konva"
 
 import { attachedMemoRect, memoTextRect, readMemoBodies, type Asset, type Memo, type PlacementResizeMode, type ProjectDocument, type Size } from "@/entities/project"
 import { GeometryRevision, MemoField, useMemoUpdates } from "@/features/edit-project"
+import { trackBounds } from "@/shared/input"
 import { observeSize } from "@/shared/observe"
 
 import type { Selection } from "../model/selection"
@@ -20,6 +21,7 @@ import { HandleScale } from "./resize-handle"
 
 type CanvasSurface = { size: Size; paint: CanvasPaint }
 type MemoEditing = { id: string; viewport: ReturnType<typeof readMemoViewport> }
+type BoundsTracker = ReturnType<typeof trackBounds>
 
 type CanvasStageProps = {
   document: ProjectDocument
@@ -120,6 +122,10 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
   const cropping = resizeMode === "crop"
   const container = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
+  const containerBounds = useRef<BoundsTracker>(null)
+  const topOverlayBounds = useRef<BoundsTracker>(null)
+  const inspectorBounds = useRef<BoundsTracker>(null)
+  const dockBounds = useRef<BoundsTracker>(null)
   const [memoEditing, setMemoEditing] = useState<MemoEditing>()
   const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
@@ -148,11 +154,12 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
   const { fit } = viewport
   const fitVisibleCanvas = useCallback(() => {
     fit(() => {
-      if (!container.current || !topOverlay.current) return undefined
-      const canvas = container.current.getBoundingClientRect()
+      const canvas = containerBounds.current?.read()
+      const overlay = topOverlayBounds.current?.read()
+      if (!canvas || !overlay) return undefined
       let left = canvas.left
       let right = canvas.right
-      let top = Math.max(canvas.top, topOverlay.current.getBoundingClientRect().bottom)
+      let top = Math.max(canvas.top, overlay.bottom)
       let bottom = canvas.bottom
       const visible = window.visualViewport
       if (visible && visible.scale > 1) {
@@ -162,16 +169,34 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
         bottom = Math.min(bottom, visible.offsetTop + visible.height)
       }
       const inspector = inspectorPanel.current
-      const panel = inspector?.dataset.open === "true" ? inspector.getBoundingClientRect() : undefined
-      const dockBounds = mobile && panel ? undefined : dock.current?.getBoundingClientRect()
-      if (dockBounds?.height && dockBounds.bottom > top) bottom = Math.min(bottom, dockBounds.top)
+      const panel = inspector?.dataset.open === "true" ? inspectorBounds.current?.read() : undefined
+      const dockRect = mobile && panel ? undefined : dockBounds.current?.read()
+      if (dockRect?.height && dockRect.bottom > top) bottom = Math.min(bottom, dockRect.top)
       if (right <= left || bottom <= top) return undefined
       return {
         area: { x: left - canvas.left, y: top - canvas.top, width: right - left, height: bottom - top },
         panel: panel && { x: panel.left - canvas.left, y: panel.top - canvas.top, width: panel.width, height: panel.height },
       }
     })
-  }, [fit, topOverlay, inspectorPanel, mobile, dock])
+  }, [fit, inspectorPanel, mobile])
+
+  useEffect(() => {
+    const trackers: [RefObject<BoundsTracker | null>, HTMLElement | null][] = [
+      [containerBounds, container.current],
+      [topOverlayBounds, topOverlay.current],
+      [inspectorBounds, inspectorPanel.current],
+      [dockBounds, dock.current],
+    ]
+    for (const [ref, element] of trackers) {
+      ref.current = element ? trackBounds(element) : null
+    }
+    return () => {
+      for (const [ref] of trackers) {
+        ref.current?.unsubscribe()
+        ref.current = null
+      }
+    }
+  }, [topOverlay, inspectorPanel, dock])
 
   useEffect(() => {
     const canvas = container.current
@@ -238,7 +263,7 @@ export function CanvasStage({ document, canvasArea, mobile, exportOpen, viewport
             if (event.code === "Space") viewport.setSpace(false)
           }}
         >
-          <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height} onWheel={({ evt }) => viewport.wheel(evt)}>
+          <Stage ref={viewport.stage} width={surface.size.width} height={surface.size.height}>
             <CanvasLayers view={view} selected={selected} singleLayer={cropping}
               placements={document.placements} assets={assets}>
                 <HandleScale scale={view.scale}>

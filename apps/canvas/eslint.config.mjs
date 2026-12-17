@@ -6,9 +6,26 @@ import hooks from "eslint-plugin-react-hooks"
 import tseslint from "typescript-eslint"
 
 const sourceFiles = ["src/**/*.{ts,tsx}"]
+const wheelZoomFiles = ["src/shared/input/wheel-zoom.ts"]
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"]
 const publicEntry = "index.{ts,tsx}"
 const tsconfig = fileURLToPath(new URL("./tsconfig.json", import.meta.url))
+
+const restrictedDomSyntax = [
+  {
+    selector: "CallExpression[callee.property.name='stopPropagation'], OptionalCallExpression[callee.property.name='stopPropagation']",
+    message: "Do not call stopPropagation(); distinguish elements via event.target.",
+  },
+  {
+    selector: "MemberExpression[property.name='getBoundingClientRect']",
+    message: "Do not call getBoundingClientRect(); use ResizeObserver or IntersectionObserver.",
+  },
+]
+
+const restrictedPreventDefaultSyntax = {
+  selector: "CallExpression[callee.property.name='preventDefault'], OptionalCallExpression[callee.property.name='preventDefault']",
+  message: "Do not call preventDefault() outside src/shared/input/wheel-zoom.ts.",
+}
 
 const elements = layers.map((type) => ({
   type,
@@ -66,6 +83,13 @@ export default defineConfig([
       "boundaries/no-ignored-dependencies": "error",
       "import/no-cycle": ["error", { ignoreExternal: true }],
       "import/no-self-import": "error",
+      "no-restricted-syntax": ["error", ...restrictedDomSyntax, restrictedPreventDefaultSyntax],
+    },
+  },
+  {
+    files: wheelZoomFiles,
+    rules: {
+      "no-restricted-syntax": ["error", ...restrictedDomSyntax],
     },
   },
   {

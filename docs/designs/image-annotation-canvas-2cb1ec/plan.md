@@ -8,7 +8,7 @@
 
 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
 
-**진행 상태.** 설계 결정과 기술 조사를 완료했으며 구현 착수 대기 상태다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+**진행 상태.** 절차 1을 완료하고 절차 2에 착수한다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
 
 ### 공통 통합 설계 패턴
 
@@ -31,6 +31,8 @@
 - **`pages`와 `app`.** `pages`는 라우트 레이아웃과 위젯 조립만 유지하고, `app/composition`은 IndexedDB v5 스토리지, ZIP v3 워커와 내보내기 워커 구현을 연결한다.
 
 ### 1. 정적 검사 정비와 Reflow 및 브라우저 줌 입력 통합
+
+**완료 및 검증 결과.** `apps/canvas/src/shared/input/wheel-zoom.ts`로 `Ctrl+Wheel`과 Safari `gesturestart`/`gesturechange` 브라우저 확대 방지를 통합하고 `apps/canvas/eslint.config.mjs`에 `no-restricted-syntax` 전역 차단과 단일 파일 스코프 예외를 적용했다. 6개 파일의 `getBoundingClientRect`를 Observer 기반 측정으로 교체했다. `eslint --max-warnings 0`, `typecheck`, Vitest `unit`/`model`/`dom` 78건과 Playwright 브라우저 통합 검증(`toast`, `mobile-export`, `export`, `inspector`) 87건이 모두 통과했다. 소스 코드 내 `eslint-disable` 주석, `stopPropagation`과 `getBoundingClientRect`는 0건이다.
 
 **선행 조건.** 없음. 모든 후속 구현 절차 전에 먼저 완료해 금지 API 유입을 정적 단계에서 차단한다.
 

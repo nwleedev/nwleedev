@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
-import { listenForPinch, observeKeyboardFocusBounds, trackBounds, wheelUnitInPixels } from "@/shared/input"
+import {
+  listenForBrowserZoomWheel, listenForPinch, observeKeyboardFocusBounds, trackBounds, wheelUnitInPixels,
+} from "@/shared/input"
 
 import { defaultPreviewZoom } from "../model/export-selection-state"
 import { anchoredOffset, center, clampPreviewZoom, relativeToCenter, wheelZoomFactor, type Point } from "../model/preview-view"
@@ -68,20 +70,19 @@ export function useRangePreview({ viewport, contentKey, enabled }: RangePreviewO
       const { deltaMode, deltaY } = event
       if (deltaY === 0) return
       const browserZoom = event.ctrlKey || event.metaKey
-      if (browserZoom && event.cancelable) event.preventDefault()
       if (isAdjustingSelection() || (browserZoom && pinch.active)) return
       const unit = wheelUnitInPixels(deltaMode, () => element.clientHeight)
       zoomBy(wheelZoomFactor(deltaY * unit), pointFromCenter(event, bounds.read))
     }
+    const wheelZoom = listenForBrowserZoomWheel(element, wheel)
     const keyboardFocus = observeKeyboardFocusBounds(element, selectionControl, (area, control) => {
       if (isAdjustingSelection()) return
       const x = revealShift(control.left, control.right, area.left + focusClearance, area.right - focusClearance)
       const y = revealShift(control.top, control.bottom, area.top + focusClearance, area.bottom - focusClearance)
       if (x || y) setView((previous) => translateView(previous, x, y))
     })
-    element.addEventListener("wheel", wheel, { passive: false })
     return () => {
-      element.removeEventListener("wheel", wheel)
+      wheelZoom.unsubscribe()
       keyboardFocus.unsubscribe()
       bounds.unsubscribe()
       pinch.unsubscribe()

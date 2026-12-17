@@ -2,7 +2,7 @@ import type { Selection } from "./selection"
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type Konva from "konva"
 import type { Rect } from "@/entities/project"
-import { listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
+import { listenForBrowserZoomWheel, listenForPinch, trackBounds, wheelUnitInPixels } from "@/shared/input"
 
 import { sceneBounds } from "./scene-layers"
 import { classifyPointerStart, fitViewport, initialViewport, shouldCancelGesture, zoomTo, type Point, type Viewport } from "./viewport"
@@ -57,11 +57,22 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   const [hand, setHand] = useState(false)
   const dragCancelled = useCallback(() => cancelled.current, [])
   const readViewportGesturesEnabled = useEffectEvent(() => viewportGesturesEnabled)
-  const stopTrackingPointer = useCallback(() => {
-    const tracking = pointerBounds.current
-    pointerBounds.current = null
-    tracking?.unsubscribe()
-  }, [])
+
+  const onWheelEvent = useEffectEvent((event: WheelEvent) => {
+    if (!viewportGesturesEnabled) return
+    const browserZoom = event.ctrlKey || event.metaKey
+    if (browserZoom && pinch.current?.active) return
+    const { deltaMode } = event
+    const unit = wheelUnitInPixels(deltaMode, () => stage.current?.height() ?? 1)
+    if (!isWheelZoom(event, deltaMode)) {
+      setView((current) => ({ ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit }))
+      return
+    }
+    const point = stage.current?.getPointerPosition()
+    if (!point) return
+    const factor = Math.exp(-event.deltaY * unit * wheelRate)
+    setView((current) => scaled(current, point, factor))
+  })
 
   useEffect(() => {
     if (!shortcutsEnabled) return
@@ -91,6 +102,8 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     if (!stageReady || !canvas) return
     const active = contacts.current
     const surface = canvas.container()
+    const bounds = trackBounds(surface)
+    pointerBounds.current = bounds
     const listener = listenForPinch(surface, (factor, event, readBounds) => {
       if (!readViewportGesturesEnabled()) return
       const rect = readBounds()
@@ -98,14 +111,17 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
       const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
       setView((current) => scaled(current, { x, y }, factor))
     })
+    const wheelListener = listenForBrowserZoomWheel(surface, (event) => onWheelEvent(event))
     pinch.current = listener
     return () => {
       pinch.current = null
       listener.unsubscribe()
+      wheelListener.unsubscribe()
       active.clear()
-      stopTrackingPointer()
+      bounds.unsubscribe()
+      pointerBounds.current = null
     }
-  }, [stageReady, stopTrackingPointer])
+  }, [stageReady])
 
   function local(event: { clientX: number; clientY: number }) {
     const rect = pointerBounds.current?.read()
@@ -133,8 +149,6 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     if (event.button !== 0) return
     const active = contacts.current
     if (!active.size) {
-      const surface = stage.current?.container()
-      if (surface) pointerBounds.current = trackBounds(surface)
       for (const node of suspended.current) if (node.getStage()) node.draggable(!hand)
       suspended.current = []
       cancelled.current = false
@@ -164,7 +178,6 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
         suspend(handle)
       }
     }
-    // Capture on the native canvas target so Konva still receives compatibility events.
     if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId)
   }
 
@@ -198,45 +211,24 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
     const contact = active.get(event.pointerId)
     if (!contact) return
     active.delete(event.pointerId)
-    try {
-      const phase = event.type === "pointerup" ? "up" : "cancel"
-      if (shouldCancelGesture(phase, active.size)) {
-        cancelDrags()
-        return
-      }
-      if (cancelled.current || contact.moved || hand || space.current) return
-      if (event.pointerType === "touch" || !contact.hit) {
-        const point = local(event)
-        if (distance(contact.origin, point) >= contact.tapDistance) return
-        const shape = stage.current?.getIntersection(point)
-        const released = hitTarget(shape)
-        if (shape?.hasName("resize-handle")) return
-        if (contact.hit !== released) return
-        select(released)
-        if (contact.memoId && shape?.hasName("memo") && shape.id() === contact.memoId) {
-          onMemoTap?.(contact.memoId)
-        }
-      }
-    } finally {
-      if (!active.size) stopTrackingPointer()
-    }
-  }
-
-  function wheel(event: WheelEvent) {
-    if (!viewportGesturesEnabled) return
-    const browserZoom = event.ctrlKey || event.metaKey
-    if (browserZoom && event.cancelable) event.preventDefault()
-    if (browserZoom && pinch.current?.active) return
-    const { deltaMode } = event
-    const unit = wheelUnitInPixels(deltaMode, () => stage.current?.height() ?? 1)
-    if (!isWheelZoom(event, deltaMode)) {
-      setView((current) => ({ ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit }))
+    const phase = event.type === "pointerup" ? "up" : "cancel"
+    if (shouldCancelGesture(phase, active.size)) {
+      cancelDrags()
       return
     }
-    const point = stage.current?.getPointerPosition()
-    if (!point) return
-    const factor = Math.exp(-event.deltaY * unit * wheelRate)
-    setView((current) => scaled(current, point, factor))
+    if (cancelled.current || contact.moved || hand || space.current) return
+    if (event.pointerType === "touch" || !contact.hit) {
+      const point = local(event)
+      if (distance(contact.origin, point) >= contact.tapDistance) return
+      const shape = stage.current?.getIntersection(point)
+      const released = hitTarget(shape)
+      if (shape?.hasName("resize-handle")) return
+      if (contact.hit !== released) return
+      select(released)
+      if (contact.memoId && shape?.hasName("memo") && shape.id() === contact.memoId) {
+        onMemoTap?.(contact.memoId)
+      }
+    }
   }
 
   function canvasCenter() {
@@ -264,7 +256,7 @@ export function useViewport(selected: Selection | undefined, select: (target: Se
   }, [viewportGesturesEnabled])
 
   return {
-    stage, view, hand, setHand, down, move, end, wheel, zoom, fit,
+    stage, view, hand, setHand, down, move, end, zoom, fit,
     dragCancelled,
     setSpace: (pressed: boolean) => { space.current = pressed },
   }

@@ -32,8 +32,16 @@ type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
 type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
 type FocusObservation = Subscription & { reveal: () => void }
 
-function atSnap(marker: HTMLElement) {
-  return Math.abs(marker.getBoundingClientRect().top - window.innerHeight) <= 1
+function readViewportTop(element: HTMLElement, scroller: HTMLElement | null): number {
+  let top = 0
+  for (let current: Element | null = element; current instanceof HTMLElement && current !== scroller; current = current.offsetParent) {
+    top += current.offsetTop
+  }
+  return top - (scroller ? scroller.scrollTop : window.scrollY)
+}
+
+function atSnap(marker: HTMLElement, scroller: HTMLElement | null) {
+  return Math.abs(readViewportTop(marker, scroller) - window.innerHeight) <= 1
 }
 
 function animateOpening(
@@ -41,8 +49,8 @@ function animateOpening(
 ): Subscription | undefined {
   const edge = window.innerHeight
   const current = scroller.scrollTop
-  const to = current + (marker.getBoundingClientRect().top - edge)
-  const distanceToVisibleEdge = surface.getBoundingClientRect().top - (edge - 1)
+  const to = current + (readViewportTop(marker, scroller) - edge)
+  const distanceToVisibleEdge = readViewportTop(surface, scroller) - (edge - 1)
   const from = current + Math.max(1, distanceToVisibleEdge)
 
   if (from >= to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -70,7 +78,6 @@ function animateOpening(
     onSettled()
   }
 
-  // 스냅을 유지하면 브라우저가 각 중간 위치를 기본 높이로 보정한다.
   scroller.style.scrollSnapType = "none"
   scroller.scrollTo({ top: from, behavior: "instant" })
   surface.addEventListener("touchmove", unsubscribe, { passive: true })
@@ -103,30 +110,50 @@ export function useMobileSheetExpanded() {
   return useContext(ExpansionContext)
 }
 
+function findScrollableBody(active: HTMLElement, sheet: HTMLElement) {
+  for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
+    if (body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY !== "visible") return body
+  }
+  return null
+}
+
 function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
   const viewport = sheet.ownerDocument.defaultView?.visualViewport
   if (!viewport) return
 
   const initialHeight = viewport.height
   let frame = 0
+  let pending: IntersectionObserver | undefined
+
+  function disconnect() {
+    pending?.disconnect()
+    pending?.takeRecords()
+    pending = undefined
+  }
 
   const reveal = () => {
     frame = 0
+    disconnect()
     const active = sheet.ownerDocument.activeElement
     if (!(active instanceof HTMLElement) || !sheet.contains(active)) return
 
     const keyboardOccludes = viewport.height < initialHeight || viewport.height < window.innerHeight
     if (!keyboardOccludes && !active.matches(":focus-visible")) return
 
-    const bounds = active.getBoundingClientRect()
-    const visibleBottom = viewport.offsetTop + viewport.height
-    for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
-      if (body.scrollHeight <= body.clientHeight || getComputedStyle(body).overflowY === "visible") continue
-      const area = body.getBoundingClientRect()
-      const top = Math.max(area.top, viewport.offsetTop)
-      const bottom = Math.min(area.bottom, visibleBottom)
-      if (bottom > top && revealControl(body, new DOMRect(0, top, 0, bottom - top), bounds)) return
-    }
+    const body = findScrollableBody(active, sheet)
+    if (!body) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (pending !== observer) return
+      disconnect()
+      if (!entry?.rootBounds || sheet.ownerDocument.activeElement !== active) return
+
+      const top = Math.max(entry.rootBounds.top, viewport.offsetTop)
+      const bottom = Math.min(entry.rootBounds.bottom, viewport.offsetTop + viewport.height)
+      if (bottom > top) revealControl(body, new DOMRect(0, top, 0, bottom - top), entry.boundingClientRect)
+    }, { root: body })
+    pending = observer
+    observer.observe(active)
   }
 
   const scheduleReveal = () => {
@@ -138,6 +165,7 @@ function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
     reveal: scheduleReveal,
     unsubscribe() {
       cancelAnimationFrame(frame)
+      disconnect()
       sheet.removeEventListener("focusin", scheduleReveal)
       viewport.removeEventListener("resize", scheduleReveal)
     },
@@ -153,6 +181,7 @@ export function MobileSheet({
   const requestOpen = onOpenChange ?? trigger?.setOpen
   const [immediate, setImmediate] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const overlay = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const backdrop = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLSpanElement>(null)
@@ -190,7 +219,6 @@ export function MobileSheet({
     const active = sheet.current?.ownerDocument.activeElement
     const dialog = active?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && sheet.current?.contains(dialog) && active?.matches(":focus-visible")) {
-      // 본문의 포커스 스크롤이 시트의 퇴장 스크롤을 중단하지 않도록 한다.
       dialog.focus({ preventScroll: true })
     }
   }, [open])
@@ -203,7 +231,7 @@ export function MobileSheet({
     opening.current?.unsubscribe()
     opening.current = null
     const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
-    if (marker && !atSnap(marker)) marker.scrollIntoView(initialScroll)
+    if (marker && !atSnap(marker, overlay.current)) marker.scrollIntoView(initialScroll)
   }, [locked, open])
 
   const restoreSnap = useCallback(() => {
@@ -216,11 +244,12 @@ export function MobileSheet({
   const bindOverlay = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
 
+    overlay.current = element
     const settleRecovery = (event: Event) => {
       const recovery = recovering.current
       if (!recovery) return
       if (event.target instanceof Node && sheet.current?.contains(event.target)) return
-      if (atSnap(recovery.marker)) {
+      if (atSnap(recovery.marker, overlay.current)) {
         recovering.current = null
         return
       }
@@ -231,6 +260,7 @@ export function MobileSheet({
     entered.current = false
     setMounted(true)
     return () => {
+      overlay.current = null
       element.removeEventListener("scrollend", settleRecovery, true)
       opening.current?.unsubscribe()
       opening.current = null
@@ -272,8 +302,8 @@ export function MobileSheet({
         touch.current.closeRequested = true
         return
       }
-      const top = sheet.current?.getBoundingClientRect().top
-      if (top !== undefined && top >= window.innerHeight) setImmediate(true)
+      const surface = sheet.current
+      if (surface && readViewportTop(surface, overlay.current) >= window.innerHeight) setImmediate(true)
     }
     requestOpen?.(next)
   }
@@ -298,7 +328,7 @@ export function MobileSheet({
     if (event.touches.length || !touch.current) return
     const marker = touch.current.start
     touch.current = null
-    if (atSnap(marker)) return
+    if (atSnap(marker, overlay.current)) return
 
     recovering.current = { marker, requested: false }
     recoveryFrame.current = requestAnimationFrame(() => {

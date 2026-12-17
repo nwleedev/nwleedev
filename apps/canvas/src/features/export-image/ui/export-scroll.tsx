@@ -92,11 +92,9 @@ function observeMobileScroll(body: HTMLDivElement): Subscription {
   const marker = body.querySelector(".image-export-scroll-end")
   if (marker) end.observe(marker)
 
-  const revealFocus = (event: FocusEvent) => {
-    const control = event.target
-    if (!(control instanceof HTMLElement) || control === body || !control.matches(":focus-visible")) return
-    revealControl(body, body.getBoundingClientRect(), control.getBoundingClientRect())
-  }
+  const keyboardFocus = observeKeyboardFocusBounds(body, "*", (area, control) => {
+    revealControl(body, area, control)
+  })
 
   const allowSheetScrollChaining = (event: PointerEvent) => {
     if (event.pointerType !== "touch") return
@@ -107,14 +105,13 @@ function observeMobileScroll(body: HTMLDivElement): Subscription {
     body.removeAttribute("data-allow-scroll-chaining")
   }
 
-  body.addEventListener("focusin", revealFocus)
   body.addEventListener("pointerdown", allowSheetScrollChaining, true)
   body.addEventListener("keydown", containKeyboardScroll, true)
   return {
     unsubscribe() {
       end.disconnect()
       end.takeRecords()
-      body.removeEventListener("focusin", revealFocus)
+      keyboardFocus.unsubscribe()
       body.removeEventListener("pointerdown", allowSheetScrollChaining, true)
       body.removeEventListener("keydown", containKeyboardScroll, true)
       body.removeAttribute("data-allow-scroll-chaining")

@@ -18,18 +18,15 @@ export function observeMemoCaret(
   layout.className = "editor-memo-caret"
   layout.setAttribute("aria-hidden", "true")
   const prefix = document.createTextNode("")
+  const marker = document.createElement("span")
+  marker.textContent = "\u2060"
   const suffix = document.createElement("span")
   const tail = document.createTextNode("")
   suffix.append(tail)
-  layout.append(prefix, suffix)
+  layout.append(prefix, marker, suffix)
   input.after(layout)
-  const cursor = document.createRange()
-  const readClientX = () => {
-    cursor.setStart(tail, 0)
-    cursor.collapse(true)
-    return cursor.getBoundingClientRect().left
-  }
 
+  let clientX = 0
   let frame: number | undefined
   let scroll = 0
   let lineHeight = 0
@@ -38,6 +35,7 @@ export function observeMemoCaret(
   const position = new IntersectionObserver(([entry]) => {
     if (listeners.signal.aborted) return
     if (!entry?.rootBounds || frame !== undefined || document.activeElement !== input || !(lineHeight > 0)) return
+    clientX = entry.boundingClientRect.left
     const root = entry.rootBounds
     const textTop = entry.boundingClientRect.top - root.top
     const row = Math.round(textTop / lineHeight)
@@ -52,7 +50,7 @@ export function observeMemoCaret(
       bottom: Math.min(root.height, bottom),
       clientLeft: root.left,
       clientRight: root.right,
-      readClientX,
+      readClientX: () => clientX,
     })
   }, { root: layout })
 
@@ -65,10 +63,10 @@ export function observeMemoCaret(
     const caret = input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd
     layout.style.fontSize = style.fontSize
     prefix.data = input.value.slice(0, caret)
-    tail.data = input.value.slice(caret) || "\u200b"
+    tail.data = input.value.slice(caret)
     position.takeRecords()
-    position.unobserve(suffix)
-    position.observe(suffix)
+    position.unobserve(marker)
+    position.observe(marker)
   }
 
   function schedule() {
