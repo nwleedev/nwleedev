@@ -32,16 +32,45 @@ type SheetTouch = { start: HTMLSpanElement; closeRequested: boolean }
 type SnapRecovery = { marker: HTMLSpanElement; requested: boolean }
 type FocusObservation = Subscription & { reveal: () => void }
 
+function measureElements(
+  elements: readonly HTMLElement[],
+  onMeasured: (rects: ReadonlyMap<HTMLElement, DOMRectReadOnly>) => void,
+): Subscription {
+  let active = true
+  const rects = new Map<HTMLElement, DOMRectReadOnly>()
+  const observer = new IntersectionObserver((entries) => {
+    if (!active) return
+    for (const entry of entries) {
+      if (entry.target instanceof HTMLElement) {
+        rects.set(entry.target, entry.boundingClientRect)
+      }
+    }
+    if (rects.size >= elements.length) {
+      active = false
+      observer.disconnect()
+      onMeasured(rects)
+    }
+  })
+  for (const element of elements) observer.observe(element)
+  return {
+    unsubscribe() {
+      if (!active) return
+      active = false
+      observer.disconnect()
+    },
+  }
+}
+
 function findSheetScroller(container: HTMLElement | null): HTMLElement | null {
   if (!container) return null
   if (container.matches("[data-sheet-scroll]")) return container
   return container.querySelector<HTMLElement>("[data-sheet-scroll]") ?? container
 }
 
-function readLayoutTop(element: HTMLElement): number {
+function readLayoutTop(element: HTMLElement, stopAt: HTMLElement | null): number {
   let top = 0
   let current: HTMLElement | null = element
-  while (current) {
+  while (current && current !== stopAt) {
     top += current.offsetTop
     current = current.offsetParent instanceof HTMLElement ? current.offsetParent : null
   }
@@ -50,7 +79,8 @@ function readLayoutTop(element: HTMLElement): number {
 
 function readViewportTop(element: HTMLElement, container: HTMLElement | null): number {
   const scroller = findSheetScroller(container)
-  return readLayoutTop(element) - (scroller ? scroller.scrollTop : window.scrollY)
+  if (!scroller) return readLayoutTop(element, null) - window.scrollY
+  return readLayoutTop(element, scroller) - scroller.scrollTop
 }
 
 function atSnap(marker: HTMLElement, scroller: HTMLElement | null) {
@@ -139,11 +169,10 @@ function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
 
   const initialHeight = viewport.height
   let frame = 0
-  let pending: IntersectionObserver | undefined
+  let pending: Subscription | undefined
 
   function disconnect() {
-    pending?.disconnect()
-    pending?.takeRecords()
+    pending?.unsubscribe()
     pending = undefined
   }
 
@@ -159,23 +188,21 @@ function observeFocus(sheet: HTMLDivElement): FocusObservation | undefined {
     const bodies = findScrollableBodies(active, sheet)
     if (!bodies.length) return
 
-    const tryBody = (index: number) => {
-      const body = bodies[index]
-      if (!body) return
-      const observer = new IntersectionObserver(([entry]) => {
-        if (pending !== observer) return
-        disconnect()
-        if (!entry?.rootBounds || sheet.ownerDocument.activeElement !== active) return
-
-        const top = Math.max(entry.rootBounds.top, viewport.offsetTop)
-        const bottom = Math.min(entry.rootBounds.bottom, viewport.offsetTop + viewport.height)
-        if (bottom > top && revealControl(body, new DOMRect(0, top, 0, bottom - top), entry.boundingClientRect)) return
-        tryBody(index + 1)
-      }, { root: body })
-      pending = observer
-      observer.observe(active)
-    }
-    tryBody(0)
+    const control = active.closest<HTMLElement>(".unit-field") ?? active
+    pending = measureElements([control, ...bodies], (rects) => {
+      pending = undefined
+      if (sheet.ownerDocument.activeElement !== active) return
+      const bounds = rects.get(control)
+      if (!bounds) return
+      const visibleBottom = viewport.offsetTop + viewport.height
+      for (const body of bodies) {
+        const area = rects.get(body)
+        if (!area) continue
+        const top = Math.max(area.top, viewport.offsetTop)
+        const bottom = Math.min(area.bottom, visibleBottom)
+        if (bottom > top && revealControl(body, new DOMRect(0, top, 0, bottom - top), bounds)) return
+      }
+    })
   }
 
   const scheduleReveal = () => {

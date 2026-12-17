@@ -75,9 +75,7 @@
 
 .aria-mobile-sheet[data-surface="dark"],
 .dark-detail-surface .aria-mobile-sheet {
-  --sheet-surface: var(--detail-surface, rgb(18 17 21 / 92%));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  --sheet-surface: var(--detail-surface-solid, #141317);
   border-block-start: 1px solid var(--editor-chrome-border, rgb(244 242 238 / 18%));
   color: var(--detail-ink, #f4f2ee);
 }

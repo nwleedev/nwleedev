@@ -24,30 +24,33 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
   const errorId = useId()
   const [widthDraft, setWidthDraft] = useState<string | undefined>(undefined)
   const [widthError, setWidthError] = useState<string | undefined>(undefined)
+  const [enabledDraft, setEnabledDraft] = useState<{ base: boolean; value: boolean } | undefined>(undefined)
 
+  const enabled = enabledDraft && enabledDraft.base === border.enabled ? enabledDraft.value : border.enabled
   const displayedWidth = String(clampBorderWidth(border.width))
 
   const saveColor = useCallback(async (hex: string) => {
     await onChange({
-      enabled: border.enabled,
+      enabled,
       width: clampBorderWidth(border.width),
       color: hex,
     })
-  }, [border.enabled, border.width, onChange])
+  }, [border.width, enabled, onChange])
 
   const colorEdit = useColorEdit({
     savedColor: border.color,
     onSave: saveColor,
   })
 
-  function handleEnabledChange(enabled: boolean) {
-    if (!enabled) {
+  function handleEnabledChange(nextEnabled: boolean) {
+    setEnabledDraft({ base: border.enabled, value: nextEnabled })
+    if (!nextEnabled) {
       setWidthDraft(undefined)
       setWidthError(undefined)
       colorEdit.resetDraft()
     }
     void onChange({
-      enabled,
+      enabled: nextEnabled,
       width: clampBorderWidth(border.width),
       color: colorEdit.color,
     })
@@ -109,19 +112,19 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
         <h3 className="detail-group-title">테두리</h3>
         <Checkbox
           aria-label="테두리 표시"
-          isSelected={border.enabled}
+          isSelected={enabled}
           onChange={handleEnabledChange}
         />
       </div>
 
-      <div className="detail-two-col border-fields-row" data-disabled={!border.enabled || undefined}>
+      <div className="detail-two-col border-fields-row" data-disabled={!enabled || undefined}>
         <div className="detail-field-stack">
           <span className="detail-caption" aria-hidden="true">굵기</span>
           <TextField
             className="border-width-field"
             aria-label="테두리 굵기"
             value={widthDraft ?? displayedWidth}
-            isDisabled={!border.enabled}
+            isDisabled={!enabled}
             isInvalid={Boolean(widthError)}
             onChange={handleWidthChange}
           >
@@ -149,7 +152,7 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
             triggerVariant="borderless-hex"
             value={colorEdit.color}
             presets={presets}
-            isDisabled={!border.enabled}
+            isDisabled={!enabled}
             onChange={colorEdit.previewColor}
             onChangeEnd={handleColorChangeEnd}
           />

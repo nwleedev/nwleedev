@@ -52,9 +52,10 @@ import {
   type HitTarget,
 } from "../model/hit-test"
 import { createInteractionMachine } from "../model/interaction-machine"
+import { useObjectActions } from "../model/object-editing"
 import { observePhotoPaint } from "../model/photo-paint"
 import type { SceneCommitDiff, ScenePreview } from "../model/scene-snapshot"
-import type { SelectionState, SelectionTargetKind } from "../model/selection"
+import { selectSingle, type SelectionState, type SelectionTargetKind } from "../model/selection"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { fitViewport, initialViewport, zoomTo, type Point, type Viewport } from "../model/viewport"
 import { CanvasAsset } from "./canvas-asset"
@@ -298,6 +299,7 @@ export function CanvasStage({
   const editPlacementOps = useEditPlacement()
   const editGroupOps = useEditGroup()
   const editMemoOps = useEditMemo()
+  const { editPlacement: editTrackedPlacement } = useObjectActions()
   const stageRef = useRef<Konva.Stage>(null)
   const container = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
@@ -357,16 +359,12 @@ export function CanvasStage({
     memoOrigin,
     initialEditView.scale,
   )
-  const memoOffsetRef = useRef(memoOffset)
   useEffect(() => {
-    memoOffsetRef.current = memoOffset
-    const host = memoEditorHost.current
-    if (!host || !editingMemoRect) return
-    const currentView = cameraStore.get()
-    host.style.left = `${currentView.x + (editingMemoRect.x * currentView.scale)}px`
-    host.style.top = `${currentView.y + memoOffset + (editingMemoRect.y * currentView.scale)}px`
-    host.style.scale = `${currentView.scale}`
-  }, [cameraStore, editingMemoRect, memoOffset])
+    cameraStore.setViewportOffset(memoOffset)
+    return () => {
+      cameraStore.setViewportOffset(0)
+    }
+  }, [cameraStore, memoOffset])
 
   useEffect(() => {
     if (!editingMemoRect) return
@@ -374,7 +372,7 @@ export function CanvasStage({
       const host = memoEditorHost.current
       if (!host) return
       host.style.left = `${currentView.x + (editingMemoRect.x * currentView.scale)}px`
-      host.style.top = `${currentView.y + memoOffsetRef.current + (editingMemoRect.y * currentView.scale)}px`
+      host.style.top = `${currentView.y + (editingMemoRect.y * currentView.scale)}px`
       host.style.scale = `${currentView.scale}`
     }).unsubscribe
   }, [cameraStore, editingMemoRect])
@@ -393,7 +391,7 @@ export function CanvasStage({
       }
     } else if (diff.placementUpdates.length === 1) {
       const only = diff.placementUpdates[0]
-      void editPlacementOps.updatePlacement(only.id, only.change)
+      void editTrackedPlacement(only.id, only.change)
     } else if (diff.placementUpdates.length > 1) {
       void editPlacementOps.updatePlacementsBatch(diff.placementUpdates)
     }
@@ -409,11 +407,11 @@ export function CanvasStage({
         dy: resize.dy,
       })
     }
-  }, [editGroupOps, editMemoOps, editPlacementOps])
+  }, [editGroupOps, editMemoOps, editPlacementOps, editTrackedPlacement])
 
   const commitCrop = useCallback((placementId: string, change: PlacementGeometry) => {
-    void editPlacementOps.updatePlacement(placementId, change)
-  }, [editPlacementOps])
+    void editTrackedPlacement(placementId, change)
+  }, [editTrackedPlacement])
 
   const emitTapMemo = useCallback((memoId: string) => {
     if (!croppingRef.current && !exportOpen) editMemo(memoId)
@@ -695,6 +693,23 @@ export function CanvasStage({
     machine.lostPointerCapture(event.pointerId)
   }, [machine])
 
+  const handleDoubleClick = useCallback((event: { clientX: number; clientY: number }) => {
+    if (handRef.current || croppingRef.current || exportOpen) return
+    const screen = readLocalPoint(event)
+    const world = cameraStore.screenToWorld(screen)
+    const hit = hitTestWorldPoint(documentRef.current, world, selectionRef.current.ids)
+    if (!hit) return
+    if (hit.kind === "memo") {
+      onSelectionChange(selectSingle(hit.id))
+      editMemo(hit.id)
+      return
+    }
+    if (hit.kind === "placement" || hit.kind === "group") {
+      onSelectionChange(selectSingle(hit.id))
+      onOpenInspector()
+    }
+  }, [cameraStore, editMemo, exportOpen, onOpenInspector, onSelectionChange, readLocalPoint])
+
   const handleNudge = useCallback((dx: number, dy: number) => {
     const selectedIds = selectionRef.current.ids
     if (selectedIds.size === 0) return
@@ -829,6 +844,7 @@ export function CanvasStage({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={handleLostPointerCapture}
+          onDoubleClick={handleDoubleClick}
           onBlur={() => {
             setPointerFocused(false)
             spaceRef.current = false

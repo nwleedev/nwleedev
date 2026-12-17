@@ -277,12 +277,16 @@ export function buildCommitDiff(
         },
       })
     } else if (sizeChanged) {
+      const widthChanged = after.width !== before.width
+      const heightChanged = after.height !== before.height
+      const sizePatch = widthChanged
+        ? (heightChanged ? { width: after.width, height: after.height } : { width: after.width })
+        : { height: after.height }
       placementUpdates.push({
         id,
         change: {
           kind: "size",
-          width: after.width,
-          height: after.height,
+          ...sizePatch,
           dx,
           dy,
         },

@@ -163,7 +163,7 @@ export function Inspector({
   if (mobile) {
     return (
       <MobileSheet
-        className="editor-inspector-sheet dark-detail-surface"
+        className="editor-inspector-sheet"
         isOpen={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) close()

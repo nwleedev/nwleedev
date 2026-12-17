@@ -10,6 +10,7 @@ export type CameraStore = {
   get: () => Viewport
   set: (next: Viewport) => void
   update: (updater: (current: Viewport) => Viewport) => void
+  setViewportOffset: (yOffset: number) => void
   subscribe: (listener: (view: Viewport) => void) => Subscription
   bindLayerRoot: (node: Konva.Group | null) => Subscription
   bindOverlaySync: (callback: (view: Viewport) => void) => Subscription
@@ -34,6 +35,7 @@ function applyLayerRoot(node: Konva.Group, view: Viewport): void {
 
 export function createCameraStore(initial: Viewport = initialViewport): CameraStore {
   let current: Viewport = { x: initial.x, y: initial.y, scale: initial.scale }
+  let viewportYOffset = 0
   let zoomLabel = formatZoomLabel(current.scale)
   let frameId: number | undefined
 
@@ -42,9 +44,13 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
   const overlayCallbacks = new Set<(view: Viewport) => void>()
   const zoomLabelListeners = new Set<() => void>()
 
+  function effectiveView(): Viewport {
+    return viewportYOffset === 0 ? current : { x: current.x, y: current.y + viewportYOffset, scale: current.scale }
+  }
+
   function flush(): void {
     frameId = undefined
-    const view = current
+    const view = effectiveView()
     const layers = new Set<Konva.Layer>()
     for (const node of layerRoots) {
       applyLayerRoot(node, view)
@@ -94,6 +100,26 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
     update(updater) {
       set(updater(current))
     },
+    setViewportOffset(yOffset) {
+      if (viewportYOffset === yOffset) return
+      viewportYOffset = yOffset
+      const view = effectiveView()
+      const layers = new Set<Konva.Layer>()
+      for (const node of layerRoots) {
+        applyLayerRoot(node, view)
+        const layer = node.getLayer()
+        if (layer) layers.add(layer)
+      }
+      for (const layer of layers) {
+        layer.draw()
+      }
+      for (const callback of overlayCallbacks) {
+        callback(view)
+      }
+      for (const listener of listeners) {
+        listener(view)
+      }
+    },
     subscribe(listener) {
       listeners.add(listener)
       return {
@@ -109,7 +135,7 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
         }
       }
       layerRoots.add(node)
-      applyLayerRoot(node, current)
+      applyLayerRoot(node, effectiveView())
       node.getLayer()?.batchDraw()
       return {
         unsubscribe() {
@@ -119,7 +145,7 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
     },
     bindOverlaySync(callback) {
       overlayCallbacks.add(callback)
-      callback(current)
+      callback(effectiveView())
       return {
         unsubscribe() {
           overlayCallbacks.delete(callback)

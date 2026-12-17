@@ -426,6 +426,7 @@ export function Editor({ document }: EditorProps) {
       placement="canvas"
     >
       <ObjectActionsContext value={objectActions}>
+        <MemoSession value={session}>
         <header
           className="editor-header"
           ref={header}
@@ -457,8 +458,7 @@ export function Editor({ document }: EditorProps) {
         <div className="editor-workspace">
           <ImageUpload onAdded={selectAddedPlacement}>
             <div className="editor-workbench">
-              <MemoSession value={session}>
-                <CanvasStage
+              <CanvasStage
                   document={document}
                   cameraStore={cameraStore}
                   canvasArea={canvasArea}
@@ -504,7 +504,6 @@ export function Editor({ document }: EditorProps) {
                     </div>
                   )}
                 </CanvasStage>
-              </MemoSession>
               <div className="editor-dock" ref={dock} data-compact={compact} data-export-open={mobileExportOpen}>
                 {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
                 <div className="editor-tools">
@@ -562,6 +561,7 @@ export function Editor({ document }: EditorProps) {
           </Activity>
         </div>
         <UnsavedMemos values={unsaved} />
+        </MemoSession>
       </ObjectActionsContext>
     </ToastProvider>
   )

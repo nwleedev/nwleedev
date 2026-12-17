@@ -65,11 +65,43 @@ function focusWhenReady(root: HTMLElement, focus: () => boolean): Subscription |
 }
 
 export function restoreColorTrigger(trigger: HTMLButtonElement): Subscription | undefined {
-  return focusWhenReady(trigger, () => {
-    const { activeElement, body } = trigger.ownerDocument
-    if (activeElement === body) trigger.focus({ preventScroll: true })
-    return true
+  let active = true
+  let frame = 0
+
+  function attempt(): boolean {
+    if (!active || !trigger.isConnected) return true
+    if (trigger.closest("[inert]") || getComputedStyle(trigger).visibility === "hidden") return false
+    trigger.focus({ preventScroll: true })
+    return trigger.ownerDocument.activeElement === trigger
+  }
+
+  if (attempt()) return undefined
+
+  const observer = new MutationObserver(() => {
+    if (attempt()) unsubscribe()
   })
+
+  function scheduleAttempt() {
+    if (!active) return
+    if (attempt()) {
+      unsubscribe()
+      return
+    }
+    frame = requestAnimationFrame(() => {
+      if (active && attempt()) unsubscribe()
+    })
+  }
+
+  function unsubscribe() {
+    if (!active) return
+    active = false
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+  }
+
+  observer.observe(trigger.ownerDocument.body, { childList: true, subtree: true, attributeFilter: ["inert"] })
+  scheduleAttempt()
+  return { unsubscribe }
 }
 
 export function useColorDialogFocus(inSheet: boolean) {
