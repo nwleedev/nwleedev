@@ -20,10 +20,11 @@ export type GroupDetailProps = {
   groupOrder: number
   memberCount: number
   mobile: boolean
-  onSaveLabel: (label: string) => Promise<void>
-  onSaveBorder: (border: BorderStyle) => Promise<void>
-  onArrange: (direction: GroupLayoutDirection) => Promise<void>
-  onUngroup: () => Promise<void>
+  onSaveLabel: (label: string) => Promise<number | undefined | void>
+  onSaveBorder: (border: BorderStyle) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
+  onArrange: (direction: GroupLayoutDirection) => Promise<number | undefined | void>
+  onUngroup: () => Promise<boolean | undefined | void>
   onDelete: () => Promise<boolean>
 }
 
@@ -34,24 +35,47 @@ export function GroupDetail({
   mobile,
   onSaveLabel,
   onSaveBorder,
+  onPreviewColor,
   onArrange,
   onUngroup,
   onDelete,
 }: GroupDetailProps) {
+  const savedLabel = group.label ?? ""
   const [previousGroupId, setPreviousGroupId] = useState(group.id)
+  const [previousSavedLabel, setPreviousSavedLabel] = useState(savedLabel)
   const [labelDraft, setLabelDraft] = useState<string>()
   const skipNextBlur = useRef(false)
+  const labelCommitToken = useRef(0)
 
   if (previousGroupId !== group.id) {
     setPreviousGroupId(group.id)
+    setPreviousSavedLabel(savedLabel)
     setLabelDraft(undefined)
+  } else if (previousSavedLabel !== savedLabel) {
+    setPreviousSavedLabel(savedLabel)
+    if (labelDraft === savedLabel) {
+      setLabelDraft(undefined)
+    }
+  }
+
+  function handleLabelChange(value: string) {
+    labelCommitToken.current += 1
+    setLabelDraft(value)
   }
 
   function commitLabel(raw: string) {
     const normalized = normalizeBadgeLabelDraft(raw)
-    const saved = normalizeBadgeLabelDraft(group.label ?? "")
-    setLabelDraft(undefined)
-    if (normalized !== saved) void onSaveLabel(normalized)
+    const saved = normalizeBadgeLabelDraft(savedLabel)
+    if (normalized === saved) {
+      setLabelDraft(undefined)
+      return
+    }
+    const token = labelCommitToken.current + 1
+    labelCommitToken.current = token
+    setLabelDraft(normalized)
+    void Promise.resolve(onSaveLabel(normalized)).catch(() => {
+      if (labelCommitToken.current === token) setLabelDraft(undefined)
+    })
   }
 
   function handleLabelBlur() {
@@ -80,8 +104,8 @@ export function GroupDetail({
         </div>
         <TextField
           aria-label="그룹 라벨"
-          value={labelDraft ?? (group.label ?? "")}
-          onChange={setLabelDraft}
+          value={labelDraft ?? savedLabel}
+          onChange={handleLabelChange}
         >
           <Input
             className="underline-input"
@@ -122,7 +146,11 @@ export function GroupDetail({
         </div>
       </section>
 
-      <BorderFields border={resolveBorderStyle(group.border)} onChange={onSaveBorder} />
+      <BorderFields
+        border={resolveBorderStyle(group.border)}
+        onChange={onSaveBorder}
+        onPreviewColor={onPreviewColor}
+      />
 
       {mobile && (
         <section className="detail-group" aria-label="객체 삭제">

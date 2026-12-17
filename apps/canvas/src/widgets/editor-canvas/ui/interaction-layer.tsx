@@ -1,5 +1,5 @@
 import type Konva from "konva"
-import { memo, useMemo, type PropsWithChildren, type Ref } from "react"
+import { memo, useCallback, useMemo, useSyncExternalStore, type PropsWithChildren, type Ref } from "react"
 import { Group, Image as KonvaImage, Layer, Rect as KonvaRect } from "react-konva"
 
 import {
@@ -12,13 +12,15 @@ import {
   type Rect,
 } from "@/entities/project"
 
+import { useCameraScale, type CameraStore } from "../model/camera-store"
 import type { HitHandleKind } from "../model/hit-test"
+import type { PreviewStore } from "../model/preview-store"
 import type { ScenePreview } from "../model/scene-snapshot"
 import type { SelectionState, SelectionTargetKind } from "../model/selection"
 import { useOriginal } from "../model/use-original"
-import type { Point, Viewport } from "../model/viewport"
+import type { Point } from "../model/viewport"
 import type { CanvasPaint } from "./canvas-paint"
-import { ResizeHandle } from "./resize-handle"
+import { HandleScale, ResizeHandle } from "./resize-handle"
 
 const selectionStrokeWidth = 2
 const marqueeStrokeWidth = 1
@@ -42,16 +44,20 @@ type CropGuideProps = {
   placement: Placement
 }
 
+type MarqueeOverlayProps = {
+  previewStore: PreviewStore
+  stroke: string
+}
+
 export type InteractionLayerProps = PropsWithChildren<{
   bindRoot?: Ref<Konva.Group>
-  view?: Viewport
+  cameraStore: CameraStore
+  previewStore: PreviewStore
   document: ProjectDocument
   selection: SelectionState
-  preview?: ScenePreview
   paint: CanvasPaint
   mobile: boolean
   cropMode: boolean
-  marqueeRect?: Rect
   showHandles?: boolean
 }>
 
@@ -108,7 +114,9 @@ const CropGuide = memo(function CropGuide({ asset, placement }: CropGuideProps) 
     height: placement.height,
   }
   const source = cropSourceAtFrame(frame, asset, placement.crop)
-  if (source.width === image.naturalWidth && source.height === image.naturalHeight) {
+  const fullWidth = source.width === image.naturalWidth
+  const fullHeight = source.height === image.naturalHeight
+  if (fullWidth && fullHeight) {
     return null
   }
 
@@ -140,6 +148,7 @@ const CropGuide = memo(function CropGuide({ asset, placement }: CropGuideProps) 
 })
 
 type SelectionHandlesProps = {
+  cameraStore: CameraStore
   targetKind: SelectionTargetKind
   targetId: string
   rect: Rect
@@ -149,6 +158,7 @@ type SelectionHandlesProps = {
 }
 
 const SelectionHandles = memo(function SelectionHandles({
+  cameraStore,
   targetKind,
   targetId,
   rect,
@@ -156,6 +166,7 @@ const SelectionHandles = memo(function SelectionHandles({
   stroke,
   mobile,
 }: SelectionHandlesProps) {
+  const cameraScale = useCameraScale(cameraStore)
   const rectX = rect.x
   const rectY = rect.y
   const rectWidth = rect.width
@@ -172,7 +183,7 @@ const SelectionHandles = memo(function SelectionHandles({
   )
 
   return (
-    <>
+    <HandleScale scale={cameraScale}>
       {descriptors.map((descriptor) => (
         <ResizeHandle
           key={`${targetId}:${descriptor.id}`}
@@ -180,6 +191,7 @@ const SelectionHandles = memo(function SelectionHandles({
           fill={fill}
           stroke={stroke}
           mobile={mobile}
+          scale={cameraScale}
           touchDirection={descriptor.touchDirection}
           neighbors={neighbors}
           draggable={false}
@@ -189,23 +201,60 @@ const SelectionHandles = memo(function SelectionHandles({
           targetId={targetId}
         />
       ))}
-    </>
+    </HandleScale>
   )
 })
 
-export function InteractionLayer({
+const MarqueeOverlay = memo(function MarqueeOverlay({ previewStore, stroke }: MarqueeOverlayProps) {
+  const subscribeMarquee = useCallback(
+    (listener: () => void) => previewStore.subscribeMarquee(() => listener()).unsubscribe,
+    [previewStore],
+  )
+  const marqueeRect = useSyncExternalStore(
+    subscribeMarquee,
+    previewStore.getMarquee,
+    previewStore.getMarquee,
+  )
+
+  if (!marqueeRect) return null
+
+  return (
+    <KonvaRect
+      listening={false}
+      x={marqueeRect.x}
+      y={marqueeRect.y}
+      width={marqueeRect.width}
+      height={marqueeRect.height}
+      stroke={stroke}
+      strokeWidth={marqueeStrokeWidth}
+      fill={marqueeFill}
+      strokeScaleEnabled={false}
+    />
+  )
+})
+
+export const InteractionLayer = memo(function InteractionLayer({
   bindRoot,
-  view,
+  cameraStore,
+  previewStore,
   document,
   selection,
-  preview,
   paint,
   mobile,
   cropMode,
-  marqueeRect,
   showHandles = true,
   children,
 }: InteractionLayerProps) {
+  const subscribePreview = useCallback(
+    (listener: () => void) => previewStore.subscribePreview(() => listener()).unsubscribe,
+    [previewStore],
+  )
+  const preview = useSyncExternalStore(
+    subscribePreview,
+    previewStore.getPreview,
+    previewStore.getPreview,
+  )
+
   const effectivePlacements = useMemo(
     () => document.placements.map((placement) => resolveEffectivePlacement(placement, preview)),
     [document.placements, preview],
@@ -244,7 +293,8 @@ export function InteractionLayer({
     const entries: OutlineEntry[] = []
     for (const id of selection.ids) {
       const groupMembers = membersByGroup.get(id)
-      if (groupMembers && groupMembers.length > 0) {
+      const hasMembers = (groupMembers !== undefined) && (groupMembers.length > 0)
+      if (hasMembers) {
         const bounds = groupContentBounds(groupMembers)
         if (bounds) {
           entries.push({ id, kind: "group", rect: bounds })
@@ -268,38 +318,37 @@ export function InteractionLayer({
       }
 
       const memo = memoById.get(id)
-      if (memo && memo.placementId === undefined && memo.x !== undefined && memo.y !== undefined) {
-        const override = preview?.memos.get(memo.id)
-        entries.push({
-          id,
-          kind: "memo",
-          rect: {
-            x: override?.x ?? memo.x,
-            y: override?.y ?? memo.y,
-            width: override?.width ?? memo.width,
-            height: override?.height ?? memo.height,
-          },
-        })
+      const isDetachedMemo = (memo !== undefined) && (memo.placementId === undefined)
+      if (isDetachedMemo) {
+        const memoX = memo.x
+        const memoY = memo.y
+        if ((memoX !== undefined) && (memoY !== undefined)) {
+          const override = preview?.memos.get(memo.id)
+          entries.push({
+            id,
+            kind: "memo",
+            rect: {
+              x: override?.x ?? memoX,
+              y: override?.y ?? memoY,
+              width: override?.width ?? memo.width,
+              height: override?.height ?? memo.height,
+            },
+          })
+        }
       }
     }
     return entries
   }, [selection.ids, membersByGroup, placementById, memoById, preview])
 
-  const singleTarget = selection.ids.size === 1 && outlines.length === 1 ? outlines[0] : undefined
-  const activeCropPlacement = cropMode && singleTarget?.kind === "placement"
+  const singleTarget = ((selection.ids.size === 1) && (outlines.length === 1)) ? outlines[0] : undefined
+  const activeCropPlacement = (cropMode && (singleTarget?.kind === "placement"))
     ? placementById.get(singleTarget.id)
     : undefined
   const activeCropAsset = activeCropPlacement ? assetById.get(activeCropPlacement.assetId) : undefined
 
   return (
     <Layer>
-      <Group
-        ref={bindRoot}
-        x={view?.x}
-        y={view?.y}
-        scaleX={view?.scale}
-        scaleY={view?.scale}
-      >
+      <Group ref={bindRoot}>
         {children}
         {activeCropPlacement && activeCropAsset && (
           <CropGuide asset={activeCropAsset} placement={activeCropPlacement} />
@@ -320,6 +369,7 @@ export function InteractionLayer({
         ))}
         {showHandles && singleTarget && (
           <SelectionHandles
+            cameraStore={cameraStore}
             targetKind={singleTarget.kind}
             targetId={singleTarget.id}
             rect={singleTarget.rect}
@@ -328,20 +378,8 @@ export function InteractionLayer({
             mobile={mobile}
           />
         )}
-        {marqueeRect && (
-          <KonvaRect
-            listening={false}
-            x={marqueeRect.x}
-            y={marqueeRect.y}
-            width={marqueeRect.width}
-            height={marqueeRect.height}
-            stroke={paint.accent}
-            strokeWidth={marqueeStrokeWidth}
-            fill={marqueeFill}
-            strokeScaleEnabled={false}
-          />
-        )}
+        <MarqueeOverlay previewStore={previewStore} stroke={paint.accent} />
       </Group>
     </Layer>
   )
-}
+})

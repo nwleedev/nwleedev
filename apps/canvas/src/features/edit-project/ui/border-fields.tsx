@@ -1,8 +1,9 @@
-import { useId, useRef, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react"
 import { Input } from "react-aria-components/Input"
 import { TextField } from "react-aria-components/TextField"
 
 import { maximumBorderWidth, minimumBorderWidth, type BorderStyle } from "@/entities/project"
+import { normalizeHexColor } from "@/shared/color"
 import { Checkbox, UnitField } from "@/shared/ui"
 
 import { useBorder } from "../model/use-border"
@@ -13,13 +14,29 @@ import "./border-fields.css"
 
 export type BorderFieldsProps = {
   border: BorderStyle
-  onChange: (next: BorderStyle) => Promise<void> | void
+  onChange: (next: BorderStyle) => Promise<number | undefined | void> | void
+  onPreviewColor?: (hex: string | undefined) => void
   presets?: readonly string[]
 }
 
-export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
+export function BorderFields({ border, onChange, onPreviewColor, presets }: BorderFieldsProps) {
   const errorId = useId()
   const skipNextBlur = useRef(false)
+  const previewTokenRef = useRef(0)
+  const onPreviewColorRef = useRef(onPreviewColor)
+
+  useLayoutEffect(() => {
+    onPreviewColorRef.current = onPreviewColor
+  }, [onPreviewColor])
+
+  useEffect(() => () => {
+    onPreviewColorRef.current?.(undefined)
+  }, [])
+
+  const saveBorder = useCallback(async (next: BorderStyle) => {
+    await onChange(next)
+  }, [onChange])
+
   const {
     enabled,
     widthInput,
@@ -31,7 +48,34 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
     commitWidth,
     previewColor,
     commitColor,
-  } = useBorder(border, onChange)
+  } = useBorder(border, saveBorder)
+
+  function handleToggleEnabled(nextEnabled: boolean) {
+    if (!nextEnabled) {
+      previewTokenRef.current += 1
+      onPreviewColorRef.current?.(undefined)
+    }
+    void toggleEnabled(nextEnabled)
+  }
+
+  function handlePreviewColor(hex: string) {
+    previewTokenRef.current += 1
+    previewColor(hex)
+    const normalized = normalizeHexColor(hex)
+    if (normalized) onPreviewColorRef.current?.(normalized)
+  }
+
+  async function handleCommitColor(hex: string) {
+    const token = previewTokenRef.current + 1
+    previewTokenRef.current = token
+    try {
+      await commitColor(hex)
+    } finally {
+      if (token === previewTokenRef.current) {
+        onPreviewColorRef.current?.(undefined)
+      }
+    }
+  }
 
   function commitWidthInput(input: HTMLInputElement) {
     const raw = input.validity.badInput ? "" : undefined
@@ -63,7 +107,7 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
         <Checkbox
           aria-label="테두리 표시"
           isSelected={enabled}
-          onChange={(nextEnabled) => { void toggleEnabled(nextEnabled) }}
+          onChange={handleToggleEnabled}
         />
       </div>
 
@@ -103,8 +147,8 @@ export function BorderFields({ border, onChange, presets }: BorderFieldsProps) {
             value={color}
             presets={presets}
             isDisabled={!enabled}
-            onChange={previewColor}
-            onChangeEnd={(hex) => { void commitColor(hex) }}
+            onChange={handlePreviewColor}
+            onChangeEnd={(hex) => { void handleCommitColor(hex) }}
           />
         </div>
       </div>

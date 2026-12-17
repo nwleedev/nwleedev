@@ -50,17 +50,19 @@ export function ImageOpacity({ placement: { id, opacity } }: ImageOpacityProps) 
     if ((draft === undefined) && (!input.validity.badInput)) return
     const raw = input.validity.badInput ? "" : (draft ?? input.value)
     const parsed = parseOpacity(raw)
-    setDraft(undefined)
     if (parsed === undefined) {
       setInvalid(true)
+      setDraft(undefined)
       return
     }
     setInvalid(false)
     if (parsed === value) {
       if (failed) change(parsed)
+      setDraft(undefined)
       return
     }
     void commit(parsed)
+    setDraft(undefined)
   }
 
   function handleBlur(input: HTMLInputElement) {

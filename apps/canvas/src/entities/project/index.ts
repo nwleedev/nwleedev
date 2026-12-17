@@ -44,3 +44,14 @@ export {
 export { isValidProjectTitle, recordProjectEdit, validateProject } from "./model/project"
 export type { CreateProject, ListProjects, Project, ProjectChange, ProjectDocument, ReadProject } from "./model/project"
 export { sortProjects, type ProjectSortOrder } from "./model/sort"
+export {
+  applyDocumentMutation,
+  applyTransientDrafts,
+  type DeleteObjectsInput,
+  type DocumentMutation,
+  type GroupMemberResize,
+  type MemoMoveChange,
+  type MemoSizeChange,
+  type SceneCommitInput,
+  type TransientDraft,
+} from "./model/mutations"

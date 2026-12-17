@@ -1,20 +1,41 @@
 import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react"
+import {
+  Activity,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react"
 
 import {
   createClipboardSnapshot,
+  createDetachedMemo,
   createMemoText,
+  defaultBorderStyle,
   groupContentBounds,
   instantiateClipboardPaste,
+  nextGroupOrder,
+  nextSceneZIndex,
   readMemoBodies,
+  type BorderStyle,
+  type ChangedSize,
   type ClipboardSnapshot,
+  type DeleteObjectsInput,
+  type GroupLayoutDirection,
+  type ImageGroup,
   type MemoUpdate,
+  type PlacementGeometry,
+  type PlacementResizeMode,
   type ProjectDocument,
+  type SceneCommitInput,
   type Size,
 } from "@/entities/project"
 import {
-  GeometryRevision,
+  createOptimisticStore,
   ImageUpload,
   MemoSession,
   ProjectTitle,
@@ -25,7 +46,6 @@ import {
   useEditMemo,
   useEditPlacement,
   useMemoSession,
-  usePlacementEditing,
   useReadRevision,
 } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
@@ -43,6 +63,7 @@ import {
   type SelectionState,
 } from "../model/selection"
 import { useInspectorPanel } from "../model/use-inspector-panel"
+import { useRetainOriginals } from "../model/use-original"
 import { CanvasStage } from "./canvas-stage"
 import { GroupActionTool, MemoCreateTool, MobileMultiSelectExit, MobilePasteTool } from "./canvas-tools"
 import { CompactTools } from "./compact-tools"
@@ -51,6 +72,9 @@ import { Inspector } from "./inspector"
 import type { ArrivalRingEntry } from "./overlay-layer"
 
 import "./editor.css"
+
+const memoSpawnHalfWidth = 110
+const memoSpawnHalfHeight = 70
 
 type EditorProps = { document: ProjectDocument }
 
@@ -88,12 +112,23 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
 }
 
 export function Editor({ document }: EditorProps) {
+  const [optimisticStore] = useState(() => createOptimisticStore(document))
+  useLayoutEffect(() => {
+    optimisticStore.setLoadedDocument(document)
+  }, [document, optimisticStore])
+  const effectiveDocument = useSyncExternalStore(
+    optimisticStore.subscribe,
+    optimisticStore.getDocument,
+    optimisticStore.getDocument,
+  )
+  useRetainOriginals(effectiveDocument.assets)
+
   const mobile = useMobileLayout()
-  const empty = document.placements.length === 0 && document.memos.length === 0
-  const exportDisabled = document.placements.length === 0
+  const empty = (effectiveDocument.placements.length === 0) && (effectiveDocument.memos.length === 0)
+  const exportDisabled = effectiveDocument.placements.length === 0
   const narrow = useMediaQuery("(max-width: 1050px)")
   const short = useMediaQuery("(max-height: 22rem)")
-  const compact = !mobile && narrow
+  const compact = (!mobile) && narrow
   const header = useRef<HTMLElement>(null)
   const fileActions = useRef<HTMLDivElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
@@ -101,132 +136,464 @@ export function Editor({ document }: EditorProps) {
   const dock = useRef<HTMLDivElement>(null)
   const stageSizeRef = useRef<Size>({ width: 1280, height: 720 })
   const clipboardRef = useRef<SessionClipboard | undefined>(undefined)
+  const selectionRef = useRef<SelectionState>(emptySelection)
+  const deletionInProgressRef = useRef<string | undefined>(undefined)
+  const pendingDeletionFocusRef = useRef(false)
   const [hasClipboard, setHasClipboard] = useState(false)
   const [headerNotices, setHeaderNotices] = useState<HTMLDivElement | null>(null)
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null)
   const [modeHost, setModeHost] = useState<HTMLDivElement | null>(null)
   const [mobileInspectorPresent, setMobileInspectorPresent] = useState(false)
   const [selection, setSelection] = useState<SelectionState>(emptySelection)
+  const [cropTarget, setCropTarget] = useState<string>()
+  const [placementDeletionPending, setPlacementDeletionPending] = useState(false)
+  const [placementDeletionFailed, setPlacementDeletionFailed] = useState(false)
+  const [placementFailed, setPlacementFailed] = useState(false)
+  const [memoResizeFailed, setMemoResizeFailed] = useState(false)
   const [arrivalRects, setArrivalRects] = useState<readonly ArrivalRingEntry[]>([])
   const [arrivalToken, setArrivalToken] = useState(0)
-  const handledDeletionFocus = useRef<string | undefined>(undefined)
   const cameraStore = useMemo(() => createCameraStore(), [])
   const editPlacementOps = useEditPlacement()
   const editGroupOps = useEditGroup()
   const editMemoOps = useEditMemo()
   const inspector = useInspectorPanel(mobile, canvasArea)
-  const { open: hasOpenInspector, closeForEmptySelection, restoreFocus } = inspector
-  const {
-    placement, selectedId, original, memo, resizeMode, selectPlacement,
-    editPlacement, resizeMemo, selectResizeMode, deleteSelectedPlacement, placementDeletionCompleted,
-    placementDeletionPending, placementDeletionFailed, placementFailed, memoResizeFailed,
-  } = usePlacementEditing(document)
-  const { unsaved, session, flushMemos } = useMemoSession(document.memoUpdates)
+  const { closeForEmptySelection, openPanel, restoreFocus } = inspector
+  const { unsaved, session, flushMemos } = useMemoSession(effectiveDocument.memoUpdates)
   const readSavedRevision = useReadRevision()
-  const output = useExportSession(document.project.revision, readReadyRevision)
+  const output = useExportSession(effectiveDocument.project.revision, readReadyRevision)
   const mobileExportOpen = mobile && output.active
 
-  const groups = useMemo(() => document.groups ?? [], [document.groups])
+  useLayoutEffect(() => {
+    selectionRef.current = selection
+  }, [selection])
+
+  const groups = useMemo(() => effectiveDocument.groups ?? [], [effectiveDocument.groups])
   const primaryId = resolvePrimarySelection(selection)
+  const singleId = selection.ids.size === 1 ? primaryId : undefined
+  const placement = useMemo(
+    () => (singleId ? effectiveDocument.placements.find(({ id }) => id === singleId) : undefined),
+    [effectiveDocument.placements, singleId],
+  )
+  const selectedId = placement?.id
+  const original = useMemo(
+    () => (placement ? effectiveDocument.assets.find(({ id }) => id === placement.assetId) : undefined),
+    [effectiveDocument.assets, placement],
+  )
+  const memo = useMemo(
+    () => (selectedId ? effectiveDocument.memos.find(({ placementId }) => placementId === selectedId) : undefined),
+    [effectiveDocument.memos, selectedId],
+  )
   const selectedGroup = useMemo(
-    () => (selection.ids.size === 1 && primaryId ? groups.find(({ id }) => id === primaryId) : undefined),
-    [groups, primaryId, selection.ids.size],
+    () => (singleId ? groups.find(({ id }) => id === singleId) : undefined),
+    [groups, singleId],
   )
   const selectedMemo = useMemo(
-    () => (selection.ids.size === 1 && primaryId ? document.memos.find(({ id }) => id === primaryId) : undefined),
-    [document.memos, primaryId, selection.ids.size],
+    () => (singleId ? effectiveDocument.memos.find(({ id }) => id === singleId) : undefined),
+    [effectiveDocument.memos, singleId],
   )
+
+  const cropActive = Boolean(placement) && (cropTarget === selectedId)
+  const savedResizeMode: PlacementResizeMode = placement?.keepRatio === false ? "free" : "ratio"
+  const resizeMode: PlacementResizeMode = cropActive ? "crop" : savedResizeMode
 
   const selectedPlacementIds = useMemo(
-    () => document.placements.filter((item) => selection.ids.has(item.id)).map((item) => item.id),
-    [document.placements, selection.ids],
+    () => effectiveDocument.placements.filter((item) => selection.ids.has(item.id)).map((item) => item.id),
+    [effectiveDocument.placements, selection.ids],
   )
-  const canCreateGroup = selectedPlacementIds.length >= 2 && !selectedGroup
+  const canCreateGroup = (selectedPlacementIds.length >= 2) && (!selectedGroup)
   const canUngroup = Boolean(selectedGroup)
 
-  const hasDetailTarget = Boolean(placement || selectedGroup || selectedMemo)
+  const hasDetailTarget = Boolean(placement || selectedGroup) || Boolean(selectedMemo)
   const inspectorOpen = inspector.open && hasDetailTarget
-  const inspectorVisible = inspectorOpen && !output.active
+  const inspectorVisible = inspectorOpen && (!output.active)
   const mobileInspectorOpen = mobile && (inspectorVisible || mobileInspectorPresent)
-  const uploadNoticeHost = mobile && (mobileInspectorOpen || short) ? headerNotices : null
+  const uploadNoticeHost = (mobile && (mobileInspectorOpen || short)) ? headerNotices : null
 
   const applySelection = useCallback((next: SelectionState) => {
+    selectionRef.current = next
     setSelection(next)
     const nextPrimary = resolvePrimarySelection(next)
-    const nextPlacement = next.ids.size === 1 && nextPrimary
-      ? document.placements.find(({ id }) => id === nextPrimary)
-      : undefined
-    selectPlacement(nextPlacement?.id)
+    const nextSingleId = next.ids.size === 1 ? nextPrimary : undefined
+    setCropTarget((current) => (current === nextSingleId ? current : undefined))
+    optimisticStore.clearDrafts()
     if (next.ids.size === 0) {
-      inspector.closeForEmptySelection()
+      closeForEmptySelection()
     }
-  }, [document.placements, inspector, selectPlacement])
+  }, [closeForEmptySelection, optimisticStore])
 
   const selectAddedPlacement = useCallback((id: string | undefined) => {
     if (!id) return
-    setSelection(selectSingle(id))
-    selectPlacement(id)
-  }, [selectPlacement])
-
-  const focusAfterDeletion = useCallback(() => {
-    if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
-    handledDeletionFocus.current = placementDeletionCompleted
-    if (selectedId && selectedId !== placementDeletionCompleted) return
-    canvasArea.current?.focus({ preventScroll: true })
-  }, [placementDeletionCompleted, selectedId])
+    applySelection(selectSingle(id))
+  }, [applySelection])
 
   const finishInspectorExit = useCallback(() => {
-    if (placementDeletionCompleted && placementDeletionCompleted !== handledDeletionFocus.current) {
-      focusAfterDeletion()
+    if (pendingDeletionFocusRef.current) {
+      pendingDeletionFocusRef.current = false
+      if (selectionRef.current.ids.size === 0) {
+        canvasArea.current?.focus({ preventScroll: true })
+      }
       return
     }
     restoreFocus()
-  }, [focusAfterDeletion, placementDeletionCompleted, restoreFocus])
+  }, [restoreFocus])
 
   useLayoutEffect(() => {
-    if (inspectorVisible && !mobile) return observeSheetViewport(inspectorPanel.current)?.unsubscribe
+    if (inspectorVisible && (!mobile)) return observeSheetViewport(inspectorPanel.current)?.unsubscribe
   }, [inspectorVisible, mobile])
 
-  useLayoutEffect(() => {
-    if (!placementDeletionCompleted || placementDeletionCompleted === handledDeletionFocus.current) return
-    if (selectedId && selectedId !== placementDeletionCompleted) {
-      focusAfterDeletion()
+  const editPlacement = useCallback(async (id: string, change: PlacementGeometry): Promise<number | false> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "updatePlacement", id, change })
+    try {
+      const revision = await editPlacementOps.updatePlacement(id, change)
+      optimisticStore.commitMutation(mutationId, revision)
+      setPlacementFailed(false)
+      return revision ?? false
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      setPlacementFailed(true)
+      return false
+    }
+  }, [editPlacementOps, optimisticStore])
+
+  const resizeMemo = useCallback(async (id: string, size: ChangedSize): Promise<number | false> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "updateMemoSize", id, size })
+    try {
+      const revision = await editMemoOps.updateMemoSize(id, size)
+      optimisticStore.commitMutation(mutationId, revision)
+      setMemoResizeFailed(false)
+      return revision ?? false
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      setMemoResizeFailed(true)
+      return false
+    }
+  }, [editMemoOps, optimisticStore])
+
+  const selectResizeMode = useCallback(async (mode: PlacementResizeMode) => {
+    if (!selectedId) return
+    if (mode === "crop") {
+      setCropTarget(selectedId)
       return
     }
-    if (hasOpenInspector) {
-      closeForEmptySelection()
-      return
+    setCropTarget(undefined)
+    await editPlacement(selectedId, { kind: "ratio", keepRatio: mode === "ratio" })
+  }, [editPlacement, selectedId])
+
+  const commitScene = useCallback(async (changes: SceneCommitInput): Promise<number | undefined> => {
+    const hasPlacements = (changes.placements?.length ?? 0) > 0
+    const hasGroupResizes = (changes.groupResizes?.length ?? 0) > 0
+    const hasMemoMoves = (changes.memoMoves?.length ?? 0) > 0
+    const hasMemoSizes = (changes.memoSizes?.length ?? 0) > 0
+    const hasObjectChanges = hasPlacements || hasGroupResizes
+    const hasMemoChanges = hasMemoMoves || hasMemoSizes
+    if ((!hasObjectChanges) && (!hasMemoChanges)) return undefined
+
+    const previousDoc = optimisticStore.getDocument()
+    const mutationId = optimisticStore.beginMutation({ kind: "commitScene", changes })
+    try {
+      let revision: number | undefined
+      if (editPlacementOps.commitScene) {
+        revision = await editPlacementOps.commitScene(changes)
+      } else {
+        for (const resize of changes.groupResizes ?? []) {
+          revision = (await editGroupOps.resizeGroup(resize.groupId, resize.members)) ?? revision
+        }
+        const placementList = changes.placements ?? []
+        if (placementList.length === 1) {
+          const only = placementList[0]
+          revision = (await editPlacementOps.updatePlacement(only.id, only.change)) ?? revision
+        } else if (placementList.length > 1) {
+          revision = (await editPlacementOps.updatePlacementsBatch(placementList)) ?? revision
+        }
+        for (const move of changes.memoMoves ?? []) {
+          revision = (await editMemoOps.moveMemo(move.id, move.x, move.y)) ?? revision
+        }
+        for (const size of changes.memoSizes ?? []) {
+          const previousMemo = previousDoc.memos.find((item) => item.id === size.id)
+          const hasX = (size.x !== undefined) && (previousMemo?.x !== undefined)
+          const hasY = (size.y !== undefined) && (previousMemo?.y !== undefined)
+          const dx = hasX ? ((size.x ?? 0) - (previousMemo?.x ?? 0)) : 0
+          const dy = hasY ? ((size.y ?? 0) - (previousMemo?.y ?? 0)) : 0
+          revision = (await editMemoOps.updateMemoSize(size.id, {
+            width: size.width,
+            height: size.height,
+            dx,
+            dy,
+          })) ?? revision
+        }
+      }
+      optimisticStore.commitMutation(mutationId, revision)
+      if (hasObjectChanges) setPlacementFailed(false)
+      if (hasMemoSizes) setMemoResizeFailed(false)
+      return revision
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      if (hasObjectChanges) setPlacementFailed(true)
+      if (hasMemoSizes) setMemoResizeFailed(true)
+      return undefined
     }
-    if (!mobile || !inspectorPanel.current) focusAfterDeletion()
-  }, [placementDeletionCompleted, hasOpenInspector, closeForEmptySelection, selectedId, focusAfterDeletion, mobile])
+  }, [editGroupOps, editMemoOps, editPlacementOps, optimisticStore])
+
+  const savePlacementLabel = useCallback(async (id: string, label: string): Promise<void> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "updatePlacementLabel", id, label })
+    try {
+      const revision = await editPlacementOps.updateLabel(id, label)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+      setPlacementFailed(false)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      setPlacementFailed(true)
+      throw error
+    }
+  }, [editPlacementOps, optimisticStore])
+
+  const savePlacementBorder = useCallback(async (id: string, border: BorderStyle): Promise<void> => {
+    optimisticStore.setDraft(`placement-border:${id}`, undefined)
+    const mutationId = optimisticStore.beginMutation({ kind: "updatePlacementBorder", id, border })
+    try {
+      const revision = await editPlacementOps.updateBorder(id, border)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      throw error
+    }
+  }, [editPlacementOps, optimisticStore])
+
+  const previewPlacementBorderColor = useCallback((id: string, hex: string | undefined) => {
+    optimisticStore.setDraft(
+      `placement-border:${id}`,
+      hex === undefined ? undefined : { kind: "placementBorderColor", id, color: hex },
+    )
+  }, [optimisticStore])
+
+  const saveGroupLabel = useCallback(async (groupId: string, label: string): Promise<void> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "updateGroupLabel", groupId, label })
+    try {
+      const revision = await editGroupOps.updateGroupLabel(groupId, label)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+      setPlacementFailed(false)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      setPlacementFailed(true)
+      throw error
+    }
+  }, [editGroupOps, optimisticStore])
+
+  const saveGroupBorder = useCallback(async (groupId: string, border: BorderStyle): Promise<void> => {
+    optimisticStore.setDraft(`group-border:${groupId}`, undefined)
+    const mutationId = optimisticStore.beginMutation({ kind: "updateGroupBorder", groupId, border })
+    try {
+      const revision = await editGroupOps.updateGroupBorder(groupId, border)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      throw error
+    }
+  }, [editGroupOps, optimisticStore])
+
+  const previewGroupBorderColor = useCallback((groupId: string, hex: string | undefined) => {
+    optimisticStore.setDraft(
+      `group-border:${groupId}`,
+      hex === undefined ? undefined : { kind: "groupBorderColor", id: groupId, color: hex },
+    )
+  }, [optimisticStore])
+
+  const arrangeSelectedGroup = useCallback(async (
+    groupId: string,
+    direction: GroupLayoutDirection,
+  ): Promise<void> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "arrangeGroup", groupId, direction })
+    try {
+      const revision = await editGroupOps.arrangeGroup(groupId, direction)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+      setPlacementFailed(false)
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      setPlacementFailed(true)
+    }
+  }, [editGroupOps, optimisticStore])
+
+  const saveMemoFontSize = useCallback(async (memoId: string, fontSize: number): Promise<void> => {
+    const mutationId = optimisticStore.beginMutation({ kind: "updateMemoFontSize", id: memoId, fontSize })
+    try {
+      const revision = await editMemoOps.updateMemoFontSize(memoId, fontSize)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+      setPlacementFailed(false)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      setPlacementFailed(true)
+      throw error
+    }
+  }, [editMemoOps, optimisticStore])
+
+  const saveMemoBackgroundColor = useCallback(async (memoId: string, hex: string): Promise<void> => {
+    optimisticStore.setDraft(`memo-background:${memoId}`, undefined)
+    const mutationId = optimisticStore.beginMutation({
+      kind: "updateMemoBackgroundColor",
+      id: memoId,
+      backgroundColor: hex,
+    })
+    try {
+      const revision = await editMemoOps.updateMemoBackgroundColor(memoId, hex)
+      optimisticStore.commitMutation(mutationId, typeof revision === "number" ? revision : undefined)
+    } catch (error) {
+      optimisticStore.rollbackMutation(mutationId)
+      throw error
+    }
+  }, [editMemoOps, optimisticStore])
+
+  const previewMemoBackgroundColor = useCallback((memoId: string, hex: string | undefined) => {
+    optimisticStore.setDraft(
+      `memo-background:${memoId}`,
+      hex === undefined ? undefined : { kind: "memoBackgroundColor", id: memoId, color: hex },
+    )
+  }, [optimisticStore])
+
+  const performDeleteObjects = useCallback(async (targets: DeleteObjectsInput): Promise<boolean> => {
+    const groupIds = targets.groupIds ?? []
+    const placementIds = targets.placementIds ?? []
+    const memoIds = targets.memoIds ?? []
+    const hasGroupsOrPlacements = (groupIds.length > 0) || (placementIds.length > 0)
+    if ((!hasGroupsOrPlacements) && (memoIds.length === 0)) return false
+
+    const previousSelection = selectionRef.current
+    const wasInspectorOpen = inspector.open
+    const baseRevision = optimisticStore.getDocument().project.revision
+    const mutationId = optimisticStore.beginMutation({ kind: "deleteObjects", targets })
+    applySelection(clearSelection())
+    setPlacementDeletionFailed(false)
+
+    const shouldDeferFocus = mobile && Boolean(inspectorPanel.current)
+    if (shouldDeferFocus) {
+      pendingDeletionFocusRef.current = true
+    } else {
+      canvasArea.current?.focus({ preventScroll: true })
+    }
+
+    try {
+      if (editPlacementOps.deleteObjects) {
+        const revision = await editPlacementOps.deleteObjects(targets)
+        optimisticStore.commitMutation(mutationId, revision)
+        return true
+      }
+      let ok = true
+      for (const groupId of groupIds) {
+        const removed = await editGroupOps.deleteGroup(groupId)
+        ok = ok && removed
+      }
+      if (placementIds.length === 1) {
+        const removed = await editPlacementOps.deletePlacement(placementIds[0])
+        ok = ok && removed
+      } else if (placementIds.length > 1) {
+        const removed = await editPlacementOps.deletePlacements(placementIds)
+        ok = ok && removed
+      }
+      if (memoIds.length > 0) {
+        const removed = await editMemoOps.deleteMemos(memoIds)
+        ok = ok && removed
+      }
+      if (!ok) {
+        optimisticStore.rollbackMutation(mutationId)
+        applySelection(previousSelection)
+        if (wasInspectorOpen) openPanel()
+        pendingDeletionFocusRef.current = false
+        return false
+      }
+      optimisticStore.commitMutation(mutationId, baseRevision + 1)
+      return true
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      applySelection(previousSelection)
+      if (wasInspectorOpen) openPanel()
+      pendingDeletionFocusRef.current = false
+      setPlacementDeletionFailed(true)
+      return false
+    }
+  }, [applySelection, editGroupOps, editMemoOps, editPlacementOps, inspector.open, mobile, openPanel, optimisticStore])
+
+  const deleteSelectedPlacement = useCallback(async (): Promise<boolean> => {
+    const placementId = selectedId
+    if ((!placementId) || (deletionInProgressRef.current !== undefined)) return false
+    deletionInProgressRef.current = placementId
+    setPlacementDeletionPending(true)
+    try {
+      return await performDeleteObjects({ placementIds: [placementId] })
+    } finally {
+      deletionInProgressRef.current = undefined
+      setPlacementDeletionPending(false)
+    }
+  }, [performDeleteObjects, selectedId])
+
+  const deleteSelection = useCallback(async (): Promise<boolean> => {
+    const activeSelection = selectionRef.current
+    if (activeSelection.ids.size === 0) {
+      if (selectedId) return deleteSelectedPlacement()
+      return false
+    }
+    const currentDoc = optimisticStore.getDocument()
+    const currentGroups = currentDoc.groups ?? []
+    const groupIdsToDelete = currentGroups
+      .filter((group) => activeSelection.ids.has(group.id))
+      .map((group) => group.id)
+    const deletedGroupSet = new Set(groupIdsToDelete)
+    const placementIdsToDelete = currentDoc.placements
+      .filter((item) => {
+        if (!activeSelection.ids.has(item.id)) return false
+        return (item.groupId === undefined) || (!deletedGroupSet.has(item.groupId))
+      })
+      .map((item) => item.id)
+    const memoIdsToDelete = currentDoc.memos
+      .filter((item) => activeSelection.ids.has(item.id))
+      .map((item) => item.id)
+
+    const isSingleSelectedPlacement =
+      (placementIdsToDelete.length === 1) && (groupIdsToDelete.length === 0)
+    const onlySelectedPlacement =
+      isSingleSelectedPlacement && ((memoIdsToDelete.length === 0) && (selectedId === placementIdsToDelete[0]))
+    if (onlySelectedPlacement) {
+      return deleteSelectedPlacement()
+    }
+
+    return performDeleteObjects({
+      groupIds: groupIdsToDelete,
+      placementIds: placementIdsToDelete,
+      memoIds: memoIdsToDelete,
+    })
+  }, [deleteSelectedPlacement, optimisticStore, performDeleteObjects, selectedId])
 
   const copySelection = useCallback(() => {
-    if (selection.ids.size === 0) return
-    const selectedGroups = groups.filter((group) => selection.ids.has(group.id))
+    const activeSelection = selectionRef.current
+    if (activeSelection.ids.size === 0) return
+    const currentDoc = optimisticStore.getDocument()
+    const currentGroups = currentDoc.groups ?? []
+    const selectedGroups = currentGroups.filter((group) => activeSelection.ids.has(group.id))
     const selectedGroupIdSet = new Set(selectedGroups.map((group) => group.id))
-    const selectedPlacements = document.placements.filter(
-      (item) => selection.ids.has(item.id) || (item.groupId !== undefined && selectedGroupIdSet.has(item.groupId)),
-    )
-    const selectedMemos = document.memos.filter((item) => selection.ids.has(item.id))
+    const selectedPlacements = currentDoc.placements.filter((item) => {
+      const inSelectedGroup = (item.groupId !== undefined) && selectedGroupIdSet.has(item.groupId)
+      return activeSelection.ids.has(item.id) || inSelectedGroup
+    })
+    const selectedMemos = currentDoc.memos.filter((item) => activeSelection.ids.has(item.id))
     const snapshot = createClipboardSnapshot(selectedPlacements, selectedGroups, selectedMemos)
     if (!snapshot) return
-    const allBodies = readMemoBodies(document.memoUpdates)
+    const allBodies = readMemoBodies(currentDoc.memoUpdates)
     const memoBodies = new Map<string, string>()
     for (const item of selectedMemos) {
       memoBodies.set(item.id, allBodies.get(item.id) ?? "")
     }
     clipboardRef.current = { snapshot, memoBodies, pasteCount: 0 }
     setHasClipboard(true)
-  }, [document.memoUpdates, document.memos, document.placements, groups, selection.ids])
+  }, [optimisticStore])
 
   const pasteClipboard = useCallback(async () => {
     const entry = clipboardRef.current
     if (!entry) return
+    const currentDoc = optimisticStore.getDocument()
+    const currentGroups = currentDoc.groups ?? []
     const currentView = cameraStore.get()
     const viewportWorld = cameraStore.visibleWorldRect(stageSizeRef.current)
     const result = instantiateClipboardPaste(
       entry.snapshot,
-      { placements: document.placements, groups, memos: document.memos },
+      { placements: currentDoc.placements, groups: currentGroups, memos: currentDoc.memos },
       viewportWorld,
       entry.pasteCount,
       currentView.scale,
@@ -256,105 +623,167 @@ export function Editor({ document }: EditorProps) {
       }
     }
 
-    const pasted = await editPlacementOps.pasteEntries({
+    const pastedGroupIds = result.groups.map((group) => group.id)
+    const pastedGroupIdSet = new Set(pastedGroupIds)
+    const nextSelectedIds: string[] = [
+      ...pastedGroupIds,
+      ...result.placements
+        .filter((item) => (item.groupId === undefined) || (!pastedGroupIdSet.has(item.groupId)))
+        .map((item) => item.id),
+      ...result.memos.map((item) => item.id),
+    ]
+
+    const rings: ArrivalRingEntry[] = []
+    for (const group of result.groups) {
+      const members = result.placements.filter((item) => item.groupId === group.id)
+      const bounds = groupContentBounds(members)
+      if (bounds) rings.push({ id: group.id, rect: bounds })
+    }
+    for (const item of result.placements) {
+      if ((item.groupId !== undefined) && pastedGroupIdSet.has(item.groupId)) continue
+      rings.push({ id: item.id, rect: { x: item.x, y: item.y, width: item.width, height: item.height } })
+    }
+    for (const item of result.memos) {
+      rings.push({
+        id: item.id,
+        rect: { x: item.x ?? 0, y: item.y ?? 0, width: item.width, height: item.height },
+      })
+    }
+
+    const previousSelection = selectionRef.current
+    const mutationId = optimisticStore.beginMutation({
+      kind: "pasteEntries",
       placements: result.placements,
       groups: result.groups,
       memos: result.memos,
       memoUpdates,
     })
 
-    const pastedGroupIdSet = new Set(pasted.groupIds)
-    const nextSelectedIds: string[] = [
-      ...pasted.groupIds,
-      ...result.placements
-        .filter((item) => item.groupId === undefined || !pastedGroupIdSet.has(item.groupId))
-        .map((item) => item.id),
-      ...pasted.memoIds,
-    ]
-
     if (nextSelectedIds.length > 0) {
       applySelection(setSelectionIds(nextSelectedIds))
-      const rings: ArrivalRingEntry[] = []
-      for (const group of result.groups) {
-        const members = result.placements.filter((item) => item.groupId === group.id)
-        const bounds = groupContentBounds(members)
-        if (bounds) rings.push({ id: group.id, rect: bounds })
-      }
-      for (const item of result.placements) {
-        if (item.groupId !== undefined && pastedGroupIdSet.has(item.groupId)) continue
-        rings.push({ id: item.id, rect: { x: item.x, y: item.y, width: item.width, height: item.height } })
-      }
-      for (const item of result.memos) {
-        rings.push({
-          id: item.id,
-          rect: { x: item.x ?? 0, y: item.y ?? 0, width: item.width, height: item.height },
-        })
-      }
       setArrivalRects(rings)
       setArrivalToken((token) => token + 1)
     }
-  }, [applySelection, cameraStore, document.memos, document.placements, editPlacementOps, groups])
 
-  const deleteSelection = useCallback(async () => {
-    if (selection.ids.size === 0) {
-      if (selectedId) return deleteSelectedPlacement()
-      return false
+    try {
+      const pasted = await editPlacementOps.pasteEntries({
+        placements: result.placements,
+        groups: result.groups,
+        memos: result.memos,
+        memoUpdates,
+      })
+      optimisticStore.commitMutation(mutationId, pasted.revision)
+      setPlacementFailed(false)
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      applySelection(previousSelection)
+      setArrivalRects([])
+      setPlacementFailed(true)
     }
-    const groupIdsToDelete = groups.filter((group) => selection.ids.has(group.id)).map((group) => group.id)
-    const deletedGroupSet = new Set(groupIdsToDelete)
-    const placementIdsToDelete = document.placements
-      .filter((item) => selection.ids.has(item.id) && (item.groupId === undefined || !deletedGroupSet.has(item.groupId)))
-      .map((item) => item.id)
-    const memoIdsToDelete = document.memos.filter((item) => selection.ids.has(item.id)).map((item) => item.id)
-
-    let ok = true
-    for (const groupId of groupIdsToDelete) {
-      const removed = await editGroupOps.deleteGroup(groupId)
-      ok = ok && removed
-    }
-    if (placementIdsToDelete.length === 1 && groupIdsToDelete.length === 0 && memoIdsToDelete.length === 0 && selectedId === placementIdsToDelete[0]) {
-      const removed = await deleteSelectedPlacement()
-      if (removed) setSelection(clearSelection())
-      return removed
-    }
-    if (placementIdsToDelete.length > 0) {
-      const removed = await editPlacementOps.deletePlacements(placementIdsToDelete)
-      ok = ok && removed
-    }
-    if (memoIdsToDelete.length > 0) {
-      const removed = await editMemoOps.deleteMemos(memoIdsToDelete)
-      ok = ok && removed
-    }
-    if (ok) {
-      applySelection(clearSelection())
-      canvasArea.current?.focus({ preventScroll: true })
-    }
-    return ok
-  }, [applySelection, deleteSelectedPlacement, document.memos, document.placements, editGroupOps, editMemoOps, editPlacementOps, groups, selectedId, selection.ids])
+  }, [applySelection, cameraStore, editPlacementOps, optimisticStore])
 
   const createGroup = useCallback(async () => {
-    if (selectedPlacementIds.length < 2) return
-    const groupId = await editGroupOps.createGroup(selectedPlacementIds)
-    if (groupId) applySelection(selectSingle(groupId))
-  }, [applySelection, editGroupOps, selectedPlacementIds])
+    const currentDoc = optimisticStore.getDocument()
+    const activeIds = selectionRef.current.ids
+    const placementIds = currentDoc.placements
+      .filter((item) => activeIds.has(item.id))
+      .map((item) => item.id)
+    if (placementIds.length < 2) return
+
+    const groupId = crypto.randomUUID()
+    const currentGroups = currentDoc.groups ?? []
+    const group: ImageGroup = {
+      id: groupId,
+      projectId: currentDoc.project.id,
+      order: nextGroupOrder(currentGroups),
+      border: { ...defaultBorderStyle },
+      zIndex: nextSceneZIndex(currentDoc.placements, currentGroups, currentDoc.memos),
+    }
+
+    const previousSelection = selectionRef.current
+    const baseRevision = currentDoc.project.revision
+    const mutationId = optimisticStore.beginMutation({ kind: "createGroup", group, placementIds })
+    applySelection(selectSingle(groupId))
+
+    try {
+      const createdId = await editGroupOps.createGroup(placementIds, groupId)
+      if (!createdId) {
+        optimisticStore.rollbackMutation(mutationId)
+        applySelection(previousSelection)
+        return
+      }
+      if (createdId !== groupId) {
+        optimisticStore.rollbackMutation(mutationId)
+        applySelection(selectSingle(createdId))
+        return
+      }
+      optimisticStore.commitMutation(mutationId, baseRevision + 1)
+      setPlacementFailed(false)
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      applySelection(previousSelection)
+      setPlacementFailed(true)
+    }
+  }, [applySelection, editGroupOps, optimisticStore])
 
   const ungroupSelection = useCallback(async () => {
     if (!selectedGroup) return
-    const memberIds = document.placements
-      .filter((item) => item.groupId === selectedGroup.id)
+    const groupId = selectedGroup.id
+    const currentDoc = optimisticStore.getDocument()
+    const memberIds = currentDoc.placements
+      .filter((item) => item.groupId === groupId)
       .map((item) => item.id)
-    const ok = await editGroupOps.ungroup(selectedGroup.id)
-    if (ok) applySelection(memberIds.length > 0 ? setSelectionIds(memberIds) : clearSelection())
-  }, [applySelection, document.placements, editGroupOps, selectedGroup])
+    const previousSelection = selectionRef.current
+    const baseRevision = currentDoc.project.revision
+    const mutationId = optimisticStore.beginMutation({ kind: "ungroup", groupId })
+    applySelection(memberIds.length > 0 ? setSelectionIds(memberIds) : clearSelection())
+
+    try {
+      const ok = await editGroupOps.ungroup(groupId)
+      if (!ok) {
+        optimisticStore.rollbackMutation(mutationId)
+        applySelection(previousSelection)
+        return
+      }
+      optimisticStore.commitMutation(mutationId, baseRevision + 1)
+      setPlacementFailed(false)
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      applySelection(previousSelection)
+      setPlacementFailed(true)
+    }
+  }, [applySelection, editGroupOps, optimisticStore, selectedGroup])
 
   const createMemo = useCallback(async () => {
+    const currentDoc = optimisticStore.getDocument()
     const visible = cameraStore.visibleWorldRect(stageSizeRef.current)
-    const memoId = await editMemoOps.createMemo({
-      x: Math.round(visible.x + (visible.width / 2) - 110),
-      y: Math.round(visible.y + (visible.height / 2) - 70),
-    })
+    const position = {
+      x: Math.round((visible.x + (visible.width / 2)) - memoSpawnHalfWidth),
+      y: Math.round((visible.y + (visible.height / 2)) - memoSpawnHalfHeight),
+    }
+    const memoId = crypto.randomUUID()
+    const zIndex = nextSceneZIndex(currentDoc.placements, currentDoc.groups ?? [], currentDoc.memos)
+    const newMemo = createDetachedMemo(memoId, currentDoc.project.id, position, zIndex)
+    const previousSelection = selectionRef.current
+    const baseRevision = currentDoc.project.revision
+    const mutationId = optimisticStore.beginMutation({ kind: "createMemo", memo: newMemo })
     applySelection(selectSingle(memoId))
-  }, [applySelection, cameraStore, editMemoOps])
+
+    try {
+      const createdId = await editMemoOps.createMemo(position, memoId)
+      if (createdId !== memoId) {
+        optimisticStore.rollbackMutation(mutationId)
+        applySelection(selectSingle(createdId))
+        return
+      }
+      optimisticStore.commitMutation(mutationId, baseRevision + 1)
+      setPlacementFailed(false)
+    } catch {
+      optimisticStore.rollbackMutation(mutationId)
+      applySelection(previousSelection)
+      setPlacementFailed(true)
+    }
+  }, [applySelection, cameraStore, editMemoOps, optimisticStore])
 
   const handleStageSizeChange = useCallback((nextSize: Size) => {
     stageSizeRef.current = nextSize
@@ -427,39 +856,44 @@ export function Editor({ document }: EditorProps) {
     >
       <ObjectActionsContext value={objectActions}>
         <MemoSession value={session}>
-        <header
-          className="editor-header"
-          ref={header}
-          data-export-open={mobileExportOpen}
-          data-inspector-open={mobileInspectorOpen}
-        >
-          <EditorToolbar>
-            <div className="editor-document">
-              <ProjectTitle key={document.project.id} title={document.project.title} noticeHost={headerNotices} />
-            </div>
-          </EditorToolbar>
-          <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
-            <ImageExportTrigger
-              active={output.active}
-              isDisabled={output.pending || exportDisabled}
-              triggerRef={output.trigger}
-              onPress={output.toggle}
-            />
-            <div className="editor-archive-slot">
-              <ProjectDownload
-                beforeDownload={readReadyRevision}
-                menuAnchor={mobile ? fileActions : undefined}
-                noticeHost={headerNotices}
+          <header
+            className="editor-header"
+            ref={header}
+            data-export-open={mobileExportOpen}
+            data-inspector-open={mobileInspectorOpen}
+          >
+            <EditorToolbar>
+              <div className="editor-document">
+                <ProjectTitle
+                  key={effectiveDocument.project.id}
+                  title={effectiveDocument.project.title}
+                  noticeHost={headerNotices}
+                />
+              </div>
+            </EditorToolbar>
+            <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
+              <ImageExportTrigger
+                active={output.active}
+                isDisabled={output.pending || exportDisabled}
+                triggerRef={output.trigger}
+                onPress={output.toggle}
               />
+              <div className="editor-archive-slot">
+                <ProjectDownload
+                  beforeDownload={readReadyRevision}
+                  menuAnchor={mobile ? fileActions : undefined}
+                  noticeHost={headerNotices}
+                />
+              </div>
             </div>
-          </div>
-          <div className="editor-header-notices" ref={setHeaderNotices} />
-        </header>
-        <div className="editor-workspace">
-          <ImageUpload onAdded={selectAddedPlacement}>
-            <div className="editor-workbench">
-              <CanvasStage
-                  document={document}
+            <div className="editor-header-notices" ref={setHeaderNotices} />
+          </header>
+          <div className="editor-workspace">
+            <ImageUpload onAdded={selectAddedPlacement}>
+              <div className="editor-workbench">
+                <CanvasStage
+                  document={effectiveDocument}
+                  getLatestDocument={optimisticStore.getDocument}
                   cameraStore={cameraStore}
                   canvasArea={canvasArea}
                   mobile={mobile}
@@ -484,6 +918,14 @@ export function Editor({ document }: EditorProps) {
                   onDeleteSelection={deleteSelection}
                   onCopy={copySelection}
                   onPaste={pasteClipboard}
+                  onCommitScene={commitScene}
+                  onSavePlacementBorder={savePlacementBorder}
+                  onPreviewPlacementBorderColor={previewPlacementBorderColor}
+                  onSaveGroupBorder={saveGroupBorder}
+                  onPreviewGroupBorderColor={previewGroupBorderColor}
+                  onArrangeGroup={arrangeSelectedGroup}
+                  onSaveMemoBackgroundColor={saveMemoBackgroundColor}
+                  onPreviewMemoBackgroundColor={previewMemoBackgroundColor}
                   onStageSizeChange={handleStageSizeChange}
                 >
                   {empty && (
@@ -504,63 +946,78 @@ export function Editor({ document }: EditorProps) {
                     </div>
                   )}
                 </CanvasStage>
-              <div className="editor-dock" ref={dock} role="toolbar" aria-label="캔버스 도구 모음" data-compact={compact} data-export-open={mobileExportOpen}>
-                {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
-                <div className="editor-tools">
-                  <UploadTool noticeHost={uploadNoticeHost} />
-                  <MemoCreateTool onPress={() => { void createMemo() }} />
-                  {canCreateGroup && <GroupActionTool mode="group" onPress={() => { void createGroup() }} />}
-                  {canUngroup && <GroupActionTool mode="ungroup" onPress={() => { void ungroupSelection() }} />}
-                  {mobile && selection.touchMultiSelect && (
-                    <MobileMultiSelectExit onPress={() => applySelection({ ...selection, touchMultiSelect: false })} />
-                  )}
-                  {mobile && <MobilePasteTool hasClipboard={hasClipboard} onPress={() => { void pasteClipboard() }} />}
-                  <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
-                    <div className="editor-mode-slot" ref={setModeHost} />
-                    {hasDetailTarget && !output.active && (
-                      <IconButton
-                        className="editor-properties-trigger"
-                        type="button"
-                        ref={inspector.trigger}
-                        aria-label="상세"
-                        aria-expanded={inspector.open}
-                        aria-controls="editor-inspector"
-                        onPress={inspector.open ? inspector.close : inspector.openPanel}
-                      >
-                        <SlidersHorizontal aria-hidden="true" />
-                        <span className="editor-tool-label">상세</span>
-                      </IconButton>
+                <div
+                  className="editor-dock"
+                  ref={dock}
+                  role="toolbar"
+                  aria-label="캔버스 도구 모음"
+                  data-compact={compact}
+                  data-export-open={mobileExportOpen}
+                >
+                  {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
+                  <div className="editor-tools">
+                    <UploadTool noticeHost={uploadNoticeHost} />
+                    <MemoCreateTool onPress={() => { void createMemo() }} />
+                    {canCreateGroup && <GroupActionTool mode="group" onPress={() => { void createGroup() }} />}
+                    {canUngroup && <GroupActionTool mode="ungroup" onPress={() => { void ungroupSelection() }} />}
+                    {mobile && selection.touchMultiSelect && (
+                      <MobileMultiSelectExit onPress={() => applySelection({ ...selection, touchMultiSelect: false })} />
                     )}
-                  </CompactTools>
-                  {mobile && !mobileInspectorOpen && <div ref={setZoomHost} />}
+                    {mobile && <MobilePasteTool hasClipboard={hasClipboard} onPress={() => { void pasteClipboard() }} />}
+                    <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
+                      <div className="editor-mode-slot" ref={setModeHost} />
+                      {hasDetailTarget && (!output.active) && (
+                        <IconButton
+                          className="editor-properties-trigger"
+                          type="button"
+                          ref={inspector.trigger}
+                          aria-label="상세"
+                          aria-expanded={inspector.open}
+                          aria-controls="editor-inspector"
+                          onPress={inspector.open ? inspector.close : inspector.openPanel}
+                        >
+                          <SlidersHorizontal aria-hidden="true" />
+                          <span className="editor-tool-label">상세</span>
+                        </IconButton>
+                      )}
+                    </CompactTools>
+                    {mobile && (!mobileInspectorOpen) && <div ref={setZoomHost} />}
+                  </div>
                 </div>
               </div>
-            </div>
-          </ImageUpload>
-          <ImageExport
-            key={document.project.id}
-            active={output.active}
-            document={document}
-            close={output.close}
-            desktop={!mobile}
-          />
-          <Activity mode={output.active ? "hidden" : "visible"}>
-            <GeometryRevision revision={document.project.revision}>
+            </ImageUpload>
+            <ImageExport
+              key={effectiveDocument.project.id}
+              active={output.active}
+              document={effectiveDocument}
+              close={output.close}
+              desktop={!mobile}
+            />
+            <Activity mode={output.active ? "hidden" : "visible"}>
               <SelectedObjectContext value={selectedObject}>
                 <Inspector
-                  document={document}
+                  document={effectiveDocument}
                   panelRef={inspectorPanel}
                   mobile={mobile}
                   open={inspectorVisible}
                   close={inspector.close}
                   onMobilePresenceChange={setMobileInspectorPresent}
                   onExitComplete={finishInspectorExit}
+                  onSavePlacementLabel={savePlacementLabel}
+                  onSavePlacementBorder={savePlacementBorder}
+                  onPreviewPlacementBorderColor={previewPlacementBorderColor}
+                  onSaveGroupLabel={saveGroupLabel}
+                  onSaveGroupBorder={saveGroupBorder}
+                  onPreviewGroupBorderColor={previewGroupBorderColor}
+                  onArrangeGroup={arrangeSelectedGroup}
+                  onSaveMemoFontSize={saveMemoFontSize}
+                  onSaveMemoBackgroundColor={saveMemoBackgroundColor}
+                  onPreviewMemoBackgroundColor={previewMemoBackgroundColor}
                 />
               </SelectedObjectContext>
-            </GeometryRevision>
-          </Activity>
-        </div>
-        <UnsavedMemos values={unsaved} />
+            </Activity>
+          </div>
+          <UnsavedMemos values={unsaved} />
         </MemoSession>
       </ObjectActionsContext>
     </ToastProvider>

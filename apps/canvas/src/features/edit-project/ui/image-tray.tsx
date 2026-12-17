@@ -29,7 +29,8 @@ export type ImageTrayProps = {
   mode: PlacementResizeMode
   detailOpen: boolean
   onModeChange: (mode: PlacementResizeMode) => void
-  onSaveBorder: (border: BorderStyle) => Promise<void>
+  onSaveBorder: (border: BorderStyle) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
   onCopy: () => void
   onToggleDetail: () => void
 }
@@ -40,6 +41,7 @@ export function ImageTray({
   detailOpen,
   onModeChange,
   onSaveBorder,
+  onPreviewColor,
   onCopy,
   onToggleDetail,
 }: ImageTrayProps) {
@@ -52,6 +54,7 @@ export function ImageTray({
   const colorEdit = useColorEdit({
     savedColor: border.color,
     onSave: saveBorderColor,
+    onPreview: onPreviewColor,
   })
   const resizeSelectedKeys = mode === "crop" ? [] : [mode]
 

@@ -19,6 +19,7 @@ export type ResizeHandleProps = {
   fill: string
   stroke: string
   mobile: boolean
+  scale?: number
   touchDirection?: Memo["side"]
   neighbors: readonly Point[]
   draggable?: boolean
@@ -85,6 +86,7 @@ export const ResizeHandle = memo(function ResizeHandle({
   fill,
   stroke,
   mobile,
+  scale: explicitScale,
   touchDirection,
   neighbors,
   draggable = false,
@@ -95,14 +97,15 @@ export const ResizeHandle = memo(function ResizeHandle({
   dragCancelled,
   gesture,
 }: ResizeHandleProps) {
-  const scale = useContext(HandleScaleContext)
+  const contextScale = useContext(HandleScaleContext)
+  const scale = explicitScale ?? contextScale
   const activeDrag = useRef<{ point: Point; gesture: ResizeGesture }>(undefined)
   const radius = markerSize / (2 * scale)
   const target = (mobile ? mobileTarget : desktopTarget) / (2 * scale)
-  const direction = mobile && touchDirection ? directions[touchDirection] : undefined
+  const direction = (mobile && touchDirection) ? directions[touchDirection] : undefined
   const shift = target - (touchOverlap / scale)
-  const centerX = direction ? direction.x * shift : 0
-  const centerY = direction ? direction.y * shift : 0
+  const centerX = direction ? (direction.x * shift) : 0
+  const centerY = direction ? (direction.y * shift) : 0
   const pointX = point.x
   const pointY = point.y
   const polygon = useMemo(

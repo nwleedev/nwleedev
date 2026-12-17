@@ -32,12 +32,14 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     updateBorder: (id, border) => commitTracked(`border:${id}`, projects.updateBorder(projectId, id, border)),
     updatePlacement: (id, change) => commitTracked(`placement:${change.kind}:${id}`, projects.updatePlacement(projectId, id, change)),
     updatePlacementsBatch: (updates) => commitTracked("placements-batch", projects.updatePlacementsBatch(projectId, updates)),
+    commitScene: (changes) => commitTracked("scene-commit", projects.commitScene(projectId, changes)),
     deletePlacement: (id) => commitTracked(`placement-delete:${id}`, projects.deletePlacement(projectId, id)),
     deletePlacements: (ids) => commitTracked("placements-delete", projects.deletePlacements(projectId, ids)),
+    deleteObjects: (targets) => commitTracked("objects-delete", projects.deleteObjects(projectId, targets)),
     pasteEntries: (entries) => commitTracked("paste-entries", projects.pasteEntries(projectId, entries)),
   }), [commitTracked, projectId])
   const group = useMemo<EditGroup>(() => ({
-    createGroup: (placementIds) => commitTracked("group-create", projects.createGroup(projectId, placementIds)),
+    createGroup: (placementIds, presetId) => commitTracked("group-create", projects.createGroup(projectId, placementIds, presetId)),
     ungroup: (groupId) => commitTracked(`group-ungroup:${groupId}`, projects.ungroup(projectId, groupId)),
     arrangeGroup: (groupId, direction) => commitTracked(`group-arrange:${groupId}`, projects.arrangeGroup(projectId, groupId, direction)),
     updateGroupLabel: (groupId, label) => commitTracked(`group-label:${groupId}`, projects.updateGroupLabel(projectId, groupId, label)),
@@ -47,7 +49,7 @@ export function ProjectEditorProvider({ children, projectId }: PropsWithChildren
     deleteGroup: (groupId) => commitTracked(`group-delete:${groupId}`, projects.deleteGroup(projectId, groupId)),
   }), [commitTracked, projectId])
   const memo = useMemo<EditMemo>(() => ({
-    createMemo: (position) => commitTracked("memo-create", projects.createMemo(projectId, position)),
+    createMemo: (position, presetId) => commitTracked("memo-create", projects.createMemo(projectId, position, presetId)),
     moveMemo: (id, x, y) => commitTracked(`memo-move:${id}`, projects.moveMemo(projectId, id, x, y)),
     deleteMemo: (id) => commitTracked(`memo-delete:${id}`, projects.deleteMemo(projectId, id)),
     deleteMemos: (ids) => commitTracked("memos-delete", projects.deleteMemos(projectId, ids)),

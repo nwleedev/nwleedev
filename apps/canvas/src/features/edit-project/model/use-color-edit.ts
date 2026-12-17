@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { normalizeHexColor } from "@/shared/color"
 
 export type UseColorEditOptions = {
   savedColor: string
-  onSave: (hex: string) => Promise<void>
+  onSave: (hex: string) => Promise<number | undefined | void>
+  onPreview?: (hex: string | undefined) => void
 }
 
 export type UseColorEditResult = {
@@ -17,62 +18,92 @@ export type UseColorEditResult = {
 }
 
 type ColorDraft = {
-  baseSaved: string
   hex: string
   token: number
+  preview: boolean
 }
 
-export function useColorEdit({ savedColor, onSave }: UseColorEditOptions): UseColorEditResult {
+export function useColorEdit({ savedColor, onSave, onPreview }: UseColorEditOptions): UseColorEditResult {
   const normalizedSaved = normalizeHexColor(savedColor) ?? savedColor.toUpperCase()
+  const [prevSaved, setPrevSaved] = useState(normalizedSaved)
   const [draft, setDraft] = useState<ColorDraft | undefined>(undefined)
   const [pendingToken, setPendingToken] = useState<number | undefined>(undefined)
   const [failedToken, setFailedToken] = useState<number | undefined>(undefined)
   const latestTokenRef = useRef(0)
+  const savedRef = useRef(normalizedSaved)
+  const onSaveRef = useRef(onSave)
+  const onPreviewRef = useRef(onPreview)
 
-  const pending = (pendingToken !== undefined) && (draft !== undefined) && (draft.token === pendingToken)
-  const hasMatchingDraft = (draft !== undefined) && (pending || (draft.baseSaved === normalizedSaved))
-  const activeDraft = hasMatchingDraft ? draft : undefined
-  const color = activeDraft ? activeDraft.hex : normalizedSaved
-  const failed = (activeDraft !== undefined) && (failedToken === activeDraft.token)
+  const hasPendingToken = pendingToken !== undefined
+  const pending = hasPendingToken && (draft?.token === pendingToken)
+  const isPreview = draft?.preview === true
+  const isFailed = (draft !== undefined) && (failedToken === draft.token)
+  const shouldPreserveDraft = (pending || isPreview) || isFailed
+
+  if (prevSaved !== normalizedSaved) {
+    setPrevSaved(normalizedSaved)
+    if (!shouldPreserveDraft) {
+      setDraft(undefined)
+    }
+  }
+
+  useLayoutEffect(() => {
+    savedRef.current = normalizedSaved
+    onSaveRef.current = onSave
+    onPreviewRef.current = onPreview
+  }, [normalizedSaved, onSave, onPreview])
+
+  useEffect(() => () => {
+    onPreviewRef.current?.(undefined)
+  }, [])
+
+  const color = draft ? draft.hex : normalizedSaved
+  const failed = isFailed
 
   const previewColor = useCallback((hex: string) => {
     const normalized = normalizeHexColor(hex)
     if (!normalized) return
     const token = latestTokenRef.current + 1
     latestTokenRef.current = token
-    setDraft({ baseSaved: normalizedSaved, hex: normalized, token })
+    setDraft({ hex: normalized, token, preview: true })
     setPendingToken(undefined)
     setFailedToken(undefined)
-  }, [normalizedSaved])
+    onPreviewRef.current?.(normalized)
+  }, [])
 
   const commitColor = useCallback(async (hex: string) => {
     const normalized = normalizeHexColor(hex)
     if (!normalized) return
     const token = latestTokenRef.current + 1
     latestTokenRef.current = token
-    setDraft({ baseSaved: normalizedSaved, hex: normalized, token })
+    setDraft({ hex: normalized, token, preview: false })
     setPendingToken(token)
     setFailedToken(undefined)
 
     try {
-      await onSave(normalized)
+      await onSaveRef.current(normalized)
       if (token === latestTokenRef.current) {
         setPendingToken(undefined)
-        setDraft(undefined)
+        onPreviewRef.current?.(undefined)
+        if (savedRef.current === normalized) {
+          setDraft(undefined)
+        }
       }
     } catch {
       if (token === latestTokenRef.current) {
         setPendingToken(undefined)
         setFailedToken(token)
+        onPreviewRef.current?.(undefined)
       }
     }
-  }, [normalizedSaved, onSave])
+  }, [])
 
   const resetDraft = useCallback(() => {
     latestTokenRef.current += 1
     setDraft(undefined)
     setPendingToken(undefined)
     setFailedToken(undefined)
+    onPreviewRef.current?.(undefined)
   }, [])
 
   return { color, failed, pending, previewColor, commitColor, resetDraft }

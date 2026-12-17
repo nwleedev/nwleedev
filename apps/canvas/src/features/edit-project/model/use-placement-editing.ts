@@ -22,17 +22,17 @@ export function usePlacementEditing(document: ProjectDocument) {
   const [memoResizeFailed, setMemoResizeFailed] = useState(false)
   const placement = document.placements.find(({ id }) => id === selected)
   const selectedId = placement?.id
-  const cropActive = !!placement && cropTarget === selectedId
+  const cropActive = Boolean(placement) && (cropTarget === selectedId)
   const savedResizeMode = placement?.keepRatio === false ? "free" : "ratio"
-  const pendingMode = resizeModeWrite && resizeModeWrite.placementId === selectedId &&
-    (resizeModeWrite.revision === undefined || document.project.revision < resizeModeWrite.revision)
-    ? resizeModeWrite.mode
-    : undefined
-  const resizeMode: PlacementResizeMode = cropActive ? "crop" : pendingMode ?? savedResizeMode
+  const matchesSelectedWrite = (resizeModeWrite !== undefined) && (resizeModeWrite.placementId === selectedId)
+  const pendingWriteRevision = resizeModeWrite?.revision
+  const writeStillPending = (pendingWriteRevision === undefined) || (document.project.revision < pendingWriteRevision)
+  const pendingMode = (matchesSelectedWrite && writeStillPending) ? resizeModeWrite.mode : undefined
+  const resizeMode: PlacementResizeMode = cropActive ? "crop" : (pendingMode ?? savedResizeMode)
   const memo = document.memos.find(({ placementId }) => placementId === selectedId)
   const original = document.assets.find(({ id }) => id === placement?.assetId)
   const placementDeletionPending = placementDeletion?.status === "pending"
-  const placementDeletionFailed = placementDeletion?.status === "failed" && placementDeletion.placementId === selectedId
+  const placementDeletionFailed = (placementDeletion?.status === "failed") && (placementDeletion.placementId === selectedId)
   const placementDeletionCompleted = placementDeletion?.status === "completed" ? placementDeletion.placementId : undefined
 
   function selectPlacement(next: string | undefined) {
@@ -67,7 +67,7 @@ export function usePlacementEditing(document: ProjectDocument) {
 
   const deleteSelectedPlacement = useCallback(async () => {
     const placementId = selectedId
-    if (!placementId || deletionInProgress.current) return false
+    if ((!placementId) || (deletionInProgress.current !== undefined)) return false
 
     deletionInProgress.current = placementId
     setPlacementDeletion({ placementId, status: "pending" })

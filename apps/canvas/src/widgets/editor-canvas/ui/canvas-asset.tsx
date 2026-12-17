@@ -34,22 +34,35 @@ function sameBorder(previous: BorderStyle | undefined, next: BorderStyle | undef
   if (previous === next) return true
   const left = resolveBorderStyle(previous)
   const right = resolveBorderStyle(next)
-  const sameShape = left.enabled === right.enabled && left.width === right.width
-  return sameShape && left.color === right.color
+  const sameShape = (left.enabled === right.enabled) && (left.width === right.width)
+  return sameShape && (left.color === right.color)
+}
+
+function resolveEffectiveStroke(
+  border: BorderStyle | undefined,
+  cameraScale: number,
+  pixelRatio: number,
+): number {
+  const resolved = resolveBorderStyle(border)
+  return resolved.enabled ? effectiveWorldStroke(resolved.width, cameraScale, pixelRatio) : 0
 }
 
 function sameCanvasAsset(previous: CanvasAssetProps, next: CanvasAssetProps) {
-  if (previous.cameraScale !== next.cameraScale || previous.pixelRatio !== next.pixelRatio) return false
-  if (previous.paint !== next.paint || previous.onDblClick !== next.onDblClick) return false
+  if ((previous.paint !== next.paint) || (previous.onDblClick !== next.onDblClick)) return false
   const { asset, placement } = next
-  if (previous.asset.id !== asset.id || previous.placement.id !== placement.id) return false
-  if (previous.asset.originalWidth !== asset.originalWidth || previous.asset.originalHeight !== asset.originalHeight) {
+  if ((previous.asset.id !== asset.id) || (previous.placement.id !== placement.id)) return false
+  const sameOriginalWidth = previous.asset.originalWidth === asset.originalWidth
+  const sameOriginalHeight = previous.asset.originalHeight === asset.originalHeight
+  if ((!sameOriginalWidth) || (!sameOriginalHeight)) {
     return false
   }
   if (previous.placement.opacity !== placement.opacity) return false
   if (previous.placement.registrationOrder !== placement.registrationOrder) return false
-  if (previous.placement.zIndex !== placement.zIndex || previous.placement.label !== placement.label) return false
+  if ((previous.placement.zIndex !== placement.zIndex) || (previous.placement.label !== placement.label)) return false
   if (!sameBorder(previous.placement.border, placement.border)) return false
+  const previousStroke = resolveEffectiveStroke(previous.placement.border, previous.cameraScale, previous.pixelRatio)
+  const nextStroke = resolveEffectiveStroke(placement.border, next.cameraScale, next.pixelRatio)
+  if (previousStroke !== nextStroke) return false
   return samePlacementGeometry(previous.placement, placement)
 }
 
@@ -68,8 +81,9 @@ export const CanvasAsset = memo(function CanvasAsset({
   const effectiveStroke = border.enabled ? effectiveWorldStroke(border.width, cameraScale, pixelRatio) : 0
   const inset = border.enabled ? borderInsetRect(localFrame, effectiveStroke) : undefined
   const showFilledBorder = Boolean(inset?.filled)
-  const hasVisibleInsetSize = Boolean(inset && inset.rect.width > 0 && inset.rect.height > 0)
-  const showStrokedBorder = Boolean(inset && !inset.filled && inset.strokeWidth > 0) && hasVisibleInsetSize
+  const hasInsetSize = (inset !== undefined) && ((inset.rect.width > 0) && (inset.rect.height > 0))
+  const hasVisibleStroke = (inset !== undefined) && ((!inset.filled) && (inset.strokeWidth > 0))
+  const showStrokedBorder = hasVisibleStroke && hasInsetSize
   const badgeText = resolvePlacementBadgeLabel(placement)
   const badgeRect = outsideBadgeRect(localFrame, badgeText)
   const badgeTextWidth = Math.max(0, badgeRect.width - (badgePaddingX * 2))

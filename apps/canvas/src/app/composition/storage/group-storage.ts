@@ -25,9 +25,16 @@ import {
 
 export function groupStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   return {
-    async createGroup(projectId: string, placementIds: readonly string[]): Promise<string | undefined> {
+    async createGroup(
+      projectId: string,
+      placementIds: readonly string[],
+      presetId?: string,
+    ): Promise<string | undefined> {
       const targetIds = new Set(placementIds)
       if (targetIds.size < 2) return undefined
+      if ((presetId !== undefined) && (presetId.length === 0)) {
+        throw new Error("Invalid group id")
+      }
 
       let createdId: string | undefined
       const revision = await commitEdit(projectId, async (tx, updatedAt) => {
@@ -43,7 +50,7 @@ export function groupStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
         const members = placements.filter((placement) => targetIds.has(placement.id))
         if (members.length < 2) return false
 
-        const id = crypto.randomUUID()
+        const id = presetId ?? crypto.randomUUID()
         const order = nextGroupOrder(groups)
         const zIndex = nextSceneZIndex(placements, groups, memos)
         const group: ImageGroup = {
@@ -126,9 +133,9 @@ export function groupStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateGroupLabel(projectId: string, groupId: string, label: string): Promise<void> {
+    async updateGroupLabel(projectId: string, groupId: string, label: string): Promise<number | undefined> {
       const normalized = normalizeLabel(label)
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const group = await readProjectGroup(tx, projectId, groupId)
         if (group.label === normalized) return false
         await tx.objectStore("groups").put({ ...group, label: normalized })
@@ -136,9 +143,9 @@ export function groupStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateGroupBorder(projectId: string, groupId: string, border: BorderStyle): Promise<void> {
+    async updateGroupBorder(projectId: string, groupId: string, border: BorderStyle): Promise<number | undefined> {
       validateBorderStyle(border)
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const group = await readProjectGroup(tx, projectId, groupId)
         const current = group.border ?? defaultBorderStyle
         if (sameBorderStyle(current, border)) return false

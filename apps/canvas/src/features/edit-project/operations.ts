@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react"
 
 import type {
-  BorderStyle, ChangedSize, GroupLayoutDirection, ImageGroup, Memo, MemoSide, MemoUpdate, Placement, PlacementGeometry,
+  BorderStyle, ChangedSize, DeleteObjectsInput, GroupLayoutDirection, ImageGroup, Memo, MemoSide, MemoUpdate,
+  Placement, PlacementGeometry, SceneCommitInput,
 } from "@/entities/project"
 
 import type { uploadImages } from "./model/upload-images"
@@ -20,27 +21,30 @@ export type PastedIds = {
   placementIds: string[]
   groupIds: string[]
   memoIds: string[]
+  revision?: number
 }
 
 export type EditPlacement = {
   addImages: (files: readonly File[]) => ReturnType<typeof uploadImages>
-  updateQuality: (id: string, quality: number) => Promise<void>
-  updateOpacity: (id: string, opacity: number) => Promise<void>
-  updateLabel: (id: string, label: string) => Promise<void>
-  updateBorder: (id: string, border: BorderStyle) => Promise<void>
+  updateQuality: (id: string, quality: number) => Promise<number | undefined | void>
+  updateOpacity: (id: string, opacity: number) => Promise<number | undefined | void>
+  updateLabel: (id: string, label: string) => Promise<number | undefined | void>
+  updateBorder: (id: string, border: BorderStyle) => Promise<number | undefined | void>
   updatePlacement: (id: string, change: PlacementGeometry) => Promise<number | undefined>
   updatePlacementsBatch: (updates: readonly { id: string; change: PlacementGeometry }[]) => Promise<number | undefined>
+  commitScene?: (changes: SceneCommitInput) => Promise<number | undefined>
   deletePlacement: (id: string) => Promise<boolean>
   deletePlacements: (ids: readonly string[]) => Promise<boolean>
+  deleteObjects?: (targets: DeleteObjectsInput) => Promise<number | undefined>
   pasteEntries: (entries: PasteEntries) => Promise<PastedIds>
 }
 
 export type EditGroup = {
-  createGroup: (placementIds: readonly string[]) => Promise<string | undefined>
+  createGroup: (placementIds: readonly string[], presetId?: string) => Promise<string | undefined>
   ungroup: (groupId: string) => Promise<boolean>
   arrangeGroup: (groupId: string, direction: GroupLayoutDirection) => Promise<number | undefined>
-  updateGroupLabel: (groupId: string, label: string) => Promise<void>
-  updateGroupBorder: (groupId: string, border: BorderStyle) => Promise<void>
+  updateGroupLabel: (groupId: string, label: string) => Promise<number | undefined | void>
+  updateGroupBorder: (groupId: string, border: BorderStyle) => Promise<number | undefined | void>
   moveGroup: (groupId: string, dx: number, dy: number) => Promise<number | undefined>
   resizeGroup: (
     groupId: string,
@@ -50,14 +54,14 @@ export type EditGroup = {
 }
 
 export type EditMemo = {
-  createMemo: (position: { x: number; y: number }) => Promise<string>
+  createMemo: (position: { x: number; y: number }, presetId?: string) => Promise<string>
   moveMemo: (memoId: string, x: number, y: number) => Promise<number | undefined>
   deleteMemo: (memoId: string) => Promise<boolean>
   deleteMemos: (memoIds: readonly string[]) => Promise<boolean>
-  updateMemoFontSize: (memoId: string, fontSize: number) => Promise<void>
-  updateMemoBackgroundColor: (memoId: string, backgroundColor: string) => Promise<void>
-  updateMemoSide: (memoId: string, side: MemoSide) => Promise<void>
-  setMemoVisibility: (placementId: string, visible: boolean) => Promise<void>
+  updateMemoFontSize: (memoId: string, fontSize: number) => Promise<number | undefined | void>
+  updateMemoBackgroundColor: (memoId: string, backgroundColor: string) => Promise<number | undefined | void>
+  updateMemoSide: (memoId: string, side: MemoSide) => Promise<number | undefined | void>
+  setMemoVisibility: (placementId: string, visible: boolean) => Promise<number | undefined | void>
   updateMemoSize: (memoId: string, size: ChangedSize & { dx?: number; dy?: number }) => Promise<number | undefined>
 }
 

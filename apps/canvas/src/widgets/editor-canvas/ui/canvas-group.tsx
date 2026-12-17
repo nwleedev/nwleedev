@@ -44,23 +44,40 @@ function sameBorder(previous: BorderStyle | undefined, next: BorderStyle | undef
   if (previous === next) return true
   const left = resolveBorderStyle(previous)
   const right = resolveBorderStyle(next)
-  const sameShape = left.enabled === right.enabled && left.width === right.width
-  return sameShape && left.color === right.color
+  const sameShape = (left.enabled === right.enabled) && (left.width === right.width)
+  return sameShape && (left.color === right.color)
+}
+
+function resolveEffectiveStroke(
+  border: BorderStyle | undefined,
+  cameraScale: number,
+  pixelRatio: number,
+): number {
+  const resolved = resolveBorderStyle(border)
+  return resolved.enabled ? effectiveWorldStroke(resolved.width, cameraScale, pixelRatio) : 0
 }
 
 function sameCanvasGroup(previous: CanvasGroupProps, next: CanvasGroupProps) {
-  if (previous.groupOrder !== next.groupOrder || previous.paint !== next.paint) return false
-  if (previous.cameraScale !== next.cameraScale || previous.pixelRatio !== next.pixelRatio) return false
+  if ((previous.groupOrder !== next.groupOrder) || (previous.paint !== next.paint)) return false
   if (previous.onDblClickPlacement !== next.onDblClickPlacement) return false
-  if (previous.group.id !== next.group.id || previous.group.label !== next.group.label) return false
-  if (previous.group.order !== next.group.order || previous.group.zIndex !== next.group.zIndex) return false
+  if ((previous.group.id !== next.group.id) || (previous.group.label !== next.group.label)) return false
+  if ((previous.group.order !== next.group.order) || (previous.group.zIndex !== next.group.zIndex)) return false
   if (!sameBorder(previous.group.border, next.group.border)) return false
+  const previousGroupStroke = resolveEffectiveStroke(previous.group.border, previous.cameraScale, previous.pixelRatio)
+  const nextGroupStroke = resolveEffectiveStroke(next.group.border, next.cameraScale, next.pixelRatio)
+  if (previousGroupStroke !== nextGroupStroke) return false
   if (previous.members.length !== next.members.length) return false
+  const scaleChanged = (previous.cameraScale !== next.cameraScale) || (previous.pixelRatio !== next.pixelRatio)
   for (let index = 0; index < next.members.length; index += 1) {
     const previousMember = previous.members[index]
     const nextMember = next.members[index]
     if (previousMember !== nextMember) return false
     if (previous.assets.get(previousMember.assetId) !== next.assets.get(nextMember.assetId)) return false
+    if (scaleChanged) {
+      const previousMemberStroke = resolveEffectiveStroke(previousMember.border, previous.cameraScale, previous.pixelRatio)
+      const nextMemberStroke = resolveEffectiveStroke(nextMember.border, next.cameraScale, next.pixelRatio)
+      if (previousMemberStroke !== nextMemberStroke) return false
+    }
   }
   return true
 }

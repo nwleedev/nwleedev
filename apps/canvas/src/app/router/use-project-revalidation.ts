@@ -28,7 +28,6 @@ export function useProjectRevalidation(subscribe: Subscribe, isNewer: (change: P
     const pending = new Map<string, number>()
     const unsubscribe = subscribe((change) => receive(change, pending))
     document.addEventListener("visibilitychange", refreshVisible)
-    refreshVisible()
 
     return () => {
       unsubscribe()

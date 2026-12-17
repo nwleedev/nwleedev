@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 import type Konva from "konva"
 
 import type { Rect, Size } from "@/entities/project"
@@ -17,6 +17,8 @@ export type CameraStore = {
   bindOverlaySync: (callback: (view: Viewport) => void) => Subscription
   getZoomLabel: () => string
   subscribeZoomLabel: (listener: () => void) => () => void
+  getScale: () => number
+  subscribeScale: (listener: () => void) => Subscription
   screenToWorld: (point: Point) => Point
   worldToScreen: (point: Point) => Point
   visibleWorldRect: (stageSize: Size) => Rect
@@ -44,6 +46,7 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
   const layerRoots = new Set<Konva.Group>()
   const overlayCallbacks = new Set<(view: Viewport) => void>()
   const zoomLabelListeners = new Set<() => void>()
+  const scaleListeners = new Set<() => void>()
 
   function effectiveView(): Viewport {
     return viewportYOffset === 0 ? current : { x: current.x, y: current.y + viewportYOffset, scale: current.scale }
@@ -79,15 +82,22 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
   }
 
   function set(next: Viewport): void {
-    if (next.x === current.x && next.y === current.y && next.scale === current.scale) {
+    const samePosition = (next.x === current.x) && (next.y === current.y)
+    if (samePosition && (next.scale === current.scale)) {
       return
     }
+    const previousScale = current.scale
     current = { x: next.x, y: next.y, scale: next.scale }
-    const nextZoomLabel = formatZoomLabel(current.scale)
-    if (nextZoomLabel !== zoomLabel) {
-      zoomLabel = nextZoomLabel
-      for (const listener of zoomLabelListeners) {
+    if (current.scale !== previousScale) {
+      for (const listener of scaleListeners) {
         listener()
+      }
+      const nextZoomLabel = formatZoomLabel(current.scale)
+      if (nextZoomLabel !== zoomLabel) {
+        zoomLabel = nextZoomLabel
+        for (const listener of zoomLabelListeners) {
+          listener()
+        }
       }
     }
     scheduleFlush()
@@ -165,6 +175,17 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
         zoomLabelListeners.delete(listener)
       }
     },
+    getScale() {
+      return current.scale
+    },
+    subscribeScale(listener) {
+      scaleListeners.add(listener)
+      return {
+        unsubscribe() {
+          scaleListeners.delete(listener)
+        },
+      }
+    },
     screenToWorld(point) {
       return {
         x: (point.x - current.x) / current.scale,
@@ -190,4 +211,12 @@ export function createCameraStore(initial: Viewport = initialViewport): CameraSt
 
 export function useZoomLabel(store: CameraStore): string {
   return useSyncExternalStore(store.subscribeZoomLabel, store.getZoomLabel, store.getZoomLabel)
+}
+
+export function useCameraScale(store: CameraStore): number {
+  const subscribe = useCallback(
+    (listener: () => void) => store.subscribeScale(listener).unsubscribe,
+    [store],
+  )
+  return useSyncExternalStore(subscribe, store.getScale, store.getScale)
 }

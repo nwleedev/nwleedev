@@ -100,9 +100,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       })
     },
 
-    async updateQuality(projectId: string, placementId: string, quality: number) {
+    async updateQuality(projectId: string, placementId: string, quality: number): Promise<number | undefined> {
       validateQuality(quality)
-      await commitEdit(projectId, async (tx, updatedAt) => {
+      return commitEdit(projectId, async (tx, updatedAt) => {
         const placement = await readProjectPlacement(tx, projectId, placementId)
         if (placement.quality === quality) return false
         await tx.objectStore("placements").put({ ...placement, quality, updatedAt })
@@ -110,9 +110,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       })
     },
 
-    async updateOpacity(projectId: string, placementId: string, opacity: number) {
+    async updateOpacity(projectId: string, placementId: string, opacity: number): Promise<number | undefined> {
       validateOpacity(opacity)
-      await commitEdit(projectId, async (tx, updatedAt) => {
+      return commitEdit(projectId, async (tx, updatedAt) => {
         const placement = await readProjectPlacement(tx, projectId, placementId)
         if ((placement.opacity ?? defaultOpacity) === opacity) return false
         await tx.objectStore("placements").put({ ...placement, opacity, updatedAt })
@@ -120,9 +120,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       })
     },
 
-    async updateLabel(projectId: string, placementId: string, label: string) {
+    async updateLabel(projectId: string, placementId: string, label: string): Promise<number | undefined> {
       const normalized = normalizeLabel(label)
-      await commitEdit(projectId, async (tx, updatedAt) => {
+      return commitEdit(projectId, async (tx, updatedAt) => {
         const placement = await readProjectPlacement(tx, projectId, placementId)
         if (placement.label === normalized) return false
         await tx.objectStore("placements").put({ ...placement, label: normalized, updatedAt })
@@ -130,9 +130,9 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
       })
     },
 
-    async updateBorder(projectId: string, placementId: string, border: BorderStyle) {
+    async updateBorder(projectId: string, placementId: string, border: BorderStyle): Promise<number | undefined> {
       validateBorderStyle(border)
-      await commitEdit(projectId, async (tx, updatedAt) => {
+      return commitEdit(projectId, async (tx, updatedAt) => {
         const placement = await readProjectPlacement(tx, projectId, placementId)
         const current = placement.border ?? defaultBorderStyle
         if (sameBorderStyle(current, border)) return false
@@ -212,10 +212,10 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         memos: readonly Memo[]
         memoUpdates?: readonly MemoUpdate[]
       },
-    ) {
+    ): Promise<{ placementIds: string[]; groupIds: string[]; memoIds: string[]; revision?: number }> {
       const memoUpdates = entries.memoUpdates ?? []
       if (!hasPastedEntries(entries.placements, entries.groups, entries.memos, memoUpdates)) {
-        return { placementIds: [] as string[], groupIds: [] as string[], memoIds: [] as string[] }
+        return { placementIds: [], groupIds: [], memoIds: [] }
       }
 
       let inserted = {
@@ -224,7 +224,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         memoIds: [] as string[],
       }
 
-      await commitEdit(projectId, async (tx, updatedAt) => {
+      const revision = await commitEdit(projectId, async (tx, updatedAt) => {
         const project = await tx.objectStore("projects").get(projectId)
         if (!project) throw new Error("Project no longer exists")
 
@@ -298,7 +298,7 @@ export function placementStorage(commitEdit: ReturnType<typeof createCommitEdit>
         return true
       })
 
-      return inserted
+      return revision !== undefined ? { ...inserted, revision } : inserted
     },
   }
 }

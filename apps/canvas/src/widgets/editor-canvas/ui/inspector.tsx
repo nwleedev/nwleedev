@@ -2,15 +2,12 @@ import { Trash2, X } from "lucide-react"
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { SheetContent } from "react-aria-components/Sheet"
 
-import type { ProjectDocument } from "@/entities/project"
+import type { BorderStyle, GroupLayoutDirection, ProjectDocument } from "@/entities/project"
 import {
   ColorDisclosureSheetProvider,
   GroupDetail,
   ImageDetail,
   MemoDetail,
-  useEditGroup,
-  useEditMemo,
-  useEditPlacement,
 } from "@/features/edit-project"
 import { revealActiveControl } from "@/shared/input"
 import { IconButton, ImageThumbnail, MobileSheet, useMobileSheetDismiss } from "@/shared/ui"
@@ -26,6 +23,16 @@ export type InspectorProps = {
   panelRef: RefObject<HTMLElement | null>
   onMobilePresenceChange: (present: boolean) => void
   onExitComplete: () => void
+  onSavePlacementLabel: (id: string, label: string) => Promise<void>
+  onSavePlacementBorder: (id: string, border: BorderStyle) => Promise<void>
+  onPreviewPlacementBorderColor: (id: string, hex: string | undefined) => void
+  onSaveGroupLabel: (groupId: string, label: string) => Promise<void>
+  onSaveGroupBorder: (groupId: string, border: BorderStyle) => Promise<void>
+  onPreviewGroupBorderColor: (groupId: string, hex: string | undefined) => void
+  onArrangeGroup: (groupId: string, direction: GroupLayoutDirection) => Promise<void>
+  onSaveMemoFontSize: (memoId: string, fontSize: number) => Promise<void>
+  onSaveMemoBackgroundColor: (memoId: string, hex: string) => Promise<void>
+  onPreviewMemoBackgroundColor: (memoId: string, hex: string | undefined) => void
 }
 
 type InspectorHeadingProps = {
@@ -99,6 +106,16 @@ export function Inspector({
   panelRef,
   onMobilePresenceChange,
   onExitComplete,
+  onSavePlacementLabel,
+  onSavePlacementBorder,
+  onPreviewPlacementBorderColor,
+  onSaveGroupLabel,
+  onSaveGroupBorder,
+  onPreviewGroupBorderColor,
+  onArrangeGroup,
+  onSaveMemoFontSize,
+  onSaveMemoBackgroundColor,
+  onPreviewMemoBackgroundColor,
 }: InspectorProps) {
   const [colorSheet, setColorSheet] = useState<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -117,13 +134,10 @@ export function Inspector({
     deleteSelection,
     ungroupSelection,
   } = useObjectActions()
-  const editPlacementOps = useEditPlacement()
-  const editGroupOps = useEditGroup()
-  const editMemoOps = useEditMemo()
 
   useLayoutEffect(() => {
     const body = bodyRef.current
-    if (!open || !body) return
+    if ((!open) || (!body)) return
     return revealFocusedControl(body)?.unsubscribe
   }, [mobile, open])
 
@@ -134,7 +148,7 @@ export function Inspector({
 
   const groups = document.groups ?? []
   const groupIndex = selectedGroup ? groups.findIndex(({ id }) => id === selectedGroup.id) : -1
-  const groupOrder = groupIndex >= 0 ? groupIndex + 1 : 1
+  const groupOrder = groupIndex >= 0 ? (groupIndex + 1) : 1
   const groupMemberCount = selectedGroup
     ? document.placements.filter((item) => item.groupId === selectedGroup.id).length
     : 0
@@ -177,8 +191,9 @@ export function Inspector({
               deletionPending={placementDeletionPending}
               onSaveGeometry={editPlacement}
               onModeChange={selectResizeMode}
-              onSaveLabel={(label) => editPlacementOps.updateLabel(placement.id, label)}
-              onSaveBorder={(border) => editPlacementOps.updateBorder(placement.id, border)}
+              onSaveLabel={(label) => onSavePlacementLabel(placement.id, label)}
+              onSaveBorder={(border) => onSavePlacementBorder(placement.id, border)}
+              onPreviewColor={(hex) => onPreviewPlacementBorderColor(placement.id, hex)}
               onDelete={deleteSelectedPlacement}
               qualitySlot={<ImageQuality placement={placement} original={original.original} />}
             />
@@ -190,11 +205,10 @@ export function Inspector({
               groupOrder={groupOrder}
               memberCount={groupMemberCount}
               mobile={mobile}
-              onSaveLabel={(label) => editGroupOps.updateGroupLabel(selectedGroup.id, label)}
-              onSaveBorder={(border) => editGroupOps.updateGroupBorder(selectedGroup.id, border)}
-              onArrange={async (direction) => {
-                await editGroupOps.arrangeGroup(selectedGroup.id, direction)
-              }}
+              onSaveLabel={(label) => onSaveGroupLabel(selectedGroup.id, label)}
+              onSaveBorder={(border) => onSaveGroupBorder(selectedGroup.id, border)}
+              onPreviewColor={(hex) => onPreviewGroupBorderColor(selectedGroup.id, hex)}
+              onArrange={(direction) => onArrangeGroup(selectedGroup.id, direction)}
               onUngroup={ungroupSelection}
               onDelete={deleteSelection}
             />
@@ -205,8 +219,9 @@ export function Inspector({
               memo={selectedMemo}
               savedUpdates={document.memoUpdates}
               mobile={mobile}
-              onSaveFontSize={(fontSize) => editMemoOps.updateMemoFontSize(selectedMemo.id, fontSize)}
-              onSaveBackgroundColor={(hex) => editMemoOps.updateMemoBackgroundColor(selectedMemo.id, hex)}
+              onSaveFontSize={(fontSize) => onSaveMemoFontSize(selectedMemo.id, fontSize)}
+              onSaveBackgroundColor={(hex) => onSaveMemoBackgroundColor(selectedMemo.id, hex)}
+              onPreviewColor={(hex) => onPreviewMemoBackgroundColor(selectedMemo.id, hex)}
               onDelete={deleteSelection}
             />
           )}

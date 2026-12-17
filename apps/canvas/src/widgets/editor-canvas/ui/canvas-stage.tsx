@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent as ReactPointerEvent,
   type PropsWithChildren,
   type RefObject,
@@ -24,7 +25,9 @@ import {
   readMemoBodies,
   resolveBorderStyle,
   type Asset,
+  type BorderStyle,
   type ChangedSize,
+  type GroupLayoutDirection,
   type ImageGroup,
   type Memo,
   type Placement,
@@ -32,17 +35,14 @@ import {
   type PlacementResizeMode,
   type ProjectDocument,
   type Rect,
+  type SceneCommitInput,
   type Size,
 } from "@/entities/project"
 import {
-  GeometryRevision,
   GroupTray,
   ImageTray,
   MemoField,
   MemoTray,
-  useEditGroup,
-  useEditMemo,
-  useEditPlacement,
   useMemoUpdates,
 } from "@/features/edit-project"
 import {
@@ -54,7 +54,7 @@ import {
 } from "@/shared/input"
 import { observeSize } from "@/shared/observe"
 
-import type { CameraStore } from "../model/camera-store"
+import { useCameraScale, type CameraStore } from "../model/camera-store"
 import {
   computeSceneContentBounds,
   hitTestWorldPoint,
@@ -62,10 +62,15 @@ import {
   type HitTarget,
 } from "../model/hit-test"
 import { createInteractionMachine } from "../model/interaction-machine"
-import { useObjectActions } from "../model/object-editing"
 import { observePhotoPaint } from "../model/photo-paint"
+import { createPreviewStore, type PreviewStore } from "../model/preview-store"
 import type { SceneCommitDiff, ScenePreview } from "../model/scene-snapshot"
-import { selectSingle, type SelectionState, type SelectionTargetKind } from "../model/selection"
+import {
+  emptySelection,
+  selectSingle,
+  type SelectionState,
+  type SelectionTargetKind,
+} from "../model/selection"
 import { computeObjectTrayPosition, type TrayObstacles } from "../model/tray-position"
 import { readMemoViewport, useMemoViewportOffset } from "../model/use-memo-viewport"
 import { fitViewport, initialViewport, zoomTo, type Point, type Viewport } from "../model/viewport"
@@ -77,7 +82,6 @@ import { readCanvasPaint, type CanvasPaint } from "./canvas-paint"
 import { CanvasFit, CanvasMode, CanvasZoom } from "./canvas-tools"
 import { InteractionLayer } from "./interaction-layer"
 import { OverlayLayer, type ArrivalRingEntry } from "./overlay-layer"
-import { HandleScale } from "./resize-handle"
 
 const wheelRate = 0.002
 const zoomStep = 1.25
@@ -90,6 +94,10 @@ type TrayTarget = {
   targetRect: Rect
   targetTopBoundary: number
   targetBottomBoundary: number
+}
+type TrayContextState = {
+  enabled: boolean
+  selectedId?: string
 }
 
 function readElementOffsetRect(element: HTMLElement): DOMRect {
@@ -149,6 +157,7 @@ function createElementBoundsTracker(
 
 export type CanvasStageProps = PropsWithChildren<{
   document: ProjectDocument
+  getLatestDocument: () => ProjectDocument
   cameraStore: CameraStore
   canvasArea: RefObject<HTMLDivElement | null>
   mobile: boolean
@@ -173,20 +182,28 @@ export type CanvasStageProps = PropsWithChildren<{
   onDeleteSelection: () => Promise<boolean>
   onCopy: () => void
   onPaste: () => Promise<void>
+  onCommitScene: (changes: SceneCommitInput) => Promise<number | undefined>
+  onSavePlacementBorder: (id: string, border: BorderStyle) => Promise<void>
+  onPreviewPlacementBorderColor: (id: string, hex: string | undefined) => void
+  onSaveGroupBorder: (groupId: string, border: BorderStyle) => Promise<void>
+  onPreviewGroupBorderColor: (groupId: string, hex: string | undefined) => void
+  onArrangeGroup: (groupId: string, direction: GroupLayoutDirection) => Promise<void>
+  onSaveMemoBackgroundColor: (memoId: string, hex: string) => Promise<void>
+  onPreviewMemoBackgroundColor: (memoId: string, hex: string | undefined) => void
   onStageSizeChange?: (size: Size) => void
 }>
 
 type SceneContentProps = {
   document: ProjectDocument
-  preview?: ScenePreview
+  previewStore: PreviewStore
+  cameraStore: CameraStore
   assets: ReadonlyMap<string, Asset>
   bodies: ReadonlyMap<string, string>
   paint: CanvasPaint
-  cameraScale: number
   pixelRatio: number
   editingMemoId?: string
   selectedIds: ReadonlySet<string>
-  onDblClickPlacement: (placementId: string) => void
+  onDblClickPlacement: () => void
   onEditMemo?: (memoId: string) => void
 }
 
@@ -195,7 +212,7 @@ function isWheelZoom(event: WheelEvent, deltaMode: number): boolean {
   if (event.ctrlKey || event.metaKey) return true
   if (event.deltaX !== 0) return false
   if (deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
-  return wheelPixelSteps.some((step) => event.deltaY % step === 0)
+  return wheelPixelSteps.some((step) => (event.deltaY % step) === 0)
 }
 
 function scaled(current: Viewport, point: Point, factor: number): Viewport {
@@ -227,29 +244,102 @@ function applyPreviewMemo(memoItem: Memo, preview?: ScenePreview): Memo {
   }
 }
 
+function resolveTrayTarget(
+  document: ProjectDocument,
+  selectedId: string | undefined,
+  preview: ScenePreview | undefined,
+): TrayTarget | undefined {
+  if (!selectedId) return undefined
+  const badgeOffset = badgeGap + badgeHeight
+
+  const foundPlacement = document.placements.find(({ id }) => id === selectedId)
+  if (foundPlacement) {
+    const placement = applyPreviewPlacement(foundPlacement, preview)
+    return {
+      targetRect: {
+        x: placement.x,
+        y: placement.y,
+        width: placement.width,
+        height: placement.height,
+      },
+      targetTopBoundary: placement.y - badgeOffset,
+      targetBottomBoundary: placement.y + placement.height,
+    }
+  }
+
+  const foundGroup = (document.groups ?? []).find(({ id }) => id === selectedId)
+  if (foundGroup) {
+    const members = document.placements
+      .filter((item) => item.groupId === foundGroup.id)
+      .map((item) => applyPreviewPlacement(item, preview))
+    const bounds = groupContentBounds(members)
+    if (!bounds) return undefined
+    const border = resolveBorderStyle(foundGroup.border)
+    const groupBorderOutset = border.enabled ? border.width : 0
+    const groupTopOuter = bounds.y - groupBorderOutset
+    const groupBottomInner = bounds.y + bounds.height
+    return {
+      targetRect: bounds,
+      targetTopBoundary: groupTopOuter - badgeOffset,
+      targetBottomBoundary: groupBottomInner + groupBorderOutset,
+    }
+  }
+
+  const foundMemo = document.memos.find(({ id }) => id === selectedId)
+  if (foundMemo) {
+    const memoItem = applyPreviewMemo(foundMemo, preview)
+    const memoX = memoItem.x ?? 0
+    const memoY = memoItem.y ?? 0
+    return {
+      targetRect: {
+        x: memoX,
+        y: memoY,
+        width: memoItem.width,
+        height: memoItem.height,
+      },
+      targetTopBoundary: memoY,
+      targetBottomBoundary: memoY + memoItem.height,
+    }
+  }
+
+  return undefined
+}
+
 function readHandleHit(stage: Konva.Stage | null, screenPoint: Point): HitTarget | undefined {
   const shape = stage?.getIntersection(screenPoint)
-  if (!shape || !shape.hasName("resize-handle")) return undefined
+  if ((!shape) || (!shape.hasName("resize-handle"))) return undefined
   const handleId = shape.getAttr("handleId") as HitHandleKind | undefined
   const targetKind = shape.getAttr("targetKind") as SelectionTargetKind | undefined
   const targetId = shape.getAttr("targetId") as string | undefined
-  if (!handleId || !targetKind || !targetId) return undefined
+  const missingTarget = (!handleId) || (!targetKind)
+  if (missingTarget || (!targetId)) return undefined
   return { kind: "handle", handle: handleId, targetKind, id: targetId }
 }
 
 const SceneContent = memo(function SceneContent({
   document,
-  preview,
+  previewStore,
+  cameraStore,
   assets,
   bodies,
   paint,
-  cameraScale,
   pixelRatio,
   editingMemoId,
   selectedIds,
   onDblClickPlacement,
   onEditMemo,
 }: SceneContentProps) {
+  const subscribePreview = useCallback(
+    (listener: () => void) => previewStore.subscribePreview(() => listener()).unsubscribe,
+    [previewStore],
+  )
+  const preview = useSyncExternalStore(
+    subscribePreview,
+    previewStore.getPreview,
+    previewStore.getPreview,
+  )
+  const cameraScale = useCameraScale(cameraStore)
+
   const effectivePlacements = useMemo(
     () => document.placements.map((placement) => applyPreviewPlacement(placement, preview)),
     [document.placements, preview],
@@ -292,7 +382,7 @@ const SceneContent = memo(function SceneContent({
               paint={paint}
               cameraScale={cameraScale}
               pixelRatio={pixelRatio}
-              onDblClick={() => onDblClickPlacement(placement.id)}
+              onDblClick={onDblClickPlacement}
             />
           )
         }
@@ -338,6 +428,7 @@ const SceneContent = memo(function SceneContent({
 
 export function CanvasStage({
   document,
+  getLatestDocument,
   cameraStore,
   canvasArea,
   mobile,
@@ -362,15 +453,20 @@ export function CanvasStage({
   onDeleteSelection,
   onCopy,
   onPaste,
+  onCommitScene,
+  onSavePlacementBorder,
+  onPreviewPlacementBorderColor,
+  onSaveGroupBorder,
+  onPreviewGroupBorderColor,
+  onArrangeGroup,
+  onSaveMemoBackgroundColor,
+  onPreviewMemoBackgroundColor,
   onStageSizeChange,
   children,
 }: CanvasStageProps) {
-  const showSelection = !mobile || !exportOpen
+  const showSelection = (!mobile) || (!exportOpen)
   const cropping = resizeMode === "crop"
-  const editPlacementOps = useEditPlacement()
-  const editGroupOps = useEditGroup()
-  const editMemoOps = useEditMemo()
-  const { editPlacement: editTrackedPlacement } = useObjectActions()
+  const [previewStore] = useState(createPreviewStore)
   const stageRef = useRef<Konva.Stage>(null)
   const container = useRef<HTMLDivElement>(null)
   const memoInput = useRef<HTMLTextAreaElement>(null)
@@ -387,21 +483,18 @@ export function CanvasStage({
   const [memoEditing, setMemoEditing] = useState<MemoEditing>()
   const [surface, setSurface] = useState<CanvasSurface>()
   const [pointerFocused, setPointerFocused] = useState(false)
-  const [preview, setPreview] = useState<ScenePreview>()
-  const [marqueeRect, setMarqueeRect] = useState<Rect>()
-  const [handleScale, setHandleScale] = useState(() => cameraStore.get().scale)
 
-  const documentRef = useRef(document)
+  const getLatestDocumentRef = useRef(getLatestDocument)
   const selectionRef = useRef(selection)
   const handRef = useRef(hand)
   const croppingRef = useRef(cropping)
   const gesturesRef = useRef(viewportGesturesEnabled)
-  const trayTargetRef = useRef<TrayTarget | undefined>(undefined)
+  const trayContextRef = useRef<TrayContextState>({ enabled: false, selectedId: undefined })
   const surfaceRef = useRef<CanvasSurface | undefined>(surface)
   const detailOpenRef = useRef(detailOpen)
 
-  useEffect(() => {
-    documentRef.current = document
+  useLayoutEffect(() => {
+    getLatestDocumentRef.current = getLatestDocument
     selectionRef.current = selection
     handRef.current = hand
     croppingRef.current = cropping
@@ -424,7 +517,7 @@ export function CanvasStage({
   }, [editingMemo])
 
   const initialEditView = cameraStore.get()
-  const memoOrigin = editingMemoRect ? initialEditView.y + (editingMemoRect.y * initialEditView.scale) : undefined
+  const memoOrigin = editingMemoRect ? (initialEditView.y + (editingMemoRect.y * initialEditView.scale)) : undefined
   const memoOffset = useMemoViewportOffset(
     container,
     memoInput,
@@ -459,36 +552,40 @@ export function CanvasStage({
   }, [mobile])
 
   const commitDiff = useCallback((diff: SceneCommitDiff) => {
+    const currentDoc = getLatestDocumentRef.current()
+    const changes: SceneCommitInput = {}
     if (diff.groupResizes.length > 0) {
-      for (const resize of diff.groupResizes) {
-        void editGroupOps.resizeGroup(resize.groupId, resize.members)
-      }
-    } else if (diff.placementUpdates.length === 1) {
-      const only = diff.placementUpdates[0]
-      void editTrackedPlacement(only.id, only.change)
-    } else if (diff.placementUpdates.length > 1) {
-      void editPlacementOps.updatePlacementsBatch(diff.placementUpdates)
+      changes.groupResizes = diff.groupResizes
     }
-
-    for (const move of diff.memoMoves) {
-      void editMemoOps.moveMemo(move.id, move.x, move.y)
+    if (diff.placementUpdates.length > 0) {
+      changes.placements = diff.placementUpdates
     }
-    for (const resize of diff.memoResizes) {
-      void editMemoOps.updateMemoSize(resize.id, {
-        width: resize.width,
-        height: resize.height,
-        dx: resize.dx,
-        dy: resize.dy,
+    if (diff.memoMoves.length > 0) {
+      changes.memoMoves = diff.memoMoves
+    }
+    if (diff.memoResizes.length > 0) {
+      changes.memoSizes = diff.memoResizes.map((resize) => {
+        const currentMemo = currentDoc.memos.find((item) => item.id === resize.id)
+        const nextX = (resize.dx !== 0) ? ((currentMemo?.x ?? 0) + resize.dx) : undefined
+        const nextY = (resize.dy !== 0) ? ((currentMemo?.y ?? 0) + resize.dy) : undefined
+        return {
+          id: resize.id,
+          width: resize.width,
+          height: resize.height,
+          ...(nextX !== undefined ? { x: nextX } : {}),
+          ...(nextY !== undefined ? { y: nextY } : {}),
+        }
       })
     }
-  }, [editGroupOps, editMemoOps, editPlacementOps, editTrackedPlacement])
+    void onCommitScene(changes)
+  }, [onCommitScene])
 
   const commitCrop = useCallback((placementId: string, change: PlacementGeometry) => {
-    void editTrackedPlacement(placementId, change)
-  }, [editTrackedPlacement])
+    void onCommitScene({ placements: [{ id: placementId, change }] })
+  }, [onCommitScene])
 
   const emitTapMemo = useCallback((memoId: string) => {
-    if (!croppingRef.current && !exportOpen) editMemo(memoId)
+    if ((!croppingRef.current) && (!exportOpen)) editMemo(memoId)
   }, [editMemo, exportOpen])
 
   const callbacksRef = useRef({
@@ -497,7 +594,7 @@ export function CanvasStage({
     commitCrop,
     emitTapMemo,
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     callbacksRef.current = {
       onSelectionChange,
       commitDiff,
@@ -507,14 +604,14 @@ export function CanvasStage({
   })
 
   const machine = useMemo(() => createInteractionMachine({
-    getDocument: () => documentRef.current,
+    getDocument: () => getLatestDocumentRef.current(),
     getSelection: () => selectionRef.current,
     isHandMode: () => handRef.current || spaceRef.current,
     isCropMode: () => croppingRef.current,
     isGesturesEnabled: () => gesturesRef.current,
     onSelectionChange: (next) => callbacksRef.current.onSelectionChange(next),
-    onMarqueeChange: (rect) => setMarqueeRect(rect),
-    onPreviewChange: (next) => setPreview(next),
+    onMarqueeChange: (rect) => previewStore.setMarquee(rect),
+    onPreviewChange: (next) => previewStore.setPreview(next),
     onCommitMove: (diff) => callbacksRef.current.commitDiff(diff),
     onCommitResize: (diff) => callbacksRef.current.commitDiff(diff),
     onCommitCrop: (placementId, change) => callbacksRef.current.commitCrop(placementId, change),
@@ -528,11 +625,11 @@ export function CanvasStage({
       })
     },
     onCancelRestore: () => {
-      setPreview(undefined)
-      setMarqueeRect(undefined)
+      previewStore.setPreview(undefined)
+      previewStore.setMarquee(undefined)
     },
     onTapMemo: (memoId) => callbacksRef.current.emitTapMemo(memoId),
-  }), [cameraStore])
+  }), [cameraStore, previewStore])
 
   useEffect(() => () => machine.dispose(), [machine])
 
@@ -554,7 +651,7 @@ export function CanvasStage({
     const point: Point = rect
       ? { x: event.clientX - rect.left, y: event.clientY - rect.top }
       : (stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 })
-    const factor = Math.exp(-event.deltaY * unit * wheelRate)
+    const factor = Math.exp((-event.deltaY * unit) * wheelRate)
     cameraStore.update((current) => scaled(current, point, factor))
   })
 
@@ -571,7 +668,7 @@ export function CanvasStage({
       }
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || event.defaultPrevented) return
+      if ((event.code !== "Space") || event.defaultPrevented) return
       if (event.target !== window.document.body) return
       spaceRef.current = true
     }
@@ -593,17 +690,25 @@ export function CanvasStage({
 
   useEffect(() => {
     const stageNode = stageRef.current
-    if (!surface || !stageNode) return
+    if ((!surface) || (!stageNode)) return
     const stageElement = stageNode.container()
     const bounds = trackBounds(stageElement)
     stageBounds.current = bounds
-    const pinch = listenForPinch(stageElement, (factor, event, readBounds) => {
-      if (!gesturesRef.current) return
-      const rect = readBounds()
-      const x = "clientX" in event && typeof event.clientX === "number" ? event.clientX - rect.left : rect.width / 2
-      const y = "clientY" in event && typeof event.clientY === "number" ? event.clientY - rect.top : rect.height / 2
-      cameraStore.update((current) => scaled(current, { x, y }, factor))
-    })
+    const pinch = listenForPinch(
+      stageElement,
+      (factor, event, readBounds) => {
+        if (!gesturesRef.current) return
+        const rect = readBounds()
+        const x = (("clientX" in event) && (typeof event.clientX === "number"))
+          ? (event.clientX - rect.left)
+          : (rect.width / 2)
+        const y = (("clientY" in event) && (typeof event.clientY === "number"))
+          ? (event.clientY - rect.top)
+          : (rect.height / 2)
+        cameraStore.update((current) => scaled(current, { x, y }, factor))
+      },
+      stageBounds.current.read,
+    )
     const wheel = listenForBrowserZoomWheel(stageElement, (event) => onWheelEvent(event))
     pinchRef.current = pinch
     return () => {
@@ -651,8 +756,14 @@ export function CanvasStage({
 
   const positionTrayHost = useCallback((view: Viewport) => {
     const host = trayHostRef.current
-    const target = trayTargetRef.current
-    if (!host || !target) return
+    const trayContext = trayContextRef.current
+    if ((!host) || (!trayContext.enabled)) return
+    const target = resolveTrayTarget(
+      getLatestDocumentRef.current(),
+      trayContext.selectedId,
+      previewStore.getPreview(),
+    )
+    if (!target) return
     const fallbackStageSize = container.current
       ? { width: container.current.offsetWidth, height: container.current.offsetHeight }
       : undefined
@@ -678,11 +789,11 @@ export function CanvasStage({
     if (host.style.left !== nextLeft) host.style.left = nextLeft
     if (host.style.top !== nextTop) host.style.top = nextTop
     if (host.dataset.positioned !== "true") host.dataset.positioned = "true"
-  }, [readTrayObstacles])
+  }, [previewStore, readTrayObstacles])
 
   useEffect(() => {
     const handleBoundsChange = () => {
-      if (!mobile && !exportOpen) positionTrayHost(cameraStore.getEffectiveView())
+      if ((!mobile) && (!exportOpen)) positionTrayHost(cameraStore.getEffectiveView())
     }
     const trackers: [RefObject<BoundsTracker | null>, HTMLElement | null][] = [
       [containerBounds, container.current],
@@ -736,27 +847,27 @@ export function CanvasStage({
     const stageNode = stageRef.current
     if (!stageNode) return
     const centerPoint = { x: stageNode.width() / 2, y: stageNode.height() / 2 }
-    cameraStore.update((current) => zoomTo(current, centerPoint, current.scale * (inward ? zoomStep : 1 / zoomStep)))
-    setHandleScale(cameraStore.get().scale)
+    const factor = inward ? zoomStep : (1 / zoomStep)
+    cameraStore.update((current) => zoomTo(current, centerPoint, current.scale * factor))
   }, [cameraStore])
 
   const fitVisibleCanvas = useCallback(() => {
     if (!gesturesRef.current) return
-    const content = computeSceneContentBounds(documentRef.current)
-    if (!content || !content.width || !content.height) {
+    const content = computeSceneContentBounds(getLatestDocumentRef.current())
+    const emptyContent = (!content) || ((!content.width) || (!content.height))
+    if (emptyContent) {
       cameraStore.set(initialViewport)
-      setHandleScale(initialViewport.scale)
       return
     }
     const canvasRect = containerBounds.current?.read()
     const overlayRect = topOverlayBounds.current?.read()
-    if (!canvasRect || !overlayRect) return
+    if ((!canvasRect) || (!overlayRect)) return
     let left = canvasRect.left
     let right = canvasRect.right
     let top = Math.max(canvasRect.top, overlayRect.bottom)
     let bottom = canvasRect.bottom
     const visible = window.visualViewport
-    if (visible && visible.scale > 1) {
+    if (visible && (visible.scale > 1)) {
       left = Math.max(left, visible.offsetLeft)
       right = Math.min(right, visible.offsetLeft + visible.width)
       top = Math.max(top, visible.offsetTop)
@@ -764,16 +875,15 @@ export function CanvasStage({
     }
     const inspector = inspectorPanel.current
     const panel = inspector?.dataset.open === "true" ? inspectorBounds.current?.read() : undefined
-    const dockRect = mobile && panel ? undefined : dockBounds.current?.read()
-    if (dockRect?.height && dockRect.bottom > top) bottom = Math.min(bottom, dockRect.top)
-    if (right <= left || bottom <= top) return
+    const dockRect = (mobile && panel) ? undefined : dockBounds.current?.read()
+    if (dockRect?.height && (dockRect.bottom > top)) bottom = Math.min(bottom, dockRect.top)
+    if ((right <= left) || (bottom <= top)) return
     const nextView = fitViewport(
       content,
       { x: left - canvasRect.left, y: top - canvasRect.top, width: right - left, height: bottom - top },
       panel && { x: panel.left - canvasRect.left, y: panel.top - canvasRect.top, width: panel.width, height: panel.height },
     )
     cameraStore.set(nextView)
-    setHandleScale(nextView.scale)
   }, [cameraStore, inspectorPanel, mobile])
 
   const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -786,7 +896,7 @@ export function CanvasStage({
     const screen = readLocalPoint(event)
     const world = cameraStore.screenToWorld(screen)
     const handleHit = readHandleHit(stageRef.current, screen)
-    const hit = handleHit ?? hitTestWorldPoint(documentRef.current, world, selectionRef.current.ids)
+    const hit = handleHit ?? hitTestWorldPoint(getLatestDocumentRef.current(), world, selectionRef.current.ids)
     machine.pointerDown({
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -825,7 +935,6 @@ export function CanvasStage({
       metaKey: event.metaKey,
       shiftKey: event.shiftKey,
     })
-    setHandleScale(cameraStore.get().scale)
   }, [cameraStore, machine, readLocalPoint])
 
   const handlePointerCancel = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -837,17 +946,18 @@ export function CanvasStage({
   }, [machine])
 
   const handleDoubleClick = useCallback((event: { clientX: number; clientY: number }) => {
-    if (handRef.current || croppingRef.current || exportOpen) return
+    const blocked = (handRef.current || croppingRef.current) || exportOpen
+    if (blocked) return
     const screen = readLocalPoint(event)
     const world = cameraStore.screenToWorld(screen)
-    const hit = hitTestWorldPoint(documentRef.current, world, selectionRef.current.ids)
+    const hit = hitTestWorldPoint(getLatestDocumentRef.current(), world, selectionRef.current.ids)
     if (!hit) return
     if (hit.kind === "memo") {
       onSelectionChange(selectSingle(hit.id))
       editMemo(hit.id)
       return
     }
-    if (hit.kind === "placement" || hit.kind === "group") {
+    if ((hit.kind === "placement") || (hit.kind === "group")) {
       onSelectionChange(selectSingle(hit.id))
       onOpenInspector()
     }
@@ -856,136 +966,120 @@ export function CanvasStage({
   const handleNudge = useCallback((dx: number, dy: number) => {
     const selectedIds = selectionRef.current.ids
     if (selectedIds.size === 0) return
-    const currentDoc = documentRef.current
+    const currentDoc = getLatestDocumentRef.current()
     const groups = currentDoc.groups ?? []
-    const placementUpdates: { id: string; change: PlacementGeometry }[] = []
+    const placements: { id: string; change: PlacementGeometry }[] = []
     const movedPlacementIds = new Set<string>()
     for (const group of groups) {
       if (!selectedIds.has(group.id)) continue
       for (const placement of currentDoc.placements) {
-        if (placement.groupId !== group.id || movedPlacementIds.has(placement.id)) continue
+        const alreadyMoved = movedPlacementIds.has(placement.id)
+        if ((placement.groupId !== group.id) || alreadyMoved) continue
         movedPlacementIds.add(placement.id)
-        placementUpdates.push({ id: placement.id, change: { kind: "position", x: placement.x + dx, y: placement.y + dy } })
+        placements.push({
+          id: placement.id,
+          change: { kind: "position", x: placement.x + dx, y: placement.y + dy },
+        })
       }
     }
     for (const placement of currentDoc.placements) {
-      if (!selectedIds.has(placement.id) || movedPlacementIds.has(placement.id)) continue
+      const alreadyMoved = movedPlacementIds.has(placement.id)
+      if ((!selectedIds.has(placement.id)) || alreadyMoved) continue
       movedPlacementIds.add(placement.id)
-      placementUpdates.push({ id: placement.id, change: { kind: "position", x: placement.x + dx, y: placement.y + dy } })
+      placements.push({
+        id: placement.id,
+        change: { kind: "position", x: placement.x + dx, y: placement.y + dy },
+      })
     }
-    if (placementUpdates.length === 1) {
-      void editPlacementOps.updatePlacement(placementUpdates[0].id, placementUpdates[0].change)
-    } else if (placementUpdates.length > 1) {
-      void editPlacementOps.updatePlacementsBatch(placementUpdates)
-    }
+    const memoMoves: { id: string; x: number; y: number }[] = []
     for (const item of currentDoc.memos) {
       if (!selectedIds.has(item.id)) continue
-      void editMemoOps.moveMemo(item.id, (item.x ?? 0) + dx, (item.y ?? 0) + dy)
+      memoMoves.push({ id: item.id, x: (item.x ?? 0) + dx, y: (item.y ?? 0) + dy })
     }
-  }, [editMemoOps, editPlacementOps])
+    const changes: SceneCommitInput = {}
+    if (placements.length > 0) changes.placements = placements
+    if (memoMoves.length > 0) changes.memoMoves = memoMoves
+    void onCommitScene(changes)
+  }, [onCommitScene])
 
   const handleResizePlacement = useCallback((placementId: string, change: PlacementGeometry) => {
-    void editPlacementOps.updatePlacement(placementId, change)
-  }, [editPlacementOps])
+    void onCommitScene({ placements: [{ id: placementId, change }] })
+  }, [onCommitScene])
 
   const handleResizeMemo = useCallback((memoId: string, size: ChangedSize & { dx?: number; dy?: number }) => {
-    void editMemoOps.updateMemoSize(memoId, size)
-  }, [editMemoOps])
+    const currentDoc = getLatestDocumentRef.current()
+    const currentMemo = currentDoc.memos.find((item) => item.id === memoId)
+    if (!currentMemo) return
+    const width = size.width ?? currentMemo.width
+    const height = size.height ?? currentMemo.height
+    const hasDx = (size.dx !== undefined) && (size.dx !== 0)
+    const hasDy = (size.dy !== undefined) && (size.dy !== 0)
+    const nextX = hasDx ? ((currentMemo.x ?? 0) + (size.dx ?? 0)) : undefined
+    const nextY = hasDy ? ((currentMemo.y ?? 0) + (size.dy ?? 0)) : undefined
+    void onCommitScene({
+      memoSizes: [{
+        id: memoId,
+        width,
+        height,
+        ...(nextX !== undefined ? { x: nextX } : {}),
+        ...(nextY !== undefined ? { y: nextY } : {}),
+      }],
+    })
+  }, [onCommitScene])
 
   const handleDblClickPlacement = useCallback(() => {
     if (handRef.current || croppingRef.current) return
     onOpenInspector()
   }, [onOpenInspector])
 
-  const activeSelection = showSelection ? selection : { ids: new Set<string>(), primaryId: undefined, touchMultiSelect: false }
+  const activeSelection = showSelection ? selection : emptySelection
   const currentView = cameraStore.get()
   const singleSelectedId = activeSelection.ids.size === 1 ? activeSelection.primaryId : undefined
   const singlePlacement = useMemo(() => {
     if (!singleSelectedId) return undefined
-    const found = document.placements.find(({ id }) => id === singleSelectedId)
-    return found ? applyPreviewPlacement(found, preview) : undefined
-  }, [document.placements, preview, singleSelectedId])
+    return document.placements.find(({ id }) => id === singleSelectedId)
+  }, [document.placements, singleSelectedId])
   const singleGroup = useMemo(() => {
     if (!singleSelectedId) return undefined
     return (document.groups ?? []).find(({ id }) => id === singleSelectedId)
   }, [document.groups, singleSelectedId])
   const singleMemo = useMemo(() => {
     if (!singleSelectedId) return undefined
-    const found = document.memos.find(({ id }) => id === singleSelectedId)
-    return found ? applyPreviewMemo(found, preview) : undefined
-  }, [document.memos, preview, singleSelectedId])
+    return document.memos.find(({ id }) => id === singleSelectedId)
+  }, [document.memos, singleSelectedId])
 
-  const trayTarget = useMemo<TrayTarget | undefined>(() => {
-    const trayHidden = (mobile || exportOpen) || (Boolean(editingMemo) || hand)
-    if (trayHidden) return undefined
-    const badgeOffset = badgeGap + badgeHeight
-    if (singlePlacement) {
-      return {
-        targetRect: {
-          x: singlePlacement.x,
-          y: singlePlacement.y,
-          width: singlePlacement.width,
-          height: singlePlacement.height,
-        },
-        targetTopBoundary: singlePlacement.y - badgeOffset,
-        targetBottomBoundary: singlePlacement.y + singlePlacement.height,
-      }
-    }
-    if (singleGroup) {
-      const members = document.placements
-        .filter((item) => item.groupId === singleGroup.id)
-        .map((item) => applyPreviewPlacement(item, preview))
-      const bounds = groupContentBounds(members)
-      if (!bounds) return undefined
-      const border = resolveBorderStyle(singleGroup.border)
-      const groupBorderOutset = border.enabled ? border.width : 0
-      const groupTopOuter = bounds.y - groupBorderOutset
-      const groupBottomInner = bounds.y + bounds.height
-      return {
-        targetRect: bounds,
-        targetTopBoundary: groupTopOuter - badgeOffset,
-        targetBottomBoundary: groupBottomInner + groupBorderOutset,
-      }
-    }
-    if (singleMemo) {
-      const memoX = singleMemo.x ?? 0
-      const memoY = singleMemo.y ?? 0
-      return {
-        targetRect: {
-          x: memoX,
-          y: memoY,
-          width: singleMemo.width,
-          height: singleMemo.height,
-        },
-        targetTopBoundary: memoY,
-        targetBottomBoundary: memoY + singleMemo.height,
-      }
-    }
-    return undefined
-  }, [document.placements, editingMemo, exportOpen, hand, mobile, preview, singleGroup, singleMemo, singlePlacement])
+  const groupHasMembers = useMemo(() => {
+    if (!singleGroup) return false
+    return document.placements.some((item) => item.groupId === singleGroup.id)
+  }, [document.placements, singleGroup])
 
-  const hasTray = Boolean(trayTarget)
+  const trayHidden = (mobile || exportOpen) || (Boolean(editingMemo) || hand)
+  const hasSingleTarget = Boolean(singlePlacement || singleMemo) || groupHasMembers
+  const hasTray = (!trayHidden) && hasSingleTarget
 
   useLayoutEffect(() => {
-    trayTargetRef.current = trayTarget
+    trayContextRef.current = { enabled: hasTray, selectedId: singleSelectedId }
     surfaceRef.current = surface
     detailOpenRef.current = detailOpen
-    if (trayTarget) positionTrayHost(cameraStore.getEffectiveView())
-  }, [cameraStore, detailOpen, positionTrayHost, surface, trayTarget])
+    if (hasTray) positionTrayHost(cameraStore.getEffectiveView())
+  }, [cameraStore, detailOpen, document, hasTray, positionTrayHost, singleSelectedId, surface])
 
   useLayoutEffect(() => {
     if (!hasTray) return
     const host = trayHostRef.current
     if (!host) return
-    const sizeSubscription = observeSize(host, () => {
+    const syncPosition = () => {
       positionTrayHost(cameraStore.getEffectiveView())
-    })
+    }
+    const sizeSubscription = observeSize(host, syncPosition)
     const cameraSubscription = cameraStore.bindOverlaySync(positionTrayHost)
+    const previewSubscription = previewStore.subscribePreview(syncPosition)
     return () => {
       sizeSubscription.unsubscribe()
       cameraSubscription.unsubscribe()
+      previewSubscription.unsubscribe()
     }
-  }, [cameraStore, hasTray, positionTrayHost])
+  }, [cameraStore, hasTray, positionTrayHost, previewStore])
 
   return (
     <div ref={container} className="editor-canvas" aria-label="캔버스" role="region">
@@ -1019,7 +1113,7 @@ export function CanvasStage({
             spaceRef.current = false
           }}
           onKeyDown={(event) => {
-            if (event.target === event.currentTarget && event.code === "Space") {
+            if ((event.target === event.currentTarget) && (event.code === "Space")) {
               spaceRef.current = true
               return
             }
@@ -1040,39 +1134,35 @@ export function CanvasStage({
           <Stage ref={stageRef} width={surface.size.width} height={surface.size.height}>
             <Layer ref={bindContentLayer}>
               <Group ref={bindLayerRoot}>
-                <GeometryRevision revision={document.project.revision}>
-                  <SceneContent
-                    document={document}
-                    preview={preview}
-                    assets={assets}
-                    bodies={bodies}
-                    paint={surface.paint}
-                    cameraScale={handleScale}
-                    pixelRatio={pixelRatio}
-                    editingMemoId={editingMemo?.id}
-                    selectedIds={activeSelection.ids}
-                    onDblClickPlacement={handleDblClickPlacement}
-                    onEditMemo={!hand && !cropping ? editMemo : undefined}
-                  />
-                </GeometryRevision>
+                <SceneContent
+                  document={document}
+                  previewStore={previewStore}
+                  cameraStore={cameraStore}
+                  assets={assets}
+                  bodies={bodies}
+                  paint={surface.paint}
+                  pixelRatio={pixelRatio}
+                  editingMemoId={editingMemo?.id}
+                  selectedIds={activeSelection.ids}
+                  onDblClickPlacement={handleDblClickPlacement}
+                  onEditMemo={(!hand && !cropping) ? editMemo : undefined}
+                />
               </Group>
             </Layer>
-            <HandleScale scale={handleScale}>
-              <InteractionLayer
-                bindRoot={bindLayerRoot}
-                document={document}
-                selection={activeSelection}
-                preview={preview}
-                paint={surface.paint}
-                mobile={mobile}
-                cropMode={cropping}
-                marqueeRect={marqueeRect}
-                showHandles={!hand && showSelection}
-              />
-            </HandleScale>
+            <InteractionLayer
+              bindRoot={bindLayerRoot}
+              cameraStore={cameraStore}
+              previewStore={previewStore}
+              document={document}
+              selection={activeSelection}
+              paint={surface.paint}
+              mobile={mobile}
+              cropMode={cropping}
+              showHandles={(!hand) && showSelection}
+            />
             <OverlayLayer
               bindRoot={bindLayerRoot}
-              view={currentView}
+              cameraStore={cameraStore}
               arrivalRects={arrivalRects}
               arrivalToken={arrivalToken}
               ringColor={surface.paint.arrivalRing}
@@ -1081,7 +1171,7 @@ export function CanvasStage({
           </Stage>
         </div>
       )}
-      {!exportOpen && !hand && (
+      {(!exportOpen) && (!hand) && (
         <CanvasKeys
           document={document}
           selection={activeSelection}
@@ -1091,7 +1181,7 @@ export function CanvasStage({
           onCopy={onCopy}
           onPaste={() => { void onPaste() }}
           onDeleteSelection={() => { void onDeleteSelection() }}
-          onEditMemo={!cropping && !editingMemo ? editMemo : undefined}
+          onEditMemo={(!cropping && !editingMemo) ? editMemo : undefined}
           onResizePlacement={handleResizePlacement}
           onResizeMemo={handleResizeMemo}
         />
@@ -1102,7 +1192,7 @@ export function CanvasStage({
           className="canvas-memo-editor"
           style={{
             left: currentView.x + (editingMemoRect.x * currentView.scale),
-            top: currentView.y + memoOffset + (editingMemoRect.y * currentView.scale),
+            top: (currentView.y + memoOffset) + (editingMemoRect.y * currentView.scale),
             width: editingMemoRect.width,
             height: editingMemoRect.height,
             scale: currentView.scale,
@@ -1122,7 +1212,7 @@ export function CanvasStage({
           />
         </div>
       )}
-      {trayTarget && (
+      {hasTray && (
         <div
           ref={trayHostRef}
           className="canvas-object-tray-host"
@@ -1133,19 +1223,19 @@ export function CanvasStage({
               mode={resizeMode}
               detailOpen={detailOpen}
               onModeChange={onModeChange}
-              onSaveBorder={(border) => editPlacementOps.updateBorder(singlePlacement.id, border)}
+              onSaveBorder={(border) => onSavePlacementBorder(singlePlacement.id, border)}
+              onPreviewColor={(hex) => onPreviewPlacementBorderColor(singlePlacement.id, hex)}
               onCopy={onCopy}
               onToggleDetail={onToggleDetail}
             />
           )}
-          {singleGroup && (
+          {singleGroup && groupHasMembers && (
             <GroupTray
               group={singleGroup}
               detailOpen={detailOpen}
-              onArrange={async (direction) => {
-                await editGroupOps.arrangeGroup(singleGroup.id, direction)
-              }}
-              onSaveBorder={(border) => editGroupOps.updateGroupBorder(singleGroup.id, border)}
+              onArrange={(direction) => onArrangeGroup(singleGroup.id, direction)}
+              onSaveBorder={(border) => onSaveGroupBorder(singleGroup.id, border)}
+              onPreviewColor={(hex) => onPreviewGroupBorderColor(singleGroup.id, hex)}
               onCopy={onCopy}
               onUngroup={onUngroupSelection}
               onToggleDetail={onToggleDetail}
@@ -1156,7 +1246,8 @@ export function CanvasStage({
               memo={singleMemo}
               detailOpen={detailOpen}
               onEdit={() => editMemo(singleMemo.id)}
-              onSaveBackgroundColor={(hex) => editMemoOps.updateMemoBackgroundColor(singleMemo.id, hex)}
+              onSaveBackgroundColor={(hex) => onSaveMemoBackgroundColor(singleMemo.id, hex)}
+              onPreviewColor={(hex) => onPreviewMemoBackgroundColor(singleMemo.id, hex)}
               onCopy={onCopy}
               onToggleDetail={onToggleDetail}
             />

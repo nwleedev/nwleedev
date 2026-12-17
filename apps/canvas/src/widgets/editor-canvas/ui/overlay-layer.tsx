@@ -1,10 +1,10 @@
 import type Konva from "konva"
-import { useEffect, useEffectEvent, useState, type Ref } from "react"
+import { memo, useEffect, useEffectEvent, useRef, useState, type Ref } from "react"
 import { Group, Layer, Rect as KonvaRect } from "react-konva"
 
 import type { Rect } from "@/entities/project"
 
-import type { Viewport } from "../model/viewport"
+import type { CameraStore } from "../model/camera-store"
 
 const arrivalDurationMs = 300
 const pulseStartOutset = 2
@@ -14,12 +14,6 @@ const reducedMotionOutset = 3
 const reducedMotionOpacity = 0.9
 const ringStrokeWidth = 2
 
-type ArrivalFrame = {
-  token: number
-  outset: number
-  opacity: number
-}
-
 export type ArrivalRingEntry = {
   id: string
   rect: Rect
@@ -27,7 +21,7 @@ export type ArrivalRingEntry = {
 
 export type OverlayLayerProps = {
   bindRoot?: Ref<Konva.Group>
-  view?: Viewport
+  cameraStore: CameraStore
   arrivalRects: readonly ArrivalRingEntry[]
   arrivalToken: number
   ringColor: string
@@ -35,32 +29,48 @@ export type OverlayLayerProps = {
 }
 
 function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false
-  }
+  const noMatchMedia = (typeof window === "undefined") || (typeof window.matchMedia !== "function")
+  if (noMatchMedia) return false
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
-export function OverlayLayer({
+export const OverlayLayer = memo(function OverlayLayer({
   bindRoot,
-  view,
+  cameraStore,
   arrivalRects,
   arrivalToken,
   ringColor,
   onComplete,
 }: OverlayLayerProps) {
-  const [frame, setFrame] = useState<ArrivalFrame>()
+  const layerRef = useRef<Konva.Layer>(null)
+  const rectNodesRef = useRef<Map<string, Konva.Rect>>(new Map())
   const [completedToken, setCompletedToken] = useState(0)
   const notifyComplete = useEffectEvent(() => {
     onComplete?.()
   })
 
-  const hasEntries = arrivalToken > 0 && arrivalRects.length > 0
+  const hasEntries = (arrivalToken > 0) && (arrivalRects.length > 0)
 
   useEffect(() => {
     if (!hasEntries) return
 
+    function applyFrame(outsetScreen: number, opacity: number): void {
+      const scale = cameraStore.get().scale
+      const worldOutset = outsetScreen / scale
+      for (const { id, rect } of arrivalRects) {
+        const node = rectNodesRef.current.get(id)
+        if (!node) continue
+        node.x(rect.x - worldOutset)
+        node.y(rect.y - worldOutset)
+        node.width(rect.width + (worldOutset * 2))
+        node.height(rect.height + (worldOutset * 2))
+        node.opacity(opacity)
+      }
+      layerRef.current?.batchDraw()
+    }
+
     if (prefersReducedMotion()) {
+      applyFrame(reducedMotionOutset, reducedMotionOpacity)
       const timerId = window.setTimeout(() => {
         setCompletedToken(arrivalToken)
         notifyComplete()
@@ -72,6 +82,7 @@ export function OverlayLayer({
 
     let rafId = 0
     const startTime = performance.now()
+    applyFrame(pulseStartOutset, pulseStartOpacity)
 
     const step = (now: number) => {
       const elapsed = now - startTime
@@ -83,7 +94,7 @@ export function OverlayLayer({
       }
       const outset = pulseStartOutset + ((pulseEndOutset - pulseStartOutset) * progress)
       const opacity = pulseStartOpacity * (1 - progress)
-      setFrame({ token: arrivalToken, outset, opacity })
+      applyFrame(outset, opacity)
       rafId = window.requestAnimationFrame(step)
     }
 
@@ -91,31 +102,27 @@ export function OverlayLayer({
     return () => {
       window.cancelAnimationFrame(rafId)
     }
-  }, [arrivalToken, hasEntries])
+  }, [arrivalRects, arrivalToken, cameraStore, hasEntries])
 
-  const active = hasEntries && completedToken !== arrivalToken
+  const active = hasEntries && (completedToken !== arrivalToken)
   const reduced = active ? prefersReducedMotion() : false
-  const currentOutset = frame?.token === arrivalToken
-    ? frame.outset
-    : (reduced ? reducedMotionOutset : pulseStartOutset)
-  const currentOpacity = frame?.token === arrivalToken
-    ? frame.opacity
-    : (reduced ? reducedMotionOpacity : pulseStartOpacity)
-  const scale = view?.scale ?? 1
-  const worldOutset = currentOutset / scale
+  const initialOutset = reduced ? reducedMotionOutset : pulseStartOutset
+  const initialOpacity = reduced ? reducedMotionOpacity : pulseStartOpacity
+  const worldOutset = initialOutset / cameraStore.get().scale
 
   return (
-    <Layer listening={false}>
-      <Group
-        ref={bindRoot}
-        x={view?.x}
-        y={view?.y}
-        scaleX={view?.scale}
-        scaleY={view?.scale}
-      >
+    <Layer ref={layerRef} listening={false}>
+      <Group ref={bindRoot}>
         {active && arrivalRects.map(({ id, rect }) => (
           <KonvaRect
             key={id}
+            ref={(node) => {
+              if (node) {
+                rectNodesRef.current.set(id, node)
+              } else {
+                rectNodesRef.current.delete(id)
+              }
+            }}
             x={rect.x - worldOutset}
             y={rect.y - worldOutset}
             width={rect.width + (worldOutset * 2)}
@@ -124,11 +131,11 @@ export function OverlayLayer({
             strokeWidth={ringStrokeWidth}
             strokeScaleEnabled={false}
             fillEnabled={false}
-            opacity={currentOpacity}
+            opacity={initialOpacity}
             listening={false}
           />
         ))}
       </Group>
     </Layer>
   )
-}
+})

@@ -22,7 +22,8 @@ export type MemoTrayProps = {
   memo: Memo
   detailOpen: boolean
   onEdit: () => void
-  onSaveBackgroundColor: (hex: string) => Promise<void>
+  onSaveBackgroundColor: (hex: string) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
   onCopy: () => void
   onToggleDetail: () => void
 }
@@ -32,6 +33,7 @@ export function MemoTray({
   detailOpen,
   onEdit,
   onSaveBackgroundColor,
+  onPreviewColor,
   onCopy,
   onToggleDetail,
 }: MemoTrayProps) {
@@ -39,6 +41,7 @@ export function MemoTray({
   const colorEdit = useColorEdit({
     savedColor,
     onSave: onSaveBackgroundColor,
+    onPreview: onPreviewColor,
   })
 
   return (

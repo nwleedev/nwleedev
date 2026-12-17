@@ -34,8 +34,9 @@ export type MemoDetailProps = {
   memo: Memo
   savedUpdates: readonly MemoUpdate[]
   mobile: boolean
-  onSaveFontSize: (fontSize: number) => Promise<void>
-  onSaveBackgroundColor: (hex: string) => Promise<void>
+  onSaveFontSize: (fontSize: number) => Promise<number | undefined | void>
+  onSaveBackgroundColor: (hex: string) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
   onDelete: () => Promise<boolean>
 }
 
@@ -45,26 +46,41 @@ export function MemoDetail({
   mobile,
   onSaveFontSize,
   onSaveBackgroundColor,
+  onPreviewColor,
   onDelete,
 }: MemoDetailProps) {
+  const savedFontSize = memo.fontSize ?? defaultMemoFontSize
+  const savedColor = memo.backgroundColor ?? defaultMemoBackgroundColor
   const [previousMemoId, setPreviousMemoId] = useState(memo.id)
+  const [previousSavedFontSize, setPreviousSavedFontSize] = useState(savedFontSize)
   const [fontSizeDraft, setFontSizeDraft] = useState<string>()
   const [invalidFontSize, setInvalidFontSize] = useState(false)
   const skipNextBlur = useRef(false)
+  const fontSizeCommitToken = useRef(0)
   const errorId = useId()
 
   if (previousMemoId !== memo.id) {
     setPreviousMemoId(memo.id)
+    setPreviousSavedFontSize(savedFontSize)
     setFontSizeDraft(undefined)
     setInvalidFontSize(false)
+  } else if (previousSavedFontSize !== savedFontSize) {
+    setPreviousSavedFontSize(savedFontSize)
+    if (fontSizeDraft === String(savedFontSize)) {
+      setFontSizeDraft(undefined)
+    }
   }
 
-  const savedFontSize = memo.fontSize ?? defaultMemoFontSize
-  const savedColor = memo.backgroundColor ?? defaultMemoBackgroundColor
   const colorEdit = useColorEdit({
     savedColor,
     onSave: onSaveBackgroundColor,
+    onPreview: onPreviewColor,
   })
+
+  function handleFontSizeChange(value: string) {
+    fontSizeCommitToken.current += 1
+    setFontSizeDraft(value)
+  }
 
   function commitFontSize(raw: string) {
     const trimmed = raw.trim()
@@ -77,8 +93,16 @@ export function MemoDetail({
       return
     }
     setInvalidFontSize(false)
-    setFontSizeDraft(undefined)
-    if (parsed !== savedFontSize) void onSaveFontSize(parsed)
+    if (parsed === savedFontSize) {
+      setFontSizeDraft(undefined)
+      return
+    }
+    const token = fontSizeCommitToken.current + 1
+    fontSizeCommitToken.current = token
+    setFontSizeDraft(String(parsed))
+    void Promise.resolve(onSaveFontSize(parsed)).catch(() => {
+      if (fontSizeCommitToken.current === token) setFontSizeDraft(undefined)
+    })
   }
 
   function handleFontSizeBlur() {
@@ -120,7 +144,7 @@ export function MemoDetail({
             className="detail-field-stack"
             aria-label="메모 글자 크기 (px)"
             value={fontSizeDraft ?? String(savedFontSize)}
-            onChange={setFontSizeDraft}
+            onChange={handleFontSizeChange}
           >
             <span className="detail-caption" aria-hidden="true">글자 크기</span>
             <UnitField unit="px" variant="underline">

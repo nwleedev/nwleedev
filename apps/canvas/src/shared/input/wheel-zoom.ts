@@ -25,21 +25,24 @@ export function listenForBrowserZoomWheel(
 export function listenForPinch(
   surface: HTMLElement,
   onScale: (factor: number, event: Event, bounds: () => DOMRect) => void,
+  readExternalBounds?: () => DOMRect,
 ): Subscription & { readonly active: boolean } {
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let previousScale: number | undefined
   let surfaceBounds: ReturnType<typeof trackBounds> | undefined
+  let readBounds: () => DOMRect
 
-  function readBounds() {
-    surfaceBounds ??= trackBounds(surface)
-    return surfaceBounds.read()
+  if (readExternalBounds) {
+    readBounds = readExternalBounds
+  } else {
+    const tracked = trackBounds(surface)
+    surfaceBounds = tracked
+    readBounds = tracked.read
   }
 
   function reset() {
     previousScale = undefined
-    surfaceBounds?.unsubscribe()
-    surfaceBounds = undefined
   }
 
   surface.addEventListener("gesturestart", (event) => {
@@ -50,8 +53,8 @@ export function listenForPinch(
   surface.addEventListener("gesturechange", (event) => {
     if (previousScale === undefined) return
     event.preventDefault()
-    if (!("scale" in event) || typeof event.scale !== "number") return
-    if (!Number.isFinite(event.scale) || event.scale <= 0) return
+    if (!("scale" in event) || (typeof event.scale !== "number")) return
+    if (!Number.isFinite(event.scale) || (event.scale <= 0)) return
     const factor = event.scale / previousScale
     previousScale = event.scale
     onScale(factor, event, readBounds)
@@ -64,6 +67,8 @@ export function listenForPinch(
       if (listeners.signal.aborted) return
       listeners.abort()
       reset()
+      surfaceBounds?.unsubscribe()
+      surfaceBounds = undefined
     },
   }
 }

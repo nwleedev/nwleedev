@@ -1,7 +1,12 @@
 import assert from "node:assert/strict"
 import type { Page } from "@playwright/test"
 import { expect, test, type OpenContext } from "../../support/playwright/fixtures.ts"
-import { findCanvasColorBounds, hasCanvasColor, rectCenter } from "../../support/playwright/canvas-probe.ts"
+import {
+  findCanvasColorBounds,
+  hasCanvasColor,
+  readCanvasPixelAt,
+  rectCenter,
+} from "../../support/playwright/canvas-probe.ts"
 import { fitCanvasView, openNewEditor, waitForInputValue } from "../../support/playwright/controls.ts"
 import { readDownloadBytes, readZipManifest, saveArchiveZip } from "../../support/playwright/downloads.ts"
 import { uploadImagesViaChooser, type RgbColor } from "../../support/playwright/image-assets.ts"
@@ -491,4 +496,441 @@ test("HiDPI 배율 2 환경에서 캔버스 색상 좌표 탐색으로 이미지
   }))
   assert.equal(scrollMetrics.scrollWidth, scrollMetrics.clientWidth)
   assert.equal(scrollMetrics.scrollHeight, scrollMetrics.clientHeight)
+})
+
+type FrameBoundsSample = {
+  found: boolean
+  leftRatio: number
+  rightRatio: number
+  topRatio: number
+  bottomRatio: number
+}
+
+function parseHexRgb(hex: string): readonly [number, number, number] {
+  const digits = hex.trim().replace(/^#/, "")
+  assert.equal(digits.length, 6)
+  return [
+    Number.parseInt(digits.slice(0, 2), 16),
+    Number.parseInt(digits.slice(2, 4), 16),
+    Number.parseInt(digits.slice(4, 6), 16),
+  ]
+}
+
+async function holdReadWriteCommits(page: Page) {
+  return page.evaluateHandle(() => {
+    const originalAddEventListener = IDBTransaction.prototype.addEventListener
+    const queued: (() => void)[] = []
+    let holding = true
+    let heldCount = 0
+
+    IDBTransaction.prototype.addEventListener = function (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) {
+      const isReadWriteComplete = (this.mode === "readwrite") && (type === "complete")
+      if (isReadWriteComplete && (typeof listener === "function")) {
+        return originalAddEventListener.call(
+          this,
+          type,
+          (event) => {
+            if (!holding) {
+              listener.call(this, event)
+              return
+            }
+            heldCount += 1
+            queued.push(() => listener.call(this, event))
+          },
+          options,
+        )
+      }
+      return originalAddEventListener.call(this, type, listener, options)
+    }
+
+    function release() {
+      holding = false
+      while (queued.length > 0) {
+        const next = queued.shift()
+        next?.()
+      }
+    }
+
+    function restore() {
+      IDBTransaction.prototype.addEventListener = originalAddEventListener
+      release()
+    }
+
+    return {
+      readHeldCount: () => heldCount,
+      release,
+      restore,
+    }
+  })
+}
+
+async function startCanvasBoundsMonitor(page: Page, targetColor: RgbColor) {
+  return page.evaluateHandle((rgb: readonly [number, number, number]) => {
+    const selector = '[role="region"][aria-label="캔버스"] canvas'
+    const samples: FrameBoundsSample[] = []
+    let active = true
+    let frameId = 0
+
+    function sampleFrame() {
+      const layers = document.querySelectorAll<HTMLCanvasElement>(selector)
+      const reference = layers[0]
+      if (!reference) {
+        samples.push({ found: false, leftRatio: 0, rightRatio: 0, topRatio: 0, bottomRatio: 0 })
+        return
+      }
+      const hasEmptyCanvas = (reference.width === 0) || (reference.height === 0)
+      if (hasEmptyCanvas) {
+        samples.push({ found: false, leftRatio: 0, rightRatio: 0, topRatio: 0, bottomRatio: 0 })
+        return
+      }
+      const width = reference.width
+      const height = reference.height
+      const buffer = document.createElement("canvas")
+      buffer.width = width
+      buffer.height = height
+      const context = buffer.getContext("2d", { willReadFrequently: true })
+      if (!context) {
+        samples.push({ found: false, leftRatio: 0, rightRatio: 0, topRatio: 0, bottomRatio: 0 })
+        return
+      }
+      for (const layer of layers) {
+        if ((layer.width > 0) && (layer.height > 0)) {
+          context.drawImage(layer, 0, 0, width, height)
+        }
+      }
+      const { data } = context.getImageData(0, 0, width, height)
+      let left = width
+      let right = -1
+      let top = height
+      let bottom = -1
+      for (let y = 0; y < height; y += 1) {
+        const rowOffset = y * width
+        for (let x = 0; x < width; x += 1) {
+          const offset = (rowOffset + x) * 4
+          if (data[offset] !== rgb[0]) continue
+          if (data[offset + 1] !== rgb[1]) continue
+          if (data[offset + 2] !== rgb[2]) continue
+          if (data[offset + 3] < 250) continue
+          if (x < left) left = x
+          if (x > right) right = x
+          if (y < top) top = y
+          if (y > bottom) bottom = y
+        }
+      }
+      if ((right < left) || (bottom < top)) {
+        samples.push({ found: false, leftRatio: 0, rightRatio: 0, topRatio: 0, bottomRatio: 0 })
+        return
+      }
+      samples.push({
+        found: true,
+        leftRatio: left / width,
+        rightRatio: right / width,
+        topRatio: top / height,
+        bottomRatio: bottom / height,
+      })
+    }
+
+    function tick() {
+      if (!active) return
+      sampleFrame()
+      frameId = requestAnimationFrame(tick)
+    }
+
+    frameId = requestAnimationFrame(tick)
+    return {
+      stop: () => {
+        active = false
+        cancelAnimationFrame(frameId)
+        return samples
+      },
+    }
+  }, targetColor)
+}
+
+async function startCanvasPresenceMonitor(page: Page, targetColors: readonly RgbColor[]) {
+  return page.evaluateHandle((colors: readonly (readonly [number, number, number])[]) => {
+    const selector = '[role="region"][aria-label="캔버스"] canvas'
+    const frames: boolean[] = []
+    let active = true
+    let frameId = 0
+
+    function checkFrame() {
+      const layers = document.querySelectorAll<HTMLCanvasElement>(selector)
+      const reference = layers[0]
+      if (!reference) {
+        frames.push(false)
+        return
+      }
+      const hasEmptyCanvas = (reference.width === 0) || (reference.height === 0)
+      if (hasEmptyCanvas) {
+        frames.push(false)
+        return
+      }
+      const width = reference.width
+      const height = reference.height
+      const buffer = document.createElement("canvas")
+      buffer.width = width
+      buffer.height = height
+      const context = buffer.getContext("2d", { willReadFrequently: true })
+      if (!context) {
+        frames.push(false)
+        return
+      }
+      for (const layer of layers) {
+        if ((layer.width > 0) && (layer.height > 0)) {
+          context.drawImage(layer, 0, 0, width, height)
+        }
+      }
+      const { data } = context.getImageData(0, 0, width, height)
+      const seen = colors.map(() => false)
+      let remaining = colors.length
+      for (let offset = 0; offset < data.length; offset += 4) {
+        if (data[offset + 3] < 250) continue
+        const red = data[offset]
+        const green = data[offset + 1]
+        const blue = data[offset + 2]
+        for (let index = 0; index < colors.length; index += 1) {
+          if (seen[index]) continue
+          const target = colors[index]
+          const matchesRedGreen = (red === target[0]) && (green === target[1])
+          if (matchesRedGreen && (blue === target[2])) {
+            seen[index] = true
+            remaining -= 1
+            if (remaining === 0) {
+              frames.push(true)
+              return
+            }
+          }
+        }
+      }
+      frames.push(remaining === 0)
+    }
+
+    function tick() {
+      if (!active) return
+      checkFrame()
+      frameId = requestAnimationFrame(tick)
+    }
+
+    frameId = requestAnimationFrame(tick)
+    return {
+      stop: () => {
+        active = false
+        cancelAnimationFrame(frameId)
+        return frames
+      },
+    }
+  }, targetColors)
+}
+
+test("이미지 이동 후 IndexedDB 저장이 지연되는 동안에도 이전 위치로 되돌아가지 않고 최종 좌표를 유지한다", async ({ openContext }) => {
+  const { page } = await openResizeProject(openContext)
+  const start = await fittedObject(page)
+  await waitForSelection(page, true)
+  const stageBox = await canvasBox(page)
+
+  const commitHold = await holdReadWriteCommits(page)
+  const startCenterX = (start.left + start.right) / 2
+  const startCenterY = (start.top + start.bottom) / 2
+  const moveDx = 84
+  const moveDy = 52
+
+  let samples: FrameBoundsSample[] = []
+  let finalPreview = start
+  try {
+    await page.mouse.move(startCenterX, startCenterY)
+    await page.mouse.down()
+    await page.mouse.move(startCenterX + moveDx, startCenterY + moveDy, { steps: 10 })
+    finalPreview = await renderedBounds(page)
+    assert.ok(finalPreview.left > (start.left + 60))
+    assert.ok(finalPreview.top > (start.top + 35))
+
+    const monitor = await startCanvasBoundsMonitor(page, color)
+    try {
+      await page.mouse.up()
+      await expect.poll(() => commitHold.evaluate((ctrl) => ctrl.readHeldCount())).toBeGreaterThan(0)
+      await paintedFrame(page, 6)
+      await commitHold.evaluate((ctrl) => ctrl.release())
+      await paintedFrame(page, 6)
+    } finally {
+      samples = await monitor.evaluate((ctrl) => ctrl.stop())
+      await monitor.dispose()
+    }
+  } finally {
+    await commitHold.evaluate((ctrl) => ctrl.restore())
+    await commitHold.dispose()
+  }
+
+  assert.ok(samples.length > 0)
+  for (const sample of samples) {
+    assert.equal(sample.found, true)
+    const sampleLeft = stageBox.x + (sample.leftRatio * stageBox.width)
+    const sampleRight = stageBox.x + (sample.rightRatio * stageBox.width)
+    const sampleTop = stageBox.y + (sample.topRatio * stageBox.height)
+    const sampleBottom = stageBox.y + (sample.bottomRatio * stageBox.height)
+    assert.ok(Math.abs(sampleLeft - finalPreview.left) <= 3)
+    assert.ok(Math.abs(sampleRight - finalPreview.right) <= 3)
+    assert.ok(Math.abs(sampleTop - finalPreview.top) <= 3)
+    assert.ok(Math.abs(sampleBottom - finalPreview.bottom) <= 3)
+  }
+
+  const afterSave = await renderedBounds(page)
+  assert.ok(Math.abs(afterSave.left - finalPreview.left) <= 2)
+  assert.ok(Math.abs(afterSave.top - finalPreview.top) <= 2)
+})
+
+test("두 이미지를 그룹 생성하고 해제하는 전환 프레임 동안 이미지 픽셀이 공백 없이 연속 표시된다", async ({ openContext }) => {
+  const firstColor: RgbColor = [220, 48, 56]
+  const secondColor: RgbColor = [36, 98, 224]
+  const { page } = await openNewEditor(openContext)
+  await uploadImagesViaChooser(page, [
+    { name: "first.png", color: firstColor, width: 160, height: 120 },
+    { name: "second.png", color: secondColor, width: 160, height: 120 },
+  ])
+
+  await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  await fitCanvasView(page)
+  await paintedFrame(page)
+
+  const firstBounds = await findCanvasColorBounds(page, firstColor, { tolerance: 0 })
+  const secondBounds = await findCanvasColorBounds(page, secondColor, { tolerance: 0 })
+  const startX = Math.min(firstBounds.x, secondBounds.x) - 24
+  const startY = Math.min(firstBounds.y, secondBounds.y) - 36
+  const endX = Math.max(firstBounds.x + firstBounds.width, secondBounds.x + secondBounds.width) + 24
+  const endY = Math.max(firstBounds.y + firstBounds.height, secondBounds.y + secondBounds.height) + 24
+
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(endX, endY, { steps: 6 })
+  await page.mouse.up()
+
+  const createGroupButton = page.getByRole("button", { name: "그룹 만들기", exact: true })
+  await createGroupButton.waitFor({ state: "visible" })
+  const groupTray = page.getByRole("toolbar", { name: "그룹 도구", exact: true })
+
+  let groupFrames: boolean[] = []
+  const groupMonitor = await startCanvasPresenceMonitor(page, [firstColor, secondColor])
+  try {
+    await createGroupButton.click()
+    await groupTray.waitFor({ state: "visible" })
+    await paintedFrame(page, 6)
+  } finally {
+    groupFrames = await groupMonitor.evaluate((ctrl) => ctrl.stop())
+    await groupMonitor.dispose()
+  }
+
+  assert.ok(groupFrames.length > 0)
+  assert.equal(groupFrames.every(Boolean), true)
+
+  let ungroupFrames: boolean[] = []
+  const ungroupMonitor = await startCanvasPresenceMonitor(page, [firstColor, secondColor])
+  try {
+    await groupTray.getByRole("button", { name: "그룹 해제", exact: true }).click()
+    await groupTray.waitFor({ state: "hidden" })
+    await paintedFrame(page, 6)
+  } finally {
+    ungroupFrames = await ungroupMonitor.evaluate((ctrl) => ctrl.stop())
+    await ungroupMonitor.dispose()
+  }
+
+  assert.ok(ungroupFrames.length > 0)
+  assert.equal(ungroupFrames.every(Boolean), true)
+  assert.equal(await hasCanvasColor(page, firstColor, { tolerance: 0 }), true)
+  assert.equal(await hasCanvasColor(page, secondColor, { tolerance: 0 }), true)
+})
+
+test("메모 Color Picker를 드래그하는 동안 저장 완료 전에도 캔버스 렌더링 색상이 실시간으로 변경된다", async ({ openContext }) => {
+  const { page } = await openNewEditor(openContext)
+  await page.getByRole("button", { name: "메모 추가", exact: true }).click()
+  await fittedObject(page, memoColor)
+
+  const memoBounds = await findCanvasColorBounds(page, memoColor, { tolerance: 0 })
+  const samplePoint = {
+    x: memoBounds.x + (memoBounds.width * 0.75),
+    y: memoBounds.y + (memoBounds.height * 0.75),
+  }
+  const initialPixel = await readCanvasPixelAt(page, samplePoint)
+  assert.deepEqual(initialPixel.slice(0, 3), [255, 255, 255])
+
+  const writeTracker = await page.evaluateHandle(() => {
+    const originalPut = IDBObjectStore.prototype.put
+    let memoWrites = 0
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === "memos") memoWrites += 1
+      return originalPut.call(this, value, key)
+    }
+    return {
+      readMemoWrites: () => memoWrites,
+      restore: () => {
+        IDBObjectStore.prototype.put = originalPut
+      },
+    }
+  })
+
+  try {
+    const memoTray = page.getByRole("toolbar", { name: "메모 도구", exact: true })
+    await memoTray.waitFor({ state: "visible" })
+    await memoTray.getByRole("button", { name: "메모 배경색", exact: true }).click()
+
+    const dialog = page.getByRole("dialog", { name: "메모 배경색", exact: true })
+    await dialog.waitFor({ state: "visible" })
+    const colorArea = dialog.getByRole("group", { name: /채도와 명도/ })
+    const hexInput = dialog.getByRole("textbox", { name: "HEX", exact: true })
+    const areaBox = await colorArea.boundingBox()
+    assert.ok(areaBox)
+
+    const firstTarget = {
+      x: areaBox.x + (areaBox.width * 0.8),
+      y: areaBox.y + (areaBox.height * 0.25),
+    }
+    const secondTarget = {
+      x: areaBox.x + (areaBox.width * 0.85),
+      y: areaBox.y + (areaBox.height * 0.75),
+    }
+
+    await page.mouse.move(firstTarget.x, firstTarget.y)
+    await page.mouse.down()
+    await page.mouse.move(firstTarget.x + 6, firstTarget.y + 6, { steps: 4 })
+    await paintedFrame(page)
+
+    const firstHex = await hexInput.inputValue()
+    assert.notEqual(firstHex.toUpperCase(), "#FFFFFF")
+    const firstRgb = parseHexRgb(firstHex)
+    const firstPixel = await readCanvasPixelAt(page, samplePoint)
+    assert.ok(Math.abs(firstPixel[0] - firstRgb[0]) <= 6)
+    assert.ok(Math.abs(firstPixel[1] - firstRgb[1]) <= 6)
+    assert.ok(Math.abs(firstPixel[2] - firstRgb[2]) <= 6)
+    assert.equal(await writeTracker.evaluate((ctrl) => ctrl.readMemoWrites()), 0)
+
+    await page.mouse.move(secondTarget.x, secondTarget.y, { steps: 6 })
+    await paintedFrame(page)
+
+    const secondHex = await hexInput.inputValue()
+    assert.notEqual(secondHex.toUpperCase(), firstHex.toUpperCase())
+    const secondRgb = parseHexRgb(secondHex)
+    const secondPixel = await readCanvasPixelAt(page, samplePoint)
+    assert.ok(Math.abs(secondPixel[0] - secondRgb[0]) <= 6)
+    assert.ok(Math.abs(secondPixel[1] - secondRgb[1]) <= 6)
+    assert.ok(Math.abs(secondPixel[2] - secondRgb[2]) <= 6)
+    assert.equal(await writeTracker.evaluate((ctrl) => ctrl.readMemoWrites()), 0)
+
+    await page.mouse.up()
+    await expect.poll(() => writeTracker.evaluate((ctrl) => ctrl.readMemoWrites())).toBeGreaterThan(0)
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "hidden" })
+
+    await paintedFrame(page)
+    const committedPixel = await readCanvasPixelAt(page, samplePoint)
+    assert.ok(Math.abs(committedPixel[0] - secondRgb[0]) <= 6)
+    assert.ok(Math.abs(committedPixel[1] - secondRgb[1]) <= 6)
+    assert.ok(Math.abs(committedPixel[2] - secondRgb[2]) <= 6)
+  } finally {
+    await writeTracker.evaluate((ctrl) => ctrl.restore())
+    await writeTracker.dispose()
+  }
 })

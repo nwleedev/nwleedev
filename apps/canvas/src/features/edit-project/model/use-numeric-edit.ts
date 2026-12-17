@@ -1,6 +1,9 @@
 import { startTransition, useRef, useState } from "react"
 
-export function useNumericEdit(saved: number, save: (value: number) => Promise<void>) {
+export function useNumericEdit(
+  saved: number,
+  save: (value: number) => Promise<number | undefined | void>,
+) {
   const [draft, setDraft] = useState<number>()
   const [failed, setFailed] = useState(false)
   const latest = useRef<symbol>(undefined)

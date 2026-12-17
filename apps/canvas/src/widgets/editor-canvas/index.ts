@@ -11,7 +11,9 @@ export type { SceneCommitDiff, ScenePreview } from "./model/scene-snapshot"
 export { hitTestMarquee, mergeMarqueeSelection, normalizeMarqueeRect } from "./model/hit-test"
 export { fitViewport, zoomAt, zoomTo, type Point, type Viewport } from "./model/viewport"
 export { emptySelection, selectSingle, type SelectionState } from "./model/selection"
-export { createCameraStore, formatZoomLabel, type CameraStore } from "./model/camera-store"
+export { createCameraStore, formatZoomLabel, useCameraScale, type CameraStore } from "./model/camera-store"
+export { createPreviewStore, type PreviewStore } from "./model/preview-store"
+export { retainOriginals, useRetainOriginals } from "./model/use-original"
 export {
   computeObjectTrayPosition,
   computeTraySafeArea,

@@ -27,8 +27,9 @@ export type ImageDetailProps = {
   deletionPending: boolean
   onSaveGeometry: SaveDimensions
   onModeChange: (mode: PlacementResizeMode) => void
-  onSaveLabel: (label: string) => Promise<void>
-  onSaveBorder: (border: BorderStyle) => Promise<void>
+  onSaveLabel: (label: string) => Promise<number | undefined | void>
+  onSaveBorder: (border: BorderStyle) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
   onDelete: () => Promise<boolean>
   qualitySlot?: ReactNode
 }
@@ -43,23 +44,46 @@ export function ImageDetail({
   onModeChange,
   onSaveLabel,
   onSaveBorder,
+  onPreviewColor,
   onDelete,
   qualitySlot,
 }: ImageDetailProps) {
+  const savedLabel = placement.label ?? ""
   const [previousPlacementId, setPreviousPlacementId] = useState(placement.id)
+  const [previousSavedLabel, setPreviousSavedLabel] = useState(savedLabel)
   const [labelDraft, setLabelDraft] = useState<string>()
   const skipNextBlur = useRef(false)
+  const labelCommitToken = useRef(0)
 
   if (previousPlacementId !== placement.id) {
     setPreviousPlacementId(placement.id)
+    setPreviousSavedLabel(savedLabel)
     setLabelDraft(undefined)
+  } else if (previousSavedLabel !== savedLabel) {
+    setPreviousSavedLabel(savedLabel)
+    if (labelDraft === savedLabel) {
+      setLabelDraft(undefined)
+    }
+  }
+
+  function handleLabelChange(value: string) {
+    labelCommitToken.current += 1
+    setLabelDraft(value)
   }
 
   function commitLabel(raw: string) {
     const normalized = normalizeBadgeLabelDraft(raw)
-    const saved = normalizeBadgeLabelDraft(placement.label ?? "")
-    setLabelDraft(undefined)
-    if (normalized !== saved) void onSaveLabel(normalized)
+    const saved = normalizeBadgeLabelDraft(savedLabel)
+    if (normalized === saved) {
+      setLabelDraft(undefined)
+      return
+    }
+    const token = labelCommitToken.current + 1
+    labelCommitToken.current = token
+    setLabelDraft(normalized)
+    void Promise.resolve(onSaveLabel(normalized)).catch(() => {
+      if (labelCommitToken.current === token) setLabelDraft(undefined)
+    })
   }
 
   function handleLabelBlur() {
@@ -85,8 +109,8 @@ export function ImageDetail({
         <h3 className="detail-group-title">라벨</h3>
         <TextField
           aria-label="이미지 라벨"
-          value={labelDraft ?? (placement.label ?? "")}
-          onChange={setLabelDraft}
+          value={labelDraft ?? savedLabel}
+          onChange={handleLabelChange}
         >
           <Input
             className="underline-input"
@@ -106,7 +130,11 @@ export function ImageDetail({
         onModeChange={onModeChange}
       />
 
-      <BorderFields border={resolveBorderStyle(placement.border)} onChange={onSaveBorder} />
+      <BorderFields
+        border={resolveBorderStyle(placement.border)}
+        onChange={onSaveBorder}
+        onPreviewColor={onPreviewColor}
+      />
 
       <section className="detail-group" aria-label="품질">
         <h3 className="detail-group-title">품질</h3>

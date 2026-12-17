@@ -27,10 +27,11 @@ const borderColorPresets = [
 export type GroupTrayProps = {
   group: ImageGroup
   detailOpen: boolean
-  onArrange: (direction: GroupLayoutDirection) => Promise<void>
-  onSaveBorder: (border: BorderStyle) => Promise<void>
+  onArrange: (direction: GroupLayoutDirection) => Promise<number | undefined | void>
+  onSaveBorder: (border: BorderStyle) => Promise<number | undefined | void>
+  onPreviewColor?: (hex: string | undefined) => void
   onCopy: () => void
-  onUngroup: () => Promise<void>
+  onUngroup: () => Promise<boolean | undefined | void>
   onToggleDetail: () => void
 }
 
@@ -39,6 +40,7 @@ export function GroupTray({
   detailOpen,
   onArrange,
   onSaveBorder,
+  onPreviewColor,
   onCopy,
   onUngroup,
   onToggleDetail,
@@ -52,6 +54,7 @@ export function GroupTray({
   const colorEdit = useColorEdit({
     savedColor: border.color,
     onSave: saveBorderColor,
+    onPreview: onPreviewColor,
   })
 
   return (

@@ -5,6 +5,8 @@ import {
   formatZoomLabel,
   isOpaqueOriginal,
   recognizeOpaqueOriginal,
+  zoomAt,
+  zoomTo,
   type Viewport,
 } from "@/widgets/editor-canvas"
 
@@ -166,6 +168,45 @@ describe("createCameraStore", () => {
       width: 1600,
       height: 1200,
     })
+  })
+
+  it("notifies subscribeScale immediately on zoom changes and stays silent during pan-only updates", () => {
+    const store = createCameraStore({ x: 0, y: 0, scale: 1 })
+    const observedScales: number[] = []
+    const scaleSubscription = store.subscribeScale(() => {
+      observedScales.push(store.getScale())
+    })
+
+    expect(store.getScale()).toBe(1)
+
+    store.update((current) => ({ ...current, x: current.x + 60, y: current.y - 40 }))
+    store.set({ x: 120, y: -80, scale: 1 })
+    store.setViewportOffset(36)
+    store.setViewportOffset(0)
+
+    expect(store.getScale()).toBe(1)
+    expect(observedScales).toEqual([])
+
+    store.update((current) => zoomTo(current, { x: 200, y: 150 }, 1.5))
+    expect(store.getScale()).toBe(1.5)
+    expect(observedScales).toEqual([1.5])
+
+    store.update((current) => zoomAt(current, { x: 200, y: 150 }, 1.001))
+    expect(observedScales.length).toBe(2)
+    expect(observedScales[1]).toBe(store.getScale())
+
+    store.set({ x: 10, y: 20, scale: 2 })
+    expect(store.getScale()).toBe(2)
+    expect(observedScales.length).toBe(3)
+    expect(observedScales[2]).toBe(2)
+
+    store.set({ x: 90, y: 140, scale: 2 })
+    expect(observedScales.length).toBe(3)
+
+    scaleSubscription.unsubscribe()
+    store.set({ x: 90, y: 140, scale: 0.75 })
+    expect(store.getScale()).toBe(0.75)
+    expect(observedScales.length).toBe(3)
   })
 })
 

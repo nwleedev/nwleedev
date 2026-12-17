@@ -47,6 +47,12 @@ export { ProjectTitleProvider, type ProjectTitleProviderProps } from "./ui/proje
 export { EditPlacementProvider, type EditPlacementProviderProps } from "./ui/edit-placement-provider"
 export { SaveMemoProvider, type SaveMemoProviderProps } from "./ui/save-memo-provider"
 export { usePlacementEditing } from "./model/use-placement-editing"
-export { GeometryRevision, usePendingGeometry } from "./model/use-pending-geometry"
-export { queueGeometry, settleGeometry, visibleGeometry, type PendingGeometry } from "./model/pending-geometry"
+export {
+  enqueueMutation,
+  markMutationCommitted,
+  removeMutation,
+  settleMutations,
+  type PendingMutationEntry,
+} from "./model/pending-mutations"
+export { createOptimisticStore, type OptimisticStore } from "./model/optimistic-store"
 export { uploadImages } from "./model/upload-images"

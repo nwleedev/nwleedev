@@ -47,11 +47,18 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
   }
 
   return {
-    async createMemo(projectId: string, position: { x: number; y: number }): Promise<string> {
-      if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+    async createMemo(
+      projectId: string,
+      position: { x: number; y: number },
+      presetId?: string,
+    ): Promise<string> {
+      if ((!Number.isFinite(position.x)) || (!Number.isFinite(position.y))) {
         throw new Error("Invalid memo position")
       }
-      const id = crypto.randomUUID()
+      if ((presetId !== undefined) && (presetId.length === 0)) {
+        throw new Error("Invalid memo id")
+      }
+      const id = presetId ?? crypto.randomUUID()
       await commitEdit(projectId, async (tx) => {
         const range = keyPrefix(projectId)
         const [placements, groups, memos] = await Promise.all([
@@ -84,9 +91,9 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       return removeMemos(projectId, memoIds)
     },
 
-    async updateMemoFontSize(projectId: string, memoId: string, fontSize: number) {
+    async updateMemoFontSize(projectId: string, memoId: string, fontSize: number): Promise<number | undefined> {
       validateMemoFontSize(fontSize)
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const memo = await readProjectMemo(tx, projectId, memoId)
         if (memo.fontSize === fontSize) return false
         await tx.objectStore("memos").put({ ...memo, fontSize })
@@ -94,9 +101,9 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateMemoBackgroundColor(projectId: string, memoId: string, backgroundColor: string) {
+    async updateMemoBackgroundColor(projectId: string, memoId: string, backgroundColor: string): Promise<number | undefined> {
       validateMemoBackgroundColor(backgroundColor)
-      await commitEdit(projectId, async (tx) => {
+      return commitEdit(projectId, async (tx) => {
         const memo = await readProjectMemo(tx, projectId, memoId)
         if ((memo.backgroundColor ?? defaultMemoBackgroundColor).toUpperCase() === backgroundColor.toUpperCase()) return false
         await tx.objectStore("memos").put({ ...memo, backgroundColor })
@@ -104,14 +111,14 @@ export function memoStorage(commitEdit: ReturnType<typeof createCommitEdit>) {
       })
     },
 
-    async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]) {
+    async updateMemoSide(projectId: string, memoId: string, side: Memo["side"]): Promise<number | undefined> {
       void projectId
       void memoId
       void side
       return undefined
     },
 
-    async setMemoVisibility(projectId: string, placementId: string, visible: boolean) {
+    async setMemoVisibility(projectId: string, placementId: string, visible: boolean): Promise<number | undefined> {
       void projectId
       void placementId
       void visible

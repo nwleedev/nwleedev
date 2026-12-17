@@ -1,30 +1,19 @@
-import {
-  applyPlacementDimension,
-  applyPlacementGeometry,
-  type Asset,
-  type Placement,
-  type PlacementGeometry,
-  type PlacementResizeMode,
+import type {
+  Asset,
+  Placement,
+  PlacementGeometry,
+  PlacementResizeMode,
 } from "@/entities/project"
-
-import { usePendingGeometry } from "./use-pending-geometry"
 
 export const minimumWidth = 1
 
 type Dimension = "width" | "height"
 type Change = Extract<PlacementGeometry, { kind: "dimension" | "restore" }>
 
-export type SaveDimensions = (id: string, change: PlacementGeometry) => Promise<number | false>
-
-function projectChange(placement: Placement, asset: Asset, change: Change) {
-  try {
-    return change.kind === "dimension"
-      ? applyPlacementDimension(placement, asset, change)
-      : applyPlacementGeometry(placement, change)
-  } catch {
-    return placement
-  }
-}
+export type SaveDimensions = (
+  id: string,
+  change: PlacementGeometry,
+) => Promise<number | false | undefined | void>
 
 export function useImageDimensions(
   placement: Placement,
@@ -32,12 +21,9 @@ export function useImageDimensions(
   mode: PlacementResizeMode,
   save: SaveDimensions,
 ) {
-  const { visible, commit } = usePendingGeometry<Change>()
-  const size = visible.reduce((current, change) => projectChange(current, original, change), placement)
-
   function saveChange(change: Change) {
-    if ((change.kind === "dimension") && (change.value === size[change.dimension])) return
-    commit(change, () => save(placement.id, change))
+    if ((change.kind === "dimension") && (change.value === placement[change.dimension])) return
+    void save(placement.id, change).catch(() => undefined)
   }
 
   function saveDimension(dimension: Dimension, value: number) {
@@ -49,5 +35,5 @@ export function useImageDimensions(
     saveChange({ kind: "restore", size: originalSize })
   }
 
-  return { size, saveDimension, restore }
+  return { size: placement, saveDimension, restore }
 }

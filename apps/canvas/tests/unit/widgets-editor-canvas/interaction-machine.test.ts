@@ -139,6 +139,7 @@ function createHarness(options?: {
   const pans: Point[] = []
   const pinches: { center: Point; factor: number; panDx: number; panDy: number }[] = []
   const selectionChanges: SelectionState[] = []
+  const events: string[] = []
 
   const machine = createInteractionMachine({
     getDocument: () => document,
@@ -154,15 +155,21 @@ function createHarness(options?: {
     onPreviewChange: (preview) => {
       lastPreview = preview
       previewChanges += 1
+      if (preview === undefined) {
+        events.push("clearPreview")
+      }
     },
     onCommitMove: (diff) => {
       moveCommits.push(diff)
+      events.push("commitMove")
     },
     onCommitResize: (diff) => {
       resizeCommits.push(diff)
+      events.push("commitResize")
     },
     onCommitCrop: (placementId, change) => {
       cropCommits.push({ placementId, change })
+      events.push("commitCrop")
     },
     onCameraPan: (dx, dy) => {
       pans.push({ x: dx, y: dy })
@@ -190,6 +197,7 @@ function createHarness(options?: {
     pans,
     pinches,
     selectionChanges,
+    events,
   }
 }
 
@@ -642,4 +650,61 @@ test("desktop Cmd+Click toggles selection without moving and Cmd+Drag moves the 
   )
   assert.equal(dragHarness.getLastPreview(), undefined)
   assert.equal(dragHarness.moveCommits.length, 1)
+})
+
+test("pointerUp invokes onCommitMove, onCommitResize, and onCommitCrop before clearing preview", () => {
+  const moveHarness = createHarness({ initialSelection: selectSingle("p1") })
+  moveHarness.machine.pointerDown(
+    pointer({ screen: { x: 120, y: 120 }, hit: { kind: "placement", id: "p1" } }),
+  )
+  moveHarness.machine.pointerMove(pointer({ screen: { x: 170, y: 155 } }))
+  moveHarness.machine.pointerUp(pointer({ screen: { x: 170, y: 155 } }))
+  assert.deepEqual(moveHarness.events, ["commitMove", "clearPreview"])
+
+  const resizeHarness = createHarness({ initialSelection: selectSingle("p1") })
+  resizeHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 300, y: 200 },
+      hit: { kind: "handle", targetKind: "placement", id: "p1", handle: "se" },
+    }),
+  )
+  resizeHarness.machine.pointerMove(pointer({ screen: { x: 350, y: 230 } }))
+  resizeHarness.machine.pointerUp(pointer({ screen: { x: 350, y: 230 } }))
+  assert.deepEqual(resizeHarness.events, ["commitResize", "clearPreview"])
+
+  const cropHarness = createHarness({ initialSelection: selectSingle("p1"), cropMode: true })
+  cropHarness.machine.pointerDown(
+    pointer({
+      screen: { x: 300, y: 150 },
+      hit: { kind: "handle", targetKind: "placement", id: "p1", handle: "e" },
+    }),
+  )
+  cropHarness.machine.pointerMove(pointer({ screen: { x: 250, y: 150 } }))
+  cropHarness.machine.pointerUp(pointer({ screen: { x: 250, y: 150 } }))
+  assert.deepEqual(cropHarness.events, ["commitCrop", "clearPreview"])
+})
+
+test("marquee drag skips duplicate onSelectionChange notifications while selected IDs stay unchanged", () => {
+  const harness = createHarness()
+
+  harness.machine.pointerDown(pointer({ screen: { x: 10, y: 10 } }))
+  harness.machine.pointerMove(pointer({ screen: { x: 40, y: 40 } }))
+  harness.machine.pointerMove(pointer({ screen: { x: 60, y: 60 } }))
+  assert.equal(harness.selectionChanges.length, 0)
+
+  harness.machine.pointerMove(pointer({ screen: { x: 150, y: 150 } }))
+  assert.equal(harness.selectionChanges.length, 1)
+  assert.deepEqual([...harness.getSelection().ids], ["p1"])
+
+  harness.machine.pointerMove(pointer({ screen: { x: 200, y: 170 } }))
+  harness.machine.pointerMove(pointer({ screen: { x: 250, y: 190 } }))
+  assert.equal(harness.selectionChanges.length, 1)
+
+  harness.machine.pointerMove(pointer({ screen: { x: 450, y: 190 } }))
+  assert.equal(harness.selectionChanges.length, 2)
+  assert.deepEqual([...harness.getSelection().ids].sort(), ["p1", "p2"])
+
+  harness.machine.pointerMove(pointer({ screen: { x: 500, y: 200 } }))
+  harness.machine.pointerUp(pointer({ screen: { x: 500, y: 200 } }))
+  assert.equal(harness.selectionChanges.length, 2)
 })

@@ -78,6 +78,7 @@ export type InteractionState =
       currentWorld: Point
       additive: boolean
       baseSelection: ReadonlySet<string>
+      lastSelection: SelectionState
     }
   | {
       kind: "moving"
@@ -168,9 +169,19 @@ function isCornerHandle(handle: HitHandleKind): handle is "nw" | "ne" | "sw" | "
 }
 
 function hasCommitChanges(diff: SceneCommitDiff): boolean {
-  const hasObjects = diff.placementUpdates.length > 0 || diff.groupResizes.length > 0
-  const hasMemos = diff.memoMoves.length > 0 || diff.memoResizes.length > 0
+  const hasObjects = (diff.placementUpdates.length > 0) || (diff.groupResizes.length > 0)
+  const hasMemos = (diff.memoMoves.length > 0) || (diff.memoResizes.length > 0)
   return hasObjects || hasMemos
+}
+
+function sameSelection(current: SelectionState, next: SelectionState): boolean {
+  if (current.primaryId !== next.primaryId) return false
+  if (current.touchMultiSelect !== next.touchMultiSelect) return false
+  if (current.ids.size !== next.ids.size) return false
+  for (const id of next.ids) {
+    if (!current.ids.has(id)) return false
+  }
+  return true
 }
 
 function computePlacementResizePreview(
@@ -488,6 +499,12 @@ export function createInteractionMachine(host: InteractionMachineHost) {
         const additive = state.metaKey || state.shiftKey
         const originWorld = state.originWorld
         const baseSelection = state.baseSelection
+        const rect = normalizeMarqueeRect(originWorld, input.world)
+        const hitIds = hitTestMarquee(host.getDocument(), rect)
+        const merged = mergeMarqueeSelection(baseSelection, hitIds, additive)
+        const nextSelection = setSelectionIds(merged, false)
+        const currentSelection = host.getSelection()
+        const selectionChanged = !sameSelection(currentSelection, nextSelection)
         state = {
           kind: "marquee",
           pointerId: input.pointerId,
@@ -495,12 +512,12 @@ export function createInteractionMachine(host: InteractionMachineHost) {
           currentWorld: input.world,
           additive,
           baseSelection,
+          lastSelection: selectionChanged ? nextSelection : currentSelection,
         }
-        const rect = normalizeMarqueeRect(originWorld, input.world)
         host.onMarqueeChange(rect)
-        const hitIds = hitTestMarquee(host.getDocument(), rect)
-        const merged = mergeMarqueeSelection(baseSelection, hitIds, additive)
-        host.onSelectionChange(setSelectionIds(merged, false))
+        if (selectionChanged) {
+          host.onSelectionChange(nextSelection)
+        }
         return
       }
 
@@ -554,13 +571,21 @@ export function createInteractionMachine(host: InteractionMachineHost) {
       return
     }
 
-    if (state.kind === "marquee" && state.pointerId === input.pointerId) {
-      state = { ...state, currentWorld: input.world }
+    if ((state.kind === "marquee") && (state.pointerId === input.pointerId)) {
       const rect = normalizeMarqueeRect(state.originWorld, input.world)
-      host.onMarqueeChange(rect)
       const hitIds = hitTestMarquee(host.getDocument(), rect)
       const merged = mergeMarqueeSelection(state.baseSelection, hitIds, state.additive)
-      host.onSelectionChange(setSelectionIds(merged, false))
+      const nextSelection = setSelectionIds(merged, false)
+      const selectionChanged = !sameSelection(state.lastSelection, nextSelection)
+      state = {
+        ...state,
+        currentWorld: input.world,
+        lastSelection: selectionChanged ? nextSelection : state.lastSelection,
+      }
+      host.onMarqueeChange(rect)
+      if (selectionChanged) {
+        host.onSelectionChange(nextSelection)
+      }
       return
     }
 
@@ -650,36 +675,36 @@ export function createInteractionMachine(host: InteractionMachineHost) {
       return
     }
 
-    if (state.kind === "moving" && state.pointerId === input.pointerId) {
+    if ((state.kind === "moving") && (state.pointerId === input.pointerId)) {
       const diff = buildCommitDiff(state.snapshot, state.preview)
       state = { kind: "idle" }
-      host.onPreviewChange(undefined)
       if (hasCommitChanges(diff)) {
         host.onCommitMove(diff)
       }
+      host.onPreviewChange(undefined)
       return
     }
 
-    if (state.kind === "resizing" && state.pointerId === input.pointerId) {
+    if ((state.kind === "resizing") && (state.pointerId === input.pointerId)) {
       const resizedGroupId = state.targetKind === "group" ? state.targetId : undefined
       const diff = buildCommitDiff(state.snapshot, state.preview, resizedGroupId)
       state = { kind: "idle" }
-      host.onPreviewChange(undefined)
       if (hasCommitChanges(diff)) {
         host.onCommitResize(diff)
       }
+      host.onPreviewChange(undefined)
       return
     }
 
-    if (state.kind === "cropping" && state.pointerId === input.pointerId) {
+    if ((state.kind === "cropping") && (state.pointerId === input.pointerId)) {
       const targetId = state.targetId
       const diff = buildCommitDiff(state.snapshot, state.preview)
       state = { kind: "idle" }
-      host.onPreviewChange(undefined)
       const change = diff.placementUpdates.find((entry) => entry.id === targetId)?.change
       if (change !== undefined) {
         host.onCommitCrop(targetId, change)
       }
+      host.onPreviewChange(undefined)
       return
     }
 
