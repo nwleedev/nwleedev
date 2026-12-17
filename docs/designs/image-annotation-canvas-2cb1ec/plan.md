@@ -1,8 +1,187 @@
 # 이미지와 메모를 배치하는 캔버스 구현 계획
 
-테스트 환경의 다중 설정 분리, 단일 책임 엔드포인트 구축과 테스트 코드의 구현 내부 비의존 전환은 [테스트 환경 체계화와 구현 비의존 전환](#테스트-환경-체계화와-구현-비의존-전환)을 따른다. 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
+전 영역 UI/UX 결함의 순차적 근본 개선, 무깜빡임 렌더링과 즉각적 피드백 확보는 [UI/UX 결함 근본 개선과 즉각적 피드백 확보](#uiux-결함-근본-개선과-즉각적-피드백-확보)를 따른다. 테스트 환경의 다중 설정 분리, 단일 책임 엔드포인트 구축과 테스트 코드의 구현 내부 비의존 전환은 [테스트 환경 체계화와 구현 비의존 전환](#테스트-환경-체계화와-구현-비의존-전환)을 따른다. 이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
 
 기준은 [캔버스 요구사항](requirements.md), [아키텍처 결정](decisions/group-and-detached-memo-architecture.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)과 [프런트엔드 개발 가이드](../developer-portfolio-f4b7/codes/frontend.md)에서 새 모듈과 테스트에 적용할 규칙을 확인한다. 앱 소스, 테스트와 설정은 새 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+
+## UI/UX 결함 근본 개선과 즉각적 피드백 확보
+
+캔버스 편집기와 프로젝트 목록, 이미지 내보내기, 아카이브 전반에서 확인된 시각 불일치, 상세 패널 최상단 누락, 모바일 바텀 시트 클리핑, 조작 종료 되돌아감(snap-back), 이미지 재디코딩 깜빡임, 프레임당 전체 재렌더링, 마크다운 메모 조회 및 커서 어긋남, 그룹 뱃지 겹침, 내보내기 대기 무표시 비활성화를 여섯 절차로 순차 해결한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [코드 구조](requirements.md#코드-구조), [테스트 환경](requirements.md#테스트-환경), [UI](requirements.md#ui), [모바일 바텀 시트](requirements.md#모바일-바텀-시트)와 [UI 조작의 응답성과 렌더링](requirements.md#ui-조작의-응답성과-렌더링)이다.
+
+**진행 상태.** 착수 전(절차 1~6 확정). 각 절차를 마칠 때마다 진행 상태와 검증 결과를 이 항목에 갱신한다.
+
+### 원하는 결과와 유지할 제약
+
+- **원하는 결과.**
+  - 캔버스 전 기능(선택, 이동, 크기 조절, 자르기, 그룹 생성과 해제, 그룹 배치, 복사 붙여넣기, 라벨과 테두리 및 색상 변경, 메모 편집, 삭제, 화면 이동과 확대 및 축소)에서 조작 종료 되돌아감(snap-back), 이미지 재디코딩 공백, 프레임당 전체 재렌더링과 비동기 대기 중 무반응을 제거한다.
+  - 디자인 토큰을 Noir Studio 다크 팔레트와 웜 라이트 패널 팔레트로 일원화하고, 데스크톱 포인터 버튼(`28~32px`)과 모바일 터치 버튼(`44×44px`) 규격, 3조건 반응형 미디어 쿼리, 광학 간격과 다크 표면 오류 대비(WCAG AA 4.5:1 이상)를 충족한다.
+  - 이미지 상세 패널 최상단에 선택한 이미지의 `28×28px` 썸네일(파일명 미표시)을 복구하고, 데스크톱에서는 머리글 우측에 삭제 아이콘과 닫기 아이콘을 배치하며 상세 영역 하단의 중복 객체 삭제 섹션을 제거한다. 품질 섹션은 불투명도와 JPG 품질 슬라이더를 제거하고 병렬 숫자 입력(`%` 단위 내장, 하단 테두리 전용)과 하단 JPG 품질 미리보기 구성으로 전환한다. 모바일 바텀 시트는 머리글 좌측 식별 요소(이미지 썸네일, 그룹 이름, 메모 제목)와 하단 객체 삭제 섹션을 유지하면서 상단 클리핑과 세로 모드 과다 공백을 제거한다.
+  - 데스크톱 객체 트레이는 우측 상세 패널 표시 영역과 하단 도크를 회피하고 하단 공간이 부족하면 대상과 뱃지 위로 배치하며 첫 페인트와 줌 및 팬 중 위치 점프를 제거한다.
+  - 그룹 뱃지와 그룹 바깥 테두리 기하, `group.order` 순번, 긴 라벨 최대 폭 상한과 말줄임(`…`)을 캔버스, 히트 테스트와 통합 이미지 내보내기(PNG, JPG, SVG)에서 단일 원천으로 일치시킨다.
+  - 마크다운 메모는 조회 모드와 편집 모드 모두에서 `#`, 백틱(`` ` ``), `**` 스타일을 일관되게 표시하고, 편집 중 커서 위치 일치, 한글 IME 조합 유실 방지와 실제 스크롤 컨테이너 기반 모바일 키보드 보정을 유지한다.
+  - 데스크톱 내보내기 설정 변경, 내보내기 진입, 프로젝트 목록 `BlobImage` 교체, 모바일 파일 메뉴 표시와 모바일 한도 상세 복귀에서 즉각적 피드백과 상태 연속성을 확보한다.
+- **유지할 제약.**
+  - 기존 요구사항에 명시된 기능, UI와 UX 요소(이미지별 불투명도와 JPG 품질 조절 및 미리보기 즉시 반영, 데스크톱 64 MiB 용량 한도 사전 검증, 메모 제외 통합 내보내기, 썸네일 분리, IndexedDB v1~v5 업그레이드, ZIP v1~v3 호환, 다중 탭 동기화, 캔버스 토스트 규칙)를 제거하거나 약화하지 않는다.
+  - FSD 단방향 의존과 `index.ts` 단일 참조, `getBoundingClientRect` 및 이벤트 전파 차단 메서드(`preventDefault`, `stopPropagation`) 금지, 작동에 필수적인 JSDoc 외 코드 주석 금지, 서비스 코드와 테스트 코드 및 문서 전체에서 임의 식별자 금지를 준수한다.
+  - 테스트는 구축된 6개 단일 책임 엔드포인트(`canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser`, `canvas:test:e2e`)와 `eslint.config.mjs` 정적 가드를 따른다. 운영 UI에 테스트 전용 속성, Props, 전역 훅 또는 분기를 추가하지 않는다.
+
+### 근본 개선 설계 결정
+
+1. **디자인 토큰 계층 단일화와 반응형 미디어 쿼리 통일.** `shared/styles/index.css`를 라이트 표면, 다크 표면(`.dark-detail-surface`), 강조 대비(`--on-accent-ink`, `--on-accent`), 포인터와 터치 규격, 전역 `:where(button)` 초기화의 단일 원천으로 통합한다. `editor.css`의 구 팔레트 덮어쓰기를 제거하고, 모든 공용 UI 스타일의 모바일 분기를 `use-mobile-layout.ts`와 동일한 3조건 OR 미디어 쿼리로 통일한다.
+2. **기기별 상세 패널 삭제 UI 분리, 품질 병렬 숫자 입력 전환과 모바일 시트 패딩 단일화.** 데스크톱 상세 패널 머리글은 썸네일(이미지 선택 시)과 삭제 및 닫기 아이콘 버튼을 배치하고 상세 영역 하단의 중복 삭제 섹션을 제외한다. 이미지 상세의 품질 섹션은 슬라이더를 제거하고 불투명도와 JPG 품질을 병렬 `UnitField`(`variant="underline"`)로 병렬 배치한 뒤 하단에 미리보기를 배치한다. 모바일 바텀 시트는 머리글 식별 요소와 하단 객체 삭제 섹션을 유지하고, 그립 상단 여백을 단일 컨테이너에서 관리해 음수 오프셋 클리핑과 세로 모드 과다 공백을 제거한다.
+3. **단일 낙관적 문서 스토어와 일괄 트랜잭션 정산.** `entities/project`의 순수 문서 변이 적용(`mutations.ts`)과 `features/edit-project`의 단일 낙관적 스토어(`optimistic-store.ts`: `loadedDocument`, `committedRevision` 기반 커밋 대기열, 실시간 드래프트 레이어)를 `CanvasStage`, `Inspector`, 트레이의 단일 원천으로 공급한다. 모든 IndexedDB 저장은 커밋 `revision`을 반환하고, 배치와 메모를 함께 수정하는 씬 변경(`commitScene`)과 다중 삭제(`deleteObjects`)는 `app/composition/storage/document.ts`의 단일 `readwrite` 트랜잭션으로 통합해 조작 종료 되돌아감과 다중 재검증을 제거한다.
+4. **문서 단위 에셋 수명 관리와 명령형 인터랙션 분리.** `useOriginal`은 문서의 `assets` 수명에 맞춰 디코딩 완료 이미지를 동기 반환해 그룹 전환이나 자르기 안내 전환 시 0프레임 무깜빡임을 유지한다. 드래그와 마키 프리뷰, 도착 링 애니메이션과 줌 배율 동기화는 외부 스토어 및 Konva 명령형 갱신으로 분리해 `pointermove`, 휠, 핀치 중 불필요한 React 전체 재렌더링과 stale `view` 덮어쓰기를 제거한다.
+5. **단일 기하 원천과 메트릭 고정 마크다운 렌더링.** `entities/project`에 그룹 외곽 테두리 기준 뱃지 기하, `outsideBadgeRect` 최대 너비 상한, `truncateBadgeLabel`, 마크다운 토크나이저와 스타일 라인 레이아웃(`layoutStyledMemoLines`)을 통합한다. 편집 `<textarea>`, `MemoMarkdownMirror`와 조회 `MemoText` 모두 레이아웃 메트릭을 `font-weight: 400`으로 고정하고 `em` 비례 시각 굵기를 적용해 글리프 폭 차이에 따른 커서 어긋남을 제거한다.
+6. **내보내기 2단계 갱신과 `BlobImage` 오프-DOM 원자적 교체.** 데스크톱 내보내기는 64 MiB 사전 검증과 실제 형식 미리보기 규칙을 보존하면서 `onChangeEnd`와 짧은 디바운스, Worker 디코딩 캐시, 비차단 진행 표시와 `isPending` 버튼 상태를 결합한다. `BlobImage`는 오프-DOM `decode()` 완료 후에만 표시 URL을 교체하고, 모바일 내보내기 `한도 상세` 전환은 `display: none` 대신 `visibility: hidden`과 `inert`로 스크롤 컨테이너 박스를 유지한다.
+
+### 테스트 배치와 시나리오 기반 TDD 전략
+
+기존 `apps/canvas/tests/` 구조를 유지해 파일 파편화를 방지한다. 단위, 모델, DOM, 브라우저 통합 시나리오는 기존 FSD 슬라이스 및 도메인 테스트 파일에 통합하고, `features/export-image` 컴포넌트 및 스타일 검증을 위해 `tests/integration/components/image-export.test.tsx` 1건만 신설한다(`features/export-image/ui/render-provider.tsx`를 작성해 `index.ts`에서 `RenderExportProvider`를 export하고 원시 Context는 `composition.ts`에 유지한다). 모든 신규 테스트는 아래 확정된 시나리오 목록에만 근거해 작성하며 무의미한 픽스처와 임의 식별자를 배제한다.
+
+#### 신규 및 보강 검증 시나리오 목록
+
+| 영역 | 검증 시나리오와 외부 관찰 기준 | 배치 대상 | 실행 계층 | TDD 적용 여부 |
+| :--- | :--- | :--- | :--- | :--- |
+| 디자인 토큰, 버튼 규격과 공용 컨트롤 | 다크 표면(`FieldError`, 비유효 `ColorPicker` HEX, `ImageQualityPreview` 실패 문구) WCAG 4.5:1 대비와 라이트 표면 `#9a283d` 유지, 데스크톱 `28~32px` 대 `48rem` 이하 뷰포트(`pointer: fine`) `44×44px` 전환, `ColorPicker` 무채색(S=0/V=0) Hue 보존과 프리셋 스와치 `onChange`/`onChangeEnd` 호출, `ImageOpacity`와 `ImageQuality` 하단 테두리 전용 및 사방 outline 부재, `FieldError` 비표시 시 여백 미점유 | `tests/integration/components/shared-controls.test.tsx`, `detail-panels-and-memo.test.tsx`, `tests/integration/browser/inspector.test.ts` | `components`, `browser` | `ColorPicker` 무채색 Hue, 품질 입력 outline, `FieldError` 미점유, 다크 대비와 반응형 규격 TDD 적용 |
+| 상세 패널 헤더, 삭제 UI, 테두리, 품질과 모바일 시트 | 데스크톱 이미지 상세 최상단 `28×28px` 썸네일(파일명 부재)과 머리글 삭제 및 닫기 버튼 시각 정합, 데스크톱 상세 영역 하단 중복 삭제 섹션 부재, 모바일 머리글 식별 요소와 하단 삭제 섹션 유지, 품질 섹션 병렬 숫자 입력(`불투명도 %`, `JPG 품질 %`, 슬라이더 부재)과 하단 미리보기 즉시 반영, `useBorder` 활성화/굵기/색상 동시 수정 병합과 실패 롤백, `useImageQuality` 지연 없는 즉시 미리보기 반영과 실패 복구, `MobileSheet` `touchcancel` 복구 중 종료 요청 수락과 렌더 경고 부재, 모바일 세로/가로 시트 상단 클리핑 및 과다 여백 제거와 기본 높이 스크롤 영역 탐색 | `tests/integration/dom/color-edit.test.tsx`, `tests/integration/components/detail-panels-and-memo.test.tsx`, `shared-controls.test.tsx`, `tests/integration/browser/inspector.test.ts`, `export.test.ts`, `project-list.test.ts` | `dom`, `components`, `browser` | `useBorder` 동시 수정 및 롤백, `useImageQuality` 즉시 반영, 품질 병렬 숫자 입력 전환, `MobileSheet` 복구 중 종료, 기기별 삭제 UI 분기 TDD 적용 |
+| 데스크톱 트레이 배치와 뷰포트 보정 | 객체 중앙 하단 기본 배치, 우측 상세 패널 표시 시 회피와 해제 시 복귀, 하단 공간 부족 시 대상과 뱃지 위 상단 배치, 상하 모두 부족 시 안전 영역 클램프, 트레이별 실제 너비 기반 좌우 클램프, 줌과 팬 변환 반영, 선택 첫 프레임 점프 부재와 상세 패널 토글 및 재렌더 후 위치 유지 | `tests/unit/widgets-editor-canvas/tray-position.test.ts` (신설), `tests/integration/browser/inspector.test.ts` | `unit`, `browser` | 순수 트레이 기하 계산 전체 TDD 적용 |
+| 낙관적 편집, 무깜빡임과 명령형 렌더링 | 순수 문서 투영(단일/일괄 이동, 리사이즈, 자르기, 그룹, 메모, 붙여넣기, 일괄 삭제 순번 재부여), `committedRevision` 정산과 지연 응답 비덮어쓰기 및 실패 개별 롤백, 다중 탭 필드 단위 병합, `pointerUp` 커밋 우선 정산과 마키 동일 선택 억제, `cameraStore` scale 구독과 `listenForPinch` 선초기화, 마운트 중복 `revalidate()` 제거와 다중 탭/복귀 동기화 유지, 조작 종료 및 라벨/테두리/연속 Nudge 무되돌아감, Color Picker 드래그 실시간 캔버스 반영, 그룹 생성/해제 시 이미지 공백 프레임 부재, 휠/핀치 중 조절점과 1px 테두리 동기화 및 도착 링 줌/팬 안정성, 드래그 중 불필요 재렌더링과 `find("Image")` 탐색 억제 | `tests/unit/entities-project/`, `tests/unit/features-edit-project/`, `tests/unit/widgets-editor-canvas/`, `tests/integration/model/`, `tests/integration/browser/resize.test.ts`, `inspector.test.ts` | `unit`, `model`, `browser` | 문서 투영, 커밋 정산, 상태 머신 정산 순서, `cameraStore` scale, `listenForPinch` 선초기화, 낙관적 스토어 비동기 경합 TDD 적용 |
+| 그룹 뱃지, 마크다운 메모, IME와 다중 선택 | 그룹 테두리 `1~10px` 바깥 확장 기준 뱃지 비겹침, `outsideBadgeRect` 최대 너비 상한과 `truncateBadgeLabel` 말줄임(`…`)의 캔버스/히트 테스트/PNG/JPG/SVG 일치, 그룹 삭제 후 `group.order` 일관성, `layoutStyledMemoLines` 토큰 분할과 누적 X 좌표, 편집 `<textarea>`와 미러의 `#`/`**` 줄바꿈 및 커서 좌표 일치, 조회 모드 마크다운 스타일 렌더링, 한글 IME 조합 중 캔버스 클릭 시 글자 무유실과 `UnsavedMemos` 미표시, 스크롤된 메모의 `observeMemoCaret` Y 좌표 정확도와 `useMemoViewportOffset` 리셋 방지, `OverlayScrollArea` 썸 드래그 동기화, 비-macOS `Ctrl+클릭`/`Ctrl+드래그`와 macOS `Control+클릭` 보존, 플로팅 트레이 포커스 시 `Delete`/`Backspace` 삭제와 입력란/모달 보호, 미저장 메모 즉시 복사 반영 | `tests/unit/entities-project/z-order-and-border.test.ts`, `memo-lines.test.ts`, `tests/unit/features-export-image/request.test.ts`, `tests/unit/widgets-editor-canvas/marquee-hit-test.test.ts`, `interaction-machine.test.ts`, `tests/integration/dom/`, `tests/integration/components/detail-panels-and-memo.test.tsx`, `tests/integration/browser/inspector.test.ts`, `export.test.ts` | `unit`, `dom`, `components`, `browser` | 그룹 뱃지 기하 및 말줄임, 스타일 라인 레이아웃, 플랫폼별 다중 선택, 삭제 키 가드, 실시간 메모 복사, IME 커밋, `observeMemoCaret` 스크롤 보정, `useMemoViewportOffset` 유지 TDD 적용 |
+| 내보내기, 프로젝트 목록과 아카이브 UX | PNG/SVG 요청에서 JPG 품질 의존성 분리, 데스크톱 품질 슬라이더 드래그 중 중복 전체 해상도 렌더링 억제와 `이미지 저장` 진행 표시, 64 MiB 초과 차단과 정상 복귀 동기화, `.export-preview-icon` hover/press 불투명 배경 유지, `내보내기` 버튼 대기 중 진행 아이콘과 중복 클릭 차단, `.choice-popover` Portal 토큰 일관성, `BlobImage` 오프-DOM `decode()` 무공백 교체와 오류 전환, 모바일 파일 메뉴 첫 프레임 표시, 모바일 `한도 상세` 복귀 시 스크롤 위치(`scrollTop`)와 초점 보존 | `tests/unit/features-export-image/request.test.ts`, `tests/integration/components/image-export.test.tsx` (신설), `project-filter.test.tsx`, `shared-controls.test.tsx`, `tests/integration/browser/export.test.ts`, `mobile-export.test.ts`, `project-list.test.ts` | `unit`, `components`, `browser` | 요청 분기, 드래그 중복 렌더 억제, 불투명 hover 배경, Portal 토큰, `BlobImage` 무공백 교체, 모바일 메뉴 첫 프레임, `한도 상세` 스크롤 보존 TDD 적용 |
+
+### 1. 디자인 토큰 단일화, 기기별 버튼 규격과 공용 UI 컨트롤 정합
+
+**선행 조건.** 없음.
+
+**파일 변경 계획.**
+
+- **생성.** 없음.
+- **수정.**
+  - `apps/canvas/src/shared/styles/index.css`: Noir Studio 다크 토큰과 라이트 토큰 통일, `--on-accent-ink`, `--detail-error`, `--detail-preview-surface` 추가, `.dark-detail-surface` 스코프의 `--error`, `--inspector-*`, `--field-line`, `--preview-mat` 오버라이드 완결, 저특이도 `:where(button)` 전역 UA 초기화 추가, 포인터 규격(`--control-pointer: 30px`, `--control-pointer-compact: 28px`, `--optical-icon-gap: 6px`)과 3조건 모바일 미디어 쿼리 통일.
+  - `apps/canvas/src/shared/ui/{checkbox.css,color-picker.css,toggle-button-group.css,unit-field.css,number-input.css,radio-choices.css,popover.css}`: 3조건 모바일 미디어 쿼리 통일, `color-picker-hex-input`과 `color-picker-hue-track` `44px` 터치 규격 확장, `.color-picker-swatch-item` 테두리 리셋, 다크 팝오버 오류 토큰 바인딩, `unit-field.css` 사방 outline을 `framed` 변형으로 한정.
+  - `apps/canvas/src/shared/ui/color-picker.tsx`: 무채색(S=0 또는 V=0) HSB 변환 시 기존 Hue 보존 및 프리셋 스와치 선택 시 `onChange`/`onChangeEnd`와 내부 상태 일관 호출.
+  - `apps/canvas/src/features/export-image/ui/image-quality-preview.css`: 다크 상세 표면 연동 매트 배경, 직각 모서리와 어두운 테두리 적용.
+  - `apps/canvas/src/features/edit-project/ui/{color-disclosure.css,detail-panels.css,border-fields.css,image-size.css,project-title.css}` 및 `apps/canvas/src/features/project-archive/project-download.css`: 3조건 모바일 미디어 쿼리, `--optical-icon-gap` 통일, 트레이 선택 전경색 `--on-accent-ink` 교정, `var(--error)` 단일 참조, 데스크톱 `28~30px` 및 모바일 `44px` 버튼 규격 통일.
+  - `apps/canvas/src/widgets/editor-canvas/ui/editor.css`: 상단 `:root`와 `.editor-page`의 구 자주빛 덮어쓰기 제거, 글래스 HUD(`backdrop-filter`, 테두리) 적용, 헤더/도크/줌 버튼 데스크톱 포인터 규격(`30px`)과 뒤로가기 및 내보내기 광학 여백 보정.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `shared-controls.test.tsx`에서 `ColorPicker` 무채색 Hue 보존, 프리셋 스와치 이벤트 호출, 다크/라이트 표면 오류 대비와 `max-width: 48rem` 반응형 `44px` 전환 시나리오를 먼저 실패 확인(Red)한 뒤 수정(Green)한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:components`, `canvas:test:browser` 통과 및 구 자주빛 토큰(`#3a303b`, `#27232b`)과 밝은 매트(`#efe5df`) 잔존 0건을 확인한다.
+
+### 2. 상세 패널 최상단 복구, 품질 병렬 숫자 입력 전환, 기기별 삭제 UI 분리와 모바일 바텀 시트 안정화
+
+**선행 조건.** 절차 1 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/features/edit-project/model/use-border.ts`: 테두리 `enabled`, `width`, `color`의 단일 낙관적 상태, 동시 수정 병합, 요청 토큰 기반 실패 롤백과 오류 상태 관리(`useBorder`).
+- **수정.**
+  - `apps/canvas/src/shared/ui/{mobile-sheet.tsx,mobile-sheet.css}`: 렌더 중 `setImmediate(false)`를 `useLayoutEffect`로 이관, `changeOpen(false)`의 `recovering` 차단 해제 및 복구 취소 정리, 그립 상단 패딩 책임 단일화.
+  - `apps/canvas/src/features/edit-project/model/{use-image-quality.ts,use-image-dimensions.ts}`: `useImageQuality`의 120ms 스로틀 제거 및 즉시 미리보기 반환, `useImageDimensions`의 미사용 배치 비율 상태와 상수 제거.
+  - `apps/canvas/src/features/edit-project/ui/{border-fields.tsx,image-opacity.tsx,field-error.tsx,field-error.css,image-detail.tsx,group-detail.tsx,memo-detail.tsx,detail-panels.css}` 및 `apps/canvas/src/features/edit-project/index.ts`: `useBorder` 적용, `ImageOpacity`에서 슬라이더를 제거하고 레이블 상단 배치 `UnitField`(`variant="underline"`, `%` 단위 내장)로 전환, `ImageDetail` 품질 섹션을 불투명도와 JPG 품질 병렬 숫자 입력과 하단 미리보기 배치로 재구성, `FieldError` 비표시 시 미렌더링 및 숨김 높이 예약 제거, 상세 영역 하단의 객체 삭제 섹션을 모바일 전용으로 분기.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{inspector.tsx,image-quality.tsx,editor.css}`: `InspectorHeading`에 이미지 선택 시 `28×28px` `ImageThumbnail`(파일명 미표시)과 모바일 그룹/메모 제목 및 데스크톱 우측 삭제와 닫기 버튼 배치, `ImageQuality`에서 슬라이더를 제거하고 레이블 상단 배치 `UnitField`(`variant="underline"`, `%` 단위 내장)와 하단 `ImageQualityPreview`로 전환, `.editor-inspector-close`/`.editor-inspector-action` 버튼 스타일 완결, 모바일 세로 모드 `--sheet-handle-size` 과다 공백과 `.editor-inspector-viewport` `-8px` 음수 오프셋 제거, 기본 높이(`55dvh`) 가시 높이 및 시트 스크롤 정합, 미사용 `.editor-selection`과 구 슬라이더 스타일 정리.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `useBorder` 동시 수정과 실패 롤백(`test:dom`), `useImageQuality` 즉시 미리보기(`test:dom`), 품질 병렬 숫자 입력(슬라이더 부재, 하단 테두리 전용, 사방 outline 부재)과 `FieldError` 비점유(`test:components`), `MobileSheet` 복구 중 종료(`test:components`), 데스크톱 대 모바일 삭제 UI 분기(`test:components`)를 Red -> Green -> Refactor로 검증한다. 기존 `detail-panels-and-memo.test.tsx`, `export.test.ts`, `project-list.test.ts`의 이미지 품질과 불투명도 조작은 병렬 숫자 입력 기준으로 정합화한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:unit`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser` 통과 및 데스크톱/모바일 이미지 상세 최상단 썸네일과 닫기 버튼, 품질 병렬 숫자 입력 정상 표시를 확인한다.
+
+### 3. 데스크톱 트레이 순수 배치 계산, 뷰포트 보정과 첫 프레임 점프 제거
+
+**선행 조건.** 절차 2 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/widgets/editor-canvas/model/tray-position.ts`: 대상 본체와 상단 뱃지/하단 테두리 영역, 카메라 뷰포트, 실제 트레이 크기와 장애물(상단 헤더, 하단 도크, 우측 상세 패널)을 입력으로 안전 영역 산출, 좌우 실제 너비 클램프, 하단 부족 시 상단 배치를 계산하는 순수 함수 모듈.
+  - `apps/canvas/tests/unit/widgets-editor-canvas/tray-position.test.ts`: 순수 트레이 배치 시나리오 단위 테스트.
+- **수정.**
+  - `apps/canvas/src/shared/input/track-bounds.ts`: `placementAttributes`에 `"data-open"` 추가.
+  - `apps/canvas/src/widgets/editor-canvas/model/camera-store.ts`: `viewportYOffset`이 반영된 유효 뷰포트 동기 조회 메서드 추가.
+  - `apps/canvas/src/widgets/editor-canvas/index.ts`: `tray-position.ts` 순수 함수와 타입 export.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{canvas-stage.tsx,editor.css}`: 트레이 호스트의 JSX 인라인 `left`/`top` 제거, 좌상단 정수 좌표 배치 전환, `useLayoutEffect` + 트레이 `observeSize` + 장애물 `observeElementBounds` + `cameraStore.bindOverlaySync` 단일 구독 바인딩.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: `tray-position.test.ts`의 7개 순수 배치 시나리오(기본 하단, 우측 패널 회피/복귀, 하단 부족 상단 배치, 극단 뷰포트 클램프, 트레이별 실제 폭, 줌/팬 변환)를 먼저 작성(Red)한 뒤 구현(Green)한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:unit`, `canvas:test:browser` 통과 및 트레이 선택 첫 프레임 점프, 상세 패널 가림, 하단 이미지 가림이 0건임을 확인한다.
+
+### 4. 단일 낙관적 편집 아키텍처, 이미지 무깜빡임 캐시와 프레임당 재렌더링 제거
+
+**선행 조건.** 절차 3 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/entities/project/model/mutations.ts`: 배치, 그룹, 메모, 일괄 삭제와 순번 재계산의 순수 문서 변이 적용 규칙.
+  - `apps/canvas/src/features/edit-project/model/pending-mutations.ts`: `committedRevision` 기반 커밋 대기열 정산과 개별 실패 롤백 규칙.
+  - `apps/canvas/src/features/edit-project/model/optimistic-store.ts`: `loadedDocument`, `pendingMutations`, `transientDrafts`를 결합한 단일 낙관적 스토어.
+  - `apps/canvas/src/widgets/editor-canvas/model/preview-store.ts`: 드래그, 크기 조절, 자르기, 마키 프리뷰 외부 스토어.
+- **수정.**
+  - `apps/canvas/src/entities/project/index.ts`: 순수 문서 변이 적용 함수와 패치 타입 export.
+  - `apps/canvas/src/shared/input/wheel-zoom.ts`: `listenForPinch` 마운트 시 `trackBounds` 선초기화와 외부 영역 치수 reader 주입 수용.
+  - `apps/canvas/src/app/composition/storage/{commit-edit.ts,placement-storage.ts,group-storage.ts,memo-storage.ts,document.ts,project-editor-provider.tsx}`: 모든 저장 메서드의 `revision` 반환, 사전 생성 ID 수용, `document.ts`에 `commitScene`과 `deleteObjects` 단일 `readwrite` 트랜잭션 통합.
+  - `apps/canvas/src/app/router/use-project-revalidation.ts`: 초기 마운트 무조건 중복 `revalidate()` 제거(BroadcastChannel 변경 메시지와 백그라운드 복귀 동기화 유지).
+  - `apps/canvas/src/features/edit-project/{operations.ts,composition.ts,index.ts}` 및 `model/{use-edit-writes.ts,use-placement-editing.ts,use-image-dimensions.ts,use-color-edit.ts,use-numeric-edit.ts}` 및 상세/트레이 UI: 단일 낙관적 스토어와 실시간 Color Picker 드래프트 연동, 입력 확정 시 draft 조기 폐기 제거, 연속 저장 재검증 병합.
+  - `apps/canvas/src/widgets/editor-canvas/model/{use-original.ts,camera-store.ts,interaction-machine.ts,photo-paint.ts}`: 문서 `assets` 단위 수명 관리와 디코딩 완료 이미지 동기 반환, `cameraStore` scale 구독 단일화, `pointerUp` 커밋 우선 정산과 마키 동일 선택 억제, `photo-paint.ts` 등록 기반 레지스트리와 월드 좌표 오클루전 캐시.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{editor.tsx,canvas-stage.tsx,interaction-layer.tsx,resize-handle.tsx,overlay-layer.tsx,canvas-asset.tsx,canvas-group.tsx,canvas-memo.tsx}`: `effectiveDocument` 단일 원천 참조, `deleteObjects` 및 일괄 Nudge 적용, `preview-store.ts` 기반 `pointermove` 전체 재렌더링과 `bindOverlaySync` 재구독 제거, `OverlayLayer` `view` prop 제거 및 Konva `rAF` 명령형 애니메이션, 휠/핀치 `handleScale` 실시간 동기화.
+- **삭제.**
+  - `apps/canvas/src/features/edit-project/model/{pending-geometry.ts,use-pending-geometry.tsx}` (단일 낙관적 문서 스토어 통합 완료 후 제거).
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: 순수 문서 투영(`test:unit`), 커밋 대기열 정산 및 다중 탭 필드 병합(`test:unit`), 상태 머신 `pointerUp` 정산 순서 및 마키 동등성(`test:unit`), `cameraStore` scale 구독 및 `listenForPinch` 선초기화(`test:unit`/`test:model`), 지연 스토리지 낙관적 스토어 경합 및 마운트 중복 재검증 제거(`test:model`)를 Red -> Green -> Refactor로 검증한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser` 통과 및 조작 종료 snap-back, 그룹 전환 이미지 공백, Color Picker 지연, 도착 링 줌 점프 0건을 확인한다.
+
+### 5. 그룹 뱃지 단일 기하, 마크다운 메모 정합과 다중 선택 및 삭제 확장
+
+**선행 조건.** 절차 4 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/entities/project/model/memo-markdown.ts` (`features/edit-project/model/memo-markdown.ts` 이관).
+- **수정.**
+  - `apps/canvas/src/entities/project/model/{border-geometry.ts,memo-lines.ts}` 및 `apps/canvas/src/entities/project/index.ts`: 그룹 외곽 테두리 기준 단일 뱃지 기하 함수, `outsideBadgeRect` 최대 너비 상한, `truncateBadgeLabel`, `layoutStyledMemoLines` 추가 및 export.
+  - `apps/canvas/src/features/edit-project/{index.ts,model/use-memo-session.ts,model/memo-input.ts,ui/memo-field.tsx,ui/memo-field.css,ui/memo-markdown-mirror.tsx,ui/memo-caret.ts}`: `memo-markdown` 참조 전환, `readLiveMemoBodies` 실시간 메모 텍스트 병합, IME 조합 중 캔버스 클릭 시 `blur`/`compositionend` 경유 커밋과 `dispose()` 안전 커밋, `heading`/`strong`의 `font-weight: 400` 고정 및 `em` 비례 `text-shadow` 굵기 표현, `.overlay-scroll-viewport` 스크롤 기반 캐럿 보정.
+  - `apps/canvas/src/shared/ui/overlay-scroll-area.tsx`: 썸 드래그 중 산술 계산과 `rAF` 배칭으로 동기 DOM 조회 및 중복 `handleScroll` 재측정 제거.
+  - `apps/canvas/src/features/export-image/model/{request.ts,render.ts,memo-layout.ts,export-selection-state.ts}`: 단일 그룹 기하 함수와 `group.order` 적용, PNG/JPG/SVG 뱃지 `truncateBadgeLabel` 말줄임 적용, 썸네일 메모 스타일 레이아웃 연계.
+  - `apps/canvas/src/widgets/editor-canvas/model/{hit-test.ts,interaction-machine.ts,use-memo-viewport.ts}`: 단일 그룹 기하 및 `group.order` 일치, `PointerInput` `ctrlKey`와 플랫폼별 다중 선택 분기(macOS `Control+클릭` 보존), `useMemoViewportOffset` `ref` 기반 불필요 리셋 방지.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{canvas-group.tsx,canvas-asset.tsx,memo-text.tsx,canvas-stage.tsx,canvas-keys.tsx,inspector.tsx,editor.tsx}`: `group.order` 일원화, 조회 모드 `MemoText` 마크다운 스타일 및 400 메트릭 기반 굵기 렌더링, `ctrlKey` 전달, IME 조합 중 즉시 언마운트 제거, 비입력/비모달 루트 `Delete`/`Backspace` 실행 통합, `copySelection`의 `readLiveMemoBodies` 사용.
+- **삭제.**
+  - `apps/canvas/src/features/edit-project/model/memo-markdown.ts` (`entities/project` 이관 후 원본 삭제).
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: 그룹 뱃지 외곽 기하 및 말줄임(`test:unit`), `layoutStyledMemoLines`(`test:unit`), `exportGroups` `group.order` 및 외곽 기하(`test:unit`), 플랫폼별 다중 선택 및 삭제 키 가드(`test:unit`), 실시간 메모 복사 및 IME `dispose()` 커밋(`test:unit`), `useMemoViewportOffset` 리셋 방지(`test:dom`), `MemoField` 커서 위치 일치 및 `observeMemoCaret` 스크롤 보정(`test:components`), 한글 IME 조합 중 캔버스 클릭 무유실(`test:browser`)을 Red -> Green -> Refactor로 검증한다.
+- `canvas:lint`, `canvas:typecheck`, `canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser` 통과를 확인한다.
+
+### 6. 내보내기, 프로젝트 목록과 아카이브 UX 개선과 전체 교차 검증
+
+**선행 조건.** 절차 5 완료.
+
+**파일 변경 계획.**
+
+- **생성.**
+  - `apps/canvas/src/features/export-image/ui/render-provider.tsx`: 원시 `RenderExportContext`를 감싸 `index.ts`로 export하는 `RenderExportProvider` 컴포넌트.
+  - `apps/canvas/tests/integration/components/image-export.test.tsx`: 데스크톱 내보내기 품질 드래그 중복 렌더 억제, 진행 표시, 용량 한도 동기화, `.export-preview-icon` 불투명 hover 배경 검증 컴포넌트 테스트.
+- **수정.**
+  - `apps/canvas/src/shared/styles/index.css`: 공용 라이트 패널 토큰(`--panel-surface`, `--panel-ink`, `--panel-muted`, `--panel-hover`, `--panel-focus`, `--panel-shadow`) 정리 및 `.choice-popover` Portal 스타일 명시.
+  - `apps/canvas/src/shared/ui/{blob-image.tsx,choice.tsx}`: `BlobImage` 오프-DOM `decode()` 완료 후 원자적 URL 교체(이전 URL 해제 레이스 방지 유지), `Choice` 표면 토큰 정합.
+  - `apps/canvas/src/features/export-image/{index.ts,model/use-export-session.ts,model/use-preview.ts,model/request.ts,ui/image-export.tsx,ui/export-preview.tsx,ui/export-preview.css,ui/export-scroll.tsx,ui/image-export.css,ui/export-bottom-sheet.css}` 및 `apps/canvas/src/app/composition/export/prepare-export.ts`: `RenderExportProvider` export, PNG/SVG 품질 의존성 분리, 데스크톱 `onChangeEnd` + 짧은 디바운스 + Worker 이미지 디코딩 캐시 + `이미지 저장` `isPending` 및 기존 미리보기 위 비차단 진행 표시, `toggleExport` 중복 가드, `.export-preview-icon` 불투명 hover/press 배경, `image-export.css` 토큰 통일, 모바일 `ExportScroll` `visibility: hidden` + `inert` + `preventScroll: true`로 `한도 상세` 복귀 시 `scrollTop` 보존.
+  - `apps/canvas/src/widgets/editor-canvas/ui/{editor.tsx,editor.css}`: `ImageExportTrigger`의 `pending` 진행 아이콘 표시와 강조 배경 유지.
+  - `apps/canvas/src/features/project-archive/use-file-menu-position.ts`: 앵커 선행 추적과 `useLayoutEffect` 즉시 위치 계산으로 1프레임 지연 완화.
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- TDD 적용: PNG/SVG 품질 의존성 분리(`test:unit`), 데스크톱 내보내기 드래그 중복 렌더 억제, 진행 표시, 불투명 hover 배경, `.choice-popover` Portal 토큰, `BlobImage` 무공백 교체(`test:components`), `내보내기` 버튼 대기 피드백, 모바일 파일 메뉴 첫 프레임 표시, 모바일 `한도 상세` 스크롤 보존(`test:browser`)을 Red -> Green -> Refactor로 검증한다.
+- 최종 완료 판정: `canvas:lint`(경고 0건), `canvas:typecheck`, `canvas:build`와 6개 독립 테스트 엔드포인트(`canvas:test:unit`, `canvas:test:model`, `canvas:test:dom`, `canvas:test:components`, `canvas:test:browser`, `canvas:test:e2e`)가 각각 단독 실행으로 모두 통과함을 확인하고, 이 계획의 진행 상태를 갱신한다.
 
 ## 테스트 환경 체계화와 구현 비의존 전환
 
