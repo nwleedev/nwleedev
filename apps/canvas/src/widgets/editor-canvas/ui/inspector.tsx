@@ -1,4 +1,4 @@
-import { X } from "lucide-react"
+import { Trash2, X } from "lucide-react"
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { SheetContent } from "react-aria-components/Sheet"
 
@@ -13,7 +13,7 @@ import {
   useEditPlacement,
 } from "@/features/edit-project"
 import { revealActiveControl } from "@/shared/input"
-import { IconButton, MobileSheet, useMobileSheetDismiss } from "@/shared/ui"
+import { IconButton, ImageThumbnail, MobileSheet, useMobileSheetDismiss } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -31,6 +31,11 @@ export type InspectorProps = {
 type InspectorHeadingProps = {
   close: () => void
   mobile: boolean
+  thumbnail?: Blob
+  title?: string
+  deleteLabel?: string
+  deleteDisabled?: boolean
+  onDelete?: () => void
 }
 
 function revealFocusedControl(body: HTMLDivElement) {
@@ -40,11 +45,39 @@ function revealFocusedControl(body: HTMLDivElement) {
   return revealActiveControl(scroller, scroller)
 }
 
-function InspectorHeading({ close, mobile }: InspectorHeadingProps) {
+function InspectorHeading({
+  close,
+  mobile,
+  thumbnail,
+  title,
+  deleteLabel,
+  deleteDisabled,
+  onDelete,
+}: InspectorHeadingProps) {
   const dismiss = useMobileSheetDismiss() ?? close
+  const desktopDelete = mobile ? undefined : onDelete
+
   return (
     <header className="editor-inspector-heading">
+      {thumbnail && (
+        <div className="editor-inspector-thumb">
+          <ImageThumbnail original={thumbnail} alt="선택한 이미지" />
+        </div>
+      )}
+      {(!thumbnail && title) && (
+        <h2 className="editor-inspector-title">{title}</h2>
+      )}
       <div className="editor-inspector-actions">
+        {desktopDelete && (
+          <IconButton
+            className="editor-inspector-action is-danger"
+            aria-label={deleteLabel ?? "객체 삭제"}
+            isDisabled={deleteDisabled}
+            onPress={desktopDelete}
+          >
+            <Trash2 aria-hidden="true" />
+          </IconButton>
+        )}
         <IconButton
           autoFocus={mobile}
           className="editor-inspector-close"
@@ -106,12 +139,33 @@ export function Inspector({
     ? document.placements.filter((item) => item.groupId === selectedGroup.id).length
     : 0
 
+  const selectedOriginal = placement ? original : undefined
+  const trimmedGroupLabel = selectedGroup?.label?.trim()
+  const groupHeadingLabel = trimmedGroupLabel ? trimmedGroupLabel : `그룹 ${groupOrder}`
+  const mobileGroupTitle = selectedGroup ? `${groupHeadingLabel} (${groupMemberCount})` : undefined
+  const mobileMemoTitle = selectedMemo ? "메모 상세" : undefined
+  const headingTitle = mobile ? (mobileGroupTitle ?? mobileMemoTitle) : undefined
+  const deleteLabel = selectedOriginal
+    ? "객체 삭제"
+    : (selectedGroup ? "그룹 삭제" : (selectedMemo ? "메모 삭제" : undefined))
+  const handleDelete = selectedOriginal
+    ? () => { void deleteSelectedPlacement() }
+    : ((selectedGroup || selectedMemo) ? () => { void deleteSelection() } : undefined)
+
   const panelLabel = selectedGroup ? "그룹 상세" : (selectedMemo ? "메모 상세" : "이미지 상세")
 
   const content = (
     <div className="editor-inspector-stack">
       <ColorDisclosureSheetProvider anchor={panelRef} sheet={mobile ? colorSheet : null}>
-        <InspectorHeading close={close} mobile={mobile} />
+        <InspectorHeading
+          close={close}
+          mobile={mobile}
+          thumbnail={selectedOriginal?.original}
+          title={headingTitle}
+          deleteLabel={deleteLabel}
+          deleteDisabled={Boolean(selectedOriginal) && placementDeletionPending}
+          onDelete={handleDelete}
+        />
         <div ref={bodyRef} className="editor-inspector-body" role="region" aria-label={panelLabel}>
           {placement && original && (
             <ImageDetail
@@ -135,6 +189,7 @@ export function Inspector({
               group={selectedGroup}
               groupOrder={groupOrder}
               memberCount={groupMemberCount}
+              mobile={mobile}
               onSaveLabel={(label) => editGroupOps.updateGroupLabel(selectedGroup.id, label)}
               onSaveBorder={(border) => editGroupOps.updateGroupBorder(selectedGroup.id, border)}
               onArrange={async (direction) => {
@@ -149,6 +204,7 @@ export function Inspector({
               key={selectedMemo.id}
               memo={selectedMemo}
               savedUpdates={document.memoUpdates}
+              mobile={mobile}
               onSaveFontSize={(fontSize) => editMemoOps.updateMemoFontSize(selectedMemo.id, fontSize)}
               onSaveBackgroundColor={(hex) => editMemoOps.updateMemoBackgroundColor(selectedMemo.id, hex)}
               onDelete={deleteSelection}

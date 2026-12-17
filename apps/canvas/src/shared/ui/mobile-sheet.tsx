@@ -155,8 +155,8 @@ export function useMobileSheetExpanded() {
 
 function findScrollableBodies(active: HTMLElement, sheet: HTMLElement): HTMLElement[] {
   const bodies: HTMLElement[] = []
-  for (let body = active.parentElement; body && body !== sheet; body = body.parentElement) {
-    if (body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY !== "visible") {
+  for (let body = active.parentElement; body && (body !== sheet); body = body.parentElement) {
+    if ((body.scrollHeight > body.clientHeight) && (getComputedStyle(body).overflowY !== "visible")) {
       bodies.push(body)
     }
   }
@@ -244,8 +244,33 @@ export function MobileSheet({
   const wasMounted = useRef(false)
   const wasLocked = useRef(locked)
   const finishExit = useEffectEvent(() => onExitComplete?.())
+  const dismissRecoveringEscape = useEffectEvent(() => {
+    if (locked || !recovering.current) return
+    clearRecovery()
+    requestOpen?.(false)
+  })
 
-  if (open && immediate) setImmediate(false)
+  useLayoutEffect(() => {
+    if (!open || !immediate) return
+    let active = true
+    queueMicrotask(() => {
+      if (active) setImmediate(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [open, immediate])
+
+  useEffect(() => {
+    if (!mounted) return
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissRecoveringEscape()
+    }
+    document.addEventListener("keydown", dismissOnEscape, true)
+    return () => {
+      document.removeEventListener("keydown", dismissOnEscape, true)
+    }
+  }, [mounted])
 
   useEffect(() => {
     if (mounted) {
@@ -283,6 +308,12 @@ export function MobileSheet({
     if (marker && !atSnap(marker, overlay.current)) marker.scrollIntoView(initialScroll)
   }, [locked, open])
 
+  const clearRecovery = useCallback(() => {
+    recovering.current = null
+    cancelAnimationFrame(recoveryFrame.current)
+    recoveryFrame.current = 0
+  }, [])
+
   const restoreSnap = useCallback(() => {
     const recovery = recovering.current
     if (!recovery || recovery.requested) return
@@ -297,9 +328,9 @@ export function MobileSheet({
     const settleRecovery = (event: Event) => {
       const recovery = recovering.current
       if (!recovery) return
-      if (event.target instanceof Node && sheet.current?.contains(event.target)) return
+      if ((event.target instanceof Node) && sheet.current?.contains(event.target)) return
       if (atSnap(recovery.marker, overlay.current)) {
-        recovering.current = null
+        clearRecovery()
         return
       }
       recovery.requested = false
@@ -314,11 +345,10 @@ export function MobileSheet({
       opening.current?.unsubscribe()
       opening.current = null
       touch.current = null
-      recovering.current = null
-      cancelAnimationFrame(recoveryFrame.current)
+      clearRecovery()
       setMounted(false)
     }
-  }, [restoreSnap])
+  }, [clearRecovery, restoreSnap])
 
   const bindSheet = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
@@ -336,12 +366,13 @@ export function MobileSheet({
 
   function dismiss() {
     if (!open || locked) return
+    clearRecovery()
     setImmediate(true)
     requestOpen?.(false)
   }
 
   function dismissOutside(event: MouseEvent<HTMLDivElement>) {
-    if (closePolicy === "allowed" && event.target === backdrop.current) dismiss()
+    if ((closePolicy === "allowed") && (event.target === backdrop.current)) dismiss()
   }
 
   function changeOpen(next: boolean) {
@@ -352,17 +383,16 @@ export function MobileSheet({
         return
       }
       const surface = sheet.current
-      if (surface && readViewportTop(surface, overlay.current) >= window.innerHeight) setImmediate(true)
+      if (surface && (readViewportTop(surface, overlay.current) >= window.innerHeight)) setImmediate(true)
     }
     requestOpen?.(next)
   }
 
   function startTouch(event: TouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 1 || touch.current) return
+    if ((event.touches.length !== 1) || touch.current) return
     const marker = sheet.current?.hasAttribute("data-expanded") ? expandedAnchor.current : anchor.current
     if (!marker) return
-    recovering.current = null
-    cancelAnimationFrame(recoveryFrame.current)
+    clearRecovery()
     touch.current = { start: marker, closeRequested: false }
   }
 
@@ -379,6 +409,7 @@ export function MobileSheet({
     touch.current = null
     if (atSnap(marker, overlay.current)) return
 
+    clearRecovery()
     recovering.current = { marker, requested: false }
     recoveryFrame.current = requestAnimationFrame(() => {
       recoveryFrame.current = requestAnimationFrame(restoreSnap)

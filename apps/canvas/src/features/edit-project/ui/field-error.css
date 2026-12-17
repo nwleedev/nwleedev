@@ -10,14 +10,8 @@
   overflow-wrap: anywhere;
 }
 
-.editor-field-error::before,
 .editor-field-error > span {
   grid-area: 1 / 2;
-}
-
-.editor-field-error::before {
-  visibility: hidden;
-  content: attr(data-message);
 }
 
 .editor-field-error svg {

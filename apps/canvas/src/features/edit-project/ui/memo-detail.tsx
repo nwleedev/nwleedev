@@ -33,6 +33,7 @@ const memoBackgroundPresets = [
 export type MemoDetailProps = {
   memo: Memo
   savedUpdates: readonly MemoUpdate[]
+  mobile: boolean
   onSaveFontSize: (fontSize: number) => Promise<void>
   onSaveBackgroundColor: (hex: string) => Promise<void>
   onDelete: () => Promise<boolean>
@@ -41,6 +42,7 @@ export type MemoDetailProps = {
 export function MemoDetail({
   memo,
   savedUpdates,
+  mobile,
   onSaveFontSize,
   onSaveBackgroundColor,
   onDelete,
@@ -156,19 +158,21 @@ export function MemoDetail({
         </div>
       </section>
 
-      <section className="detail-group" aria-label="객체 삭제">
-        <div className="detail-group-header detail-delete-row">
-          <h3 className="detail-group-title">객체 삭제</h3>
-          <IconButton
-            className="detail-delete-button"
-            type="button"
-            aria-label="메모 삭제"
-            onPress={() => { void onDelete() }}
-          >
-            <Trash2 aria-hidden="true" />
-          </IconButton>
-        </div>
-      </section>
+      {mobile && (
+        <section className="detail-group" aria-label="객체 삭제">
+          <div className="detail-group-header detail-delete-row">
+            <h3 className="detail-group-title">객체 삭제</h3>
+            <IconButton
+              className="detail-delete-button"
+              type="button"
+              aria-label="메모 삭제"
+              onPress={() => { void onDelete() }}
+            >
+              <Trash2 aria-hidden="true" />
+            </IconButton>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

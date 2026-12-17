@@ -1204,9 +1204,9 @@ test("image quality and geometry saves update that image timestamp", async ({ op
     await openInspector(page, [80, 120, 160])
 
     const beforeQuality = Date.now()
-    const quality = page.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
-    await quality.focus()
-    await quality.press("ArrowLeft")
+    const quality = page.getByRole("spinbutton", { name: /JPG 품질/ })
+    await quality.fill("99")
+    await quality.press("Enter")
     const qualitySaved = await waitForSavedValue(page, initial.id, "quality", 99)
     assert.ok(Number.isSafeInteger(qualitySaved.updatedAt))
     assert.ok(qualitySaved.updatedAt! >= beforeQuality)

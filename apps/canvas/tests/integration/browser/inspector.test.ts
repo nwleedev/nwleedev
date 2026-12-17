@@ -1122,7 +1122,7 @@ test("모바일 상세 시트는 스와이프 도중 드러난 영역에 불투�
   const panel = await openSizePanel(page, true)
   const surface = page.getByRole("region", { name: "하단 시트", exact: true })
   const width = panel.getByRole("spinbutton", { name: "이미지 너비 (px)", exact: true })
-  const opacity = panel.getByLabel("불투명도 (%)", { exact: true })
+  const opacity = panel.getByRole("spinbutton", { name: "불투명도 (%)", exact: true })
   await stableTouchPoint(width)
 
   const [initialSurface, initialWidth, initialOpacity] = await Promise.all([
@@ -1536,7 +1536,7 @@ test("불투명도와 독립 메모 배경색을 바꾸면 캔버스에 즉시 �
   const imagePoint = rectCenter(bounds)
   await page.mouse.dblclick(imagePoint.x, imagePoint.y)
   const imagePanel = detailPanel(page, false, "이미지 상세")
-  const opacity = imagePanel.getByLabel("불투명도 (%)", { exact: true })
+  const opacity = imagePanel.getByRole("spinbutton", { name: "불투명도 (%)", exact: true })
   assert.equal(await opacity.inputValue(), "100")
   await opacity.fill("50")
   await opacity.press("Enter")
@@ -1567,7 +1567,7 @@ test("불투명도와 독립 메모 배경색을 바꾸면 캔버스에 즉시 �
   const restoredPoint = rectCenter(restoredBounds)
   await page.mouse.dblclick(restoredPoint.x, restoredPoint.y)
   await imagePanel.waitFor({ state: "visible" })
-  assert.equal(await imagePanel.getByLabel("불투명도 (%)", { exact: true }).inputValue(), "50")
+  assert.equal(await imagePanel.getByRole("spinbutton", { name: "불투명도 (%)", exact: true }).inputValue(), "50")
   const restoredNote = await imageBounds(page, [42, 107, 205])
   const restoredNotePoint = rectCenter(restoredNote)
   await page.mouse.click(restoredNotePoint.x, restoredNotePoint.y)
@@ -1871,4 +1871,127 @@ test("배치 삭제 트랜잭션이 중단되면 이미지와 독립 메모를 �
   } finally {
     await interrupted.dispose()
   }
+})
+
+test("데스크톱 이미지 상세 최상단 머리글에 28px 썸네일과 삭제 및 닫기 버튼을 표시하고 본문 중복 삭제 버튼 없이 동작한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 1440, height: 900 })
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "header-thumb.png", color }])
+  const bounds = await fitImage(page, color)
+  const point = rectCenter(bounds)
+  await page.mouse.click(point.x, point.y)
+
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+  await tray.waitFor({ state: "visible" })
+  await tray.getByRole("button", { name: "상세", exact: true }).click()
+
+  const panel = detailPanel(page, false)
+  await panel.waitFor({ state: "visible" })
+  const body = panel.getByRole("region", { name: "이미지 상세", exact: true })
+  const thumbnail = panel.getByRole("img", { name: "선택한 이미지", exact: true })
+  const deleteButton = panel.getByRole("button", { name: "객체 삭제", exact: true })
+  const closeButton = panel.getByRole("button", { name: "상세 닫기", exact: true })
+
+  await thumbnail.waitFor({ state: "visible" })
+  await deleteButton.waitFor({ state: "visible" })
+  await closeButton.waitFor({ state: "visible" })
+
+  assert.equal(await panel.getByText("header-thumb.png", { exact: true }).count(), 0)
+  assert.equal(await deleteButton.count(), 1)
+  assert.equal(await body.getByRole("button", { name: "객체 삭제", exact: true }).count(), 0)
+
+  const [thumbBox, deleteBox, closeBox, bodyBox] = await Promise.all([
+    thumbnail.boundingBox(),
+    deleteButton.boundingBox(),
+    closeButton.boundingBox(),
+    body.boundingBox(),
+  ])
+  assert.ok(thumbBox)
+  assert.ok(deleteBox)
+  assert.ok(closeBox)
+  assert.ok(bodyBox)
+
+  assert.ok(Math.abs(thumbBox.width - 28) <= 1)
+  assert.ok(Math.abs(thumbBox.height - 28) <= 1)
+  assert.ok(thumbBox.x < deleteBox.x)
+  assert.ok(deleteBox.x < closeBox.x)
+  assert.ok((thumbBox.y + thumbBox.height) <= (bodyBox.y + 1))
+  assert.ok((deleteBox.y + deleteBox.height) <= (bodyBox.y + 1))
+  assert.ok((closeBox.y + closeBox.height) <= (bodyBox.y + 1))
+
+  const qualitySection = body.getByRole("region", { name: "품질", exact: true })
+  assert.equal(await qualitySection.getByRole("slider").count(), 0)
+  await qualitySection.getByRole("spinbutton", { name: "불투명도 (%)", exact: true }).waitFor({ state: "visible" })
+  await qualitySection.getByRole("spinbutton", { name: /JPG 품질/ }).waitFor({ state: "visible" })
+
+  await closeButton.click()
+  await panel.waitFor({ state: "hidden" })
+  const trigger = dockDetailTrigger(page)
+  assert.equal(await trigger.evaluate((element) => document.activeElement === element), true)
+
+  await trigger.click()
+  await panel.waitFor({ state: "visible" })
+  await panel.getByRole("button", { name: "객체 삭제", exact: true }).click()
+  await panel.waitFor({ state: "hidden" })
+  await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
+  assert.deepEqual((await savedObjects(page)).placements, [])
+})
+
+test("모바일 세로 시트는 상단 클리핑과 과다 공백 없이 썸네일과 닫기를 표시하고 펼친 상태에서 스크롤과 하단 객체 삭제가 동작한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, { width: 390, height: 844 }, true)
+  const color: Color = [145, 65, 185]
+  await upload(page, [{ name: "portrait-mobile.png", color }])
+  const point = rectCenter(await fitImage(page, color))
+  await page.touchscreen.tap(point.x, point.y)
+  await page.getByRole("button", { name: "상세", exact: true }).tap()
+
+  const surface = page.getByRole("region", { name: "하단 시트", exact: true })
+  const panel = detailPanel(page, true)
+  const body = panel.getByRole("region", { name: "이미지 상세", exact: true })
+  const thumbnail = panel.getByRole("img", { name: "선택한 이미지", exact: true })
+  const closeButton = panel.getByRole("button", { name: "상세 닫기", exact: true })
+
+  await panel.waitFor({ state: "visible" })
+  await thumbnail.waitFor({ state: "visible" })
+  await closeButton.waitFor({ state: "visible" })
+  await waitForStableBox(closeButton)
+  await waitForStableBox(thumbnail)
+
+  assert.equal(await panel.getByText("portrait-mobile.png", { exact: true }).count(), 0)
+
+  const [surfaceBox, thumbBox, closeBox] = await Promise.all([
+    surface.boundingBox(),
+    thumbnail.boundingBox(),
+    closeButton.boundingBox(),
+  ])
+  assert.ok(surfaceBox)
+  assert.ok(thumbBox)
+  assert.ok(closeBox)
+
+  assert.ok(Math.abs(thumbBox.width - 28) <= 1)
+  assert.ok(Math.abs(thumbBox.height - 28) <= 1)
+
+  const thumbTopGap = thumbBox.y - surfaceBox.y
+  const closeTopGap = closeBox.y - surfaceBox.y
+  assert.ok(thumbTopGap >= 0)
+  assert.ok(thumbTopGap < 61)
+  assert.ok(closeTopGap >= 0)
+  assert.ok(closeTopGap < 61)
+
+  await expandInspectorFrom(closeButton, panel)
+  const expandedScroll = await body.evaluate((element) => {
+    const overflowY = getComputedStyle(element).overflowY
+    element.scrollTop = element.scrollHeight
+    return { overflowY, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }
+  })
+  assert.notEqual(expandedScroll.overflowY, "hidden")
+
+  assert.equal(await panel.getByRole("button", { name: "객체 삭제", exact: true }).count(), 1)
+  const deleteButton = body.getByRole("button", { name: "객체 삭제", exact: true })
+  await deleteButton.scrollIntoViewIfNeeded()
+  await expectFullyExposed(deleteButton)
+  await deleteButton.tap()
+  await panel.waitFor({ state: "hidden" })
+  await page.getByLabel("캔버스 작업 영역", { exact: true }).and(page.locator(":focus")).waitFor()
+  assert.deepEqual((await savedObjects(page)).placements, [])
 })

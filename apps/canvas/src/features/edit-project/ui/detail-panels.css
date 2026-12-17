@@ -170,6 +170,18 @@
   grid-column: 1 / -1;
 }
 
+.detail-quality-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.detail-quality-layout .image-quality-preview,
+.detail-quality-layout > .editor-field-error {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 48rem), (pointer: coarse),
   (orientation: landscape) and (max-height: 32rem) and (pointer: fine) and (hover: none) {
   .object-tray-button,

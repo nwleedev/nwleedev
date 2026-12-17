@@ -18,6 +18,7 @@ export {
   validateBorderWidthInput,
   type BorderWidthValidation,
 } from "./model/border-validation"
+export { useBorder, type UseBorderResult } from "./model/use-border"
 export { useColorEdit, type UseColorEditOptions, type UseColorEditResult } from "./model/use-color-edit"
 export { MemoField, type MemoFieldProps } from "./ui/memo-field"
 export { MemoMarkdownMirror, type MemoMarkdownMirrorProps } from "./ui/memo-markdown-mirror"

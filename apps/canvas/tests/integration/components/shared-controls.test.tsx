@@ -1,4 +1,5 @@
 import { createRef, useRef, useState, type RefObject } from "react"
+import { SheetContent } from "react-aria-components/Sheet"
 import { expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
@@ -8,11 +9,13 @@ import { contrastRatio, hexChannels, relativeLuminance } from "@/shared/color"
 import {
   Checkbox,
   ColorPicker,
+  MobileSheet,
   OverlayScrollArea,
   Popover,
   ToggleButtonGroup,
   ToggleButtonItem,
   UnitField,
+  useMobileSheetDismiss,
 } from "@/shared/ui"
 
 const defaultPickerPresets = ["#EE5165", "#2563EB", "#10B981"] as const
@@ -40,6 +43,8 @@ const compactViewportHeight = 844
 const minimumDesktopControlHeight = 24
 const maximumDesktopControlHeight = 34
 const minimumTouchControlHeight = 44
+const sheetRestingHeight = "360px"
+const sheetScrollOffset = 40
 
 function readInputValue(element: Element): string {
   return element instanceof HTMLInputElement ? element.value : ""
@@ -231,6 +236,60 @@ function ResponsiveControlsHarness() {
       </section>
     </div>
   )
+}
+
+function MobileSheetCloseButton({ onFallbackClose }: { onFallbackClose: () => void }) {
+  const dismiss = useMobileSheetDismiss() ?? onFallbackClose
+  return (
+    <button type="button" autoFocus onClick={dismiss}>
+      시트 닫기
+    </button>
+  )
+}
+
+function MobileSheetHarness() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        시트 열기
+      </button>
+      <MobileSheet className="sheet-recovery-host" isOpen={open} onOpenChange={setOpen}>
+        <SheetContent aria-label="테스트 시트">
+          <div>
+            <h2>시트 제목</h2>
+            <MobileSheetCloseButton onFallbackClose={() => setOpen(false)} />
+          </div>
+        </SheetContent>
+      </MobileSheet>
+    </div>
+  )
+}
+
+function triggerTouchCancelRecovery(sheetElement: Element, scroller: HTMLElement) {
+  const touchPoint = new Touch({
+    identifier: 1,
+    target: sheetElement,
+    clientX: 195,
+    clientY: 500,
+  })
+  sheetElement.dispatchEvent(new TouchEvent("touchstart", {
+    bubbles: true,
+    cancelable: true,
+    touches: [touchPoint],
+    targetTouches: [touchPoint],
+    changedTouches: [touchPoint],
+  }))
+  const scrollDelta = scroller.scrollTop >= sheetScrollOffset ? -sheetScrollOffset : sheetScrollOffset
+  scroller.scrollTop += scrollDelta
+  sheetElement.dispatchEvent(new TouchEvent("touchcancel", {
+    bubbles: true,
+    cancelable: true,
+    touches: [],
+    targetTouches: [],
+    changedTouches: [touchPoint],
+  }))
 }
 
 test("Checkbox는 Space 키로 선택 상태를 전환하고 onChange를 호출한다", async () => {
@@ -579,6 +638,65 @@ test("공용 컨트롤은 데스크톱 뷰포트에서 포인터 규격을 유�
     if (screen) {
       await screen.unmount()
     }
+    await page.viewport(initialWidth, initialHeight)
+  }
+})
+
+test("MobileSheet는 touchcancel 복구 중 Escape와 닫기 버튼 요청을 정상 종료하고 다시 열어도 활성화된다", async () => {
+  const initialWidth = window.innerWidth
+  const initialHeight = window.innerHeight
+  let screen: Awaited<ReturnType<typeof render>> | null = null
+
+  try {
+    document.documentElement.style.setProperty("--sheet-resting-height", sheetRestingHeight)
+    await page.viewport(compactViewportWidth, compactViewportHeight)
+    screen = await render(<MobileSheetHarness />)
+
+    const openButton = screen.getByRole("button", { name: "시트 열기", exact: true })
+    const dialog = page.getByRole("dialog", { name: "테스트 시트", exact: true })
+    const sheetRegion = page.getByRole("region", { name: "하단 시트", exact: true })
+    const closeButton = dialog.getByRole("button", { name: "시트 닫기", exact: true })
+
+    async function waitForSettledScroller() {
+      await expect.element(dialog).toBeVisible()
+      await expect.element(sheetRegion).toBeVisible()
+      await expect.poll(() => document.querySelector<HTMLElement>("[data-sheet-scroll]")?.scrollTop ?? 0)
+        .toBeGreaterThan(0)
+      await expect.poll(() => document.querySelector("[data-sheet-scroll]")?.hasAttribute("data-entering") ?? true)
+        .toBe(false)
+      const scroller = document.querySelector<HTMLElement>("[data-sheet-scroll]")
+      expect(scroller).not.toBeNull()
+      if (!scroller) throw new Error("Sheet scroll container is unavailable")
+      return scroller
+    }
+
+    await openButton.click()
+    const firstScroller = await waitForSettledScroller()
+    triggerTouchCancelRecovery(sheetRegion.element(), firstScroller)
+    closeButton.element().dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    }))
+    await expect.element(dialog).not.toBeInTheDocument()
+
+    await openButton.click()
+    const secondScroller = await waitForSettledScroller()
+    await expect.element(closeButton).toBeVisible()
+    triggerTouchCancelRecovery(sheetRegion.element(), secondScroller)
+    const closeElement = closeButton.element()
+    expect(closeElement).toBeInstanceOf(HTMLElement)
+    if (closeElement instanceof HTMLElement) closeElement.click()
+    await expect.element(dialog).not.toBeInTheDocument()
+
+    await openButton.click()
+    await waitForSettledScroller()
+    await expect.element(closeButton).toBeVisible()
+  } finally {
+    if (screen) {
+      await screen.unmount()
+    }
+    document.documentElement.style.removeProperty("--sheet-resting-height")
     await page.viewport(initialWidth, initialHeight)
   }
 })

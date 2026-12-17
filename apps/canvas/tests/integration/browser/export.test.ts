@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import type { Locator, Page } from "@playwright/test"
 import { expect, test, type OpenContext } from "../../support/playwright/fixtures.ts"
 import { findCanvasColorBounds, rectCenter } from "../../support/playwright/canvas-probe.ts"
-import { fillHexColor, fitCanvasView, openNewEditor } from "../../support/playwright/controls.ts"
+import { fillHexColor, fitCanvasView, openNewEditor, waitForInputValue } from "../../support/playwright/controls.ts"
 import { readDownloadBytes } from "../../support/playwright/downloads.ts"
 import type { RgbColor } from "../../support/playwright/image-assets.ts"
 import { paintedFrame } from "../../support/playwright/timing.ts"
@@ -492,7 +492,7 @@ test("불투명도와 테두리 색상을 각각 바꾸면 내보내기 범위�
   const close = panel.getByRole("button", { name: "이미지 내보내기 닫기", exact: true })
   const edits = [
     async (inspector: Locator) => {
-      const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
+      const opacity = inspector.getByRole("spinbutton", { name: "불투명도 (%)", exact: true })
       await opacity.fill("40")
       await opacity.press("Enter")
     },
@@ -581,9 +581,10 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
   const cropped = await sampleRight()
   assert.ok(cropped.color[0] > cropped.color[2], JSON.stringify(cropped.color))
 
-  const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
-  await quality.press("Home")
-  assert.equal(await quality.inputValue(), "0")
+  const quality = inspector.getByRole("spinbutton", { name: /JPG 품질/ })
+  await quality.fill("0")
+  await quality.press("Enter")
+  await waitForInputValue(quality, "0")
   await expect
     .poll(() =>
       preview.evaluate((img, source) => {
@@ -627,7 +628,7 @@ test("이미지별 JPG 품질 미리보기와 저장 결과에서 잘라낸 영�
 test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 돌아가고 다시 조절할 수 있다", async ({ openContext }) => {
   const page = await openEditor(openContext)
   const inspector = await openPhotoDetail(page)
-  const quality = inspector.getByRole("slider", { name: "이미지별 JPG 품질", exact: true })
+  const quality = inspector.getByRole("spinbutton", { name: /JPG 품질/ })
   const originalQuality = await quality.inputValue()
   const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
   const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
@@ -658,15 +659,18 @@ test("이미지별 JPG 품질 저장에 실패하면 마지막 저장값으로 �
       return request
     }
   })
-  await quality.press("Home")
+  await quality.fill("0")
+  await quality.press("Enter")
   await inspector.getByRole("alert").filter({ hasText: "이미지 품질을 저장하지 못했습니다." }).waitFor()
-  assert.equal(await quality.inputValue(), originalQuality)
+  await waitForInputValue(quality, originalQuality)
   assert.deepEqual(await downloadJpg(), original)
 
-  await quality.press("Home")
-  await quality.press("ArrowRight")
-  await quality.press("Home")
-  assert.equal(await quality.inputValue(), "0")
+  await quality.fill("1")
+  await quality.press("Enter")
+  await waitForInputValue(quality, "1")
+  await quality.fill("0")
+  await quality.press("Enter")
+  await waitForInputValue(quality, "0")
   const next = await downloadJpg()
   assert.notDeepEqual(next, original)
   assert.equal(await quality.inputValue(), "0")
@@ -858,7 +862,7 @@ test("데스크톱에서 미리보기 생성 중과 완료 후에 파일명과 �
 test("데스크톱 전체와 선택 내보내기의 미리보기 및 PNG SVG JPG 파일에 이미지 알파와 불투명 내부 테두리를 반영하고 메모는 제외한다", async ({ openContext }) => {
   const page = await openEditor(openContext, true)
   const inspector = await openPhotoDetail(page)
-  const opacity = inspector.getByLabel("불투명도 (%)", { exact: true })
+  const opacity = inspector.getByRole("spinbutton", { name: "불투명도 (%)", exact: true })
   await opacity.fill("40")
   await opacity.press("Enter")
   const borderWidth = inspector.getByRole("spinbutton", { name: "테두리 굵기", exact: true })

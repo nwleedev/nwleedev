@@ -19,6 +19,7 @@ export type GroupDetailProps = {
   group: ImageGroup
   groupOrder: number
   memberCount: number
+  mobile: boolean
   onSaveLabel: (label: string) => Promise<void>
   onSaveBorder: (border: BorderStyle) => Promise<void>
   onArrange: (direction: GroupLayoutDirection) => Promise<void>
@@ -30,6 +31,7 @@ export function GroupDetail({
   group,
   groupOrder,
   memberCount,
+  mobile,
   onSaveLabel,
   onSaveBorder,
   onArrange,
@@ -122,19 +124,21 @@ export function GroupDetail({
 
       <BorderFields border={resolveBorderStyle(group.border)} onChange={onSaveBorder} />
 
-      <section className="detail-group" aria-label="객체 삭제">
-        <div className="detail-group-header detail-delete-row">
-          <h3 className="detail-group-title">객체 삭제</h3>
-          <IconButton
-            className="detail-delete-button"
-            type="button"
-            aria-label="그룹 삭제"
-            onPress={() => { void onDelete() }}
-          >
-            <Trash2 aria-hidden="true" />
-          </IconButton>
-        </div>
-      </section>
+      {mobile && (
+        <section className="detail-group" aria-label="객체 삭제">
+          <div className="detail-group-header detail-delete-row">
+            <h3 className="detail-group-title">객체 삭제</h3>
+            <IconButton
+              className="detail-delete-button"
+              type="button"
+              aria-label="그룹 삭제"
+              onPress={() => { void onDelete() }}
+            >
+              <Trash2 aria-hidden="true" />
+            </IconButton>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

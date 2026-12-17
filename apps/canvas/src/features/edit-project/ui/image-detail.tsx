@@ -110,24 +110,28 @@ export function ImageDetail({
 
       <section className="detail-group" aria-label="품질">
         <h3 className="detail-group-title">품질</h3>
-        <ImageOpacity placement={placement} />
-        {qualitySlot}
-      </section>
-
-      <section className="detail-group" aria-label="객체 삭제">
-        <div className="detail-group-header detail-delete-row">
-          <h3 className="detail-group-title">객체 삭제</h3>
-          <IconButton
-            className="detail-delete-button"
-            type="button"
-            aria-label="객체 삭제"
-            isDisabled={deletionPending}
-            onPress={() => { void onDelete() }}
-          >
-            <Trash2 aria-hidden="true" />
-          </IconButton>
+        <div className="detail-quality-layout">
+          <ImageOpacity placement={placement} />
+          {qualitySlot}
         </div>
       </section>
+
+      {mobile && (
+        <section className="detail-group" aria-label="객체 삭제">
+          <div className="detail-group-header detail-delete-row">
+            <h3 className="detail-group-title">객체 삭제</h3>
+            <IconButton
+              className="detail-delete-button"
+              type="button"
+              aria-label="객체 삭제"
+              isDisabled={deletionPending}
+              onPress={() => { void onDelete() }}
+            >
+              <Trash2 aria-hidden="true" />
+            </IconButton>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

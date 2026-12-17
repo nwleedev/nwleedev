@@ -1,9 +1,16 @@
 import { useState } from "react"
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 
-import { useColorEdit } from "@/features/edit-project"
+import type { BorderStyle } from "@/entities/project"
+import {
+  BorderFields,
+  EditPlacementProvider,
+  useColorEdit,
+  useImageQuality,
+  type EditPlacement,
+} from "@/features/edit-project"
 
 type DeferredPromise = {
   promise: Promise<void>
@@ -147,4 +154,266 @@ test("최신 색상 저장이 실패하면 오류를 표시하고 초안 초기�
     expect(currentOutput.textContent).toBe("#AA0000")
     expect(screen.queryByRole("alert")).toBeNull()
   })
+})
+
+type BorderFieldsHarnessProps = {
+  initialBorder: BorderStyle
+  onCommit: (next: BorderStyle, applySaved: (saved: BorderStyle) => void) => Promise<void>
+}
+
+function BorderFieldsHarness({ initialBorder, onCommit }: BorderFieldsHarnessProps) {
+  const [savedBorder, setSavedBorder] = useState<BorderStyle>(initialBorder)
+
+  return (
+    <BorderFields
+      border={savedBorder}
+      onChange={(next) => onCommit(next, setSavedBorder)}
+    />
+  )
+}
+
+function createQualityEditStub(
+  onSaveQuality: (id: string, quality: number) => Promise<void>,
+): EditPlacement {
+  return {
+    addImages: async () => ({ lastAddedId: undefined, failedNames: [] }),
+    updateQuality: onSaveQuality,
+    updateOpacity: async () => {},
+    updateLabel: async () => {},
+    updateBorder: async () => {},
+    updatePlacement: async () => undefined,
+    updatePlacementsBatch: async () => undefined,
+    deletePlacement: async () => true,
+    deletePlacements: async () => true,
+    pasteEntries: async () => ({ placementIds: [], groupIds: [], memoIds: [] }),
+  }
+}
+
+type ImageQualityReaderProps = {
+  savedQuality: number
+}
+
+function ImageQualityReader({ savedQuality }: ImageQualityReaderProps) {
+  const { value, preview, failed, showQuality, saveQuality } = useImageQuality({
+    id: "placement-1",
+    quality: savedQuality,
+  })
+
+  return (
+    <div>
+      <output aria-label="현재 품질">{value}</output>
+      <output aria-label="미리보기 품질">{preview}</output>
+      <output aria-label="저장된 품질">{savedQuality}</output>
+      <button type="button" onClick={() => showQuality(72)}>
+        품질 72 미리보기
+      </button>
+      <button type="button" onClick={() => showQuality(45)}>
+        품질 45 미리보기
+      </button>
+      <button type="button" onClick={() => { void saveQuality(30) }}>
+        품질 30 저장
+      </button>
+      <button type="button" onClick={() => { void saveQuality(65) }}>
+        품질 65 저장
+      </button>
+      {failed && <p role="alert">이미지 품질을 저장하지 못했습니다.</p>}
+    </div>
+  )
+}
+
+type ImageQualityHarnessProps = {
+  initialQuality: number
+  onCommit: (quality: number, applySaved: (nextQuality: number) => void) => Promise<void>
+}
+
+function ImageQualityHarness({ initialQuality, onCommit }: ImageQualityHarnessProps) {
+  const [savedQuality, setSavedQuality] = useState(initialQuality)
+  const operations = createQualityEditStub(async (id, quality) => {
+    if (id !== "placement-1") throw new Error(`Unexpected placement id: ${id}`)
+    await onCommit(quality, setSavedQuality)
+  })
+
+  return (
+    <EditPlacementProvider value={operations}>
+      <ImageQualityReader savedQuality={savedQuality} />
+    </EditPlacementProvider>
+  )
+}
+
+test("테두리 표시 전환 저장이 지연되는 동안 굵기를 바꾸면 최신 활성화 상태와 함께 저장하고 이전 요청 실패는 최신 성공을 덮어쓰지 않는다", async () => {
+  const first = createDeferred()
+  const second = createDeferred()
+  const calls: BorderStyle[] = []
+  const user = userEvent.setup()
+
+  render(
+    <BorderFieldsHarness
+      initialBorder={{ enabled: false, width: 1, color: "#000000" }}
+      onCommit={async (next, applySaved) => {
+        calls.push(next)
+        if (calls.length === 1) {
+          await first.promise
+          applySaved(next)
+          return
+        }
+        await second.promise
+        applySaved(next)
+      }}
+    />,
+  )
+
+  const toggle = screen.getByRole("checkbox", { name: "테두리 표시" })
+  const widthInput = screen.getByRole("spinbutton", { name: "테두리 굵기" })
+
+  expect(toggle).toHaveProperty("checked", false)
+  expect(widthInput).toHaveProperty("disabled", true)
+
+  await user.click(toggle)
+
+  expect(calls).toEqual([{ enabled: true, width: 1, color: "#000000" }])
+  expect(toggle).toHaveProperty("checked", true)
+  expect(widthInput).toHaveProperty("disabled", false)
+
+  await user.clear(widthInput)
+  await user.type(widthInput, "5")
+  await user.keyboard("{Enter}")
+
+  expect(calls).toEqual([
+    { enabled: true, width: 1, color: "#000000" },
+    { enabled: true, width: 5, color: "#000000" },
+  ])
+
+  await act(async () => {
+    second.resolve()
+    await second.promise
+  })
+
+  await waitFor(() => {
+    expect(toggle).toHaveProperty("checked", true)
+    expect(widthInput).toHaveProperty("value", "5")
+  })
+  expect(screen.queryByRole("alert")).toBeNull()
+
+  await act(async () => {
+    first.reject(new Error("이전 테두리 저장 실패"))
+    await first.promise.catch(() => undefined)
+    await Promise.resolve()
+  })
+
+  expect(toggle).toHaveProperty("checked", true)
+  expect(widthInput).toHaveProperty("value", "5")
+  expect(screen.queryByRole("alert")).toBeNull()
+})
+
+test("테두리 표시 전환 저장이 실패하면 체크박스를 원래 상태로 되돌리고 오류를 표시한 뒤 재시도로 복구한다", async () => {
+  const pending = createDeferred()
+  let firstAttempt = true
+  const user = userEvent.setup()
+
+  render(
+    <BorderFieldsHarness
+      initialBorder={{ enabled: true, width: 2, color: "#000000" }}
+      onCommit={async (next, applySaved) => {
+        if (firstAttempt) {
+          firstAttempt = false
+          await pending.promise
+        }
+        applySaved(next)
+      }}
+    />,
+  )
+
+  const toggle = screen.getByRole("checkbox", { name: "테두리 표시" })
+  expect(toggle).toHaveProperty("checked", true)
+
+  await user.click(toggle)
+  expect(toggle).toHaveProperty("checked", false)
+
+  await act(async () => {
+    pending.reject(new Error("테두리 저장 실패"))
+    await pending.promise.catch(() => undefined)
+    await Promise.resolve()
+  })
+
+  await waitFor(() => {
+    expect(toggle).toHaveProperty("checked", true)
+    expect(screen.getByRole("alert").textContent).toBeTruthy()
+  })
+
+  await user.click(toggle)
+
+  await waitFor(() => {
+    expect(toggle).toHaveProperty("checked", false)
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+})
+
+test("이미지 JPG 품질 변경은 타이머 대기 없이 미리보기에 즉시 반영되고 저장 실패 시 마지막 저장값으로 복원된다", async () => {
+  vi.useFakeTimers()
+  const failedSave = createDeferred()
+  const succeededSave = createDeferred()
+
+  try {
+    render(
+      <ImageQualityHarness
+        initialQuality={90}
+        onCommit={async (quality, applySaved) => {
+          if (quality === 30) {
+            await failedSave.promise
+            applySaved(quality)
+            return
+          }
+          await succeededSave.promise
+          applySaved(quality)
+        }}
+      />,
+    )
+
+    const currentOutput = screen.getByRole("status", { name: "현재 품질" })
+    const previewOutput = screen.getByRole("status", { name: "미리보기 품질" })
+    const savedOutput = screen.getByRole("status", { name: "저장된 품질" })
+
+    expect(currentOutput.textContent).toBe("90")
+    expect(previewOutput.textContent).toBe("90")
+
+    fireEvent.click(screen.getByRole("button", { name: "품질 72 미리보기" }))
+    expect(currentOutput.textContent).toBe("72")
+    expect(previewOutput.textContent).toBe("72")
+
+    fireEvent.click(screen.getByRole("button", { name: "품질 45 미리보기" }))
+    expect(currentOutput.textContent).toBe("45")
+    expect(previewOutput.textContent).toBe("45")
+
+    fireEvent.click(screen.getByRole("button", { name: "품질 30 저장" }))
+    expect(currentOutput.textContent).toBe("30")
+    expect(previewOutput.textContent).toBe("30")
+    expect(savedOutput.textContent).toBe("90")
+
+    await act(async () => {
+      failedSave.reject(new Error("품질 저장 실패"))
+      await failedSave.promise.catch(() => undefined)
+      await Promise.resolve()
+    })
+
+    expect(currentOutput.textContent).toBe("90")
+    expect(previewOutput.textContent).toBe("90")
+    expect(savedOutput.textContent).toBe("90")
+    expect(screen.getByRole("alert").textContent).toContain("이미지 품질을 저장하지 못했습니다.")
+
+    fireEvent.click(screen.getByRole("button", { name: "품질 65 저장" }))
+    expect(currentOutput.textContent).toBe("65")
+    expect(previewOutput.textContent).toBe("65")
+
+    await act(async () => {
+      succeededSave.resolve()
+      await succeededSave.promise
+    })
+
+    expect(currentOutput.textContent).toBe("65")
+    expect(previewOutput.textContent).toBe("65")
+    expect(savedOutput.textContent).toBe("65")
+    expect(screen.queryByRole("alert")).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
 })
