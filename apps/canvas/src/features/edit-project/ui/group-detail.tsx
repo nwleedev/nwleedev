@@ -9,7 +9,7 @@ import {
   type GroupLayoutDirection,
   type ImageGroup,
 } from "@/entities/project"
-import { IconButton } from "@/shared/ui"
+import { IconButton, Tooltip } from "@/shared/ui"
 
 import { normalizeBadgeLabelDraft } from "../model/border-validation"
 import { BorderFields } from "./border-fields"
@@ -119,30 +119,36 @@ export function GroupDetail({
       <section className="detail-group" aria-label="배치">
         <h3 className="detail-group-title">배치</h3>
         <div className="group-arrange-actions">
-          <IconButton
-            className="detail-action-button"
-            type="button"
-            aria-label="수평 배치"
-            onPress={() => { void onArrange("horizontal") }}
-          >
-            <AlignStartHorizontal aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            className="detail-action-button"
-            type="button"
-            aria-label="수직 배치"
-            onPress={() => { void onArrange("vertical") }}
-          >
-            <AlignStartVertical aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            className="detail-action-button"
-            type="button"
-            aria-label="그룹 해제"
-            onPress={() => { void onUngroup() }}
-          >
-            <Ungroup aria-hidden="true" />
-          </IconButton>
+          <Tooltip label="수평 배치" placement="top">
+            <IconButton
+              className="detail-action-button"
+              type="button"
+              aria-label="수평 배치"
+              onPress={() => { void onArrange("horizontal") }}
+            >
+              <AlignStartHorizontal aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip label="수직 배치" placement="top">
+            <IconButton
+              className="detail-action-button"
+              type="button"
+              aria-label="수직 배치"
+              onPress={() => { void onArrange("vertical") }}
+            >
+              <AlignStartVertical aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip label="그룹 해제" placement="top">
+            <IconButton
+              className="detail-action-button"
+              type="button"
+              aria-label="그룹 해제"
+              onPress={() => { void onUngroup() }}
+            >
+              <Ungroup aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
         </div>
       </section>
 
@@ -156,14 +162,16 @@ export function GroupDetail({
         <section className="detail-group" aria-label="객체 삭제">
           <div className="detail-group-header detail-delete-row">
             <h3 className="detail-group-title">객체 삭제</h3>
-            <IconButton
-              className="detail-delete-button"
-              type="button"
-              aria-label="그룹 삭제"
-              onPress={() => { void onDelete() }}
-            >
-              <Trash2 aria-hidden="true" />
-            </IconButton>
+            <Tooltip label="그룹 삭제" placement="top">
+              <IconButton
+                className="detail-delete-button"
+                type="button"
+                aria-label="그룹 삭제"
+                onPress={() => { void onDelete() }}
+              >
+                <Trash2 aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
           </div>
         </section>
       )}

@@ -59,6 +59,11 @@
   --editor-floating-shadow: 0 12px 32px rgb(0 0 0 / 38%);
   --editor-notice-surface: #fffcf8;
   --editor-notice-shadow: 0 12px 36px rgb(0 0 0 / 30%);
+  --tooltip-surface: #1f1d24;
+  --tooltip-ink: #f5f2eb;
+  --tooltip-border: rgb(255 252 248 / 14%);
+  --tooltip-shadow: 0 8px 20px rgb(0 0 0 / 34%);
+  --tooltip-radius: 6px;
   --panel-surface: #fffcf8;
   --panel-ink: #2e2229;
   --panel-muted: #655761;
@@ -230,14 +235,6 @@ body {
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.control-tooltip {
-  z-index: 5;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--space-1);
-  background: var(--text);
-  color: var(--surface);
 }
 
 .control-button[aria-pressed="true"] {

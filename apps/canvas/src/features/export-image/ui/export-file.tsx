@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from "react"
 
 import type { Rect } from "@/entities/project"
 import { maximumExportBytes, maximumExportDimension, maximumExportPixels } from "@/shared/export"
-import { IconButton, observeSheetViewportRef, PanelHeading } from "@/shared/ui"
+import { IconButton, observeSheetViewportRef, PanelHeading, Tooltip } from "@/shared/ui"
 
 type ExportFileProps = {
   filename: string
@@ -44,7 +44,9 @@ export function ExportFile({ filename, bounds, children }: ExportFileProps) {
 export function ExportLimits({ anchor, bounds }: ExportLimitsProps) {
   return (
     <DialogTrigger>
-      <IconButton className="image-export-limits" aria-label="한도 상세"><Info aria-hidden="true" /></IconButton>
+      <Tooltip label="한도 상세" placement="top">
+        <IconButton className="image-export-limits" aria-label="한도 상세"><Info aria-hidden="true" /></IconButton>
+      </Tooltip>
       <Popover ref={observeSheetViewportRef} className="image-export-limits-popover" data-viewport-popover triggerRef={anchor} placement="start bottom"
         offset={limitsGap} crossOffset={-limitsViewportInset} containerPadding={limitsViewportInset}>
         <Dialog className="image-export-limits-dialog" aria-label="한도 상세">

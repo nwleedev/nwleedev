@@ -8,7 +8,7 @@ import {
   type Placement,
   type PlacementResizeMode,
 } from "@/entities/project"
-import { IconButton, ToggleButtonGroup, ToggleButtonItem } from "@/shared/ui"
+import { IconButton, ToggleButtonGroup, ToggleButtonItem, Tooltip } from "@/shared/ui"
 
 import { useColorEdit } from "../model/use-color-edit"
 import { ColorDisclosure } from "./color-disclosure"
@@ -76,22 +76,28 @@ export function ImageTray({
         selectedKeys={resizeSelectedKeys}
         onSelectionChange={handleResizeModeChange}
       >
-        <ToggleButtonItem id="ratio" aria-label="비율 유지">
-          <Lock aria-hidden="true" />
-        </ToggleButtonItem>
-        <ToggleButtonItem id="free" aria-label="비율 유지하지 않음">
-          <LockOpen aria-hidden="true" />
-        </ToggleButtonItem>
+        <Tooltip label="비율 유지" placement="top">
+          <ToggleButtonItem id="ratio" aria-label="비율 유지">
+            <Lock aria-hidden="true" />
+          </ToggleButtonItem>
+        </Tooltip>
+        <Tooltip label="비율 유지하지 않음" placement="top">
+          <ToggleButtonItem id="free" aria-label="비율 유지하지 않음">
+            <LockOpen aria-hidden="true" />
+          </ToggleButtonItem>
+        </Tooltip>
       </ToggleButtonGroup>
 
-      <ToggleButton
-        className="object-tray-button"
-        aria-label="자르기"
-        isSelected={mode === "crop"}
-        onChange={(selected) => onModeChange(selected ? "crop" : "ratio")}
-      >
-        <Crop aria-hidden="true" />
-      </ToggleButton>
+      <Tooltip label="자르기" placement="top">
+        <ToggleButton
+          className="object-tray-button"
+          aria-label="자르기"
+          isSelected={mode === "crop"}
+          onChange={(selected) => onModeChange(selected ? "crop" : "ratio")}
+        >
+          <Crop aria-hidden="true" />
+        </ToggleButton>
+      </Tooltip>
 
       <span className="object-tray-divider" aria-hidden="true" />
 
@@ -106,23 +112,27 @@ export function ImageTray({
 
       <span className="object-tray-divider" aria-hidden="true" />
 
-      <IconButton
-        className="object-tray-button"
-        type="button"
-        aria-label="복사"
-        onPress={onCopy}
-      >
-        <Copy aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="복사" placement="top">
+        <IconButton
+          className="object-tray-button"
+          type="button"
+          aria-label="복사"
+          onPress={onCopy}
+        >
+          <Copy aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
 
-      <ToggleButton
-        className="object-tray-button"
-        aria-label="상세"
-        isSelected={detailOpen}
-        onChange={() => onToggleDetail()}
-      >
-        <SlidersHorizontal aria-hidden="true" />
-      </ToggleButton>
+      <Tooltip label="상세" placement="top">
+        <ToggleButton
+          className="object-tray-button"
+          aria-label="상세"
+          isSelected={detailOpen}
+          onChange={() => onToggleDetail()}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+        </ToggleButton>
+      </Tooltip>
     </div>
   )
 }

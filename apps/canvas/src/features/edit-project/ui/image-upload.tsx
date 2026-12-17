@@ -3,7 +3,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from "rea
 import { createPortal } from "react-dom"
 import { FileTrigger } from "react-aria-components/FileTrigger"
 
-import { FilePicker, IconButton, useToast } from "@/shared/ui"
+import { FilePicker, IconButton, Tooltip, useToast } from "@/shared/ui"
 
 import { useEditPlacement } from "../operations"
 
@@ -67,9 +67,9 @@ function UploadLabel({ pending }: Pick<UploadState, "pending">) {
   </>
 }
 
-type UploadToolProps = { noticeHost: HTMLDivElement | null }
+type UploadToolProps = { noticeHost: HTMLDivElement | null; iconOnly?: boolean }
 
-export function UploadTool({ noticeHost }: UploadToolProps) {
+export function UploadTool({ noticeHost, iconOnly = false }: UploadToolProps) {
   const { pending, upload } = useUpload()
   function selectFiles(files: FileList | null) {
     if (files) void upload(Array.from(files))
@@ -77,9 +77,11 @@ export function UploadTool({ noticeHost }: UploadToolProps) {
 
   return (
     <FileTrigger acceptedFileTypes={imageTypes} allowsMultiple onSelect={selectFiles}>
-      <IconButton className="editor-image-upload" aria-label="이미지 추가" isDisabled={pending}>
-        <UploadLabel pending={pending} />
-      </IconButton>
+      <Tooltip label="이미지 추가" isDisabled={pending || (!iconOnly)}>
+        <IconButton className="editor-image-upload" aria-label="이미지 추가" isDisabled={pending}>
+          <UploadLabel pending={pending} />
+        </IconButton>
+      </Tooltip>
       {noticeHost ? createPortal(<UploadNotice />, noticeHost) : <UploadNotice />}
     </FileTrigger>
   )

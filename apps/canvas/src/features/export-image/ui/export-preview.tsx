@@ -1,8 +1,7 @@
 import { Crop, LoaderCircle, RotateCcw } from "lucide-react"
 import { memo, use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
-import { PercentSlider, IconButton, useMobileSheetExpanded } from "@/shared/ui"
+import { PercentSlider, IconButton, Tooltip, useMobileSheetExpanded } from "@/shared/ui"
 
 import { defaultPreviewZoom as fitZoom } from "../model/export-selection-state"
 import { maximumPreviewZoom, minimumPreviewZoom } from "../model/preview-view"
@@ -200,29 +199,42 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
           {!rangeEditor && onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
             출력 범위 초기화
           </Button>}
-          {rangeEditor && onResetRange && <IconButton className="export-preview-open export-preview-icon"
-            aria-label="범위 재설정" onPress={onResetRange}>
-            <RotateCcw aria-hidden="true" />
-          </IconButton>}
-          {onOpenRange && <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
-            aria-label="출력 범위 조절" onPress={openRange}>
-            <Crop aria-hidden="true" />
-          </IconButton>}
-          {mobile && <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
-            aria-label="미리보기 초기화" isDisabled={!zoomEnabled} onPress={fit}>
-            <RotateCcw aria-hidden="true" />
-          </IconButton>}
+          {rangeEditor && onResetRange && (
+            <Tooltip label="범위 재설정" placement="bottom">
+              <IconButton className="export-preview-open export-preview-icon"
+                aria-label="범위 재설정" onPress={onResetRange}>
+                <RotateCcw aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {onOpenRange && (
+            <Tooltip label="출력 범위 조절" placement="bottom">
+              <IconButton ref={rangeTrigger} className="export-preview-open export-preview-icon"
+                aria-label="출력 범위 조절" onPress={openRange}>
+                <Crop aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {mobile && (
+            <Tooltip label="미리보기 초기화" placement="bottom" isDisabled={!zoomEnabled}>
+              <IconButton ref={resetButton} className="export-preview-open export-preview-icon"
+                aria-label="미리보기 초기화" isDisabled={!zoomEnabled} onPress={fit}>
+                <RotateCcw aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          )}
         </div>}
       </div>
     </div>
     <div className="export-preview-tools">
       <PreviewZoom value={visibleZoom} maximum={maximumZoom} disabled={!zoomEnabled} onChange={setZoom} />
-      {showInlineReset && <TooltipTrigger>
-        <IconButton ref={resetButton} type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
-          <RotateCcw aria-hidden="true" />
-        </IconButton>
-        <Tooltip className="control-tooltip">미리보기 배율 초기화</Tooltip>
-      </TooltipTrigger>}
+      {showInlineReset && (
+        <Tooltip label="미리보기 배율 초기화" placement="bottom" isDisabled={!zoomEnabled}>
+          <IconButton ref={resetButton} type="button" className="export-preview-zoom" aria-label="미리보기 배율 초기화" onPress={fit}>
+            <RotateCcw aria-hidden="true" />
+          </IconButton>
+        </Tooltip>
+      )}
     </div>
   </div>
 }

@@ -1,0 +1,86 @@
+.studio-tooltip {
+  box-sizing: border-box;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--tooltip-border, rgb(255 252 248 / 14%));
+  border-radius: var(--tooltip-radius, 6px);
+  background: var(--tooltip-surface, #1f1d24);
+  color: var(--tooltip-ink, #f5f2eb);
+  box-shadow: var(--tooltip-shadow, 0 8px 20px rgb(0 0 0 / 34%));
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+.studio-tooltip[data-placement] {
+  transition: opacity 120ms cubic-bezier(0.2, 0, 0, 1), transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.studio-tooltip[data-entering],
+.studio-tooltip[data-exiting] {
+  opacity: 0;
+}
+
+.studio-tooltip[data-exiting] {
+  pointer-events: none;
+}
+
+.studio-tooltip[data-placement="top"][data-entering],
+.studio-tooltip[data-placement="top"][data-exiting] {
+  transform: translateY(4px);
+}
+
+.studio-tooltip[data-placement="bottom"][data-entering],
+.studio-tooltip[data-placement="bottom"][data-exiting] {
+  transform: translateY(-4px);
+}
+
+.studio-tooltip[data-placement="left"][data-entering],
+.studio-tooltip[data-placement="left"][data-exiting] {
+  transform: translateX(4px);
+}
+
+.studio-tooltip[data-placement="right"][data-entering],
+.studio-tooltip[data-placement="right"][data-exiting] {
+  transform: translateX(-4px);
+}
+
+.studio-tooltip-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-tooltip-shortcut {
+  flex: none;
+  font-family: inherit;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-tooltip {
+    transition: none;
+    transform: none;
+  }
+
+  .studio-tooltip[data-placement="top"][data-entering],
+  .studio-tooltip[data-placement="top"][data-exiting],
+  .studio-tooltip[data-placement="bottom"][data-entering],
+  .studio-tooltip[data-placement="bottom"][data-exiting],
+  .studio-tooltip[data-placement="left"][data-entering],
+  .studio-tooltip[data-placement="left"][data-exiting],
+  .studio-tooltip[data-placement="right"][data-entering],
+  .studio-tooltip[data-placement="right"][data-exiting] {
+    transform: none;
+  }
+}

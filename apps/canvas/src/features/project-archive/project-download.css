@@ -35,18 +35,19 @@
 }
 
 .project-download-menu {
-  --file-menu-surface: #fffcf8;
-  --file-menu-ink: #2e2229;
-  --file-menu-focus: #aa3150;
+  --file-menu-surface: var(--surface, #fffcf8);
+  --file-menu-ink: var(--text, #161416);
+  --file-menu-focus: var(--focus, #c9334b);
   --file-menu-padding: 0.3125rem;
   z-index: 7;
   inline-size: max-content;
   max-inline-size: calc(100vw - 2 * var(--space-2));
   padding: var(--file-menu-padding);
-  border-radius: 0.375rem;
+  border: 1px solid var(--line, rgb(22 20 22 / 12%));
+  border-radius: var(--radius-surface, 10px);
   background: var(--file-menu-surface);
   color: var(--file-menu-ink);
-  box-shadow: 0 0.625rem 2.5rem rgb(39 25 38 / 20%);
+  box-shadow: var(--editor-notice-shadow, 0 12px 36px rgb(0 0 0 / 30%));
 }
 
 .project-download-menu [role="menuitem"] {

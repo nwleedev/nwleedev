@@ -10,6 +10,7 @@ export default mergeConfig(
       include: [
         "react-aria-components/Button",
         "react-aria-components/Dialog",
+        "react-aria-components/Focusable",
         "react-aria-components/Label",
         "react-aria-components/ListBox",
         "react-aria-components/Modal",

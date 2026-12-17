@@ -2,7 +2,7 @@ import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Copy, Pencil, SlidersHorizontal } from "lucide-react"
 
 import { defaultMemoBackgroundColor, type Memo } from "@/entities/project"
-import { IconButton } from "@/shared/ui"
+import { IconButton, Tooltip } from "@/shared/ui"
 
 import { useColorEdit } from "../model/use-color-edit"
 import { ColorDisclosure } from "./color-disclosure"
@@ -46,14 +46,16 @@ export function MemoTray({
 
   return (
     <div className="object-tray" role="toolbar" aria-label="메모 도구">
-      <IconButton
-        className="object-tray-button"
-        type="button"
-        aria-label="메모 편집"
-        onPress={onEdit}
-      >
-        <Pencil aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="메모 편집" placement="top">
+        <IconButton
+          className="object-tray-button"
+          type="button"
+          aria-label="메모 편집"
+          onPress={onEdit}
+        >
+          <Pencil aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
 
       <span className="object-tray-divider" aria-hidden="true" />
 
@@ -68,23 +70,27 @@ export function MemoTray({
 
       <span className="object-tray-divider" aria-hidden="true" />
 
-      <IconButton
-        className="object-tray-button"
-        type="button"
-        aria-label="복사"
-        onPress={onCopy}
-      >
-        <Copy aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="복사" placement="top">
+        <IconButton
+          className="object-tray-button"
+          type="button"
+          aria-label="복사"
+          onPress={onCopy}
+        >
+          <Copy aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
 
-      <ToggleButton
-        className="object-tray-button"
-        aria-label="상세"
-        isSelected={detailOpen}
-        onChange={() => onToggleDetail()}
-      >
-        <SlidersHorizontal aria-hidden="true" />
-      </ToggleButton>
+      <Tooltip label="상세" placement="top">
+        <ToggleButton
+          className="object-tray-button"
+          aria-label="상세"
+          isSelected={detailOpen}
+          onChange={() => onToggleDetail()}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+        </ToggleButton>
+      </Tooltip>
     </div>
   )
 }

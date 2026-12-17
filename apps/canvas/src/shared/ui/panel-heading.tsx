@@ -19,12 +19,14 @@ export function PanelHeading({ title, titleId, close, closeIcon, closeLabel, aut
   const closesDialog = close === "dialog"
   const dismissSheet = useMobileSheetDismiss()
   const CloseIcon = closeIcon === "back" ? ArrowLeft : X
+  const resolvedCloseLabel = closeLabel ?? `${title} 닫기`
+  const closeSlot = (closesDialog && !dismissSheet) ? "close" : undefined
 
   return <header className="panel-heading">
     {children}
     <h2 id={titleId}>{title}</h2>
-    <IconButton ref={closeRef} aria-label={closeLabel ?? `${title} 닫기`} autoFocus={autoFocus}
-      slot={closesDialog && !dismissSheet ? "close" : undefined}
+    <IconButton ref={closeRef} aria-label={resolvedCloseLabel} autoFocus={autoFocus}
+      slot={closeSlot}
       onPress={closesDialog ? dismissSheet : close}>
       <CloseIcon aria-hidden="true" />
     </IconButton>

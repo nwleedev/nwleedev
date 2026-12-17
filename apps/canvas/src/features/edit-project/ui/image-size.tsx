@@ -5,7 +5,7 @@ import { ToggleButton } from "react-aria-components/ToggleButton"
 import { Crop, RotateCcw } from "lucide-react"
 
 import type { Asset, Placement, PlacementResizeMode } from "@/entities/project"
-import { Checkbox, IconButton, UnitField } from "@/shared/ui"
+import { Checkbox, IconButton, Tooltip, UnitField } from "@/shared/ui"
 
 import { minimumWidth, useImageDimensions, type SaveDimensions } from "../model/use-image-dimensions"
 import { FieldError } from "./field-error"
@@ -133,24 +133,28 @@ export function ImageSize({
         <h3 className="detail-group-title">크기</h3>
         <div className="image-size-tools">
           {showCropToggle && (
-            <ToggleButton
-              className="image-size-tool"
-              aria-label="자르기"
-              isSelected={mode === "crop"}
-              onChange={(selected) => onModeChange(selected ? "crop" : "ratio")}
-            >
-              <Crop aria-hidden="true" />
-            </ToggleButton>
+            <Tooltip label="자르기" placement="top">
+              <ToggleButton
+                className="image-size-tool"
+                aria-label="자르기"
+                isSelected={mode === "crop"}
+                onChange={(selected) => onModeChange(selected ? "crop" : "ratio")}
+              >
+                <Crop aria-hidden="true" />
+              </ToggleButton>
+            </Tooltip>
           )}
-          <IconButton
-            className="editor-image-reset"
-            type="button"
-            aria-label="원본 크기로 되돌리기"
-            isDisabled={isOriginalSize}
-            onPress={dimensionsEdit.restore}
-          >
-            <RotateCcw aria-hidden="true" />
-          </IconButton>
+          <Tooltip label="원본 크기로 되돌리기" placement="top" isDisabled={isOriginalSize}>
+            <IconButton
+              className="editor-image-reset"
+              type="button"
+              aria-label="원본 크기로 되돌리기"
+              isDisabled={isOriginalSize}
+              onPress={dimensionsEdit.restore}
+            >
+              <RotateCcw aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
         </div>
       </div>
       <div className="detail-two-col editor-size-fields">

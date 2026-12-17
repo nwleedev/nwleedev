@@ -15,7 +15,7 @@ import { createPortal } from "react-dom"
 import { Button } from "react-aria-components/Button"
 
 import { normalizeHexColor } from "@/shared/color"
-import { ColorPicker, IconButton, Popover } from "@/shared/ui"
+import { ColorPicker, IconButton, Popover, Tooltip } from "@/shared/ui"
 
 import { restoreColorTrigger, useColorDialogFocus } from "./use-color-dialog-focus"
 
@@ -107,41 +107,49 @@ export function ColorDisclosure({
     handleOpenChange(false)
   }
 
+  const trigger = (
+    <Button
+      ref={triggerRef}
+      className="color-disclosure-trigger"
+      data-variant={triggerVariant}
+      data-open={isOpen ? "true" : undefined}
+      type="button"
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      aria-controls={isOpen ? dialogId : undefined}
+      isDisabled={isDisabled}
+      onPress={() => handleOpenChange(!isOpen)}
+    >
+      {triggerVariant === "tray-swatch" ? (
+        <span
+          className="color-disclosure-tray-swatch"
+          style={{ backgroundColor: displayHex }}
+          aria-hidden="true"
+        />
+      ) : (
+        <>
+          <span className="color-disclosure-main">
+            <span
+              className="color-disclosure-swatch"
+              style={{ backgroundColor: displayHex }}
+              aria-hidden="true"
+            />
+            <span className="color-disclosure-hex">{displayHex}</span>
+          </span>
+          <ChevronRight className="color-disclosure-chevron" aria-hidden="true" />
+        </>
+      )}
+    </Button>
+  )
+
   return (
     <>
-      <Button
-        ref={triggerRef}
-        className="color-disclosure-trigger"
-        data-variant={triggerVariant}
-        data-open={isOpen ? "true" : undefined}
-        type="button"
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? dialogId : undefined}
-        isDisabled={isDisabled}
-        onPress={() => handleOpenChange(!isOpen)}
-      >
-        {triggerVariant === "tray-swatch" ? (
-          <span
-            className="color-disclosure-tray-swatch"
-            style={{ backgroundColor: displayHex }}
-            aria-hidden="true"
-          />
-        ) : (
-          <>
-            <span className="color-disclosure-main">
-              <span
-                className="color-disclosure-swatch"
-                style={{ backgroundColor: displayHex }}
-                aria-hidden="true"
-              />
-              <span className="color-disclosure-hex">{displayHex}</span>
-            </span>
-            <ChevronRight className="color-disclosure-chevron" aria-hidden="true" />
-          </>
-        )}
-      </Button>
+      {triggerVariant === "tray-swatch" ? (
+        <Tooltip label={label} placement="top" isDisabled={isDisabled || isOpen}>
+          {trigger}
+        </Tooltip>
+      ) : trigger}
 
       {!inSheet && (
         <Popover

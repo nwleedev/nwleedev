@@ -10,7 +10,7 @@ import {
   MemoDetail,
 } from "@/features/edit-project"
 import { revealActiveControl } from "@/shared/input"
-import { IconButton, ImageThumbnail, MobileSheet, useMobileSheetDismiss } from "@/shared/ui"
+import { IconButton, ImageThumbnail, MobileSheet, Tooltip, useMobileSheetDismiss } from "@/shared/ui"
 
 import { useObjectActions, useSelectedObject } from "../model/object-editing"
 import { ImageQuality } from "./image-quality"
@@ -63,6 +63,7 @@ function InspectorHeading({
 }: InspectorHeadingProps) {
   const dismiss = useMobileSheetDismiss() ?? close
   const desktopDelete = mobile ? undefined : onDelete
+  const resolvedDeleteLabel = deleteLabel ?? "객체 삭제"
 
   return (
     <header className="editor-inspector-heading">
@@ -76,23 +77,27 @@ function InspectorHeading({
       )}
       <div className="editor-inspector-actions">
         {desktopDelete && (
-          <IconButton
-            className="editor-inspector-action is-danger"
-            aria-label={deleteLabel ?? "객체 삭제"}
-            isDisabled={deleteDisabled}
-            onPress={desktopDelete}
-          >
-            <Trash2 aria-hidden="true" />
-          </IconButton>
+          <Tooltip label={resolvedDeleteLabel} placement="bottom" isDisabled={deleteDisabled}>
+            <IconButton
+              className="editor-inspector-action is-danger"
+              aria-label={resolvedDeleteLabel}
+              isDisabled={deleteDisabled}
+              onPress={desktopDelete}
+            >
+              <Trash2 aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
         )}
-        <IconButton
-          autoFocus={mobile}
-          className="editor-inspector-close"
-          aria-label="상세 닫기"
-          onPress={dismiss}
-        >
-          <X aria-hidden="true" />
-        </IconButton>
+        <Tooltip label="상세 닫기" placement="bottom" isDisabled={mobile}>
+          <IconButton
+            autoFocus={mobile}
+            className="editor-inspector-close"
+            aria-label="상세 닫기"
+            onPress={dismiss}
+          >
+            <X aria-hidden="true" />
+          </IconButton>
+        </Tooltip>
       </div>
     </header>
   )

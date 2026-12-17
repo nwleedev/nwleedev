@@ -2229,3 +2229,107 @@ test("메모 입력 후 디바운스 저장 완료 전에 바로 복사하고 �
   await pastedMemo.waitFor({ state: "visible" })
   await waitForInputValue(pastedMemo, liveBody)
 })
+
+const desktopTooltipViewport = { width: 1280, height: 800 }
+const mobileTooltipViewport = { width: 390, height: 844 }
+const tooltipCompactMaxHeight = 28
+const tooltipMinGap = 4
+const tooltipNoShowWaitMs = 500
+const tooltipVisibilityTimeoutMs = 1500
+const emptyCanvasOffsetX = 36
+const emptyCanvasOffsetY = 120
+
+type BoxRect = { x: number; y: number; width: number; height: number }
+
+function boxEdgeGap(first: BoxRect, second: BoxRect): number {
+  const firstRight = first.x + first.width
+  const secondRight = second.x + second.width
+  const firstBottom = first.y + first.height
+  const secondBottom = second.y + second.height
+  const leftGap = first.x - secondRight
+  const rightGap = second.x - firstRight
+  const topGap = first.y - secondBottom
+  const bottomGap = second.y - firstBottom
+  const horizontalGap = Math.max(leftGap, rightGap, 0)
+  const verticalGap = Math.max(topGap, bottomGap, 0)
+  return Math.max(horizontalGap, verticalGap)
+}
+
+async function expectHoverTooltip(page: Page, trigger: Locator, expectedText: string) {
+  const tooltips = page.getByRole("tooltip")
+  const expectedTooltip = tooltips.filter({ hasText: expectedText })
+  await trigger.hover()
+  await expect(expectedTooltip).toBeVisible({ timeout: tooltipVisibilityTimeoutMs })
+  await expect(tooltips).toHaveCount(1, { timeout: tooltipVisibilityTimeoutMs })
+  await expect(tooltips).toHaveText(expectedText)
+  await paintedFrame(page)
+  const [triggerBox, tooltipBox] = await Promise.all([
+    trigger.boundingBox(),
+    waitForStableBox(expectedTooltip),
+  ])
+  assert.ok(triggerBox)
+  assert.ok(tooltipBox.height <= tooltipCompactMaxHeight)
+  assert.ok(boxEdgeGap(triggerBox, tooltipBox) >= tooltipMinGap)
+}
+
+test("데스크톱 에디터에서 아이콘 버튼만 간결한 공용 호버 툴팁을 표시하고 라벨 버튼과 빈 영역 이동을 구분한다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, desktopTooltipViewport)
+  const color: Color = [220, 30, 40]
+  await upload(page, [{ name: "tooltip-sample.png", color }])
+  const bounds = await fitImage(page, color)
+  const center = rectCenter(bounds)
+  await page.mouse.click(center.x, center.y)
+
+  const tray = page.getByRole("toolbar", { name: "이미지 도구", exact: true })
+  await tray.waitFor({ state: "visible" })
+
+  const backLink = page.getByRole("link", { name: "프로젝트 목록", exact: true })
+  assert.equal(await backLink.getAttribute("title"), null)
+  await expectHoverTooltip(page, backLink, "프로젝트 목록")
+
+  const stageBox = await canvasBox(page)
+  const emptyPoint = {
+    x: stageBox.x + emptyCanvasOffsetX,
+    y: stageBox.y + emptyCanvasOffsetY,
+  }
+  const tooltips = page.getByRole("tooltip")
+  await page.mouse.move(emptyPoint.x, emptyPoint.y)
+  await expect(tooltips).toHaveCount(0, { timeout: tooltipVisibilityTimeoutMs })
+
+  const exportButton = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  assert.equal(await exportButton.isEnabled(), true)
+  await exportButton.getByText("내보내기", { exact: true }).waitFor({ state: "visible" })
+  await exportButton.hover()
+  await page.waitForTimeout(tooltipNoShowWaitMs)
+  assert.equal(await tooltips.count(), 0)
+
+  const addMemoButton = page.getByRole("button", { name: "메모 추가", exact: true })
+  await expectHoverTooltip(page, addMemoButton, "메모 추가")
+
+  const fitViewButton = page.getByRole("button", { name: "전체 보기", exact: true })
+  await expectHoverTooltip(page, fitViewButton, "전체 보기")
+
+  const trayCopyButton = tray.getByRole("button", { name: "복사", exact: true })
+  await expectHoverTooltip(page, trayCopyButton, "복사")
+
+  const trayDetailButton = tray.getByRole("button", { name: "상세", exact: true })
+  await expectHoverTooltip(page, trayDetailButton, "상세")
+
+  await page.mouse.move(emptyPoint.x, emptyPoint.y)
+  await expect(tooltips).toHaveCount(0, { timeout: tooltipVisibilityTimeoutMs })
+})
+
+test("모바일 에디터에서 아이콘 버튼을 탭해도 호버 툴팁이 표시되지 않는다", async ({ openContext }) => {
+  const { page } = await openEditor(openContext, mobileTooltipViewport, true)
+  const tooltips = page.getByRole("tooltip")
+  const fitViewButton = page.getByRole("button", { name: "전체 보기", exact: true })
+  const addMemoButton = page.getByRole("button", { name: "메모 추가", exact: true })
+
+  await fitViewButton.tap()
+  await page.waitForTimeout(tooltipNoShowWaitMs)
+  assert.equal(await tooltips.count(), 0)
+
+  await addMemoButton.tap()
+  await page.waitForTimeout(tooltipNoShowWaitMs)
+  assert.equal(await tooltips.count(), 0)
+})

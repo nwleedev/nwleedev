@@ -2,10 +2,9 @@ import { Check, CircleAlert, LoaderCircle, Pencil } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Input } from "react-aria-components/Input"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
 import { isValidProjectTitle } from "@/entities/project"
-import { IconButton, LabeledTextField } from "@/shared/ui"
+import { IconButton, LabeledTextField, Tooltip } from "@/shared/ui"
 import { useSaveProjectTitle } from "../operations"
 
 import "./project-title.css"
@@ -72,19 +71,20 @@ export function ProjectTitle({ title, noticeHost }: ProjectTitleProps) {
                 void completeEditing()
               }} />
           </LabeledTextField>
-          <TooltipTrigger>
+          <Tooltip label="제목 변경 완료" placement="bottom" isDisabled={(!canSubmit) || saving}>
             <IconButton className="project-title-action" type="button" aria-label="제목 변경 완료"
               isDisabled={!canSubmit} isPending={saving} onPress={completeEditing}>
               {saving ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Check aria-hidden="true" />}
             </IconButton>
-            <Tooltip className="control-tooltip">제목 변경 완료</Tooltip>
-          </TooltipTrigger>
+          </Tooltip>
         </div>
       )}
-      <IconButton ref={editButton} className="project-title-action project-title-edit-action"
-        aria-label="프로젝트 제목 수정" onPress={startEditing}>
-        <Pencil aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="프로젝트 제목 수정" placement="bottom" isDisabled={editing}>
+        <IconButton ref={editButton} className="project-title-action project-title-edit-action"
+          aria-label="프로젝트 제목 수정" onPress={startEditing}>
+          <Pencil aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
       {failed && noticeHost && createPortal(
         <p className="project-title-status" id={errorId} role="alert">
           <CircleAlert aria-hidden="true" />제목을 저장하지 못했습니다. 다시 시도해 주세요.

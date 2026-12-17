@@ -2,12 +2,11 @@ import { Archive, CircleAlert, Ellipsis, LoaderCircle } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu"
 import { Popover } from "react-aria-components/Popover"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import { useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
 
 import { downloadBlob, downloadName } from "@/shared/download"
-import { useToast } from "@/shared/ui"
+import { Tooltip, useToast } from "@/shared/ui"
 
 import { usePrepareArchive } from "./archive-context"
 import { ArchiveLimitExceeded, maxOriginals } from "./model/limits"
@@ -84,13 +83,12 @@ export function ProjectDownload({ beforeDownload, menuAnchor, noticeHost }: Proj
             </MenuItem>
           </Menu>
         </Popover>
-      </MenuTrigger> : <TooltipTrigger>
+      </MenuTrigger> : <Tooltip label={archiveLabel} placement="bottom" isDisabled={pending}>
         <Button ref={trigger} className="project-download-button" type="button"
           aria-label={archiveLabel} isPending={pending} onPress={() => void download()}>
           {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <Archive aria-hidden="true" />}
         </Button>
-        <Tooltip className="control-tooltip">{archiveLabel}</Tooltip>
-      </TooltipTrigger>}
+      </Tooltip>}
       {noticeHost && createPortal(<div className="project-download-status" data-active={pending || Boolean(error)}>
         <span role="status" className="project-download-pending">{pending && "편집용 ZIP 준비 중"}</span>
         {error && <div className="project-download-error">

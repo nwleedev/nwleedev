@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog"
 import { Popover } from "react-aria-components/Popover"
 
-import { IconButton } from "@/shared/ui"
+import { IconButton, Tooltip } from "@/shared/ui"
 
 type CompactToolsProps = {
   compact: boolean
@@ -35,9 +35,11 @@ export function CompactTools({ compact, children, trigger }: CompactToolsProps) 
 
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
-      <IconButton ref={trigger} className="editor-more-tools" aria-label="캔버스 도구 더보기">
-        <Ellipsis aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="캔버스 도구 더보기" isDisabled={open}>
+        <IconButton ref={trigger} className="editor-more-tools" aria-label="캔버스 도구 더보기">
+          <Ellipsis aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
       <Popover className="editor-tool-popover" placement="top end" isNonModal>
         <Dialog aria-label="캔버스 도구">
           <div className="editor-tool-menu" ref={menu}>{children}</div>

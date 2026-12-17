@@ -8,7 +8,7 @@
 
 데스크톱과 모바일 모두에서 그룹 크기 조절 중 포인터와 조절점 위치가 어긋나는 문제, 변 조절점 드래그 시 소속 이미지 비율이 왜곡되는 문제, 버튼 호버 툴팁과 포털(Portal) 오버레이의 톤앤매너 이탈 문제, 모바일 시안 대비 컨텍스트 도크 및 터치 복사 미반영 문제를 네 절차로 순차 해결한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [UI 기본 기준](requirements.md#기본-기준), [모바일 바텀 시트](requirements.md#모바일-바텀-시트)와 [UI 조작의 응답성과 렌더링](requirements.md#ui-조작의-응답성과-렌더링)이다.
 
-**진행 상태.** 절차 1 완료(`canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:test:unit` 149건, `canvas:test:browser` 139건 통과). 절차 2~4 진행 예정. 각 절차를 마칠 때마다 진행 상태와 검증 통과 건수를 이 항목에 갱신한다.
+**진행 상태.** 절차 1~2 완료(`canvas:lint` 경고 0건, `canvas:typecheck`, `canvas:test:unit` 149건, `canvas:test:components` 24건, `canvas:test:browser` 141건 통과). 절차 3~4 진행 예정. 각 절차를 마칠 때마다 진행 상태와 검증 통과 건수를 이 항목에 갱신한다.
 
 ### 원하는 결과와 유지할 제약
 

@@ -10,21 +10,26 @@ import {
   Ungroup,
   X,
 } from "lucide-react"
-import { memo, type ReactNode } from "react"
+import { createContext, memo, useContext, type ReactNode } from "react"
 import { ToggleButton } from "react-aria-components/ToggleButton"
 import { ToggleButtonGroup } from "react-aria-components/ToggleButtonGroup"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 
-import { IconButton } from "@/shared/ui"
+import { IconButton, Tooltip } from "@/shared/ui"
 
 import { useZoomLabel, type CameraStore } from "../model/camera-store"
 
+export const HideModeTooltipsContext = createContext(false)
+
 export type CanvasModeProps = {
   hand: boolean
+  hideTooltips?: boolean
   onChange: (hand: boolean) => void
 }
 
-export const CanvasMode = memo(function CanvasMode({ hand, onChange }: CanvasModeProps) {
+export const CanvasMode = memo(function CanvasMode({ hand, hideTooltips = false, onChange }: CanvasModeProps) {
+  const hiddenByContext = useContext(HideModeTooltipsContext)
+  const tooltipDisabled = hideTooltips || hiddenByContext
+
   return (
     <ToggleButtonGroup
       className="editor-mode"
@@ -34,14 +39,18 @@ export const CanvasMode = memo(function CanvasMode({ hand, onChange }: CanvasMod
       selectedKeys={hand ? ["hand"] : ["select"]}
       onSelectionChange={(keys) => onChange(keys.has("hand"))}
     >
-      <ToggleButton id="select" aria-label="선택">
-        <MousePointer2 aria-hidden="true" />
-        <span className="editor-tool-label">선택</span>
-      </ToggleButton>
-      <ToggleButton id="hand" aria-label="화면 이동">
-        <Hand aria-hidden="true" />
-        <span className="editor-tool-label">화면 이동</span>
-      </ToggleButton>
+      <Tooltip label="선택" isDisabled={tooltipDisabled}>
+        <ToggleButton id="select" aria-label="선택">
+          <MousePointer2 aria-hidden="true" />
+          <span className="editor-tool-label">선택</span>
+        </ToggleButton>
+      </Tooltip>
+      <Tooltip label="화면 이동" isDisabled={tooltipDisabled}>
+        <ToggleButton id="hand" aria-label="화면 이동">
+          <Hand aria-hidden="true" />
+          <span className="editor-tool-label">화면 이동</span>
+        </ToggleButton>
+      </Tooltip>
     </ToggleButtonGroup>
   )
 })
@@ -57,13 +66,17 @@ export const CanvasZoom = memo(function CanvasZoom({ cameraStore, onZoom, childr
 
   return (
     <div className="editor-zoom" role="group" aria-label="캔버스 확대 및 축소">
-      <IconButton type="button" aria-label="축소" onPress={() => onZoom(false)}>
-        <Minus aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="축소">
+        <IconButton type="button" aria-label="축소" onPress={() => onZoom(false)}>
+          <Minus aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
       <output aria-label="확대율">{label}</output>
-      <IconButton type="button" aria-label="확대" onPress={() => onZoom(true)}>
-        <Plus aria-hidden="true" />
-      </IconButton>
+      <Tooltip label="확대">
+        <IconButton type="button" aria-label="확대" onPress={() => onZoom(true)}>
+          <Plus aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
       {children}
     </div>
   )
@@ -75,12 +88,11 @@ export type CanvasFitProps = {
 
 export const CanvasFit = memo(function CanvasFit({ onPress }: CanvasFitProps) {
   return (
-    <TooltipTrigger>
+    <Tooltip label="전체 보기">
       <IconButton type="button" aria-label="전체 보기" onPress={onPress}>
         <Maximize aria-hidden="true" />
       </IconButton>
-      <Tooltip className="control-tooltip">전체 보기</Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
   )
 })
 
@@ -128,7 +140,7 @@ export type MemoCreateToolProps = {
 
 export const MemoCreateTool = memo(function MemoCreateTool({ isDisabled, onPress }: MemoCreateToolProps) {
   return (
-    <TooltipTrigger>
+    <Tooltip label="메모 추가" isDisabled={isDisabled}>
       <IconButton
         className="editor-memo-create"
         type="button"
@@ -139,8 +151,7 @@ export const MemoCreateTool = memo(function MemoCreateTool({ isDisabled, onPress
         <StickyNote aria-hidden="true" />
         <span className="editor-tool-label">메모 추가</span>
       </IconButton>
-      <Tooltip className="control-tooltip">메모 추가</Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
   )
 })
 
@@ -159,7 +170,7 @@ export const GroupActionTool = memo(function GroupActionTool({
   const label = isGroup ? "그룹 만들기" : "그룹 해제"
 
   return (
-    <TooltipTrigger>
+    <Tooltip label={label} isDisabled={isDisabled}>
       <IconButton
         className="editor-group-action"
         type="button"
@@ -170,7 +181,6 @@ export const GroupActionTool = memo(function GroupActionTool({
         {isGroup ? <Group aria-hidden="true" /> : <Ungroup aria-hidden="true" />}
         <span className="editor-tool-label">{label}</span>
       </IconButton>
-      <Tooltip className="control-tooltip">{label}</Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
   )
 })

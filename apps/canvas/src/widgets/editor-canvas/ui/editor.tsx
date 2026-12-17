@@ -1,5 +1,4 @@
 import { Image, ImageDown, LoaderCircle, SlidersHorizontal } from "lucide-react"
-import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import {
   Activity,
   useCallback,
@@ -50,7 +49,7 @@ import {
 } from "@/features/edit-project"
 import { ImageExport, useExportSession } from "@/features/export-image"
 import { ProjectDownload } from "@/features/project-archive"
-import { IconButton, observeSheetViewport, ToastProvider, useMediaQuery, useMobileLayout } from "@/shared/ui"
+import { IconButton, observeSheetViewport, ToastProvider, Tooltip, useMediaQuery, useMobileLayout } from "@/shared/ui"
 
 import { createCameraStore } from "../model/camera-store"
 import { ObjectActionsContext, SelectedObjectContext } from "../model/object-editing"
@@ -66,7 +65,13 @@ import { useInspectorPanel } from "../model/use-inspector-panel"
 import { useRetainOriginals } from "../model/use-original"
 import { handleCanvasStageKeyDown } from "./canvas-keys"
 import { CanvasStage } from "./canvas-stage"
-import { GroupActionTool, MemoCreateTool, MobileMultiSelectExit, MobilePasteTool } from "./canvas-tools"
+import {
+  GroupActionTool,
+  HideModeTooltipsContext,
+  MemoCreateTool,
+  MobileMultiSelectExit,
+  MobilePasteTool,
+} from "./canvas-tools"
 import { CompactTools } from "./compact-tools"
 import { EditorToolbar } from "./editor-toolbar"
 import { Inspector } from "./inspector"
@@ -94,6 +99,9 @@ type ImageExportTriggerProps = {
 }
 
 function ImageExportTrigger({ active, pending, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
+  const iconOnlyExport = useMediaQuery("(max-width: 1050px)")
+  const tooltipDisabled = isDisabled || (!iconOnlyExport)
+
   useLayoutEffect(() => {
     const element = triggerRef.current
     if (!element) return
@@ -105,7 +113,7 @@ function ImageExportTrigger({ active, pending, isDisabled, triggerRef, onPress }
   }, [pending, triggerRef])
 
   return (
-    <TooltipTrigger>
+    <Tooltip label="이미지 내보내기" placement="bottom" isDisabled={tooltipDisabled}>
       <IconButton
         ref={triggerRef}
         className="image-export-trigger"
@@ -119,8 +127,7 @@ function ImageExportTrigger({ active, pending, isDisabled, triggerRef, onPress }
         {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <ImageDown aria-hidden="true" />}
         <span className="editor-file-label">내보내기</span>
       </IconButton>
-      <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
   )
 }
 
@@ -916,61 +923,63 @@ export function Editor({ document }: EditorProps) {
           <div className="editor-workspace" onKeyDown={handleEditorKeyDown}>
             <ImageUpload onAdded={selectAddedPlacement}>
               <div className="editor-workbench">
-                <CanvasStage
-                  document={effectiveDocument}
-                  getLatestDocument={optimisticStore.getDocument}
-                  cameraStore={cameraStore}
-                  canvasArea={canvasArea}
-                  mobile={mobile}
-                  exportOpen={output.active}
-                  viewportGesturesEnabled={!mobileInspectorOpen}
-                  topOverlay={header}
-                  dock={dock}
-                  inspectorPanel={inspectorPanel}
-                  zoomHost={zoomHost}
-                  modeHost={modeHost}
-                  selection={selection}
-                  resizeMode={resizeMode}
-                  detailOpen={inspectorVisible}
-                  arrivalRects={arrivalRects}
-                  arrivalToken={arrivalToken}
-                  onArrivalComplete={clearArrival}
-                  onSelectionChange={applySelection}
-                  onModeChange={selectResizeMode}
-                  onToggleDetail={inspector.toggle}
-                  onUngroupSelection={ungroupSelection}
-                  onOpenInspector={openInspector}
-                  onDeleteSelection={deleteSelection}
-                  onCopy={copySelection}
-                  onPaste={pasteClipboard}
-                  onCommitScene={commitScene}
-                  onSavePlacementBorder={savePlacementBorder}
-                  onPreviewPlacementBorderColor={previewPlacementBorderColor}
-                  onSaveGroupBorder={saveGroupBorder}
-                  onPreviewGroupBorderColor={previewGroupBorderColor}
-                  onArrangeGroup={arrangeSelectedGroup}
-                  onSaveMemoBackgroundColor={saveMemoBackgroundColor}
-                  onPreviewMemoBackgroundColor={previewMemoBackgroundColor}
-                  onStageSizeChange={handleStageSizeChange}
-                >
-                  {empty && (
-                    <div className="editor-empty-canvas">
-                      <div className="editor-empty-content">
-                        <Image aria-hidden="true" />
-                        <p>캔버스에 이미지가 없습니다.</p>
-                        <UploadButton />
+                <HideModeTooltipsContext value={compact}>
+                  <CanvasStage
+                    document={effectiveDocument}
+                    getLatestDocument={optimisticStore.getDocument}
+                    cameraStore={cameraStore}
+                    canvasArea={canvasArea}
+                    mobile={mobile}
+                    exportOpen={output.active}
+                    viewportGesturesEnabled={!mobileInspectorOpen}
+                    topOverlay={header}
+                    dock={dock}
+                    inspectorPanel={inspectorPanel}
+                    zoomHost={zoomHost}
+                    modeHost={modeHost}
+                    selection={selection}
+                    resizeMode={resizeMode}
+                    detailOpen={inspectorVisible}
+                    arrivalRects={arrivalRects}
+                    arrivalToken={arrivalToken}
+                    onArrivalComplete={clearArrival}
+                    onSelectionChange={applySelection}
+                    onModeChange={selectResizeMode}
+                    onToggleDetail={inspector.toggle}
+                    onUngroupSelection={ungroupSelection}
+                    onOpenInspector={openInspector}
+                    onDeleteSelection={deleteSelection}
+                    onCopy={copySelection}
+                    onPaste={pasteClipboard}
+                    onCommitScene={commitScene}
+                    onSavePlacementBorder={savePlacementBorder}
+                    onPreviewPlacementBorderColor={previewPlacementBorderColor}
+                    onSaveGroupBorder={saveGroupBorder}
+                    onPreviewGroupBorderColor={previewGroupBorderColor}
+                    onArrangeGroup={arrangeSelectedGroup}
+                    onSaveMemoBackgroundColor={saveMemoBackgroundColor}
+                    onPreviewMemoBackgroundColor={previewMemoBackgroundColor}
+                    onStageSizeChange={handleStageSizeChange}
+                  >
+                    {empty && (
+                      <div className="editor-empty-canvas">
+                        <div className="editor-empty-content">
+                          <Image aria-hidden="true" />
+                          <p>캔버스에 이미지가 없습니다.</p>
+                          <UploadButton />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {hasWriteNotice && (
-                    <div className="editor-write-notices">
-                      {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
-                      {placementDeletionFailed && <p role="alert">객체를 삭제하지 못했습니다.</p>}
-                      {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
-                      {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
-                    </div>
-                  )}
-                </CanvasStage>
+                    )}
+                    {hasWriteNotice && (
+                      <div className="editor-write-notices">
+                        {placementFailed && <p role="alert">이미지 배치를 저장하지 못했습니다.</p>}
+                        {placementDeletionFailed && <p role="alert">객체를 삭제하지 못했습니다.</p>}
+                        {memoResizeFailed && <p role="alert">메모 크기를 저장하지 못했습니다.</p>}
+                        {output.failed && <p role="alert">편집 내용을 저장하지 못했습니다. 이미지 내보내기를 다시 시도해 주세요.</p>}
+                      </div>
+                    )}
+                  </CanvasStage>
+                </HideModeTooltipsContext>
                 <div
                   className="editor-dock"
                   ref={dock}
@@ -981,7 +990,7 @@ export function Editor({ document }: EditorProps) {
                 >
                   {!mobile && <div ref={setZoomHost} className="editor-zoom-slot" />}
                   <div className="editor-tools">
-                    <UploadTool noticeHost={uploadNoticeHost} />
+                    <UploadTool noticeHost={uploadNoticeHost} iconOnly={compact} />
                     <MemoCreateTool onPress={() => { void createMemo() }} />
                     {canCreateGroup && <GroupActionTool mode="group" onPress={() => { void createGroup() }} />}
                     {canUngroup && <GroupActionTool mode="ungroup" onPress={() => { void ungroupSelection() }} />}
@@ -992,18 +1001,20 @@ export function Editor({ document }: EditorProps) {
                     <CompactTools key={String(compact)} compact={compact} trigger={inspector.compactTrigger}>
                       <div className="editor-mode-slot" ref={setModeHost} />
                       {hasDetailTarget && (!output.active) && (
-                        <IconButton
-                          className="editor-properties-trigger"
-                          type="button"
-                          ref={inspector.trigger}
-                          aria-label="상세"
-                          aria-expanded={inspector.open}
-                          aria-controls="editor-inspector"
-                          onPress={inspector.open ? inspector.close : inspector.openPanel}
-                        >
-                          <SlidersHorizontal aria-hidden="true" />
-                          <span className="editor-tool-label">상세</span>
-                        </IconButton>
+                        <Tooltip label="상세" isDisabled={compact}>
+                          <IconButton
+                            className="editor-properties-trigger"
+                            type="button"
+                            ref={inspector.trigger}
+                            aria-label="상세"
+                            aria-expanded={inspector.open}
+                            aria-controls="editor-inspector"
+                            onPress={inspector.open ? inspector.close : inspector.openPanel}
+                          >
+                            <SlidersHorizontal aria-hidden="true" />
+                            <span className="editor-tool-label">상세</span>
+                          </IconButton>
+                        </Tooltip>
                       )}
                     </CompactTools>
                     {mobile && (!mobileInspectorOpen) && <div ref={setZoomHost} />}

@@ -6,16 +6,19 @@ import { render } from "vitest-browser-react"
 
 import "@/shared/styles/index.css"
 import { contrastRatio, hexChannels, relativeLuminance } from "@/shared/color"
+import { observeElementBounds } from "@/shared/input"
 import {
   BlobImage,
   Checkbox,
   Choice,
   ColorPicker,
+  IconButton,
   MobileSheet,
   OverlayScrollArea,
   Popover,
   ToggleButtonGroup,
   ToggleButtonItem,
+  Tooltip,
   UnitField,
   useMobileSheetDismiss,
 } from "@/shared/ui"
@@ -45,6 +48,7 @@ const sortChoiceOptions = {
 } as const
 type SortChoiceKey = keyof typeof sortChoiceOptions
 const rgbColorPattern = /^rgba?\(\s*(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/i
+const rgbaAlphaPattern = /^rgba\(\s*\d+(?:\.\d+)?[,\s]+\d+(?:\.\d+)?[,\s]+\d+(?:\.\d+)?[,\s/]+(\d+(?:\.\d+)?)\s*\)$/i
 const colorAreaNamePattern = /채도와 명도/
 const desktopViewportWidth = 1280
 const desktopViewportHeight = 800
@@ -55,6 +59,21 @@ const maximumDesktopControlHeight = 34
 const minimumTouchControlHeight = 44
 const sheetRestingHeight = "360px"
 const sheetScrollOffset = 40
+const tooltipEarlyCheckMs = 100
+const tooltipEarlyAbsenceTimeoutMs = 50
+const tooltipHoverVisibleTimeoutMs = 450
+const tooltipHoverWaitTimeoutMs = 700
+const tooltipWarmupSwitchTimeoutMs = 180
+const tooltipImmediateOpenTimeoutMs = 180
+const tooltipImmediateDismissTimeoutMs = 200
+const tooltipCooldownMs = 220
+const tooltipAfterDelayWaitMs = 420
+const maximumTooltipHeight = 28
+const minimumTooltipOffset = 4
+const darkTooltipMaxLuminance = 0.1
+const tooltipFontSize = "12px"
+const tooltipBorderWidth = "1px"
+const touchPointerId = 10
 
 function readInputValue(element: Element): string {
   return element instanceof HTMLInputElement ? element.value : ""
@@ -89,6 +108,43 @@ function contrastBetweenRgb(foregroundCss: string, backgroundCss: string): numbe
   const foregroundLuminance = relativeLuminance(foreground[0], foreground[1], foreground[2])
   const backgroundLuminance = relativeLuminance(background[0], background[1], background[2])
   return contrastRatio(foregroundLuminance, backgroundLuminance)
+}
+
+function readColorAlpha(cssColor: string): number {
+  const normalized = cssColor.trim().toLowerCase()
+  if (normalized === "transparent") return 0
+  const rgbaMatch = rgbaAlphaPattern.exec(normalized)
+  if (rgbaMatch) return Number(rgbaMatch[1])
+  return rgbColorPattern.test(normalized) ? 1 : 0
+}
+
+function wait(durationMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, durationMs)
+  })
+}
+
+function readObservedBounds(element: Element): Promise<DOMRect> {
+  return new Promise((resolve) => {
+    let settled = false
+    let subscription: { unsubscribe: () => void } | null = null
+    subscription = observeElementBounds(element, (rect) => {
+      if (settled) return
+      settled = true
+      subscription?.unsubscribe()
+      resolve(rect)
+    })
+  })
+}
+
+function rectEdgeGap(first: DOMRect, second: DOMRect): number {
+  const leftGap = first.left - second.right
+  const rightGap = second.left - first.right
+  const topGap = first.top - second.bottom
+  const bottomGap = second.top - first.bottom
+  const horizontalGap = Math.max(leftGap, rightGap, 0)
+  const verticalGap = Math.max(topGap, bottomGap, 0)
+  return Math.max(horizontalGap, verticalGap)
 }
 
 async function createValidPngBlob(color: string): Promise<Blob> {
@@ -324,6 +380,30 @@ function MobileSheetHarness() {
           </div>
         </SheetContent>
       </MobileSheet>
+    </div>
+  )
+}
+
+function TooltipHarness({ onFirstPress }: { onFirstPress?: () => void }) {
+  return (
+    <div style={{ padding: "80px", display: "flex", gap: "12px", alignItems: "center" }}>
+      <button type="button">시작 기준</button>
+      <Tooltip label="메모 추가">
+        <IconButton aria-label="메모 추가" onPress={onFirstPress}>
+          메모
+        </IconButton>
+      </Tooltip>
+      <Tooltip label="전체 보기">
+        <IconButton aria-label="전체 보기">
+          전체
+        </IconButton>
+      </Tooltip>
+      <Tooltip label="비활성 안내" isDisabled>
+        <IconButton aria-label="비활성 버튼">
+          비활성
+        </IconButton>
+      </Tooltip>
+      <button type="button">외부 영역</button>
     </div>
   )
 }
@@ -854,6 +934,150 @@ test("BlobImage는 유효 Blob 교체 시 기존 src를 비우지 않고 새 URL
   } finally {
     observer?.disconnect()
     HTMLImageElement.prototype.decode = originalDecode
+    await screen.unmount()
+  }
+})
+
+test("Tooltip은 350ms 호버 지연 후 간결한 다크 표면과 적정 이격 간격 및 WCAG AA 대비로 표시한다", async () => {
+  const screen = await render(<TooltipHarness />)
+
+  try {
+    const firstButton = screen.getByRole("button", { name: "메모 추가", exact: true })
+    const outsideButton = screen.getByRole("button", { name: "외부 영역", exact: true })
+    const firstTooltip = page.getByRole("tooltip", { name: "메모 추가", exact: true })
+
+    await userEvent.hover(outsideButton)
+    await wait(tooltipCooldownMs)
+
+    await userEvent.hover(firstButton)
+    await wait(tooltipEarlyCheckMs)
+    await expect.element(firstTooltip, { timeout: tooltipEarlyAbsenceTimeoutMs }).not.toBeInTheDocument()
+    await expect.element(firstTooltip, { timeout: tooltipHoverVisibleTimeoutMs }).toBeVisible()
+
+    const tooltipElement = firstTooltip.element()
+    expect(readElementHeight(tooltipElement)).toBeLessThanOrEqual(maximumTooltipHeight)
+
+    await expect.poll(async () => {
+      const [triggerRect, tooltipRect] = await Promise.all([
+        readObservedBounds(firstButton.element()),
+        readObservedBounds(tooltipElement),
+      ])
+      return rectEdgeGap(triggerRect, tooltipRect)
+    }).toBeGreaterThanOrEqual(minimumTooltipOffset)
+
+    const tooltipStyle = getComputedStyle(tooltipElement)
+    expect(readColorAlpha(tooltipStyle.backgroundColor)).toBe(1)
+    const backgroundChannels = parseRgbChannels(tooltipStyle.backgroundColor)
+    expect(
+      relativeLuminance(backgroundChannels[0], backgroundChannels[1], backgroundChannels[2]),
+    ).toBeLessThan(darkTooltipMaxLuminance)
+    expect(tooltipStyle.borderTopWidth).toBe(tooltipBorderWidth)
+    expect(tooltipStyle.boxShadow).not.toBe("none")
+    expect(tooltipStyle.fontSize).toBe(tooltipFontSize)
+    expect(
+      contrastBetweenRgb(tooltipStyle.color, tooltipStyle.backgroundColor),
+    ).toBeGreaterThanOrEqual(wcagAaMinimumContrast)
+
+    await userEvent.hover(outsideButton)
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test("Tooltip은 인접 버튼 즉시 전환, 클릭 해제, 키보드 포커스와 Escape 해제, 비활성화와 터치 억제를 처리한다", async () => {
+  const onFirstPress = vi.fn<() => void>()
+  const screen = await render(<TooltipHarness onFirstPress={onFirstPress} />)
+
+  try {
+    const leadingButton = screen.getByRole("button", { name: "시작 기준", exact: true })
+    const firstButton = screen.getByRole("button", { name: "메모 추가", exact: true })
+    const secondButton = screen.getByRole("button", { name: "전체 보기", exact: true })
+    const disabledButton = screen.getByRole("button", { name: "비활성 버튼", exact: true })
+    const outsideButton = screen.getByRole("button", { name: "외부 영역", exact: true })
+    const firstTooltip = page.getByRole("tooltip", { name: "메모 추가", exact: true })
+    const secondTooltip = page.getByRole("tooltip", { name: "전체 보기", exact: true })
+    const anyTooltip = page.getByRole("tooltip")
+
+    await userEvent.hover(outsideButton)
+    await wait(tooltipCooldownMs)
+
+    await userEvent.hover(firstButton)
+    await expect.element(firstTooltip, { timeout: tooltipHoverWaitTimeoutMs }).toBeVisible()
+
+    await userEvent.hover(secondButton)
+    await expect.element(secondTooltip, { timeout: tooltipWarmupSwitchTimeoutMs }).toBeVisible()
+    await expect.element(firstTooltip, { timeout: tooltipImmediateDismissTimeoutMs }).not.toBeInTheDocument()
+
+    await userEvent.hover(firstButton)
+    await expect.element(firstTooltip, { timeout: tooltipWarmupSwitchTimeoutMs }).toBeVisible()
+
+    await firstButton.click()
+    expect(onFirstPress).toHaveBeenCalledTimes(1)
+    await expect.element(anyTooltip, { timeout: tooltipImmediateDismissTimeoutMs }).not.toBeInTheDocument()
+
+    await leadingButton.click()
+    await userEvent.hover(outsideButton)
+    await wait(tooltipCooldownMs)
+
+    await userEvent.tab()
+    await expect.element(firstButton).toHaveFocus()
+    await expect.element(firstTooltip, { timeout: tooltipImmediateOpenTimeoutMs }).toBeVisible()
+
+    await userEvent.keyboard("{Escape}")
+    await expect.element(anyTooltip, { timeout: tooltipImmediateDismissTimeoutMs }).not.toBeInTheDocument()
+
+    await userEvent.hover(disabledButton)
+    await wait(tooltipAfterDelayWaitMs)
+    await expect.element(anyTooltip, { timeout: tooltipEarlyAbsenceTimeoutMs }).not.toBeInTheDocument()
+
+    await secondButton.click()
+    await userEvent.hover(outsideButton)
+    await expect.element(anyTooltip, { timeout: tooltipCooldownMs }).not.toBeInTheDocument()
+    await userEvent.tab()
+    await expect.element(disabledButton).toHaveFocus()
+    await wait(tooltipEarlyCheckMs)
+    await expect.element(anyTooltip, { timeout: tooltipEarlyAbsenceTimeoutMs }).not.toBeInTheDocument()
+
+    await outsideButton.click()
+    await userEvent.hover(outsideButton)
+    await wait(tooltipCooldownMs)
+
+    const touchTarget = firstButton.element()
+    touchTarget.dispatchEvent(new PointerEvent("pointerover", {
+      bubbles: true,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: touchPointerId,
+    }))
+    touchTarget.dispatchEvent(new PointerEvent("pointerenter", {
+      bubbles: false,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: touchPointerId,
+    }))
+    touchTarget.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: touchPointerId,
+    }))
+    touchTarget.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      cancelable: true,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: touchPointerId,
+    }))
+    await wait(tooltipAfterDelayWaitMs)
+    await expect.element(anyTooltip, { timeout: tooltipEarlyAbsenceTimeoutMs }).not.toBeInTheDocument()
+    touchTarget.dispatchEvent(new PointerEvent("pointerleave", {
+      bubbles: false,
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: touchPointerId,
+    }))
+  } finally {
     await screen.unmount()
   }
 })
