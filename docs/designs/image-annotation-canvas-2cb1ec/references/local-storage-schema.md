@@ -1,5 +1,7 @@
 # 로컬 프로젝트 저장 스키마
 
+이미지 그룹, 분리된 메모와 이미지 등록 순번을 반영한 IndexedDB v5 스키마와 마이그레이션 기준은 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](storage-archive-and-export-v3.md)를 따른다. 아래 기록은 기존 v4 스키마 기준이다.
+
 프로젝트, 원본 이미지, 이미지 배치와 메모는 별도의 IndexedDB object store에 저장한다. 아래 PostgreSQL DDL은 필드와 관계를 표현한 설계 예시다. IndexedDB에서는 기본 키와 인덱스를 정의하고, 외래 키와 값 제약은 저장 코드가 트랜잭션 안에서 검사한다. 원본의 `bytea`는 IndexedDB의 `Blob`에 대응한다. [IndexedDB 표준](https://www.w3.org/TR/IndexedDB-3/#key-path-construct), [PostgreSQL 제약 조건](https://www.postgresql.org/docs/current/ddl-constraints.html)
 
 ```sql

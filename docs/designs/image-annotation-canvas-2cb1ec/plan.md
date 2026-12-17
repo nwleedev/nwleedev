@@ -1,8 +1,149 @@
 # 이미지와 메모를 배치하는 캔버스 구현 계획
 
-내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
+이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택과 캔버스 엔진 개편은 [이미지 그룹, 분리 메모와 캔버스 엔진 개편](#이미지-그룹-분리-메모와-캔버스-엔진-개편)을 따른다. 내보내기, 캔버스 토스트와 모바일 시트 배경의 변경은 [내보내기와 토스트, 모바일 시트 표시 갱신](#내보내기와-토스트-모바일-시트-표시-갱신)을 따른다. 첫 열림과 기존 시트 검증은 [모바일 시트의 첫 열림 전환](#모바일-시트의-첫-열림-전환)과 [React Aria Sheet 재도입](#react-aria-sheet-재도입)에 있다. 첫 접속과 카드별 완료는 [첫 접속과 프로젝트 카드 미리보기](#첫-접속과-프로젝트-카드-미리보기)의 기준을 따른다.
 
-기준은 [캔버스 요구사항](requirements.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)에서 새 앱에 적용할 검사와 명령을 확인한다. 앱 소스, 테스트와 설정은 새 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+기준은 [캔버스 요구사항](requirements.md), [아키텍처 결정](decisions/group-and-detached-memo-architecture.md), [라우팅 결정](decisions/browser-routing.md), [캔버스와 ZIP 라이브러리 결정](decisions/canvas-and-zip-libraries.md), [아이콘 라이브러리 결정](decisions/icon-library.md)이다. 개발 전 [저장소 개발 지침](../../dev/README.md)과 [프런트엔드 개발 가이드](../developer-portfolio-f4b7/codes/frontend.md)에서 새 모듈과 테스트에 적용할 규칙을 확인한다. 앱 소스, 테스트와 설정은 새 앱 패키지에 두고 기존 포트폴리오의 앱 진입 링크는 실제 배포 주소를 검증한 뒤 연결한다.
+
+## 이미지 그룹, 분리 메모와 캔버스 엔진 개편
+
+이미지 그룹, 분리된 마크다운 메모, 뱃지, 테두리, 다중 선택, 복사 붙여넣기, 기기별 상세 UI와 캔버스 렌더링 최적화를 여섯 절차로 순차 구현한다. 기준 요구사항은 [이미지 배치](requirements.md#이미지-배치), [이미지 그룹](requirements.md#이미지-그룹), [메모](requirements.md#메모), [편집 조작](requirements.md#편집-조작), [이미지 파일로 저장](requirements.md#이미지-파일로-저장), [로컬 프로젝트 관리](requirements.md#로컬-프로젝트-관리), [편집용 파일로 저장](requirements.md#편집용-파일로-저장), [코드 구조](requirements.md#코드-구조)와 [UI](requirements.md#ui)다. 근거 조사 자료는 [캔버스 상호작용과 그룹 설계 조사](references/canvas-interaction-and-groups.md), [마크다운 메모와 색상 선택 조사](references/markdown-memo-and-color-picker.md)와 [IndexedDB v5, ZIP v3, 복합 내보내기와 정적 검사 조사](references/storage-archive-and-export-v3.md)다.
+
+**진행 상태.** 설계 결정과 기술 조사를 완료했으며 구현 착수 대기 상태다. 각 절차를 완료할 때마다 이 항목의 상태와 검증 결과를 갱신한다. 각 모듈 절차마다 코드 리뷰와 검증은 최대 1회 수행한다.
+
+### 공통 통합 설계 패턴
+
+파편화된 구현을 방지하기 위해 앱 전체에 다음 다섯 가지 단일 패턴을 일관되게 적용한다.
+
+- **단일 관찰 구독 패턴.** 크기, 경계, 휠 줌, 카메라, 다중 탭 변경과 커서 위치 관찰은 모두 `unsubscribe()` 함수를 제공하는 동일한 구독 인터페이스를 반환하고 호출부에서 해제한다.
+- **단일 상태 머신과 불변 스냅샷 롤백 패턴.** 팬, 마키 선택, 객체 이동, 개별 크기 조절, 자르기, 그룹 비례 크기 조절, 모바일 롱프레스 다중 선택과 핀치 인터럽트는 단일 계층형 상태 머신과 불변 `SceneSnapshot`으로 처리한다. 취소나 비정상 종료 시 단일 경로에서 스냅샷으로 복원하고 `idle`로 복귀한다.
+- **단일 낙관적 편집과 저장 트랜잭션 패턴.** 치수, 테두리, 라벨, 색상과 그룹 편집은 최신성 토큰 또는 리비전 기반 낙관적 상태 정산을 공유하며, 영속 저장은 모두 단일 IndexedDB `readwrite` 트랜잭션(`commitEdit`)에서 최신 레코드 재조회 후 수정하고 성공 시에만 `BroadcastChannel`로 프로젝트 ID와 리비전을 전파한다.
+- **단일 기하 계산 원천.** 이미지 안쪽 테두리, 그룹 바깥쪽 테두리, 바깥 뱃지, 그룹 포함 영역, 수평 및 수직 정렬, 그룹 비례 크기 조절, 통합 겹침 순서와 붙여넣기 좌표 계산은 모두 `entities/project`의 순수 함수로 배치하고 Konva 편집기, OffscreenCanvas 내보내기, SVG 직렬화와 마이그레이션이 공유한다.
+- **단일 React Aria 합성 및 네이밍 패턴.** `shared/ui`는 도메인에 의존하지 않는 React Aria 프리미티브를 `children`과 Compound Component로 조합한다. 모든 폴더와 파일은 `kebab-case`로 명명하고 `Controller`, `Adapter`, `View`, `Feature`, `Entities` 같은 분류 접미사를 사용하지 않는다. 컴포넌트 Props 타입은 `컴포넌트명 + Props`로 선언하며, 테스트에는 테스트 전용 식별자 속성을 선언하지 않는다.
+
+### FSD 계층별 모듈화 구조
+
+`@boundaries/eslint-plugin`의 단방향 의존(`app > pages > widgets > features > entities > shared`)과 공개 진입점(`index.ts`) 규칙을 준수한다.
+
+- **`shared`.** `shared/styles`의 다크 프로스티드 디자인 토큰, `shared/color`의 HEX 정규화와 대비 팔레트 계산, `shared/input`의 브라우저 줌 단일 모듈과 Observer 기반 경계 추적, `shared/ui`의 React Aria 공용 프리미티브를 배치한다.
+- **`entities/project`.** `Placement`, `Group`, 분리된 `Memo`, `BorderStyle` 도메인 타입, 등록 순번, 테두리 및 뱃지 기하, 그룹 정렬 및 비례 크기 조절, 통합 겹침 순서, 클립보드 배치 계산과 `validateDocument`를 배치한다.
+- **`features`.** `features/edit-project`는 편집 연산 인터페이스, 선형 마크다운 토크나이저, 투명 입력 미러 메모 편집기, 테두리와 색상 편집 세션, 객체별 상세 UI와 하단 트레이를 담당한다. `features/export-image`는 메모 제외 통합 이미지 내보내기와 썸네일 요청 분리를, `features/project-archive`는 ZIP v3 직렬화와 v1 및 v2 하위 호환 복원을 담당한다.
+- **`widgets/editor-canvas`.** 명령형 카메라 저장소, 3계층 Konva 스테이지, 계층형 상태 머신, 불변 스냅샷, 마키 및 히트 판정, 개선된 불투명 JPEG 컬링과 데스크톱 및 모바일 편집 화면 조립을 담당한다.
+- **`pages`와 `app`.** `pages`는 라우트 레이아웃과 위젯 조립만 유지하고, `app/composition`은 IndexedDB v5 스토리지, ZIP v3 워커와 내보내기 워커 구현을 연결한다.
+
+### 1. 정적 검사 정비와 Reflow 및 브라우저 줌 입력 통합
+
+**선행 조건.** 없음. 모든 후속 구현 절차 전에 먼저 완료해 금지 API 유입을 정적 단계에서 차단한다.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/src/shared/input/wheel-zoom.ts`(데스크톱 `Ctrl+Wheel`과 Safari `gesturestart`/`gesturechange` 브라우저 전체 확대 방지를 단일 구독 인터페이스로 통합).
+- **수정.** `apps/canvas/eslint.config.mjs`(`src/**/*.{ts,tsx}` 전체에 `stopPropagation`, `getBoundingClientRect`와 `preventDefault` `no-restricted-syntax` 오류 규칙 추가, `src/shared/input/wheel-zoom.ts`에만 `preventDefault` 스코프 예외 선언, 소스 내 예외 주석 0건 유지), `apps/canvas/src/shared/input/index.ts`(Safari 제스처 `preventDefault` 제거 후 `wheel-zoom.ts` 연결), `apps/canvas/src/shared/input/track-bounds.ts`, `apps/canvas/src/shared/ui/toast.tsx`, `apps/canvas/src/shared/ui/mobile-sheet.tsx`, `apps/canvas/src/widgets/editor-canvas/ui/canvas-stage.tsx`, `apps/canvas/src/widgets/editor-canvas/model/use-viewport.ts`, `apps/canvas/src/features/export-image/ui/use-range-preview.ts`, `apps/canvas/src/features/export-image/ui/export-scroll.tsx`, `apps/canvas/src/features/edit-project/ui/memo-caret.ts`(6개 파일의 `getBoundingClientRect`를 `IntersectionObserver` 및 `ResizeObserver` 기반 비동기 경계 관찰로 교체).
+- **삭제.** 없음.
+
+**TDD 여부 및 검증 기준.**
+
+- 정적 설정 정비와 기존 동작 보존 리팩터링이므로 신규 단위 TDD는 적용하지 않는다.
+- `pnpm --filter @nwleedev/canvas lint`와 `typecheck`가 경고 0건으로 통과하고, 소스 코드에 `eslint-disable` 주석이 없음을 확인한다.
+- 기존 브라우저 통합 테스트(`toast.test.ts`, `mobile-export.test.ts`, `export.test.ts`, `inspector.test.ts`)에서 토스트 50%/80% 스와이프, 모바일 시트 높이 전환, 가상 키보드 커서 표시와 데스크톱 `Ctrl+Wheel` 캔버스 확대가 기존과 동일하게 통과함을 확인한다.
+
+### 2. 도메인 모델, IndexedDB v5 마이그레이션과 편집 연산 확장
+
+**선행 조건.** 절차 1 완료.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/src/entities/project/model/border-geometry.ts`(이미지 안쪽 테두리 inset, 음수 치수 클램핑, 그룹 바깥쪽 테두리 outset, 물리 1px 하한 보정, 이미지 및 그룹 바깥 뱃지 사각형 계산), `apps/canvas/src/entities/project/model/group-layout.ts`(그룹 경계 계산, 수평 윗면 정렬과 수직 왼쪽면 정렬), `apps/canvas/src/entities/project/model/group-resize.ts`(불변 스냅샷 기반 그룹 비례 크기 조절, `1px` 전역 최소 스케일 클램핑, `crop` 보존), `apps/canvas/src/entities/project/model/z-order.ts`(단독 이미지, 그룹과 소속 이미지, 단독 메모의 통합 겹침 순서 정규화), `apps/canvas/src/entities/project/model/registration-order.ts`(이미지 `registrationOrder` 1부터 재정렬, 그룹 기본 순번과 라벨 표시 규칙), `apps/canvas/src/entities/project/model/clipboard.ts`(내부 복사 페이로드, 비접미사 라벨 유지, 뷰포트 가시 판정 기반 계단식 및 중앙 붙여넣기 좌표), `apps/canvas/src/app/composition/storage/group-storage.ts`(그룹 CRUD, 멤버 0개 자동 제거 및 1개 유지, 수평/수직 배치와 일괄 크기 갱신 저장), `apps/canvas/tests/unit/group-resize-geometry.test.ts`, `apps/canvas/tests/unit/z-order-and-border.test.ts`, `apps/canvas/tests/unit/clipboard-paste.test.ts`.
+- **수정.** `apps/canvas/src/entities/project/model/records.ts`, `apps/canvas/src/entities/project/model/project.ts`, `apps/canvas/src/entities/project/model/geometry.ts`, `apps/canvas/src/entities/project/model/validate-document.ts`, `apps/canvas/src/entities/project/index.ts`, `apps/canvas/src/app/composition/storage/schema.ts`, `apps/canvas/src/app/composition/storage/projects.ts`(v5 스키마 업그레이드, 빈 숨김 레거시 메모 정리, 본문 있는 레거시 메모 `attachedMemoRect` 좌표 변환, 실패 시 예외 재전파로 원자적 롤백), `apps/canvas/src/app/composition/storage/commit-edit.ts`, `apps/canvas/src/app/composition/storage/document.ts`, `apps/canvas/src/app/composition/storage/placement-records.ts`, `apps/canvas/src/app/composition/storage/placement-storage.ts`, `apps/canvas/src/app/composition/storage/memo-storage.ts`, `apps/canvas/src/app/composition/storage/project-editor-provider.tsx`, `apps/canvas/src/features/edit-project/operations.ts`, `apps/canvas/src/features/edit-project/composition.ts`, `apps/canvas/tests/unit/geometry.test.ts`, `apps/canvas/tests/integration/browser/storage-upgrade.test.ts`.
+- **삭제.** `entities/project/model/geometry.ts`의 부착 메모 전용 리사이즈 함수(`memoSizeAtEdge` 등 더 이상 사용하지 않는 코드 제거; 레거시 마이그레이션용 `attachedMemoRect`는 유지).
+
+**TDD 여부 및 검증 기준.**
+
+- **단위 TDD 필수 (`tests/unit/`).** 순수 도메인 규칙의 경계값과 불변식을 구현 전에 작성한다.
+  - `group-resize-geometry.test.ts`: 스냅샷 기반 그룹 비례 크기 조절 시 고정 크기 뱃지가 왜곡되지 않음, 가장 작은 멤버가 `1px` 하한에 도달하면 그룹 전체 스케일이 정지해 상대 비율이 보존됨, 멤버 `crop` 원본 영역이 변경되지 않고 자동 수평/수직 재배치가 실행되지 않음을 검증한다.
+  - `z-order-and-border.test.ts`: 중간 이미지 삭제 시 `registrationOrder`가 1부터 재정렬됨, 그룹 겹침 순서 변경 시 소속 이미지와 그룹 테두리의 순서가 일치함, 이미지 안쪽 테두리가 프레임 치수 이하일 때 음수 사각형이 생성되지 않음, 축소 배율에서 화면 유효 굵기가 물리 1px 이상으로 유지됨을 검증한다.
+  - `clipboard-paste.test.ts`: 복사 원본이 뷰포트 내부일 때 반복 붙여넣기마다 계단식 오프셋이 증가하고 뷰포트 이탈 시 가시 영역으로 순환함, 뷰포트 외부일 때 중앙에 배치됨, 원본 `label`에 접미사가 추가되지 않고 새 `registrationOrder`가 부여됨을 검증한다.
+  - `geometry.test.ts`: 레거시 마이그레이션용 `attachedMemoRect`와 수평(윗면 정렬)/수직(왼쪽면 정렬) 그룹 배치 좌표를 검증한다.
+- **브라우저 통합 검증 (`storage-upgrade.test.ts`).** v1, v2, v3, v4 시드 DB(빈 숨김 메모와 본문 있는 부착 메모 혼재)를 v5로 업그레이드했을 때 본문 있는 메모만 원래 좌표의 단독 메모로 복원되고 빈 숨김 메모는 생성되지 않음을 확인한다. 업그레이드 중 손상 레코드 오류 시 기존 DB 버전과 데이터가 원자적으로 보존되고, 두 탭 간 `BroadcastChannel`과 Yjs `Y.Text` 동시 편집이 수렴함을 확인한다.
+
+### 3. 다크 프로스티드 토큰과 React Aria 공용 UI 프리미티브
+
+**선행 조건.** 절차 1 완료. 절차 2와 파일이 겹치지 않으나 순차 검증 원칙에 따라 절차 2 완료 후 진행한다.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/src/shared/ui/checkbox.tsx`, `apps/canvas/src/shared/ui/checkbox.css`, `apps/canvas/src/shared/ui/toggle-button-group.tsx`, `apps/canvas/src/shared/ui/toggle-button-group.css`, `apps/canvas/src/shared/ui/popover.tsx`, `apps/canvas/src/shared/ui/popover.css`, `apps/canvas/src/shared/ui/color-picker.tsx`, `apps/canvas/src/shared/ui/color-picker.css`, `apps/canvas/src/shared/ui/overlay-scroll-area.tsx`, `apps/canvas/src/shared/ui/overlay-scroll-area.css`, `apps/canvas/tests/unit/color-palette.test.ts`, `apps/canvas/tests/integration/components/shared-controls.test.tsx`.
+- **수정.** `apps/canvas/src/shared/styles/index.css`(다크 프로스티드 글래스 표면, 하단 선 전용 투명 입력 필드, 외곽선 없는 색상 코드 트리거, `13.5px` 흰색 섹션 제목과 `12px` 캡션, 데스크톱 `28px`~`32px` vs 모바일 `44px` 버튼 및 광학 간격 토큰 정의), `apps/canvas/src/shared/color/index.ts`(`normalizeHexColor`, `deriveSurfaceContrastPalette`), `apps/canvas/src/shared/ui/unit-field.tsx`, `apps/canvas/src/shared/ui/unit-field.css`, `apps/canvas/src/shared/ui/number-input.tsx`, `apps/canvas/src/shared/ui/number-input.css`, `apps/canvas/src/shared/ui/mobile-sheet.css`, `apps/canvas/src/shared/ui/index.ts`.
+- **삭제.** 대체 완료 후 사용처가 남지 않는 `apps/canvas/src/shared/ui/switch.tsx`와 `apps/canvas/src/shared/ui/switch.css`는 절차 5 완료 시점에 사용처를 확인한 뒤 제거한다.
+
+**TDD 여부 및 검증 기준.**
+
+- **단위 TDD 필수 (`tests/unit/color-palette.test.ts`).** 3자리/6자리 HEX 파싱과 대문자 정규화, 잘못된 HEX 거부, 배경색 명도별 대비비 4.5:1 이상 전경색 및 스크롤바 썸 대비 색상 산출을 검증한다.
+- **컴포넌트 통합 검증 (`tests/integration/components/shared-controls.test.tsx`, Vitest Browser Mode).** `Checkbox` Space 토글, `ToggleButtonGroup` 단일 선택과 방향키 이동, `ColorPicker`의 HSB `ColorArea`/`ColorSlider`/`ColorField`/`ColorSwatchPicker` 상호 동기화와 잘못된 HEX 입력 시 `aria-invalid`, `Popover` `Escape` 해제 및 트리거 포커스 복귀, `OverlayScrollArea` 오버플로우 표시 시 가로 폭(`clientWidth`) 불변과 썸 `setPointerCapture` 드래그를 실제 Chromium에서 검증한다.
+
+### 4. 명령형 카메라, 3계층 Konva 캔버스, 다중 선택, 그룹과 복사 붙여넣기
+
+**선행 조건.** 절차 2와 절차 3 완료.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/src/widgets/editor-canvas/model/camera-store.ts`(명령형 카메라 저장소, RAF Konva/DOM 동기 브리지, `useZoomScale` 선택 구독), `apps/canvas/src/widgets/editor-canvas/model/interaction-machine.ts`(단일 계층형 상태 머신, 마키, `Cmd+Click`, 모바일 롱프레스 `450ms` 타이머와 `touchMultiSelect`, 핀치 인터럽트, `pointercancel`/`blur`/`Escape` 일괄 취소), `apps/canvas/src/widgets/editor-canvas/model/scene-snapshot.ts`(불변 스냅샷 생성, 프리뷰, 취소 롤백과 커밋 diff), `apps/canvas/src/widgets/editor-canvas/model/hit-test.ts`(단일 히트 판정과 월드 좌표 AABB 마퀴 교차 판정), `apps/canvas/src/widgets/editor-canvas/ui/canvas-group.tsx`(그룹 바깥 테두리, 소속 이미지, 소속 뱃지와 그룹 바깥 뱃지 통합 렌더링), `apps/canvas/src/widgets/editor-canvas/ui/canvas-memo.tsx`(독립 메모 객체 캔버스 표현), `apps/canvas/src/widgets/editor-canvas/ui/interaction-layer.tsx`(선택선, 메모화된 8개 조절점, 마키 사각형, 자르기 가이드), `apps/canvas/src/widgets/editor-canvas/ui/overlay-layer.tsx`(`listening={false}`, `300ms` 붙여넣기 도착 강조 링), `apps/canvas/tests/unit/interaction-machine.test.ts`, `apps/canvas/tests/unit/marquee-hit-test.test.ts`.
+- **수정.** `apps/canvas/src/widgets/editor-canvas/model/selection.ts`(다중 선택 `ReadonlySet<string>`, `Cmd+Click` 토글, 그룹 및 개별 멤버 선택 규칙), `apps/canvas/src/widgets/editor-canvas/model/object-editing.ts`, `apps/canvas/src/widgets/editor-canvas/model/photo-paint.ts`(역순 누적 불투명 JPEG 컬링과 크롭 불투명 이미지 허용, 테두리/뱃지 보존), `apps/canvas/src/widgets/editor-canvas/ui/canvas-stage.tsx`(3계층 `<Layer>` 조립과 `setPointerCapture` 통합 위임), `apps/canvas/src/widgets/editor-canvas/ui/canvas-asset.tsx`(부착 메모와 명암비 보정선 제거, 이미지 안쪽 테두리와 바깥 좌상단 뱃지 렌더링), `apps/canvas/src/widgets/editor-canvas/ui/resize-handle.tsx`(메모화 및 보로노이 히트 계산 캐싱), `apps/canvas/src/widgets/editor-canvas/ui/canvas-keys.tsx`(다중 선택 `Delete`, `Cmd+C`/`Cmd+V`, 방향키 미세 이동), `apps/canvas/src/widgets/editor-canvas/ui/canvas-tools.tsx`(`useSyncExternalStore` 배율 `<output>`, 모바일 텍스트 없는 다중 선택 종료 아이콘, 클립보드 유무에 따른 모바일 `44×44px` 붙여넣기 아이콘), `apps/canvas/src/widgets/editor-canvas/ui/editor.tsx`, `apps/canvas/src/app/router/index.tsx`(명암비 샘플 Provider 제거).
+- **삭제.** 명암비 대비 보정선 전용 파일 6개(`apps/canvas/src/app/composition/editor/selection-sample-worker.ts`, `apps/canvas/src/app/composition/editor/selection-sample-provider.tsx`, `apps/canvas/src/widgets/editor-canvas/composition.ts`, `apps/canvas/src/widgets/editor-canvas/model/use-selection-sample.ts`, `apps/canvas/src/widgets/editor-canvas/model/selection-contrast.ts`, `apps/canvas/src/widgets/editor-canvas/ui/selection-support.tsx`)와 대체되는 구형 엔진 파일 2개(`apps/canvas/src/widgets/editor-canvas/model/scene-layers.ts`, `apps/canvas/src/widgets/editor-canvas/model/use-viewport.ts`).
+
+**TDD 여부 및 검증 기준.**
+
+- **단위 TDD 필수 (`tests/unit/`).**
+  - `interaction-machine.test.ts`: `moving`/`resizing`/`cropping` 도중 `pointercancel`, 창 `blur`, `Escape` 또는 두 손가락 핀치 인터럽트 발생 시 스냅샷으로 즉시 복원되고 저장 커밋이 호출되지 않음을 검증한다. 모바일 롱프레스 만료 전 허용치 초과 이동 시 미선택 대상은 `panning`, 선택 대상은 `moving`으로 전이하고, 핀치 종료 후 잔여 한 손가락이 떨어질 때까지 오동작이 차단됨을 검증한다.
+  - `marquee-hit-test.test.ts`: 역방향 마키 좌표 정규화, 1px 경계 접촉 포함, 그룹과 단독 메모 교차 선택, 보조키 조합 시 초기 선택 스냅샷 보존을 검증한다.
+- **브라우저 통합 검증 (Playwright `browser`).**
+  - 조절점 드래그 중 포인터가 캔버스 밖으로 이동한 뒤 릴리스해도 크기가 확정되고 새로고침 후 유지됨을 확인한다.
+  - 외부 이미지가 그룹보다 높은 `zIndex`로 겹칠 때 그룹 소속 이미지와 그룹 테두리 및 뱃지가 함께 가려짐을 픽셀로 확인한다.
+  - 1,920×1,080 이미지 10장과 그룹 및 메모 배치 상태에서 팬과 줌 중 React 커밋 0회와 `<output aria-label="확대율">` 문자열 갱신을 확인한다.
+  - 반복 복사 붙여넣기(계단식/중앙 배치, 라벨 접미사 없음, 모바일 터치 붙여넣기 UI, `300ms` 도착 강조 링과 `prefers-reduced-motion`)를 확인한다.
+
+### 5. 독립 마크다운 메모 편집기, 기기별 상세 UI와 이미지 하단 트레이
+
+**선행 조건.** 절차 3과 절차 4 완료.
+
+**파일 변경 계획.**
+
+- **생성.** `apps/canvas/src/features/edit-project/model/memo-markdown.ts`(선형 $O(n)$ 블록 및 인라인 마크다운 토크나이저), `apps/canvas/src/features/edit-project/model/border-validation.ts`(1~10px 테두리 굵기 클램핑, 라벨 정규화), `apps/canvas/src/features/edit-project/model/use-color-edit.ts`(최신성 토큰 기반 낙관적 색상 편집 훅), `apps/canvas/src/features/edit-project/ui/memo-markdown-mirror.tsx`(동일 메트릭 `display: inline` `<span>` 미러 렌더러), `apps/canvas/src/features/edit-project/ui/color-disclosure.tsx`(데스크톱 `Popover`와 모바일 `MobileSheet` 서브뷰 통합 색상 트리거 세션), `apps/canvas/src/features/edit-project/ui/border-fields.tsx`(테두리 체크박스, 굵기 입력과 외곽선 없는 색상 트리거 병렬 배치), `apps/canvas/src/features/edit-project/ui/image-detail.tsx`, `apps/canvas/src/features/edit-project/ui/group-detail.tsx`, `apps/canvas/src/features/edit-project/ui/memo-detail.tsx`, `apps/canvas/src/features/edit-project/ui/image-tray.tsx`(데스크톱 이미지 중앙 하단 아이콘 위주 5개 논리 조작 트레이), `apps/canvas/src/features/edit-project/ui/group-tray.tsx`, `apps/canvas/src/features/edit-project/ui/memo-tray.tsx`, `apps/canvas/tests/unit/memo-markdown.test.ts`, `apps/canvas/tests/unit/border-validation.test.ts`.
+- **수정.** `apps/canvas/src/features/edit-project/ui/memo-field.tsx` 및 `memo-field.css`(투명 `<textarea>` + `MemoMarkdownMirror` + `OverlayScrollArea` + `bindMemoInput` IME 가드 결합), `apps/canvas/src/features/edit-project/ui/image-size.tsx` 및 `image-size.css`(배치 비율 슬라이더와 원본 치수 텍스트 제거, `너비`/`높이` 상단 캡션, `비율 유지` 체크박스와 원본 크기 복구 아이콘 버튼), `apps/canvas/src/features/edit-project/ui/use-color-dialog-focus.ts`, `apps/canvas/src/features/edit-project/index.ts`, `apps/canvas/src/widgets/editor-canvas/ui/inspector.tsx`(객체 유형별 상세 패널 및 모바일 시트 분기, 파일명과 불필요한 구분선 제거, 데스크톱은 이미지 트레이의 상세 클릭 시 표시), `apps/canvas/src/widgets/editor-canvas/model/use-inspector-panel.ts`, `apps/canvas/src/widgets/editor-canvas/ui/editor.css`.
+- **삭제.** `apps/canvas/src/features/edit-project/ui/memo-attachment.tsx`, `apps/canvas/src/features/edit-project/ui/memo-attachment.css`, `apps/canvas/src/features/edit-project/ui/memo-background-color.tsx`, `apps/canvas/src/features/edit-project/ui/memo-background-color.css`, `apps/canvas/src/features/edit-project/ui/memo-background-layout.tsx`(독립 메모 상세 UI와 `color-disclosure.tsx`로 완전 대체), 그리고 사용처가 없는 경우 `apps/canvas/src/shared/ui/switch.tsx`, `switch.css`.
+
+**TDD 여부 및 검증 기준.**
+
+- **단위 TDD 필수 (`tests/unit/`).**
+  - `memo-markdown.test.ts`: `#` 제목(글자 크기 불변, 굵기 토큰), 한글 조사 인접 `**강조**와`, 다중 백틱 코드 스팬 내부의 `**` 무시와 백틱 기호 포함, `**` 기호 포함과 비기울임, 백슬래시 이스케이프, 종결되지 않은 별표 5,000자 입력의 선형 처리 시간(50ms 이내)을 검증한다.
+  - `border-validation.test.ts`: `0`, `15`, 소수, 비숫자 입력의 `1`~`10` 클램핑과 오류 유지, 공백 라벨의 기본 순번 복귀 정규화를 검증한다.
+- **브라우저 통합 및 HTML 시안 대조 (Vitest Browser Mode + Playwright `browser`).**
+  - 한글 IME 조합 중 다중 탭 Yjs 병합이 조합을 끊지 않고 `compositionend` 뒤 커서 위치와 양쪽 본문을 보존함을 확인한다.
+  - 미러 레이어와 `<textarea>`의 `# ` 제목 및 `**굵은 글씨**` 끝 커서 좌표 오차를 직접 측정하고, 오버플로우 커스텀 스크롤바 드래그와 모바일 가상 키보드 커서 표시를 확인한다.
+  - 데스크톱(`1440×900`, `1050×760`)과 모바일(`320×568`, `390×844`, `667×375`)에서 `temps/canvas-ui/html/desktop-editor.html`, `mobile-editor.html`과 대조해 이미지 하단 트레이 중앙 정렬 및 클램핑, 다크 프로스티드 상세 패널, 구분선 부재, 파일명 및 슬라이더 제거, 체크박스, 병렬 굵기/색상, 트리거 항목 기본 배경색 유지 및 모바일 색상 서브뷰 뒤로가기 포커스 복귀를 확인한다.
+
+### 6. 메모 제외 합성 내보내기, ZIP v3 호환과 영향 테스트 전체 전환
+
+**선행 조건.** 절차 2, 4, 5 완료.
+
+**파일 변경 계획.**
+
+- **생성.** 없음(기존 내보내기, 아카이브와 테스트 파일을 책임에 맞게 확장 및 전환).
+- **수정.**
+  - 내보내기 및 썸네일: `apps/canvas/src/features/export-image/model/request.ts`(통합 이미지 내보내기에서 메모 제외, 이미지 바깥 뱃지, 안쪽 테두리, 그룹 바깥 테두리, 그룹 뱃지, 통합 z-order와 32px 여백 계산), `apps/canvas/src/features/export-image/model/export-selection-state.ts`(`exportContentKey`에서 `memos`와 `memoBodies` 제거), `apps/canvas/src/features/export-image/model/render.ts`(PNG/JPG/SVG 워커 렌더링 분리, `globalAlpha`와 안쪽 테두리 분리, 음수 `<rect>` 방어, SVG 라벨 XML 정제 및 출력 범위 클리핑, 썸네일 전용 단독 메모 렌더링 유지), `apps/canvas/src/features/export-image/model/thumbnail-request.ts`, `apps/canvas/src/features/export-image/ui/image-export.tsx`(메모 잘림 경고 `hasClippedMemo` 제거), `apps/canvas/src/app/composition/export/render-project-thumbnail.ts`.
+  - ZIP v3 및 v1/v2 호환: `apps/canvas/src/features/project-archive/model/manifest.ts`(v3 스키마), `apps/canvas/src/features/project-archive/model/parse-manifest.ts`(v1, v2, v3 허용), `apps/canvas/src/features/project-archive/model/restore-document.ts`(v1 및 v2 부착 메모 변환, 빈 숨김 메모 제외, 그룹/뱃지/테두리 복원), `apps/canvas/src/app/composition/archive/read-project.ts`, `write-project.ts`.
+  - 영향 받는 기존 테스트 9개 전환(절차 2에서 전환한 `geometry.test.ts`와 `storage-upgrade.test.ts` 포함 총 10개 + `upload-images.test.ts`): `apps/canvas/tests/unit/export-selection.test.ts`, `apps/canvas/tests/integration/model/hidden-memo.test.ts`, `apps/canvas/tests/integration/model/appearance.test.ts`, `apps/canvas/tests/integration/model/upload-images.test.ts`(부착 메모 가시성 정책 대신 순번 부여 및 독립 객체 업로드 검증), `apps/canvas/tests/integration/browser/export.test.ts`, `apps/canvas/tests/integration/browser/mobile-export.test.ts`, `apps/canvas/tests/integration/browser/inspector.test.ts`, `apps/canvas/tests/integration/browser/resize.test.ts`, `apps/canvas/tests/e2e/project-files.test.ts`.
+- **삭제.** `apps/canvas/src/features/export-image/model/memo-layout.ts` 내 통합 내보내기용 `hasClippedMemo` 제거(썸네일과 ZIP 미리보기 메모 줄바꿈 기능은 유지).
+
+**TDD 여부 및 검증 기준.**
+
+- **단위 및 모델 TDD 필수 (`tests/unit/`, `tests/integration/model/`).**
+  - `export-selection.test.ts`: 단독 메모 생성, 편집, 배경색 변경 시 `exportContentKey`가 불변이고, 이미지 뱃지/테두리/그룹 변경 시에만 초기화됨을 검증한다.
+  - `hidden-memo.test.ts`와 `appearance.test.ts`: ZIP v3(그룹, 라벨, 테두리, 단독 메모) 왕복, v1 및 v2 부착 메모 변환 복원(빈 숨김 메모 제외), `exportImages`(메모 제외)와 `thumbnailRequest`(단독 메모 포함) 분리를 검증한다.
+  - `upload-images.test.ts`: 단일 및 다중 업로드 시 부착 메모를 자동 생성하지 않고 선택 순서대로 `registrationOrder`를 부여함을 검증한다.
+- **브라우저 통합, E2E 및 최종 완료 검증.**
+  - `export.test.ts`와 `mobile-export.test.ts`: 불투명도 40% + 자르기 + 안쪽 4px 테두리 + 라벨 뱃지 이미지 2장과 그룹(바깥 2px 테두리, 그룹 뱃지) 및 단독 메모가 함께 있는 프로젝트에서 PNG, SVG, JPG 출력이 메모를 제외하고 테두리, 뱃지, 통합 z-order와 32px 여백을 정확히 반영함을 픽셀과 SVG DOM으로 검증한다. 데스크톱 출력 범위 바깥의 뱃지와 테두리가 SVG DOM에 남지 않고, 특수문자가 포함된 라벨이 정상 XML로 파싱됨을 검증한다.
+  - `project-list.test.ts`와 `project-files.test.ts`: 프로젝트 목록 카드 미리보기와 ZIP 불러오기 미리보기에 단독 메모가 `system-ui, sans-serif` 줄 높이 1 기준으로 표시되고, Chromium, Firefox, WebKit E2E에서 v3 ZIP 저장 및 복원 전후 PNG 바이트가 일치함을 확인한다.
+  - 최종 게이트: `pnpm --filter @nwleedev/canvas lint`, `typecheck`, `test:unit`, `test:integration`, `test:e2e`, `build` 전부 통과와 1,920×1,080 이미지 10장 + 그룹 + 메모 성능 표본 기록 및 `HANDOFF.md` 갱신으로 완료를 판정한다.
 
 ## 테스트 환경 전환
 
