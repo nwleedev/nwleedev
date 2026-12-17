@@ -1,4 +1,4 @@
-import { Image, ImageDown, SlidersHorizontal } from "lucide-react"
+import { Image, ImageDown, LoaderCircle, SlidersHorizontal } from "lucide-react"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
 import {
   Activity,
@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
-  type Ref,
+  type RefObject,
 } from "react"
 
 import {
@@ -87,12 +87,23 @@ type SessionClipboard = {
 
 type ImageExportTriggerProps = {
   active: boolean
+  pending: boolean
   isDisabled: boolean
-  triggerRef: Ref<HTMLButtonElement>
+  triggerRef: RefObject<HTMLButtonElement | null>
   onPress: () => void
 }
 
-function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
+function ImageExportTrigger({ active, pending, isDisabled, triggerRef, onPress }: ImageExportTriggerProps) {
+  useLayoutEffect(() => {
+    const element = triggerRef.current
+    if (!element) return
+    if (pending) {
+      element.setAttribute("aria-busy", "true")
+    } else {
+      element.removeAttribute("aria-busy")
+    }
+  }, [pending, triggerRef])
+
   return (
     <TooltipTrigger>
       <IconButton
@@ -102,9 +113,10 @@ function ImageExportTrigger({ active, isDisabled, triggerRef, onPress }: ImageEx
         aria-label="이미지 내보내기"
         aria-expanded={active}
         isDisabled={isDisabled}
+        isPending={pending}
         onPress={onPress}
       >
-        <ImageDown aria-hidden="true" />
+        {pending ? <LoaderCircle className="status-progress" aria-hidden="true" /> : <ImageDown aria-hidden="true" />}
         <span className="editor-file-label">내보내기</span>
       </IconButton>
       <Tooltip className="control-tooltip">이미지 내보내기</Tooltip>
@@ -886,7 +898,8 @@ export function Editor({ document }: EditorProps) {
             <div className="editor-file-actions" ref={fileActions} role="group" aria-label="파일 작업">
               <ImageExportTrigger
                 active={output.active}
-                isDisabled={output.pending || exportDisabled}
+                pending={output.pending}
+                isDisabled={exportDisabled || output.pending}
                 triggerRef={output.trigger}
                 onPress={output.toggle}
               />

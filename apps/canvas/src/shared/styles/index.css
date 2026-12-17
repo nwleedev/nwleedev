@@ -59,6 +59,12 @@
   --editor-floating-shadow: 0 12px 32px rgb(0 0 0 / 38%);
   --editor-notice-surface: #fffcf8;
   --editor-notice-shadow: 0 12px 36px rgb(0 0 0 / 30%);
+  --panel-surface: #fffcf8;
+  --panel-ink: #2e2229;
+  --panel-muted: #655761;
+  --panel-hover: #f3eae6;
+  --panel-focus: #aa3150;
+  --panel-shadow: 0 0.5rem 1.5rem rgb(33 29 32 / 20%);
   --detail-surface: rgb(18 17 21 / 92%);
   --detail-surface-solid: #141317;
   --detail-ink: #f4f2ee;
@@ -211,6 +217,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  background: var(--panel-surface);
+  color: var(--panel-ink);
 }
 
 .choice-chevron {
@@ -258,9 +266,13 @@ body {
   }
 }
 
+.choice-trigger[data-hovered] {
+  background: var(--panel-hover);
+}
+
 .choice-trigger[data-focused]:not(:focus-visible),
 .choice-trigger[data-pressed] {
-  border-color: var(--focus);
+  border-color: var(--panel-focus);
 }
 
 .choice-popover {
@@ -269,8 +281,14 @@ body {
   padding: var(--space-1);
   border: 1px solid var(--line);
   border-radius: var(--space-1);
-  background: var(--surface);
+  background: var(--panel-surface);
+  color: var(--panel-ink);
+  box-shadow: var(--panel-shadow);
   font-size: var(--text-control);
+}
+
+.choice-popover [role="listbox"] {
+  outline: none;
 }
 
 .choice-popover [role="option"] {
@@ -295,8 +313,8 @@ body {
 }
 
 .choice-popover [role="option"]:is([data-hovered], [data-focus-visible]) {
-  background: var(--work-surface);
-  outline: 1px solid var(--focus);
+  background: var(--panel-hover);
+  outline: 1px solid var(--panel-focus);
   outline-offset: -1px;
 }
 

@@ -1868,3 +1868,86 @@ test("desktop and mobile project cards keep equal heights and show one canvas co
     await context.close()
   }
 })
+
+async function observeFirstFrameFileMenu(page: Page) {
+  return page.evaluateHandle(() => {
+    type MenuSample = {
+      popoverOpacity: string
+      popoverPointerEvents: string
+      menuVisible: boolean
+    }
+    const state: { immediate: MenuSample | null; firstFrame: MenuSample | null } = {
+      immediate: null,
+      firstFrame: null,
+    }
+    function sampleMenu(): MenuSample | null {
+      const menu = document.querySelector('[role="menu"][aria-label="파일 메뉴"]')
+      const popover = document.querySelector('[data-trigger="MenuTrigger"]')
+      if ((!menu) || (!popover)) return null
+      const popoverStyle = getComputedStyle(popover)
+      return {
+        popoverOpacity: popoverStyle.opacity,
+        popoverPointerEvents: popoverStyle.pointerEvents,
+        menuVisible: menu.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      }
+    }
+    const observer = new MutationObserver(() => {
+      const current = sampleMenu()
+      if (!current) return
+      observer.disconnect()
+      state.immediate = current
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            state.firstFrame = sampleMenu()
+          })
+        })
+      })
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return {
+      read: () => state,
+      disconnect: () => observer.disconnect(),
+    }
+  })
+}
+
+test("모바일에서 파일 메뉴를 열면 첫 프레임부터 숨겨지지 않고 즉시 표시된다", async ({ openContext }) => {
+  const context = await openContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(5000)
+    await page.goto("/")
+    await createProject(page)
+
+    const menuTrigger = page.getByRole("button", { name: "파일 메뉴", exact: true })
+    await menuTrigger.waitFor({ state: "visible" })
+    await paintedFrame(page, 2)
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const observation = await observeFirstFrameFileMenu(page)
+      try {
+        await menuTrigger.tap()
+        await page.waitForFunction((handle) => handle.read().firstFrame !== null, observation)
+        const result = await observation.evaluate((handle) => handle.read())
+        assert.ok(result.immediate)
+        assert.ok(result.firstFrame)
+        assert.notEqual(result.immediate.popoverPointerEvents, "none")
+        assert.equal(result.firstFrame.popoverOpacity, "1")
+        assert.notEqual(result.firstFrame.popoverPointerEvents, "none")
+        assert.equal(result.firstFrame.menuVisible, true)
+      } finally {
+        await observation.evaluate((handle) => handle.disconnect())
+        await observation.dispose()
+      }
+
+      const menuItem = page.getByRole("menuitem", { name: "편집용 ZIP 저장", exact: true })
+      assert.equal(await menuItem.isVisible(), true)
+      await page.keyboard.press("Escape")
+      await menuItem.waitFor({ state: "detached" })
+      await paintedFrame(page, 1)
+    }
+  } finally {
+    await context.close()
+  }
+})

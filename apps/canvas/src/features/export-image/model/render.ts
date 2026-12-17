@@ -41,6 +41,9 @@ const xmlAllowedWhitespace = new Set(["\t", "\n", "\r"])
 const escapeCharacters = /[&<>"']/gu
 const xmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }
 
+const maximumDecodedBitmaps = 24
+const decodedBitmaps = new Map<string, ImageBitmap>()
+
 type SceneItem =
   | { kind: "image"; id: string; zIndex: number; image: ExportImage }
   | { kind: "group"; id: string; zIndex: number; group: ExportGroupFrame; members: readonly ExportImage[] }
@@ -221,15 +224,53 @@ async function compressImage(bitmap: ImageBitmap, quality: number) {
   }
 }
 
-async function drawImage(context: OffscreenCanvasRenderingContext2D, image: ExportImage, format: ExportRequest["format"]) {
-  const { rect, original, quality, crop } = image
-  let bitmap = await createImageBitmap(original)
-  try {
-    if (format === "jpg" && quality < 1) {
-      const compressed = await compressImage(bitmap, quality)
-      bitmap.close()
-      bitmap = compressed
+function bitmapCacheKey(image: ExportImage) {
+  return `${image.id}:${image.original.size}:${image.original.type}`
+}
+
+async function readDecodedBitmap(image: ExportImage) {
+  const key = bitmapCacheKey(image)
+  const cached = decodedBitmaps.get(key)
+  if (cached) {
+    const usable = (cached.width > 0) && (cached.height > 0)
+    decodedBitmaps.delete(key)
+    if (usable) {
+      decodedBitmaps.set(key, cached)
+      return cached
     }
+  }
+  const created = await createImageBitmap(image.original)
+  const existing = decodedBitmaps.get(key)
+  if (existing) {
+    const usable = (existing.width > 0) && (existing.height > 0)
+    decodedBitmaps.delete(key)
+    if (usable) {
+      created.close()
+      decodedBitmaps.set(key, existing)
+      return existing
+    }
+  }
+  decodedBitmaps.set(key, created)
+  while (decodedBitmaps.size > maximumDecodedBitmaps) {
+    const oldest = decodedBitmaps.keys().next()
+    if (oldest.done) break
+    const evicted = decodedBitmaps.get(oldest.value)
+    decodedBitmaps.delete(oldest.value)
+    evicted?.close()
+  }
+  return created
+}
+
+async function drawImage(context: OffscreenCanvasRenderingContext2D, image: ExportImage, format: ExportRequest["format"]) {
+  const { rect, quality, crop } = image
+  const cached = await readDecodedBitmap(image)
+  const needsCompression = (format === "jpg") && (quality < 1)
+  let temporary: ImageBitmap | undefined
+  try {
+    if (needsCompression) {
+      temporary = await compressImage(cached, quality)
+    }
+    const bitmap = temporary ?? cached
     context.save()
     context.globalAlpha *= image.opacity ?? 1
     try {
@@ -242,7 +283,7 @@ async function drawImage(context: OffscreenCanvasRenderingContext2D, image: Expo
       context.restore()
     }
   } finally {
-    bitmap.close()
+    temporary?.close()
   }
 }
 

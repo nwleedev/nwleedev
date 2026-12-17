@@ -53,6 +53,11 @@
   padding-block-end: var(--space-1);
 }
 
+.export-bottom-sheet-dialog .image-export-scroll-layout,
+.export-bottom-sheet-dialog .image-export-limit-screen {
+  grid-area: 2 / 1;
+}
+
 .export-bottom-sheet-dialog :is(.image-export-scroll, .image-export-limit-screen):not([hidden]) {
   min-block-size: 0;
   padding: var(--space-3) var(--export-body-inline-end)
@@ -66,6 +71,9 @@
 }
 
 .export-bottom-sheet-dialog .image-export-limit-screen:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  background: var(--export-panel-surface);
   padding-block-start: calc(var(--space-3) + 0.125rem);
   padding-inline: max(17px, env(safe-area-inset-left)) max(17px, env(safe-area-inset-right));
 }
@@ -98,7 +106,7 @@
   block-size: 1px;
 }
 
-.export-bottom-sheet-dialog .image-export-content:has(.image-export-scroll-layout:not([hidden]) .image-export-scroll[data-more-below])::after {
+.export-bottom-sheet-dialog .image-export-content:has(.image-export-scroll-layout:not([data-hidden="true"]) .image-export-scroll[data-more-below])::after {
   position: absolute;
   z-index: 2;
   inset: auto 0 0;

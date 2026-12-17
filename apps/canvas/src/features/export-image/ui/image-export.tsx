@@ -1,7 +1,7 @@
-import { ChevronLeft, CircleAlert, Download, Info } from "lucide-react"
+import { ChevronLeft, CircleAlert, Download, Info, LoaderCircle } from "lucide-react"
 import { Button } from "react-aria-components/Button"
 import { Radio } from "react-aria-components/RadioGroup"
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import type { ProjectDocument } from "@/entities/project"
 
@@ -52,6 +52,8 @@ type ImageExportDialogProps = Omit<ImageExportProps, "active"> & Pick<ExportSele
 
 const formats = { png: "PNG", svg: "SVG", jpg: "JPG" } satisfies Record<ExportFormat, string>
 const maximumQuality = 100
+const desktopQualityDebounceMs = 180
+const mobileQualityDebounceMs = 120
 const exportMargin = 32
 const defaultPreviewAspect = 16 / 10
 const exportTooLargeMessage = "파일 크기가 64 MiB를 초과했습니다. 형식이나 배치를 바꿔 주세요."
@@ -154,6 +156,8 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
   const titleId = useId()
   const [format, setFormat] = useState<ExportFormat>("png")
   const [quality, setQuality] = useState(maximumQuality)
+  const [committedQuality, setCommittedQuality] = useState(maximumQuality)
+  const qualityDebounceRef = useRef<number | undefined>(undefined)
   const [rangeOpen, setRangeOpen] = useState(false)
   const [showLimits, setShowLimits] = useState(false)
   const panel = useRef<HTMLElement>(null)
@@ -161,12 +165,32 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
   const limitsBack = useRef<HTMLButtonElement>(null)
   const restoreLimitsFocus = useRef(false)
   const limitsOpen = !desktop && showLimits
+  const clearQualityDebounce = useCallback(() => {
+    if (qualityDebounceRef.current === undefined) return
+    window.clearTimeout(qualityDebounceRef.current)
+    qualityDebounceRef.current = undefined
+  }, [])
+  useEffect(() => clearQualityDebounce, [clearQualityDebounce])
+  const handleQualityChange = useCallback((next: number) => {
+    setQuality(next)
+    clearQualityDebounce()
+    const delay = desktop ? desktopQualityDebounceMs : mobileQualityDebounceMs
+    qualityDebounceRef.current = window.setTimeout(() => {
+      qualityDebounceRef.current = undefined
+      setCommittedQuality(next)
+    }, delay)
+  }, [clearQualityDebounce, desktop])
+  const handleQualityCommit = useCallback((next: number) => {
+    clearQualityDebounce()
+    setQuality(next)
+    setCommittedQuality(next)
+  }, [clearQualityDebounce])
   useLayoutEffect(() => {
     if (limitsOpen) {
-      limitsBack.current?.focus()
+      limitsBack.current?.focus({ preventScroll: true })
     } else if (restoreLimitsFocus.current) {
       restoreLimitsFocus.current = false
-      limitsTrigger.current?.focus()
+      limitsTrigger.current?.focus({ preventScroll: true })
     }
   }, [limitsOpen])
   const images = useMemo(() => exportImages(document), [document])
@@ -195,16 +219,17 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
     if (sourceBounds) updateView({ type: "change", region: sourceBounds })
   }
 
+  const effectiveQuality = format === "jpg" ? committedQuality : maximumQuality
   const settings = useMemo(() => {
     const theme = getComputedStyle(window.document.documentElement)
     return {
-      ...exportRequestFormat(format, quality),
+      ...exportRequestFormat(format, effectiveQuality),
       images,
       groups,
       ink: theme.getPropertyValue("--text").trim(),
       badgePaint: readBadgePaint(theme),
     }
-  }, [format, groups, images, quality])
+  }, [effectiveQuality, format, groups, images])
   const request = useMemo<ExportRequest | undefined>(() => {
     if (bounds && fitsOutput(bounds)) return { ...settings, bounds }
   }, [bounds, settings])
@@ -228,17 +253,24 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
     ? sourcePreview.image
     : (outputPreview.image ?? sourcePreview.image)
   const previewBounds = previewImage?.request.bounds ?? bounds
-  const previewLoading = Boolean((request && !current) || (sourceRequest && !sourcePreview.current))
+  const outputLoading = Boolean(request && !current)
+  const sourceLoading = Boolean(sourceRequest && !sourcePreview.current)
+  const previewLoading = outputLoading || sourceLoading
   const retryPreview = failed ? outputPreview.retry : (sourceFailed ? sourcePreview.retry : undefined)
   const rangeImage = sourcePreview.image ?? (
     outputPreview.image && sourceBounds && sameRect(outputPreview.image.request.bounds, sourceBounds) ? outputPreview.image : undefined
   )
   const [failedDownload, setFailedDownload] = useState<ExportRequest>()
-  const downloadFailed = request !== undefined && request === failedDownload
+  const downloadFailed = (request !== undefined) && (request === failedDownload)
   const notice = getNotice({ desktop, hasBounds: Boolean(bounds), hasRequest: Boolean(request), failed, tooLarge, downloadFailed })
-  const saveDisabled = desktop
-    ? !output || tooLarge
-    : !request || saving
+  const qualityPending = (format === "jpg") && (quality !== committedQuality)
+  const outputPending = !current || qualityPending
+  const awaitingOutput = (request !== undefined) && outputPending
+  const savePending = desktop ? awaitingOutput : saving
+  const outputBlocked = !output || tooLarge
+  const desktopDisabled = outputBlocked || qualityPending
+  const mobileDisabled = !request || saving
+  const saveDisabled = desktop ? desktopDisabled : mobileDisabled
 
   function closeLimits() {
     restoreLimitsFocus.current = true
@@ -246,7 +278,8 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
   }
 
   function saveImage() {
-    if (!request || tooLarge || saving) return
+    if (!request || tooLarge) return
+    if (saving || savePending) return
     if (desktop) {
       if (!output) return
       try {
@@ -287,7 +320,7 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
               {Object.entries(formats).map(([key, label]) => <Radio key={key} value={key}>{label}</Radio>)}
             </RadioChoices>
             <PercentSlider label="전체 JPG 품질" minValue={0} value={format === "jpg" ? quality : maximumQuality} formatValue={String}
-              isDisabled={format !== "jpg"} onChange={setQuality} />
+              isDisabled={format !== "jpg"} onChange={handleQualityChange} onChangeEnd={handleQualityCommit} />
             {format === "jpg" && <p className="image-export-jpg-note">JPG는 손실 압축으로 이미지 품질이 달라질 수 있습니다.</p>}
           </div>
           <footer className="image-export-footer">
@@ -300,8 +333,10 @@ const ImageExportDialog = memo(function ImageExportDialog({ document, close, des
             <div className="image-export-notices">
               <p role={bounds ? "alert" : undefined}>{notice && <><CircleAlert aria-hidden="true" />{notice}</>}</p>
             </div>
-            <Button className="image-export-save" type="button" isDisabled={saveDisabled} onPress={saveImage}>
-              <Download aria-hidden="true" />
+            <Button className="image-export-save" type="button" isPending={savePending} isDisabled={saveDisabled && !savePending} onPress={saveImage}>
+              {savePending
+                ? <LoaderCircle className="status-progress" aria-hidden="true" />
+                : <Download aria-hidden="true" />}
               이미지 저장
             </Button>
           </footer>

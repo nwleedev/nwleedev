@@ -59,6 +59,12 @@ test("PNG와 SVG 요청은 이전 JPG 품질과 관계없이 기본 품질을 �
   }
 })
 
+test("exportRequestFormat은 PNG와 SVG에 항상 quality 1을 반환하고 JPG에만 정규화된 품질을 적용한다", () => {
+  assert.deepEqual(exportRequestFormat("png", 40), { format: "png", quality: 1 })
+  assert.deepEqual(exportRequestFormat("svg", 25), { format: "svg", quality: 1 })
+  assert.deepEqual(exportRequestFormat("jpg", 72), { format: "jpg", quality: 0.72 })
+})
+
 test("exportImages는 메모를 제외하고 테두리와 바깥쪽 배지를 채운다", () => {
   const placement: Placement = {
     id: "placement-1",

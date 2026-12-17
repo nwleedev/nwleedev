@@ -1679,3 +1679,38 @@ test("모바일 바텀 시트의 PNG SVG JPG 미리보기와 저장 파일에 �
     }
   }
 })
+
+test("모바일 내보내기에서 설정 본문을 스크롤한 뒤 한도 상세를 왕복해도 스크롤 위치와 초점을 보존한다", async ({ openContext }) => {
+  const page = await openEditor(openContext, { width: 320, height: 480 })
+  const { sheet } = await openSheet(page)
+  await expandSheet(sheet)
+
+  const body = sheet.getByRole("region", { name: "내보내기 설정", exact: true })
+  await scrollSettings(body, "End")
+  const scrolledTop = await body.evaluate((element) => element.scrollTop)
+  assert.ok(scrolledTop > 0)
+
+  const info = sheet.getByRole("button", { name: "한도 상세", exact: true })
+  const detail = page.getByRole("dialog", { name: "파일 한도 상세", exact: true })
+  const back = detail.getByRole("button", { name: "내보내기 설정으로 돌아가기", exact: true })
+
+  await tapVisible(info)
+  await detail.waitFor({ state: "visible" })
+  await back.and(page.locator(":focus")).waitFor()
+
+  await tapVisible(back)
+  await info.and(page.locator(":focus")).waitFor()
+  await paintedFrame(page, 2)
+  const restoredTop = await body.evaluate((element) => element.scrollTop)
+  assert.ok(restoredTop > 0)
+  assert.ok(Math.abs(restoredTop - scrolledTop) <= 1)
+
+  await tapVisible(info)
+  await back.and(page.locator(":focus")).waitFor()
+  await page.keyboard.press("Escape")
+  await info.and(page.locator(":focus")).waitFor()
+  await paintedFrame(page, 2)
+  const afterEscapeTop = await body.evaluate((element) => element.scrollTop)
+  assert.ok(afterEscapeTop > 0)
+  assert.ok(Math.abs(afterEscapeTop - scrolledTop) <= 1)
+})

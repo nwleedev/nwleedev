@@ -70,7 +70,10 @@ export function ExportScroll({ mobile, hidden, children: [previewContent, contro
     if (body && layout && !hidden) return revealActiveControl(body, mobile ? body : layout, ".percent-slider")?.unsubscribe
   }, [hidden, mobile])
 
-  return <div ref={frame} className="image-export-scroll-layout" hidden={hidden}>
+  return <div ref={frame} className="image-export-scroll-layout"
+    data-hidden={hidden ? "true" : undefined}
+    inert={hidden || undefined}
+    aria-hidden={hidden || undefined}>
     {!mobile && <div ref={previewHost} className="image-export-preview-host">{previewContent}</div>}
     <div ref={scroller} className="image-export-scroll" role="region" aria-label="내보내기 설정" tabIndex={0}>
       <div className="image-export-layout">

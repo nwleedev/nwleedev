@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { maximumExportBytes } from "@/shared/export"
 
@@ -69,6 +69,10 @@ export function usePreview(request: ExportRequest | undefined) {
     }
   }, [attempt, request, render])
 
-  const current = preview?.request === request && preview?.attempt === attempt ? preview.outcome : undefined
-  return { current, image: request ? image : undefined, retry: () => setAttempt((value) => value + 1) }
+  const retry = useCallback(() => {
+    setAttempt((value) => value + 1)
+  }, [])
+  const matchesCurrent = (preview?.request === request) && (preview?.attempt === attempt)
+  const current = matchesCurrent ? preview.outcome : undefined
+  return { current, image: request ? image : undefined, retry }
 }

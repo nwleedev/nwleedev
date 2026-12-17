@@ -7,7 +7,9 @@ import { render } from "vitest-browser-react"
 import "@/shared/styles/index.css"
 import { contrastRatio, hexChannels, relativeLuminance } from "@/shared/color"
 import {
+  BlobImage,
   Checkbox,
+  Choice,
   ColorPicker,
   MobileSheet,
   OverlayScrollArea,
@@ -32,8 +34,16 @@ const initialChromaticHex = "#3366FF"
 const minimumExpectedBlueHue = 215
 const maximumExpectedBlueHue = 235
 const darkSurfaceBackgroundHex = "#141317"
+const lightPanelSurfaceRgb = "rgb(255, 252, 248)"
 const lightSurfaceErrorRgb = "rgb(154, 40, 61)"
 const wcagAaMinimumContrast = 4.5
+const samplePngSize = 24
+const sortChoiceOptions = {
+  updated: "최신 업데이트순",
+  created: "생성 날짜순",
+  name: "이름순",
+} as const
+type SortChoiceKey = keyof typeof sortChoiceOptions
 const rgbColorPattern = /^rgba?\(\s*(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/i
 const colorAreaNamePattern = /채도와 명도/
 const desktopViewportWidth = 1280
@@ -71,6 +81,57 @@ function contrastAgainstDarkSurface(cssColor: string): number {
   const foregroundLuminance = relativeLuminance(foreground[0], foreground[1], foreground[2])
   const backgroundLuminance = relativeLuminance(background[0], background[1], background[2])
   return contrastRatio(foregroundLuminance, backgroundLuminance)
+}
+
+function contrastBetweenRgb(foregroundCss: string, backgroundCss: string): number {
+  const foreground = parseRgbChannels(foregroundCss)
+  const background = parseRgbChannels(backgroundCss)
+  const foregroundLuminance = relativeLuminance(foreground[0], foreground[1], foreground[2])
+  const backgroundLuminance = relativeLuminance(background[0], background[1], background[2])
+  return contrastRatio(foregroundLuminance, backgroundLuminance)
+}
+
+async function createValidPngBlob(color: string): Promise<Blob> {
+  const canvas = document.createElement("canvas")
+  canvas.width = samplePngSize
+  canvas.height = samplePngSize
+  const context = canvas.getContext("2d")
+  if (!context) {
+    throw new Error("Canvas 2D is unavailable")
+  }
+  context.fillStyle = color
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob)
+      else reject(new Error("PNG blob creation failed"))
+    }, "image/png")
+  })
+}
+
+function DarkSurfaceChoiceHarness() {
+  const [selected, setSelected] = useState<SortChoiceKey>("updated")
+
+  return (
+    <div className="dark-detail-surface">
+      <Choice
+        label="정렬 기준"
+        value={selected}
+        options={sortChoiceOptions}
+        onChange={setSelected}
+      />
+    </div>
+  )
+}
+
+function BlobImageHarness({
+  original,
+  onError,
+}: {
+  original: Blob
+  onError: () => void
+}) {
+  return <BlobImage original={original} alt="카드 미리보기" onError={onError} />
 }
 
 function CheckboxHarness({ onChange }: { onChange: (selected: boolean) => void }) {
@@ -698,5 +759,101 @@ test("MobileSheet는 touchcancel 복구 중 Escape와 닫기 버튼 요청을 �
     }
     document.documentElement.style.removeProperty("--sheet-resting-height")
     await page.viewport(initialWidth, initialHeight)
+  }
+})
+
+test("다크 표면 내부에서 열린 Choice 팝오버는 불투명 라이트 표면 배경과 대비 텍스트를 유지한다", async () => {
+  const screen = await render(<DarkSurfaceChoiceHarness />)
+
+  try {
+    const trigger = screen.getByRole("button", { name: /정렬 기준/ })
+    await trigger.click()
+
+    const listbox = page.getByRole("listbox", { name: "정렬 기준" })
+    await expect.element(listbox).toBeVisible()
+
+    const popover = document.querySelector<HTMLElement>('[data-trigger="Select"]')
+    expect(popover).not.toBeNull()
+    if (!popover) throw new Error("Select popover is unavailable")
+
+    const popoverBackground = getComputedStyle(popover).backgroundColor
+    expect(popoverBackground).toBe(lightPanelSurfaceRgb)
+
+    const option = listbox.getByRole("option", { name: "생성 날짜순", exact: true })
+    await expect.element(option).toBeVisible()
+    const optionColor = getComputedStyle(option.element()).color
+    expect(contrastBetweenRgb(optionColor, popoverBackground)).toBeGreaterThanOrEqual(
+      wcagAaMinimumContrast,
+    )
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test("BlobImage는 유효 Blob 교체 시 기존 src를 비우지 않고 새 URL로 전환하며 손상된 Blob에서 onError를 호출한다", async () => {
+  const firstBlob = await createValidPngBlob("#ee5165")
+  const secondBlob = await createValidPngBlob("#2563eb")
+  const corruptedBlob = new Blob([new Uint8Array([0, 1, 2, 3])], { type: "image/png" })
+  const onError = vi.fn<() => void>()
+  const screen = await render(<BlobImageHarness original={firstBlob} onError={onError} />)
+  const originalDecode = HTMLImageElement.prototype.decode
+  let observer: MutationObserver | null = null
+
+  try {
+    const imageLocator = screen.getByRole("img", { name: "카드 미리보기", exact: true })
+    await expect.element(imageLocator).toBeVisible()
+    const imageElement = imageLocator.element()
+    expect(imageElement).toBeInstanceOf(HTMLImageElement)
+    if (!(imageElement instanceof HTMLImageElement)) {
+      throw new Error("BlobImage element is unavailable")
+    }
+
+    await expect.poll(() => imageElement.naturalWidth).toBeGreaterThan(0)
+    const firstSrc = imageElement.getAttribute("src")
+    expect(firstSrc).toBeTruthy()
+    expect(firstSrc?.startsWith("blob:")).toBe(true)
+
+    const observedSrcs: Array<string | null> = []
+    observer = new MutationObserver(() => {
+      observedSrcs.push(imageElement.getAttribute("src"))
+    })
+    observer.observe(imageElement, { attributes: true, attributeFilter: ["src"] })
+
+    let releaseDecode: () => void = () => undefined
+    let offDomDecodePending = false
+    const decodeGate = new Promise<void>((resolve) => {
+      releaseDecode = resolve
+    })
+    HTMLImageElement.prototype.decode = async function () {
+      if (this !== imageElement) {
+        offDomDecodePending = true
+        await decodeGate
+      }
+      return originalDecode.call(this)
+    }
+
+    await screen.rerender(<BlobImageHarness original={secondBlob} onError={onError} />)
+    await expect.poll(() => offDomDecodePending).toBe(true)
+    expect(imageElement.getAttribute("src")).toBe(firstSrc)
+
+    releaseDecode()
+    await expect.poll(() => imageElement.getAttribute("src")).not.toBe(firstSrc)
+    const secondSrc = imageElement.getAttribute("src")
+    expect(secondSrc?.startsWith("blob:")).toBe(true)
+    await expect.poll(() => imageElement.naturalWidth).toBeGreaterThan(0)
+
+    observer.disconnect()
+    observer = null
+    expect(observedSrcs.length).toBeGreaterThan(0)
+    expect(observedSrcs.every((value) => (value !== null) && (value.length > 0))).toBe(true)
+    expect(onError).not.toHaveBeenCalled()
+
+    HTMLImageElement.prototype.decode = originalDecode
+    await screen.rerender(<BlobImageHarness original={corruptedBlob} onError={onError} />)
+    await expect.poll(() => onError.mock.calls.length).toBeGreaterThanOrEqual(1)
+  } finally {
+    observer?.disconnect()
+    HTMLImageElement.prototype.decode = originalDecode
+    await screen.unmount()
   }
 })

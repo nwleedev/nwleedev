@@ -6,6 +6,21 @@ import { vitestBaseConfig } from "./vitest.shared.ts"
 export default mergeConfig(
   vitestBaseConfig,
   defineConfig({
+    optimizeDeps: {
+      include: [
+        "react-aria-components/Button",
+        "react-aria-components/Dialog",
+        "react-aria-components/Label",
+        "react-aria-components/ListBox",
+        "react-aria-components/Modal",
+        "react-aria-components/Popover",
+        "react-aria-components/RadioGroup",
+        "react-aria-components/Select",
+        "react-aria-components/Slider",
+        "react-aria-components/Toast",
+        "react-aria-components/Tooltip",
+      ],
+    },
     test: {
       name: "components",
       include: ["tests/integration/components/**/*.test.tsx"],

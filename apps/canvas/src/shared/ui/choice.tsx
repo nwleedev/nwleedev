@@ -35,7 +35,7 @@ export function Choice<Value extends string>({ label, value, options, onChange, 
         <SelectValue />
         <ChevronDown className="choice-chevron" aria-hidden="true" />
       </Button>
-      <Popover className="choice-popover" offset={choicePopoverOffset}>
+      <Popover className="choice-popover" data-surface="light" offset={choicePopoverOffset}>
         <ListBox>
           {entries.map((entry) => <ListBoxItem key={entry} id={entry} textValue={options[entry]}>
             {options[entry]}

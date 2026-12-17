@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 export function useExportSession(revision: number, readReadyRevision: () => Promise<number>) {
   const exportTrigger = useRef<HTMLButtonElement>(null)
   const [exportRevision, setExportRevision] = useState<number>()
-  const exporting = exportRevision !== undefined && revision >= exportRevision
+  const exporting = (exportRevision !== undefined) && (revision >= exportRevision)
   const wasExporting = useRef(false)
+  const openingRef = useRef(false)
   const [openingExport, setOpeningExport] = useState(false)
   const [exportOpenFailed, setExportOpenFailed] = useState(false)
 
@@ -29,6 +30,8 @@ export function useExportSession(revision: number, readReadyRevision: () => Prom
       closeExport()
       return
     }
+    if (openingRef.current) return
+    openingRef.current = true
     setOpeningExport(true)
     setExportOpenFailed(false)
     try {
@@ -36,14 +39,17 @@ export function useExportSession(revision: number, readReadyRevision: () => Prom
     } catch {
       setExportOpenFailed(true)
     } finally {
+      openingRef.current = false
       setOpeningExport(false)
     }
   }
 
+  const waitingRevision = (exportRevision !== undefined) && !exporting
+
   return {
     trigger: exportTrigger,
     active: exporting,
-    pending: openingExport || (exportRevision !== undefined && !exporting),
+    pending: openingExport || waitingRevision,
     failed: exportOpenFailed,
     close: closeExport,
     toggle: toggleExport,

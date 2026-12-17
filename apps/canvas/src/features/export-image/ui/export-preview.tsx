@@ -1,4 +1,4 @@
-import { Crop, RotateCcw } from "lucide-react"
+import { Crop, LoaderCircle, RotateCcw } from "lucide-react"
 import { memo, use, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { Button } from "react-aria-components/Button"
 import { Tooltip, TooltipTrigger } from "react-aria-components/Tooltip"
@@ -157,6 +157,11 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
     onOpenRange?.()
   }
 
+  const hasImage = Boolean(url)
+  const initialLoading = loading && !hasImage
+  const updatingPreview = loading && hasImage
+  const showUpdating = updatingPreview && !retry
+
   return <div ref={bindPreview} className="export-preview">
     <div ref={mobileNavigation} className="export-preview-navigation" role={mobile ? "region" : undefined}
       aria-label={mobile ? previewLabel : undefined}
@@ -181,11 +186,16 @@ export function ExportPreview({ url, loading, retry, format, aspectRatio, onOpen
             </div>
           </div>
         </div>
-        <PreviewFeedback loading={loading && !url} onRetry={retry && (() => {
+        <PreviewFeedback loading={initialLoading} onRetry={retry && (() => {
           const navigation = mobile ? mobileNavigation.current : viewport.current
           navigation?.focus({ preventScroll: true })
           retry()
         })} />
+        {showUpdating && (
+          <div className="export-preview-updating" role="status" aria-label="미리보기를 갱신하는 중입니다.">
+            <LoaderCircle className="status-progress" aria-hidden="true" />
+          </div>
+        )}
         {(onOpenRange || rangeEditor || mobile) && <div className="export-preview-actions">
           {!rangeEditor && onResetRange && <Button className="export-preview-open" type="button" onPress={onResetRange}>
             출력 범위 초기화

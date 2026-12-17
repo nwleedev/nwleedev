@@ -541,8 +541,15 @@
 }
 
 .editor-empty-upload[data-disabled],
-.editor-file-actions .image-export-trigger[data-disabled] {
+.editor-file-actions .image-export-trigger[data-disabled]:not([data-pending="true"]) {
   opacity: 0.48;
+}
+
+.editor-file-actions .image-export-trigger[data-pending="true"] {
+  opacity: 1;
+  background: var(--accent);
+  color: var(--on-accent-ink, #161416);
+  cursor: progress;
 }
 
 .editor-empty-upload svg {

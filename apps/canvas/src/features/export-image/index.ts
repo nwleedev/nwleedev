@@ -1,4 +1,5 @@
 export { ImageExport } from "./ui/image-export"
+export { RenderExportProvider, type RenderExportProviderProps } from "./ui/render-provider"
 export { exportGroups, exportImages, exportStandaloneMemos, requestBounds } from "./model/request"
 export type { ExportRequest, ExportResult, Region, RenderExport } from "./model/request"
 export { thumbnailRequest } from "./model/thumbnail-request"

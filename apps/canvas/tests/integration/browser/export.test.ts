@@ -1015,3 +1015,83 @@ test("그룹 바깥 테두리, 배지와 통합 z-순서를 PNG와 SVG 내보내
   }, Array.from(png.bytes))
   assert.equal(hasGroupBorderColor, true)
 })
+
+async function holdProjectRead(page: Page) {
+  return page.evaluateHandle(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("canvas")
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("projects", "readwrite")
+    const store = transaction.objectStore("projects")
+    let locked = true
+    function keepActive() {
+      if (locked) {
+        store.count().onsuccess = keepActive
+      }
+    }
+    transaction.addEventListener("complete", () => database.close(), { once: true })
+    await new Promise<void>((resolve) => {
+      store.count().onsuccess = () => {
+        resolve()
+        keepActive()
+      }
+    })
+
+    const originalGet = IDBObjectStore.prototype.get
+    let readCount = 0
+    let released = false
+    IDBObjectStore.prototype.get = function (key: IDBValidKey | IDBKeyRange) {
+      if (this.name === "projects") {
+        readCount += 1
+      }
+      return originalGet.call(this, key)
+    }
+
+    return {
+      readCount: () => readCount,
+      release: () => {
+        if (released) return
+        released = true
+        locked = false
+        IDBObjectStore.prototype.get = originalGet
+      },
+    }
+  })
+}
+
+test("내보내기 진입 준비가 지연되는 동안 트리거에 진행 상태를 표시하고 중복 클릭을 차단한다", async ({ openContext }) => {
+  const page = await openEditor(openContext)
+  const trigger = page.getByRole("button", { name: "이미지 내보내기", exact: true })
+  const panel = page.getByRole("dialog", { name: "이미지 내보내기", exact: true })
+  await trigger.and(page.locator(":enabled")).waitFor()
+
+  const readLock = await holdProjectRead(page)
+  try {
+    await trigger.click()
+    await expect(trigger).toHaveAttribute("aria-busy", "true")
+    assert.equal(await panel.count(), 0)
+
+    const triggerBox = await trigger.boundingBox()
+    assert.ok(triggerBox)
+    const center = rectCenter(triggerBox)
+    await page.mouse.click(center.x, center.y)
+    await paintedFrame(page, 2)
+
+    await expect(trigger).toHaveAttribute("aria-busy", "true")
+    assert.equal(await readLock.evaluate((state) => state.readCount()), 1)
+
+    await readLock.evaluate((state) => state.release())
+    await panel.waitFor({ state: "visible" })
+    await expect(trigger).not.toHaveAttribute("aria-busy", "true")
+    await paintedFrame(page, 2)
+
+    assert.equal(await panel.count(), 1)
+    assert.equal(await panel.isVisible(), true)
+    assert.equal(await readLock.evaluate((state) => state.readCount()), 1)
+  } finally {
+    await readLock.evaluate((state) => state.release())
+    await readLock.dispose()
+  }
+})
